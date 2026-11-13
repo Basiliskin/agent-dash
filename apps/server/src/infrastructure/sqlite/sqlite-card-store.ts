@@ -68,11 +68,13 @@ export class SqliteCardStore extends CardStore {
   private writeTask(cardId: CardId, task: Task, position: number): void {
     this.db
       .prepare(
-        `INSERT INTO tasks (id, card_id, position, agent, title, status, session_id, worktree_path, branch, handoff_note, failure, resumed)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO tasks (id, card_id, position, agent, title, status, session_id, worktree_path, branch, handoff_note,
+           failure, resumed, ran_ms, resume_requested_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET position = excluded.position, status = excluded.status,
            session_id = excluded.session_id, worktree_path = excluded.worktree_path, branch = excluded.branch,
-           handoff_note = excluded.handoff_note, failure = excluded.failure, resumed = excluded.resumed`,
+           handoff_note = excluded.handoff_note, failure = excluded.failure, resumed = excluded.resumed,
+           ran_ms = excluded.ran_ms, resume_requested_at = excluded.resume_requested_at`,
       )
       .run(
         task.id,
@@ -87,6 +89,8 @@ export class SqliteCardStore extends CardStore {
         task.handoffNote ? JSON.stringify(task.handoffNote) : null,
         task.failure ? JSON.stringify(task.failure) : null,
         task.resumed ? 1 : 0,
+        task.ranMs ?? null,
+        task.resumeRequestedAt ?? null,
       );
   }
 
@@ -119,6 +123,8 @@ function toTask(row: Row): Task {
     ...optionalJson<HandoffNote>('handoffNote', row['handoff_note']),
     ...optionalJson<TaskFailureReason>('failure', row['failure']),
     ...(row['resumed'] === 1 ? { resumed: true } : {}),
+    ...(row['ran_ms'] === null || row['ran_ms'] === undefined ? {} : { ranMs: Number(row['ran_ms']) }),
+    ...optional('resumeRequestedAt', row['resume_requested_at']),
   };
 }
 

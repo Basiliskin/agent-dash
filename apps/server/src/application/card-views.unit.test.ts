@@ -64,6 +64,15 @@ describe('toDetailView', () => {
   });
 });
 
+describe('toDetailView of a paused task', () => {
+  it('says when the user asked to resume it', () => {
+    const paused = { id: 't3', agent: 'builder', title: 'T', status: 'paused', resumeRequestedAt: 'now' } as const;
+    expect(toDetailView({ ...card, column: 'running', tasks: [paused] }, []).tasks).toEqual([
+      { id: 't3', agent: 'builder', title: 'T', status: 'paused', resumeRequested: true },
+    ]);
+  });
+});
+
 describe('toDetailView with a proposal', () => {
   it('describes each proposed plan edit with its reason', () => {
     const proposal = {

@@ -11,7 +11,7 @@ export type CardColumn = 'backlog' | 'ready' | 'running' | 'needs_review' | 'don
  * A task's status. Main path is pending → running → done;
  * interrupted, failed and cancelled sit beside it.
  */
-export type TaskStatus = 'pending' | 'running' | 'done' | 'interrupted' | 'failed' | 'cancelled';
+export type TaskStatus = 'pending' | 'running' | 'paused' | 'done' | 'interrupted' | 'failed' | 'cancelled';
 
 export type CardId = string;
 export type TaskId = string;
@@ -42,5 +42,7 @@ export type TaskFailureReason =
   | { kind: 'resume_failed'; message: string }
   /** The task's final message proposed plan edits that cannot apply, such as one naming a task that already ran. */
   | { kind: 'plan_edit_invalid'; message: string }
+  /** The user stopped the task for good. */
+  | { kind: 'stopped_by_user' }
   /** The session exited with an error. */
   | { kind: 'session_error'; message: string; exitCode?: number };

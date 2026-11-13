@@ -18,7 +18,7 @@ const card: Card = {
 const base = { cardId: 'c', id: 'e' } as const;
 const user = { kind: 'user' } as const;
 const server = { kind: 'server' } as const;
-const note = { done: 'Built it', found: 'f', left: 'l', risks: 'r' };
+const note = { done: '\n- Built it\n- Tested it', found: 'f', left: 'l', risks: 'r' };
 const task = (taskId: string, agent: string) => ({ ...base, taskId, agent });
 
 const EVENTS: [BoardEvent, string][] = [
@@ -196,6 +196,39 @@ const EVENTS: [BoardEvent, string][] = [
   [
     {
       ...task('b', 'builder'),
+      at: '15',
+      type: 'task.paused',
+      actor: user,
+      from: 'running',
+      to: 'paused',
+      sessionId: 's',
+      ranMs: 1,
+    },
+    'Paused by you',
+  ],
+  [
+    { ...task('b', 'builder'), at: '15', type: 'task.resume_requested', actor: user, from: 'paused', to: 'paused' },
+    'Asked to resume; waits for a free slot',
+  ],
+  [
+    {
+      ...task('b', 'builder'),
+      at: '15',
+      type: 'task.resumed',
+      actor: server,
+      from: 'paused',
+      to: 'running',
+      sessionId: 's',
+    },
+    'Resumed after the pause',
+  ],
+  [
+    { ...task('b', 'builder'), at: '15', type: 'task.killed', actor: user, from: 'paused', to: 'failed' },
+    'Stopped by you',
+  ],
+  [
+    {
+      ...task('b', 'builder'),
       at: '16',
       type: 'task.failed',
       actor: server,
@@ -293,6 +326,27 @@ const EVENTS: [BoardEvent, string][] = [
 ];
 
 describe('cardTrace', () => {
+  it('describes a finished task by the first line of its Done part, or by nothing when it is empty', () => {
+    const finishedWith = (done: string): string =>
+      cardTrace(
+        card,
+        [
+          {
+            ...task('b', 'builder'),
+            at: '1',
+            type: 'task.finished',
+            actor: server,
+            from: 'running',
+            to: 'done',
+            handoffNote: { ...note, done },
+          },
+        ],
+        [],
+      )[0]?.text ?? '';
+    expect(finishedWith('1. Added the route\n2. Tested it')).toBe('Finished: Added the route');
+    expect(finishedWith('  ')).toBe('Finished: ');
+  });
+
   it('describes every kind of event in words, naming the task’s agent', () => {
     const trace = cardTrace(
       card,
@@ -367,5 +421,6 @@ describe('cardTrace', () => {
       )[0]?.text ?? '';
     expect(failedWith({ kind: 'session_error', message: 'boom' })).toBe('Failed: boom');
     expect(failedWith({ kind: 'resume_failed', message: 'again' })).toBe('Failed: again');
+    expect(failedWith({ kind: 'stopped_by_user' })).toBe('Failed: stopped by you');
   });
 });

@@ -1,5 +1,6 @@
 import type { IsoTimestamp } from '@agent-board/events';
 import type { Card } from './card.js';
+import { resumeQueue } from './control.js';
 
 /** The latest plan usage a session reported. */
 export interface PlanUsage {
@@ -20,13 +21,14 @@ export function heldForUsage(usage: PlanUsage | undefined, limits: SchedulingLim
   return usage.fiveHourResetsAt === undefined || usage.fiveHourResetsAt > now;
 }
 
+/** Cards with a task actually running. A paused task gives its slot up. */
 export function runningCount(cards: readonly Card[]): number {
-  return cards.filter((card) => card.column === 'running').length;
+  return cards.filter((card) => card.column === 'running' && card.tasks.some((t) => t.status === 'running')).length;
 }
 
 /**
- * The Ready cards to start now, in the order they were moved to Ready,
- * as many as there are free slots, and none while usage holds new starts.
+ * The cards to start now, as many as there are free slots, and none while usage holds new starts: first paused
+ * tasks the user asked to resume, oldest request first, then Ready cards in the order they were moved there.
  */
 export function cardsToStart(
   cards: readonly Card[],
@@ -37,8 +39,8 @@ export function cardsToStart(
   if (heldForUsage(usage, limits, now)) return [];
   const free = limits.maxRunning - runningCount(cards);
   if (free <= 0) return [];
-  return cards
+  const ready = cards
     .filter((card) => card.column === 'ready')
-    .sort((a, b) => (a.readyAt ?? '').localeCompare(b.readyAt ?? ''))
-    .slice(0, free);
+    .sort((a, b) => (a.readyAt ?? '').localeCompare(b.readyAt ?? ''));
+  return [...resumeQueue(cards), ...ready].slice(0, free);
 }

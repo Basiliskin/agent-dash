@@ -64,6 +64,26 @@ export interface ReviewActions {
  * What the user can do with the card from its page. Both actions need the card in Needs review, and approving
  * also needs the last task that ran to have finished well.
  */
+/** What the user can do to the card's running or paused task, and a note while a resume waits for a slot. */
+export interface ControlActions {
+  canPause: boolean;
+  canResume: boolean;
+  canKill: boolean;
+  note?: string;
+}
+
+export function controlActions(card: CardDetailView): ControlActions {
+  const task =
+    card.column === 'running' ? card.tasks.find((t) => t.status === 'running' || t.status === 'paused') : undefined;
+  const waiting = task?.resumeRequested === true;
+  return {
+    canPause: task?.status === 'running',
+    canResume: task?.status === 'paused' && !waiting,
+    canKill: task !== undefined,
+    ...(waiting ? { note: 'Resumes when a slot is free' } : {}),
+  };
+}
+
 export function reviewActions(card: CardDetailView): ReviewActions {
   const inReview = card.column === 'needs_review';
   const lastRun = card.tasks.findLast((t) => t.status === 'done' || t.status === 'failed');

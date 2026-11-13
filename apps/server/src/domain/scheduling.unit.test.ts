@@ -1,12 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import type { Card } from './card.js';
+import type { Card, Task } from './card.js';
 import { cardsToStart, heldForUsage, runningCount } from './scheduling.js';
 
 const NOW = '2026-11-13T12:00:00.000Z';
 const limits = { maxRunning: 2, usageHold: 0.8 };
 
 function card(id: string, column: Card['column'], readyAt?: string): Card {
-  return { id, title: id, goal: 'G', repoPath: '/r', column, tasks: [], ...(readyAt ? { readyAt } : {}) };
+  const tasks: Task[] =
+    column === 'running' ? [{ id: `${id}-t`, agent: 'builder', title: 'T', status: 'running' }] : [];
+  return { id, title: id, goal: 'G', repoPath: '/r', column, tasks, ...(readyAt ? { readyAt } : {}) };
+}
+
+/** A Running card whose task is paused, waiting to resume when `requestedAt` is given. */
+function paused(id: string, requestedAt?: string): Card {
+  const task: Task = { id: `${id}-t`, agent: 'builder', title: 'T', status: 'paused' };
+  return { ...card(id, 'running'), tasks: [requestedAt ? { ...task, resumeRequestedAt: requestedAt } : task] };
 }
 
 describe('heldForUsage', () => {
@@ -45,5 +53,23 @@ describe('cardsToStart', () => {
     expect(cardsToStart(waiting, limits, { fiveHourUtilization: 0.85 }, NOW)).toEqual([]);
     expect(cardsToStart(waiting, limits, undefined, NOW).map((c) => c.id)).toEqual(['d', 'c']);
     expect(cardsToStart([...waiting].reverse(), limits, undefined, NOW).map((c) => c.id)).toEqual(['d', 'c']);
+  });
+});
+
+describe('cardsToStart with paused tasks', () => {
+  it('frees a paused task’s slot, and resumes asked-for tasks first, oldest request first', () => {
+    const cards = [
+      card('ready', 'ready', '2026-11-13T10:00:00.000Z'),
+      paused('idle'),
+      paused('second', '2026-11-13T11:30:00.000Z'),
+      paused('first', '2026-11-13T11:00:00.000Z'),
+    ];
+    expect(runningCount(cards)).toBe(0);
+    expect(cardsToStart(cards, limits, undefined, NOW).map((c) => c.id)).toEqual(['first', 'second']);
+    expect(cardsToStart(cards, { ...limits, maxRunning: 3 }, undefined, NOW).map((c) => c.id)).toEqual([
+      'first',
+      'second',
+      'ready',
+    ]);
   });
 });

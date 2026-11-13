@@ -52,6 +52,14 @@ _Avoid_: Summary, report, final message
 The user's approve-or-reject decision on a finished card, or on a plan edit.
 _Avoid_: Approval, sign-off, check (and do not confuse with the work of the reviewer agent)
 
+**Pause**:
+The user stopping a running task to continue it later in the same session. A paused task gives up its slot, and its time limit counts only the time it ran.
+_Avoid_: Suspend, hold
+
+**Kill**:
+The user stopping a running or paused task for good. The task fails and the card goes to review.
+_Avoid_: Cancel (that word is for pending tasks a plan edit removes), abort
+
 **Repo work**:
 A card whose tasks change a git repository and produce a diff.
 _Avoid_: Code task, dev task

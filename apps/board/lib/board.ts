@@ -26,6 +26,7 @@ const MARKS: Record<TaskStatus, string> = {
   running: ' ▶',
   done: ' ✓',
   interrupted: ' ⏸',
+  paused: ' ‖',
   failed: ' ✗',
   cancelled: ' –',
 };

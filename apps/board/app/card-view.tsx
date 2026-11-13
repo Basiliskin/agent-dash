@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState, type ReactElement } from 'react';
 import type { CardDetailView, LiveItem, ProposalView, SessionLineView, TaskView } from '@agent-board/events';
 import { columnLabel } from '../lib/board-columns';
-import { applyLiveItem, describeLine, reviewActions, visibleLines } from '../lib/card-detail';
+import { applyLiveItem, controlActions, describeLine, reviewActions, visibleLines } from '../lib/card-detail';
 import { serverApi } from './server-api';
 import { TraceView } from './trace-view';
 
@@ -47,6 +47,7 @@ export function CardView({ id }: { id: string }): ReactElement {
       {card.tasks.map((task, i) => (
         <TaskPanel key={task.id} task={task} position={i + 1} />
       ))}
+      <ControlPanel card={card} />
       <ReviewPanel card={card} />
       <TraceView id={card.id} version={`${card.column}:${card.chain.map((s) => s.status).join(',')}`} />
       <Session lines={card.sessionLines} />
@@ -74,6 +75,47 @@ function useServerAction(onDone: () => void): {
       });
   };
   return { busy, ...(error === undefined ? {} : { error }), act };
+}
+
+/** Pause, resume or kill the card's task while it runs. Pausing frees its slot; killing sends the card to review. */
+function ControlPanel({ card }: { card: CardDetailView }): ReactElement | null {
+  const { busy, error, act } = useServerAction(() => undefined);
+  const { canPause, canResume, canKill, note } = controlActions(card);
+  if (!canKill) return null;
+  return (
+    <section className="control">
+      {canPause && (
+        <button
+          disabled={busy}
+          onClick={() => {
+            act(() => serverApi.pause(card.id));
+          }}
+        >
+          Pause
+        </button>
+      )}
+      {canResume && (
+        <button
+          disabled={busy}
+          onClick={() => {
+            act(() => serverApi.resume(card.id));
+          }}
+        >
+          Resume
+        </button>
+      )}
+      <button
+        disabled={busy}
+        onClick={() => {
+          act(() => serverApi.kill(card.id));
+        }}
+      >
+        Kill
+      </button>
+      {note && <span className="note">{note}</span>}
+      {error && <p className="error">{error}</p>}
+    </section>
+  );
 }
 
 /** Approve or reject a card in Needs review. The server does the work and the live feed shows the result. */

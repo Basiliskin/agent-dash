@@ -41,8 +41,9 @@ describe('chainLine', () => {
         step('builder', 'running'),
         step('fixer', 'failed'),
         step('waiter', 'interrupted'),
+        step('sleeper', 'paused'),
         step('reviewer', 'pending'),
       ]),
-    ).toBe('investigator ✓ → planner – → builder ▶ → fixer ✗ → waiter ⏸ → reviewer');
+    ).toBe('investigator ✓ → planner – → builder ▶ → fixer ✗ → waiter ⏸ → sleeper ‖ → reviewer');
   });
 });

@@ -76,8 +76,10 @@ export class InMemorySessionLog extends SessionLog {
 }
 
 export class FixedClock extends Clock {
+  /** Tests move it forward to make time pass. */
+  at = '2026-11-13T10:00:00.000Z';
   now(): string {
-    return '2026-11-13T10:00:00.000Z';
+    return this.at;
   }
 }
 
@@ -122,8 +124,16 @@ export class FakePublisher extends Publisher {
 
 export class FakeRunner extends TaskRunner {
   readonly started: { spec: RunSpec; listener: RunListener }[] = [];
+  readonly stopped: string[] = [];
+  /** Tasks whose sessions are running; `stop` answers whether the task was among them. */
+  readonly running = new Set<string>();
   start(spec: RunSpec, listener: RunListener): void {
     this.started.push({ spec, listener });
+    this.running.add(spec.taskId);
+  }
+  stop(taskId: string): Promise<boolean> {
+    this.stopped.push(taskId);
+    return Promise.resolve(this.running.delete(taskId));
   }
 }
 

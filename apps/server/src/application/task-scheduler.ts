@@ -1,9 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import type { CapacityView, CardId } from '@agent-board/events';
 import { nextTask, runningTask, startCard } from '../domain/card.js';
+import { continuePausedTask } from '../domain/control.js';
 import { workedTask } from '../domain/review.js';
 import { cardsToStart, heldForUsage, runningCount, type SchedulingLimits } from '../domain/scheduling.js';
 import { CardAccess } from './card-access.js';
+import { buildResumePrompt } from '../domain/task-prompt.js';
 import { SessionLog } from './ports.js';
 import { TaskLauncher } from './task-launcher.js';
 
@@ -16,8 +18,9 @@ export class SchedulingSettings implements SchedulingLimits {
 }
 
 /**
- * Starts Ready cards when there is room: when a card is moved to Ready, when a task settles,
- * and on a timer (see `SchedulerTimer`). Cards wait in Ready while all slots are taken or plan usage is too high.
+ * Starts Ready cards, and resumes paused tasks the user asked to continue, when there is room: when a card is moved
+ * to Ready, when a task settles or is paused, resumed or killed, and on a timer (see `SchedulerTimer`). They wait
+ * while all slots are taken or plan usage is too high.
  */
 @Injectable()
 export class TaskScheduler {
@@ -50,6 +53,12 @@ export class TaskScheduler {
 
   private start(cardId: CardId): void {
     const ready = this.cards.load(cardId);
+    if (ready.column === 'running') {
+      // A paused task the user asked to resume: it continues its own session with the time it has left.
+      const { task, ...change } = continuePausedTask(ready, this.cards.context());
+      void this.launcher.resume(this.cards.save(change), task, buildResumePrompt());
+      return;
+    }
     const workspace = this.launcher.plan(ready, nextTask(ready));
     const running = this.cards.save(startCard(ready, workspace, this.cards.context()));
     // Setting up the worktree can take a while, so it runs in the background.

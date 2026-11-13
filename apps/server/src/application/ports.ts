@@ -91,6 +91,8 @@ export interface RunSpec {
   readonly prompt: string;
   /** Continue the existing session (`--resume`) instead of starting it. */
   readonly resume: boolean;
+  /** How long the task already ran before a pause; the session gets the rest of the agent's time limit. */
+  readonly usedMs?: number;
 }
 
 export interface RunListener {
@@ -100,6 +102,11 @@ export interface RunListener {
 
 export abstract class TaskRunner {
   abstract start(spec: RunSpec, listener: RunListener): void;
+  /**
+   * Stops the task's session, with the tools it started, without reporting its exit: the caller records why it
+   * stopped. Resolves once it has exited, true if it was running.
+   */
+  abstract stop(taskId: TaskId): Promise<boolean>;
 }
 
 export abstract class LiveFeed {

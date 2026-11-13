@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { promisify } from 'node:util';
 import type { OnApplicationShutdown } from '@nestjs/common';
+import type { TaskId } from '@agent-board/events';
 import { TaskRunner, type RunListener, type RunSpec } from '../../application/ports.js';
 import type { SessionExit } from '../../domain/task-outcome.js';
 import { agentEnv, sessionArgs, sessionSettings } from './session-settings.js';
@@ -17,14 +18,21 @@ export interface ClaudeCliRunnerOptions {
   readonly minuteMs?: number;
 }
 
+/** A running session, and whether its exit should be reported. */
+interface Session {
+  readonly child: ChildProcess;
+  readonly exited: Promise<void>;
+  silenced: boolean;
+}
+
 /**
  * Runs each task as a headless `claude` session and reports every stdout line, then how it exited.
  * A session still running at its agent's time limit is stopped and reported as timed out.
  * When the server shuts down it stops its sessions without reporting them as exited, so they stay
- * running in the store and are resumed when the server starts again.
+ * running in the store and are resumed when the server starts again. `stop` does the same for one task.
  */
 export class ClaudeCliRunner extends TaskRunner implements OnApplicationShutdown {
-  private readonly sessions = new Set<ChildProcess>();
+  private readonly sessions = new Map<TaskId, Session>();
   private stopping = false;
 
   constructor(private readonly options: ClaudeCliRunnerOptions) {
@@ -38,12 +46,18 @@ export class ClaudeCliRunner extends TaskRunner implements OnApplicationShutdown
     });
   }
 
+  async stop(taskId: TaskId): Promise<boolean> {
+    const session = this.sessions.get(taskId);
+    if (!session) return false;
+    session.silenced = true;
+    killGroup(session.child);
+    await session.exited;
+    return true;
+  }
+
   onApplicationShutdown(): void {
     this.stopping = true;
-    for (const child of this.sessions) {
-      // Detached sessions lead their own process group, so this stops the tools they started too.
-      if (child.pid !== undefined) process.kill(-child.pid, 'SIGTERM');
-    }
+    for (const { child } of this.sessions.values()) killGroup(child);
   }
 
   private async spawnSession(spec: RunSpec, listener: RunListener): Promise<void> {
@@ -64,22 +78,41 @@ export class ClaudeCliRunner extends TaskRunner implements OnApplicationShutdown
       detached: true,
       stdio: ['ignore', 'pipe', 'ignore'],
     });
-    this.sessions.add(child);
-    this.report(child, listener, spec.profile.timeLimitMinutes * (this.options.minuteMs ?? 60_000));
+    const session: Session = {
+      child,
+      exited: new Promise((resolve) =>
+        child.once('close', () => {
+          resolve();
+        }),
+      ),
+      silenced: false,
+    };
+    this.sessions.set(spec.taskId, session);
+    const limitMs = spec.profile.timeLimitMinutes * (this.options.minuteMs ?? 60_000);
+    this.report(spec.taskId, session, listener, { limitMs, usedMs: spec.usedMs ?? 0 });
   }
 
-  private report(child: ChildProcess, listener: RunListener, limitMs: number): void {
+  private report(
+    taskId: TaskId,
+    session: Session,
+    listener: RunListener,
+    time: { limitMs: number; usedMs: number },
+  ): void {
+    const { child } = session;
     const startedAt = Date.now();
     let timedOut: SessionExit['timedOut'];
-    const timer = setTimeout(() => {
-      timedOut = { elapsedMs: Date.now() - startedAt, limitMs };
-      if (child.pid !== undefined) process.kill(-child.pid, 'SIGTERM');
-    }, limitMs);
+    const timer = setTimeout(
+      () => {
+        timedOut = { elapsedMs: time.usedMs + Date.now() - startedAt, limitMs: time.limitMs };
+        killGroup(child);
+      },
+      Math.max(0, time.limitMs - time.usedMs),
+    );
     let exited = false;
     const exit = (code: number | null) => {
       clearTimeout(timer);
-      this.sessions.delete(child);
-      if (exited || this.stopping) return;
+      if (this.sessions.get(taskId) === session) this.sessions.delete(taskId);
+      if (exited || this.stopping || session.silenced) return;
       exited = true;
       listener.onExit({ code, ...(timedOut ? { timedOut } : {}) });
     };
@@ -103,6 +136,11 @@ export class ClaudeCliRunner extends TaskRunner implements OnApplicationShutdown
     await mkdir(folders.configHome, { recursive: true });
     return folders;
   }
+}
+
+/** Detached sessions lead their own process group, so this stops the tools they started too. */
+function killGroup(child: ChildProcess): void {
+  if (child.pid !== undefined) process.kill(-child.pid, 'SIGTERM');
 }
 
 /** The main repo a worktree belongs to: the parent of its shared `.git` folder. */

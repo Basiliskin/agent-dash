@@ -14,6 +14,7 @@ import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { Observable } from 'rxjs';
 import type { CardDetailView, CardSummaryView, TraceEntryView } from '@agent-board/events';
 import { GetBoardQuery, GetCardQuery, GetCardTraceQuery } from '../../application/card-queries.js';
+import { KillTaskCommand, PauseTaskCommand, ResumeTaskCommand } from '../../application/control-task.js';
 import { CreateCardCommand } from '../../application/create-card.js';
 import { MoveCardToReadyCommand } from '../../application/move-card-to-ready.js';
 import { ApproveCardCommand, RejectCardCommand } from '../../application/review-card.js';
@@ -73,6 +74,27 @@ export class CardsController {
   @HttpCode(200)
   reject(@Param('id') id: string, @Body() body: unknown): Promise<CardSummaryView> {
     return this.commands.execute(new RejectCardCommand(id, parseRejectCardBody(body).comment));
+  }
+
+  /** Stops the running task's session to continue it later; its slot goes to a waiting card meanwhile. */
+  @Post(':id/pause')
+  @HttpCode(200)
+  pause(@Param('id') id: string): Promise<CardSummaryView> {
+    return this.commands.execute(new PauseTaskCommand(id));
+  }
+
+  /** Continues the paused task in its own session, as soon as a slot is free. */
+  @Post(':id/resume')
+  @HttpCode(200)
+  resume(@Param('id') id: string): Promise<CardSummaryView> {
+    return this.commands.execute(new ResumeTaskCommand(id));
+  }
+
+  /** Stops the running or paused task for good; the card goes to Needs review. */
+  @Post(':id/kill')
+  @HttpCode(200)
+  kill(@Param('id') id: string): Promise<CardSummaryView> {
+    return this.commands.execute(new KillTaskCommand(id));
   }
 
   /** Live items for one card while the viewer stays connected. History comes from `GET /cards/:id`. */

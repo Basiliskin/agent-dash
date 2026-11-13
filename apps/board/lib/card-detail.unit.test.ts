@@ -4,6 +4,7 @@ import {
   applyLiveItem,
   describeLine,
   isBackgroundLine,
+  controlActions,
   mergeSessionLines,
   reviewActions,
   visibleLines,
@@ -100,5 +101,30 @@ describe('reviewActions', () => {
   it('offers only reject when the last task failed, and nothing outside Needs review', () => {
     expect(reviewActions(inReview('done', 'failed'))).toMatchObject({ canReject: true, canApprove: false });
     expect(reviewActions({ ...card, tasks: [task('done')] })).toMatchObject({ canReject: false, canApprove: false });
+  });
+});
+
+describe('controlActions', () => {
+  const running = (status: TaskStatus, extra: object = {}): CardDetailView => ({
+    ...card,
+    tasks: [
+      { id: 'a', agent: 'builder', title: 'T', status: 'done' },
+      { id: 'b', agent: 'reviewer', title: 'T', status, ...extra },
+    ],
+  });
+
+  it('offers pause and kill for a running task, resume and kill for a paused one', () => {
+    expect(controlActions(running('running'))).toEqual({ canPause: true, canResume: false, canKill: true });
+    expect(controlActions(running('paused'))).toEqual({ canPause: false, canResume: true, canKill: true });
+  });
+
+  it('says a resumed task waits for a slot, and offers nothing outside Running', () => {
+    expect(controlActions(running('paused', { resumeRequested: true }))).toEqual({
+      canPause: false,
+      canResume: false,
+      canKill: true,
+      note: 'Resumes when a slot is free',
+    });
+    expect(controlActions({ ...running('running'), column: 'needs_review' })).toMatchObject({ canKill: false });
   });
 });

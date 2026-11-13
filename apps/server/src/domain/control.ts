@@ -1,0 +1,121 @@
+import type { BoardEvent, IsoTimestamp, TaskId } from '@agent-board/events';
+import {
+  DomainError,
+  SERVER,
+  USER,
+  replaceTask,
+  requireColumn,
+  reviewRequested,
+  type Card,
+  type Change,
+  type EventContext,
+  type Task,
+} from './card.js';
+import { workedTask, type WorkedTask } from './review.js';
+
+// The user's controls over a task while its card is Running: pause it, resume it, or kill it.
+
+/** The card's task that is running or paused: a chain has at most one. */
+export function activeTask(card: Card): Task | undefined {
+  return card.tasks.find((t) => t.status === 'running' || t.status === 'paused');
+}
+
+function taskIn(card: Card, status: 'running' | 'paused', action: string): WorkedTask {
+  requireColumn(card, 'running', action);
+  const task = activeTask(card);
+  if (task?.status !== status) throw new DomainError(`Cannot ${action} card ${card.id}: no task is ${status}`);
+  return workedTask(task);
+}
+
+/** The task without its place in the resume queue. */
+function unqueued(task: Task): Task {
+  const rest: { -readonly [K in keyof Task]: Task[K] } = { ...task };
+  delete rest.resumeRequestedAt;
+  return rest;
+}
+
+/** How long the task's current run has lasted at `now`: since its last start, resume or reopening. */
+export function currentRunMs(events: readonly BoardEvent[], taskId: TaskId, now: IsoTimestamp): number {
+  const starts = new Set(['task.started', 'task.resumed', 'task.reopened']);
+  const since = [...events].reverse().find((e) => starts.has(e.type) && 'taskId' in e && e.taskId === taskId)?.at;
+  return since === undefined ? 0 : Date.parse(now) - Date.parse(since);
+}
+
+/** running → paused. `runMs` is how long the current run lasted; the task's total keeps growing across pauses. */
+export function pauseTask(card: Card, runMs: number, ctx: EventContext): Change {
+  const task = taskIn(card, 'running', 'pause');
+  const ranMs = (task.ranMs ?? 0) + Math.max(0, runMs);
+  const paused: Task = { ...task, status: 'paused', ranMs };
+  const { id: taskId, agent, sessionId } = task;
+  return {
+    card: { ...card, tasks: replaceTask(card.tasks, paused) },
+    events: [
+      {
+        ...{ id: ctx.nextId(), at: ctx.at, cardId: card.id, actor: USER, taskId, agent },
+        ...{ type: 'task.paused', from: 'running', to: 'paused', sessionId, ranMs },
+      },
+    ],
+  };
+}
+
+/** The user asks to continue a paused task. It waits for a slot, ahead of cards in Ready. */
+export function requestResume(card: Card, ctx: EventContext): Change {
+  const task = taskIn(card, 'paused', 'resume');
+  if (task.resumeRequestedAt !== undefined) throw new DomainError(`Card ${card.id} is already waiting to resume`);
+  return {
+    card: { ...card, tasks: replaceTask(card.tasks, { ...task, resumeRequestedAt: ctx.at }) },
+    events: [
+      {
+        ...{ id: ctx.nextId(), at: ctx.at, cardId: card.id, actor: USER, taskId: task.id, agent: task.agent },
+        ...{ type: 'task.resume_requested', from: 'paused', to: 'paused' },
+      },
+    ],
+  };
+}
+
+/** paused → running, in the same session, once a slot is free. Returns the task to resume with the change. */
+export function continuePausedTask(card: Card, ctx: EventContext): Change & { task: WorkedTask } {
+  const task = taskIn(card, 'paused', 'continue');
+  if (task.resumeRequestedAt === undefined) throw new DomainError(`Card ${card.id} was not asked to resume`);
+  const resumed = workedTask({ ...unqueued(task), status: 'running' });
+  return {
+    task: resumed,
+    card: { ...card, tasks: replaceTask(card.tasks, resumed) },
+    events: [
+      {
+        ...{ id: ctx.nextId(), at: ctx.at, cardId: card.id, actor: SERVER, taskId: task.id, agent: task.agent },
+        ...{ type: 'task.resumed', from: 'paused', to: 'running', sessionId: task.sessionId },
+      },
+    ],
+  };
+}
+
+/** running or paused → failed, stopped by the user. The card goes to Needs review, where a rejection restarts it. */
+export function killTask(card: Card, ctx: EventContext): Change {
+  requireColumn(card, 'running', 'kill');
+  const task = activeTask(card);
+  if (!task) throw new DomainError(`Cannot kill card ${card.id}: no task is running or paused`);
+  const killed: Task = { ...unqueued(task), status: 'failed', failure: { kind: 'stopped_by_user' } };
+  const from = task.status as 'running' | 'paused';
+  return {
+    card: { ...card, column: 'needs_review', tasks: replaceTask(card.tasks, killed) },
+    events: [
+      {
+        ...{ id: ctx.nextId(), at: ctx.at, cardId: card.id, actor: USER, taskId: task.id, agent: task.agent },
+        ...{ type: 'task.killed', from, to: 'failed' },
+      },
+      reviewRequested(card.id, { kind: 'task_failed', taskId: task.id }, ctx),
+    ],
+  };
+}
+
+/** Paused tasks the user asked to resume, oldest request first. */
+export function resumeQueue(cards: readonly Card[]): Card[] {
+  return cards
+    .flatMap((card) => {
+      const at = card.column === 'running' ? activeTask(card)?.resumeRequestedAt : undefined;
+      return at === undefined ? [] : [{ card, at }];
+    })
+    .sort((a, b) => a.at.localeCompare(b.at))
+    .map(({ card }) => card);
+}

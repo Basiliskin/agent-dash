@@ -26,6 +26,10 @@ export interface Task {
   readonly failure?: TaskFailureReason;
   /** True once the task was resumed after an interruption. It gets only one resume. */
   readonly resumed?: boolean;
+  /** How long the task ran before it was last paused. Its time limit counts only running time. */
+  readonly ranMs?: number;
+  /** When the user asked to resume the paused task. Paused tasks resume in this order, ahead of Ready cards. */
+  readonly resumeRequestedAt?: IsoTimestamp;
 }
 
 export interface Card {

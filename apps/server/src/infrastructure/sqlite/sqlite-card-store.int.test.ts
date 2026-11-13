@@ -91,7 +91,12 @@ describe(SqliteCardStore.name, () => {
     const approved: Card = {
       ...done,
       pullRequestUrl: 'https://pr/1',
-      tasks: done.tasks.map((t) => ({ ...t, resumed: true })),
+      tasks: done.tasks.map((t) => ({
+        ...t,
+        resumed: true,
+        ranMs: 90_000,
+        resumeRequestedAt: '2026-11-13T11:00:00.000Z',
+      })),
     };
     store.save({ card: approved, events: [] });
     expect(store.get(done.id)).toEqual(approved);

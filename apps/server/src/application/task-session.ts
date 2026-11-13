@@ -58,6 +58,11 @@ export class TaskSession {
     if (lines.length > 0) this.feed.publish(cardId, { type: 'session_lines', lines });
   }
 
+  /** Whether the task is still running: the user may have paused or killed it while its worktree was set up. */
+  isRunning(cardId: CardId, taskId: TaskId): boolean {
+    return this.cards.load(cardId).tasks.some((t) => t.id === taskId && t.status === 'running');
+  }
+
   /** Fails the running task without a session result, for example when its worktree could not be set up. */
   fail(cardId: CardId, message: string): Promise<void> {
     return this.end(cardId, { kind: 'failed', reason: { kind: 'session_error', message } });

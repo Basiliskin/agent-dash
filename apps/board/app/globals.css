@@ -199,3 +199,10 @@ body {
 .trace .label {
   font-weight: 600;
 }
+
+.control {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  margin: 1rem 0;
+}

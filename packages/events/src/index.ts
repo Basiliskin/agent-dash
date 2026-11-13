@@ -171,10 +171,26 @@ export interface TaskInterrupted extends TaskTransition<'task.interrupted', 'run
   sessionId: string;
 }
 
-/** interrupted → running. The one resume, via `--resume <session-id>`. */
-export interface TaskResumed extends TaskTransition<'task.resumed', 'interrupted', 'running', ServerActor> {
+/**
+ * interrupted or paused → running, via `--resume <session-id>`. An interrupted task gets this once; a paused
+ * one gets it when the user asked to resume it and a slot is free.
+ */
+export interface TaskResumed extends TaskTransition<'task.resumed', 'interrupted' | 'paused', 'running', ServerActor> {
   sessionId: string;
 }
+
+/** running → paused. The user stopped the session to continue it later; its slot is free meanwhile. */
+export interface TaskPaused extends TaskTransition<'task.paused', 'running', 'paused', UserActor> {
+  sessionId: string;
+  /** How long the task has run in all, so its time limit counts only time actually running. */
+  ranMs: number;
+}
+
+/** paused → paused. The user asked to continue the task; it resumes ahead of Ready cards once a slot is free. */
+export interface TaskResumeRequested extends TaskTransition<'task.resume_requested', 'paused', 'paused', UserActor> {}
+
+/** running or paused → failed. The user stopped the task for good; the card goes to Needs review. */
+export interface TaskKilled extends TaskTransition<'task.killed', 'running' | 'paused', 'failed', UserActor> {}
 
 /** running → failed, or interrupted → failed when the resume itself fails. */
 export interface TaskFailed extends TaskTransition<'task.failed', 'running' | 'interrupted', 'failed', ServerActor> {
@@ -205,7 +221,17 @@ export interface TaskCancelled extends TaskTransition<'task.cancelled', 'pending
 }
 
 export type TaskEvent =
-  TaskStarted | TaskFinished | TaskInterrupted | TaskResumed | TaskReopened | TaskRequeued | TaskFailed | TaskCancelled;
+  | TaskStarted
+  | TaskFinished
+  | TaskInterrupted
+  | TaskResumed
+  | TaskPaused
+  | TaskResumeRequested
+  | TaskKilled
+  | TaskReopened
+  | TaskRequeued
+  | TaskFailed
+  | TaskCancelled;
 
 // ---------------------------------------------------------------------------
 // Plan edits

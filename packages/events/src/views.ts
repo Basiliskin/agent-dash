@@ -33,6 +33,8 @@ export interface TaskView {
   branch?: string;
   handoffNote?: HandoffNote;
   failure?: TaskFailureReason;
+  /** A paused task the user asked to resume, waiting for a free slot. */
+  resumeRequested?: true;
 }
 
 /** One summary entry of a stored session line. `id` is unique and sorts in arrival order. */

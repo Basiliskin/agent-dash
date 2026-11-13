@@ -80,25 +80,31 @@ function created(event: Extract<BoardEvent, { type: 'card.created' }>): string {
   return `Created with ${from}${event.tasks.map((t) => t.agent).join(' → ')}`;
 }
 
+/** Task events whose text says it all. */
+const PLAIN_TASK = {
+  'task.interrupted': 'Interrupted by a server restart',
+  'task.paused': 'Paused by you',
+  'task.resume_requested': 'Asked to resume; waits for a free slot',
+  'task.killed': 'Stopped by you',
+  'task.reopened': 'Reopened with the review comment',
+  'task.requeued': 'Will run again after the rework',
+  'task.cancelled': 'Cancelled by an approved plan edit',
+} as const;
+
 function describeTaskEvent(event: TaskEvent): string {
-  switch (event.type) {
-    case 'task.started':
-      return `Started on ${event.branch}`;
-    case 'task.finished':
-      return `Finished: ${event.handoffNote.done}`;
-    case 'task.failed':
-      return `Failed: ${failure(event.reason)}`;
-    case 'task.interrupted':
-      return 'Interrupted by a server restart';
-    case 'task.resumed':
-      return 'Resumed after the restart';
-    case 'task.reopened':
-      return 'Reopened with the review comment';
-    case 'task.requeued':
-      return 'Will run again after the rework';
-    case 'task.cancelled':
-      return 'Cancelled by an approved plan edit';
+  if (event.type === 'task.started') return `Started on ${event.branch}`;
+  if (event.type === 'task.finished') return `Finished: ${firstLine(event.handoffNote.done)}`;
+  if (event.type === 'task.failed') return `Failed: ${failure(event.reason)}`;
+  if (event.type === 'task.resumed') {
+    return event.from === 'paused' ? 'Resumed after the pause' : 'Resumed after the restart';
   }
+  return PLAIN_TASK[event.type];
+}
+
+/** The first line of a handoff note's part, without its list marker; the whole part is on the task. */
+function firstLine(text: string): string {
+  const line = text.split('\n').find((l) => l.trim() !== '') ?? '';
+  return line.replace(/^\s*(?:[-*]|\d+[.)])\s+/, '').trim();
 }
 
 function reviewReason(reason: ReviewRequestReason): string {
@@ -122,6 +128,8 @@ function failure(reason: TaskFailureReason): string {
       return `turn limit (${String(reason.limit)})`;
     case 'time_limit':
       return 'time limit';
+    case 'stopped_by_user':
+      return 'stopped by you';
     case 'resume_failed':
     case 'session_error':
     case 'plan_edit_invalid':

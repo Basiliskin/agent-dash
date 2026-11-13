@@ -33,6 +33,7 @@ export class TaskLauncher {
     try {
       const profile = await this.agents.profile(task.agent);
       await this.policy.prepare(card, task);
+      if (!this.session.isRunning(card.id, task.id)) return;
       this.start(card, task, profile, { prompt: buildTaskPrompt({ card, task, role: profile.role }), resume: false });
     } catch (error) {
       await this.session.fail(card.id, `Could not start the task: ${String(error)}`);
@@ -54,10 +55,11 @@ export class TaskLauncher {
   }
 
   private start(card: Card, task: WorkedTask, profile: AgentProfile, input: { prompt: string; resume: boolean }): void {
-    const { sessionId, worktreePath } = task;
+    const { sessionId, worktreePath, ranMs } = task;
     const { prompt, resume } = input;
+    const used = ranMs === undefined ? {} : { usedMs: ranMs };
     this.runner.start(
-      { cardId: card.id, taskId: task.id, profile, sessionId, worktreePath, prompt, resume },
+      { cardId: card.id, taskId: task.id, profile, sessionId, worktreePath, prompt, resume, ...used },
       this.session.listener(card.id, task.id, profile.maxTurns),
     );
   }

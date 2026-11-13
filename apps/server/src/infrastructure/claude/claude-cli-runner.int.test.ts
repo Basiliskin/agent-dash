@@ -122,6 +122,36 @@ describe(ClaudeCliRunner.name, () => {
     expect(exit.timedOut).toEqual({ elapsedMs: expect.any(Number) as unknown, limitMs: 200 });
   });
 
+  it('gives a session only the time its task has left', async () => {
+    vi.stubEnv('FAKE_CLAUDE_HANG', '1');
+    const { runner, spec } = await setup({ timeLimitMinutes: 10 });
+    const exit = await new Promise<SessionExit>((resolve) => {
+      runner.start({ ...spec, usedMs: 9_900 }, { onLine: () => undefined, onExit: resolve });
+    });
+    expect(exit.timedOut?.limitMs).toBe(10_000);
+    expect(exit.timedOut?.elapsedMs).toBeGreaterThanOrEqual(9_900);
+  });
+
+  it('stops one task’s session on request without reporting its exit, and says when there was none', async () => {
+    vi.stubEnv('FAKE_CLAUDE_HANG', '1');
+    const { runner, spec } = await setup();
+    const exits: unknown[] = [];
+    await new Promise<void>((resolve) => {
+      runner.start(spec, {
+        onLine: () => {
+          resolve();
+        },
+        onExit: (exit) => exits.push(exit),
+      });
+    });
+
+    expect(await runner.stop('t1')).toBe(true);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    expect(exits).toEqual([]);
+    expect(await runner.stop('t1')).toBe(false);
+  });
+
   it('continues the task’s session when resuming', async () => {
     const record = join(mkdtempSync(join(tmpdir(), 'rec-')), 'record.json');
     vi.stubEnv('FAKE_CLAUDE_RECORD', record);

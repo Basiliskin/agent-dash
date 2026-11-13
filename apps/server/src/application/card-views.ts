@@ -32,6 +32,7 @@ function toTaskView(task: Task): TaskView {
     ...(task.branch === undefined ? {} : { branch: task.branch }),
     ...(task.handoffNote === undefined ? {} : { handoffNote: task.handoffNote }),
     ...(task.failure === undefined ? {} : { failure: task.failure }),
+    ...(task.resumeRequestedAt === undefined ? {} : { resumeRequested: true }),
   };
 }
 

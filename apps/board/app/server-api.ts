@@ -17,6 +17,9 @@ interface ServerApi {
   createCard(input: NewCardInput): Promise<CardSummaryView>;
   moveToReady(id: string): Promise<CardSummaryView>;
   approve(id: string): Promise<CardSummaryView>;
+  pause(id: string): Promise<CardSummaryView>;
+  resume(id: string): Promise<CardSummaryView>;
+  kill(id: string): Promise<CardSummaryView>;
   reject(id: string, comment: string): Promise<CardSummaryView>;
   agents(): Promise<AgentView[]>;
   templates(): Promise<TemplateView[]>;
@@ -41,6 +44,9 @@ export const serverApi: ServerApi = {
   createCard: (input) => call('/cards', { method: 'POST', body: JSON.stringify(input) }),
   moveToReady: (id) => call(`/cards/${id}/ready`, { method: 'POST' }),
   approve: (id) => call(`/cards/${id}/approve`, { method: 'POST' }),
+  pause: (id) => call(`/cards/${id}/pause`, { method: 'POST' }),
+  resume: (id) => call(`/cards/${id}/resume`, { method: 'POST' }),
+  kill: (id) => call(`/cards/${id}/kill`, { method: 'POST' }),
   reject: (id, comment) => call(`/cards/${id}/reject`, { method: 'POST', body: JSON.stringify({ comment }) }),
   agents: () => call('/agents'),
   templates: () => call('/templates'),
