@@ -5,37 +5,20 @@
  * Types only: this module must not contain runtime code.
  */
 
-// ---------------------------------------------------------------------------
-// Columns, statuses, ids
-// ---------------------------------------------------------------------------
+import type {
+  Actor,
+  AgentName,
+  CardColumn,
+  CardId,
+  EventId,
+  HandoffNote,
+  IsoTimestamp,
+  TaskFailureReason,
+  TaskId,
+  TaskStatus,
+} from './base.js';
 
-/** A card's column on the board: Backlog, Ready, Running, Needs review, Done. */
-export type CardColumn = 'backlog' | 'ready' | 'running' | 'needs_review' | 'done';
-
-/**
- * A task's status. Main path is pending → running → done;
- * interrupted, failed and cancelled sit beside it.
- */
-export type TaskStatus = 'pending' | 'running' | 'done' | 'interrupted' | 'failed' | 'cancelled';
-
-export type CardId = string;
-export type TaskId = string;
-export type EventId = string;
-/** The name of an agent folder under `agents/`, e.g. "builder" or "reviewer". */
-export type AgentName = string;
-/** ISO 8601 timestamp, e.g. "2026-11-13T09:30:00.000Z". */
-export type IsoTimestamp = string;
-
-/** Who caused an event. The user moves cards only from Backlog to Ready and through reviews. */
-export type Actor = { kind: 'user' } | { kind: 'server' } | { kind: 'agent'; agent: AgentName; taskId: TaskId };
-
-/** The note every task ends with. The next task cannot start until all four parts are present. */
-export interface HandoffNote {
-  done: string;
-  found: string;
-  left: string;
-  risks: string;
-}
+export type * from './base.js';
 
 // ---------------------------------------------------------------------------
 // Event envelope
@@ -83,6 +66,22 @@ type AgentActor = Extract<Actor, { kind: 'agent' }>;
 // ---------------------------------------------------------------------------
 
 /** Backlog → Ready. The user is ready for the chain to start. */
+/** A task as it is first added to a card's chain. */
+export interface PlannedTask {
+  taskId: TaskId;
+  agent: AgentName;
+  title: string;
+}
+
+/** A new card in Backlog, with its chain's first tasks. */
+export interface CardCreated extends EventBase<'card.created', UserActor> {
+  title: string;
+  goal: string;
+  /** Absolute path of the git repository the card's tasks work on. */
+  repoPath: string;
+  tasks: PlannedTask[];
+}
+
 export interface CardMovedToReady extends CardTransition<'card.moved_to_ready', 'backlog', 'ready', UserActor> {}
 
 /** Ready → Running. The chain's first task started. */
@@ -99,7 +98,9 @@ export type ReviewRequestReason =
   /** An agent called `request_review`. */
   | { kind: 'agent_requested'; taskId: TaskId; agent: AgentName; reason: string }
   /** A task was interrupted, resumed once, and failed again. */
-  | { kind: 'resume_failed'; taskId: TaskId };
+  | { kind: 'resume_failed'; taskId: TaskId }
+  /** A task failed (limit reached, session error, incomplete handoff note); the user decides what next. */
+  | { kind: 'task_failed'; taskId: TaskId };
 
 /** Running → Needs review. */
 export interface CardReviewRequested extends CardTransition<
@@ -140,7 +141,13 @@ export interface CardRejected extends CardTransition<'card.rejected', 'needs_rev
 }
 
 export type CardEvent =
-  CardMovedToReady | CardStarted | CardReviewRequested | CardApproved | CardPlanEditApproved | CardRejected;
+  | CardCreated
+  | CardMovedToReady
+  | CardStarted
+  | CardReviewRequested
+  | CardApproved
+  | CardPlanEditApproved
+  | CardRejected;
 
 // ---------------------------------------------------------------------------
 // Task events
@@ -167,17 +174,6 @@ export interface TaskInterrupted extends TaskTransition<'task.interrupted', 'run
 export interface TaskResumed extends TaskTransition<'task.resumed', 'interrupted', 'running', ServerActor> {
   sessionId: string;
 }
-
-/** Why a task failed. */
-export type TaskFailureReason =
-  | { kind: 'turn_limit'; turns: number; limit: number }
-  | { kind: 'time_limit'; elapsedMs: number; limitMs: number }
-  /** The task ended without all four parts of its handoff note. */
-  | { kind: 'handoff_note_incomplete'; missing: readonly (keyof HandoffNote)[] }
-  /** The resumed session failed again. */
-  | { kind: 'resume_failed'; message: string }
-  /** The session exited with an error. */
-  | { kind: 'session_error'; message: string; exitCode?: number };
 
 /** running → failed, or interrupted → failed when the resume itself fails. */
 export interface TaskFailed extends TaskTransition<'task.failed', 'running' | 'interrupted', 'failed', ServerActor> {
@@ -234,3 +230,6 @@ export type BoardEventType = BoardEvent['type'];
 
 /** Look up an event's shape by its type, e.g. `EventOfType<"task.failed">`. */
 export type EventOfType<T extends BoardEventType> = Extract<BoardEvent, { type: T }>;
+
+export type * from './session.js';
+export type * from './views.js';

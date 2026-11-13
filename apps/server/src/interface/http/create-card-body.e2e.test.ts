@@ -1,0 +1,25 @@
+import { BadRequestException } from '@nestjs/common';
+import { describe, expect, it } from 'vitest';
+import { parseCreateCardBody } from './create-card-body.js';
+
+describe('parseCreateCardBody', () => {
+  it('trims the title and goal and keeps a given repo', () => {
+    expect(parseCreateCardBody({ title: ' T ', goal: ' G ', repoPath: '/r' })).toEqual({
+      title: 'T',
+      goal: 'G',
+      repoPath: '/r',
+    });
+  });
+
+  it('leaves the repo out when it is missing or empty', () => {
+    expect(parseCreateCardBody({ title: 'T', goal: 'G' })).toEqual({ title: 'T', goal: 'G' });
+    expect(parseCreateCardBody({ title: 'T', goal: 'G', repoPath: '' })).toEqual({ title: 'T', goal: 'G' });
+  });
+
+  it('refuses a missing title or goal, a repo that is not text, and a body that is not an object', () => {
+    expect(() => parseCreateCardBody({ goal: 'G' })).toThrow('title is required');
+    expect(() => parseCreateCardBody({ title: 'T', goal: '  ' })).toThrow('goal is required');
+    expect(() => parseCreateCardBody({ title: 'T', goal: 'G', repoPath: 1 })).toThrow('repoPath must be text');
+    expect(() => parseCreateCardBody(null)).toThrow(BadRequestException);
+  });
+});

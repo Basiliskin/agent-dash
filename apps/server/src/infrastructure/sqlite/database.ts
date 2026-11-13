@@ -1,0 +1,67 @@
+import { mkdirSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS cards (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  goal TEXT NOT NULL,
+  repo_path TEXT NOT NULL,
+  column_id TEXT NOT NULL,
+  created_seq INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS tasks (
+  id TEXT PRIMARY KEY,
+  card_id TEXT NOT NULL REFERENCES cards(id),
+  position INTEGER NOT NULL,
+  agent TEXT NOT NULL,
+  title TEXT NOT NULL,
+  status TEXT NOT NULL,
+  session_id TEXT,
+  worktree_path TEXT,
+  branch TEXT,
+  handoff_note TEXT,
+  failure TEXT
+);
+CREATE TABLE IF NOT EXISTS domain_events (
+  seq INTEGER PRIMARY KEY AUTOINCREMENT,
+  id TEXT NOT NULL UNIQUE,
+  type TEXT NOT NULL,
+  card_id TEXT NOT NULL,
+  at TEXT NOT NULL,
+  body TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS session_lines (
+  seq INTEGER PRIMARY KEY AUTOINCREMENT,
+  card_id TEXT NOT NULL,
+  task_id TEXT NOT NULL,
+  at TEXT NOT NULL,
+  raw TEXT NOT NULL,
+  summaries TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS session_lines_by_card ON session_lines(card_id, seq);
+CREATE INDEX IF NOT EXISTS session_lines_by_task ON session_lines(task_id, seq);
+`;
+
+/** Opens (and creates, if needed) the board's SQLite file. Pass ":memory:" for a throwaway database. */
+export function openDatabase(path: string): DatabaseSync {
+  if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
+  const db = new DatabaseSync(path);
+  db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
+  db.exec(SCHEMA);
+  return db;
+}
+
+/** Runs `work` in one transaction: all of it is written, or none of it. */
+export function inTransaction<T>(db: DatabaseSync, work: () => T): T {
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const result = work();
+    db.exec('COMMIT');
+    return result;
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+}

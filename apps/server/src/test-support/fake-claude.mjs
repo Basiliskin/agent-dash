@@ -1,0 +1,30 @@
+#!/usr/bin/env node
+// A stand-in for the `claude` CLI in integration and e2e tests. It prints a recorded stream-json
+// session line by line, so tests run the real runner without spending plan usage.
+//
+// Environment:
+//   FAKE_CLAUDE_FIXTURE   which recording to print (a file in ./fixtures), default "success.jsonl"
+//   FAKE_CLAUDE_DELAY_MS  pause between lines, default 0
+//   FAKE_CLAUDE_EXIT      exit code after the last line, default 0
+//   FAKE_CLAUDE_HANG      "1" keeps running after the last line, until killed
+//   FAKE_CLAUDE_RECORD    a file to write {args, cwd, env} into, so tests can check what the runner passed
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
+
+const args = process.argv.slice(2);
+const sessionId = args[args.indexOf('--session-id') + 1] ?? 'no-session-id';
+const record = process.env.FAKE_CLAUDE_RECORD;
+if (record) {
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => /^(GIT_|npm_config_cache)/.test(key)));
+  writeFileSync(record, JSON.stringify({ args, cwd: process.cwd(), env }));
+}
+
+const fixture = join(import.meta.dirname, 'fixtures', process.env.FAKE_CLAUDE_FIXTURE ?? 'success.jsonl');
+const delay = Number(process.env.FAKE_CLAUDE_DELAY_MS ?? 0);
+for (const line of readFileSync(fixture, 'utf8').split('\n').filter(Boolean)) {
+  process.stdout.write(line.replaceAll('{{SESSION_ID}}', sessionId) + '\n');
+  if (delay > 0) await sleep(delay);
+}
+if (process.env.FAKE_CLAUDE_HANG === '1') await sleep(60_000);
+process.exitCode = Number(process.env.FAKE_CLAUDE_EXIT ?? 0);

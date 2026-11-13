@@ -1,0 +1,45 @@
+import { describe, expect, it } from 'vitest';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { loadConfig } from './config.js';
+
+describe('loadConfig', () => {
+  it('defaults to this repo, its agents folder and a data folder inside it', () => {
+    const config = loadConfig({});
+    expect(existsSync(join(config.defaultRepoPath, 'CLAUDE.md'))).toBe(true);
+    expect(config).toMatchObject({
+      port: 3001,
+      boardOrigin: 'http://localhost:3000',
+      claudeBin: 'claude',
+      agentsDir: join(config.defaultRepoPath, 'agents'),
+      dataDir: join(config.defaultRepoPath, '.agent-board'),
+      databasePath: join(config.defaultRepoPath, '.agent-board', 'board.db'),
+    });
+  });
+
+  it('takes every setting from the environment', () => {
+    expect(
+      loadConfig({
+        PORT: '4000',
+        BOARD_ORIGIN: 'http://b',
+        AGENT_BOARD_DATA_DIR: '/d',
+        AGENT_BOARD_DB: '/db.sqlite',
+        AGENT_BOARD_AGENTS_DIR: '/a',
+        CLAUDE_BIN: '/fake',
+        AGENT_BOARD_REPO: '/repo',
+      }),
+    ).toEqual({
+      port: 4000,
+      boardOrigin: 'http://b',
+      dataDir: '/d',
+      databasePath: '/db.sqlite',
+      agentsDir: '/a',
+      claudeBin: '/fake',
+      defaultRepoPath: '/repo',
+    });
+  });
+
+  it('puts the database in the data folder when only that is given', () => {
+    expect(loadConfig({ AGENT_BOARD_DATA_DIR: '/d' }).databasePath).toBe('/d/board.db');
+  });
+});

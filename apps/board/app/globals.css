@@ -24,3 +24,90 @@ body {
   font-size: 14px;
   font-weight: 600;
 }
+
+.new-card {
+  display: flex;
+  gap: 8px;
+  padding: 16px 16px 0;
+}
+
+.new-card input {
+  flex: 0 0 240px;
+}
+
+.new-card textarea {
+  flex: 1;
+  min-height: 2.4em;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 8px;
+  background: #fff;
+  border-radius: 6px;
+}
+
+.error {
+  color: #b91c1c;
+}
+
+.card-page {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 16px;
+}
+
+.column-tag {
+  display: inline-block;
+  padding: 2px 8px;
+  background: #e4e4e7;
+  border-radius: 999px;
+  font-size: 12px;
+}
+
+.goal {
+  white-space: pre-wrap;
+}
+
+.handoff dt {
+  font-weight: 600;
+}
+
+.handoff dd {
+  margin: 0 0 8px;
+  white-space: pre-wrap;
+}
+
+.session {
+  list-style: none;
+  padding: 0;
+  font-family: ui-monospace, monospace;
+  font-size: 13px;
+}
+
+.line {
+  display: grid;
+  grid-template-columns: 72px 1fr;
+  gap: 8px;
+  padding: 2px 0;
+}
+
+.line .text {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.line.quiet {
+  color: #71717a;
+}
+
+.line.error {
+  color: #b91c1c;
+}
+
+.line .label {
+  font-weight: 600;
+}
