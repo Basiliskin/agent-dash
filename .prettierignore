@@ -5,3 +5,4 @@ coverage
 spike
 package-lock.json
 *.md
+apps/board/next-env.d.ts
