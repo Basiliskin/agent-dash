@@ -85,7 +85,7 @@ function created(event: Extract<BoardEvent, { type: 'card.created' }>): string {
 const PLAIN_TASK = {
   'task.interrupted': 'Interrupted by a server restart',
   'task.paused': 'Paused by you',
-  'task.resume_requested': 'Asked to resume; waits for a free slot',
+  'task.resume_requested': 'Asked to resume',
   'task.killed': 'Stopped by you',
   'task.reopened': 'Reopened with the review comment',
   'task.requeued': 'Will run again after the rework',

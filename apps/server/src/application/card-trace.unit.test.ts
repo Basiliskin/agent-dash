@@ -208,7 +208,7 @@ const EVENTS: [BoardEvent, string][] = [
   ],
   [
     { ...task('b', 'builder'), at: '15', type: 'task.resume_requested', actor: user, from: 'paused', to: 'paused' },
-    'Asked to resume; waits for a free slot',
+    'Asked to resume',
   ],
   [
     {
