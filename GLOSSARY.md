@@ -1,0 +1,45 @@
+# Agent Board
+
+A personal board where moving a card starts agents working on it, and every step they take can be seen and explained afterwards.
+
+## Language
+
+### Agents
+
+**Agent**:
+A named role, such as investigator, planner, builder or reviewer, that a task is assigned to.
+_Avoid_: Bot, worker, persona
+
+**Reviewer agent**:
+The agent that checks a card's work before the user's review.
+_Avoid_: Review (that word is reserved for the user's decision)
+
+### Work
+
+**Card**:
+One piece of work the user asked for, shown as a single item on the board.
+_Avoid_: Ticket, issue, job, parent task
+
+**Task**:
+One agent's step inside a card, with its own workspace, events and review.
+_Avoid_: Stage, child card, subtask, step
+
+**Chain**:
+The tasks inside one card and the order they depend on each other.
+_Avoid_: Pipeline, workflow, plan graph
+
+**Plan edit**:
+A change an agent makes to its own card's chain, such as adding, splitting or cancelling a task.
+_Avoid_: Replan, chain mutation
+
+**Review**:
+The user's approve-or-reject decision on a finished card, or on a plan edit.
+_Avoid_: Approval, sign-off, check (and do not confuse with the work of the reviewer agent)
+
+**Repo work**:
+A card whose tasks change a git repository and produce a diff.
+_Avoid_: Code task, dev task
+
+**General work**:
+A card whose tasks produce files or a report instead of a diff.
+_Avoid_: Scratch task, non-code task
