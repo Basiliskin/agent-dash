@@ -1,0 +1,47 @@
+import { describe, expect, it } from 'vitest';
+import { openDatabase } from './database.js';
+import { SqliteSessionLog } from './sqlite-session-log.js';
+
+const AT = '2026-11-13T10:00:00.000Z';
+
+describe(SqliteSessionLog.name, () => {
+  it('stores each raw line and returns its entries as views numbered by line', () => {
+    const log = new SqliteSessionLog(openDatabase(':memory:'));
+    const views = log.append({
+      cardId: 'c1',
+      taskId: 't1',
+      at: AT,
+      raw: '{"type":"assistant"}',
+      summaries: [
+        { kind: 'assistant_text', text: 'hi' },
+        { kind: 'tool_call', text: 'Bash ls', toolName: 'Bash' },
+      ],
+    });
+    expect(views).toEqual([
+      { kind: 'assistant_text', text: 'hi', id: '1.0', taskId: 't1', at: AT },
+      { kind: 'tool_call', text: 'Bash ls', toolName: 'Bash', id: '1.1', taskId: 't1', at: AT },
+    ]);
+  });
+
+  it('lists a card’s entries in the order the lines arrived, and only that card’s', () => {
+    const log = new SqliteSessionLog(openDatabase(':memory:'));
+    log.append({ cardId: 'c1', taskId: 't1', at: AT, raw: 'a', summaries: [{ kind: 'unparsed', text: 'a' }] });
+    log.append({ cardId: 'c2', taskId: 't2', at: AT, raw: 'b', summaries: [{ kind: 'unparsed', text: 'b' }] });
+    log.append({ cardId: 'c1', taskId: 't1', at: AT, raw: 'c', summaries: [{ kind: 'unparsed', text: 'c' }] });
+    expect(log.listForCard('c1').map((v) => [v.id, v.text])).toEqual([
+      ['1.0', 'a'],
+      ['3.0', 'c'],
+    ]);
+  });
+
+  it('finds the task’s latest result entry', () => {
+    const log = new SqliteSessionLog(openDatabase(':memory:'));
+    expect(log.lastResult('t1')).toBeUndefined();
+    const result = (text: string) => ({ kind: 'result', text, isError: false }) as const;
+    log.append({ cardId: 'c1', taskId: 't1', at: AT, raw: 'r1', summaries: [result('first')] });
+    log.append({ cardId: 'c1', taskId: 't1', at: AT, raw: 'x', summaries: [{ kind: 'other', text: 'x' }] });
+    log.append({ cardId: 'c1', taskId: 't1', at: AT, raw: 'r2', summaries: [result('second')] });
+    log.append({ cardId: 'c1', taskId: 't2', at: AT, raw: 'r3', summaries: [result('other task')] });
+    expect(log.lastResult('t1')).toEqual(result('second'));
+  });
+});

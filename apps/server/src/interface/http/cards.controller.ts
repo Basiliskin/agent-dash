@@ -1,0 +1,67 @@
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Inject,
+  Param,
+  Post,
+  Sse,
+  UseFilters,
+  type MessageEvent,
+} from '@nestjs/common';
+import { CommandBus, QueryBus } from '@nestjs/cqrs';
+import { Observable } from 'rxjs';
+import type { CardDetailView, CardSummaryView } from '@agent-board/events';
+import { GetBoardQuery, GetCardQuery } from '../../application/card-queries.js';
+import { CreateCardCommand } from '../../application/create-card.js';
+import { MoveCardToReadyCommand } from '../../application/move-card-to-ready.js';
+import { LiveFeed } from '../../application/ports.js';
+import { BoardErrorFilter } from './board-error.filter.js';
+import { parseCreateCardBody } from './create-card-body.js';
+
+/** The repo a card works on when the request names none. */
+export const DEFAULT_REPO_PATH = Symbol('DEFAULT_REPO_PATH');
+
+@Controller('cards')
+@UseFilters(BoardErrorFilter)
+export class CardsController {
+  constructor(
+    private readonly commands: CommandBus,
+    private readonly queries: QueryBus,
+    private readonly feed: LiveFeed,
+    @Inject(DEFAULT_REPO_PATH) private readonly defaultRepoPath: string,
+  ) {}
+
+  @Get()
+  board(): Promise<CardSummaryView[]> {
+    return this.queries.execute(new GetBoardQuery());
+  }
+
+  @Post()
+  create(@Body() body: unknown): Promise<CardSummaryView> {
+    const { title, goal, repoPath } = parseCreateCardBody(body);
+    return this.commands.execute(new CreateCardCommand({ title, goal, repoPath: repoPath ?? this.defaultRepoPath }));
+  }
+
+  @Get(':id')
+  card(@Param('id') id: string): Promise<CardDetailView> {
+    return this.queries.execute(new GetCardQuery(id));
+  }
+
+  @Post(':id/ready')
+  @HttpCode(200)
+  ready(@Param('id') id: string): Promise<CardSummaryView> {
+    return this.commands.execute(new MoveCardToReadyCommand(id));
+  }
+
+  /** Live items for one card while the viewer stays connected. History comes from `GET /cards/:id`. */
+  @Sse(':id/live')
+  live(@Param('id') id: string): Observable<MessageEvent> {
+    return new Observable<MessageEvent>((subscriber) =>
+      this.feed.subscribe(id, (item) => {
+        subscriber.next({ data: item });
+      }),
+    );
+  }
+}

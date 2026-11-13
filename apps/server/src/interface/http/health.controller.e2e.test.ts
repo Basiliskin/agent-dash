@@ -1,24 +1,20 @@
-import 'reflect-metadata';
-import { NestFactory } from '@nestjs/core';
-import type { INestApplication } from '@nestjs/common';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { AppModule } from '../../app.module.js';
+import { bootApp, type BootedApp } from './boot-app.test.js';
 import { HealthController } from './health.controller.js';
 
 describe(HealthController.name, () => {
-  let app: INestApplication;
+  let booted: BootedApp;
 
   beforeAll(async () => {
-    app = await NestFactory.create(AppModule, { logger: false });
-    await app.listen(0);
+    booted = await bootApp();
   });
 
   afterAll(async () => {
-    await app.close();
+    await booted.app.close();
   });
 
   it('answers GET /health with ok', async () => {
-    const response = await fetch(`${await app.getUrl()}/health`);
+    const response = await fetch(`${booted.url}/health`);
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ ok: true });
   });

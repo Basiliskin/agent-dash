@@ -1,0 +1,43 @@
+import { Injectable } from '@nestjs/common';
+import type { CardId } from '@agent-board/events';
+import type { Card, Change, EventContext } from '../domain/card.js';
+import { CardStore, Clock, IdGenerator, LiveFeed } from './ports.js';
+
+/** No card has this id. */
+export class CardNotFoundError extends Error {
+  override readonly name = 'CardNotFoundError';
+  constructor(readonly cardId: CardId) {
+    super(`Card ${cardId} not found`);
+  }
+}
+
+/** Loads cards, stamps changes with time and ids, saves them and tells live viewers. */
+@Injectable()
+export class CardAccess {
+  constructor(
+    private readonly store: CardStore,
+    private readonly clock: Clock,
+    private readonly ids: IdGenerator,
+    private readonly feed: LiveFeed,
+  ) {}
+
+  load(id: CardId): Card {
+    const card = this.store.get(id);
+    if (!card) throw new CardNotFoundError(id);
+    return card;
+  }
+
+  context(): EventContext {
+    return { at: this.clock.now(), nextId: () => this.ids.next() };
+  }
+
+  newId(): string {
+    return this.ids.next();
+  }
+
+  save(change: Change): Card {
+    this.store.save(change);
+    this.feed.publish(change.card.id, { type: 'card_changed', column: change.card.column });
+    return change.card;
+  }
+}

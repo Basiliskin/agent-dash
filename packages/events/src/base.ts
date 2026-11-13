@@ -1,0 +1,44 @@
+/** Ids, columns, statuses and the small shapes every other events module builds on. Types only. */
+
+// ---------------------------------------------------------------------------
+// Columns, statuses, ids
+// ---------------------------------------------------------------------------
+
+/** A card's column on the board: Backlog, Ready, Running, Needs review, Done. */
+export type CardColumn = 'backlog' | 'ready' | 'running' | 'needs_review' | 'done';
+
+/**
+ * A task's status. Main path is pending → running → done;
+ * interrupted, failed and cancelled sit beside it.
+ */
+export type TaskStatus = 'pending' | 'running' | 'done' | 'interrupted' | 'failed' | 'cancelled';
+
+export type CardId = string;
+export type TaskId = string;
+export type EventId = string;
+/** The name of an agent folder under `agents/`, e.g. "builder" or "reviewer". */
+export type AgentName = string;
+/** ISO 8601 timestamp, e.g. "2026-11-13T09:30:00.000Z". */
+export type IsoTimestamp = string;
+
+/** Who caused an event. The user moves cards only from Backlog to Ready and through reviews. */
+export type Actor = { kind: 'user' } | { kind: 'server' } | { kind: 'agent'; agent: AgentName; taskId: TaskId };
+
+/** The note every task ends with. The next task cannot start until all four parts are present. */
+export interface HandoffNote {
+  done: string;
+  found: string;
+  left: string;
+  risks: string;
+}
+
+/** Why a task failed. */
+export type TaskFailureReason =
+  | { kind: 'turn_limit'; turns: number; limit: number }
+  | { kind: 'time_limit'; elapsedMs: number; limitMs: number }
+  /** The task ended without all four parts of its handoff note. */
+  | { kind: 'handoff_note_incomplete'; missing: readonly (keyof HandoffNote)[] }
+  /** The resumed session failed again. */
+  | { kind: 'resume_failed'; message: string }
+  /** The session exited with an error. */
+  | { kind: 'session_error'; message: string; exitCode?: number };

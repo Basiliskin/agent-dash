@@ -15,11 +15,13 @@ Terms are defined in `GLOSSARY.md`; this skill holds the rules between them. Whe
 
 ## Card columns
 
+The user creates a card in Backlog (`card.created`), with its chain already planned.
+
 | From | To | Triggered by | When |
 | --- | --- | --- | --- |
 | Backlog | Ready | User | Any time |
 | Ready | Running | Server | The chain's first task starts |
-| Running | Needs review | Server | The last task finishes; an agent makes a plan edit or calls `request_review`; a resumed task fails again |
+| Running | Needs review | Server | The last task finishes; a task fails; an agent makes a plan edit or calls `request_review` |
 | Needs review | Done | User approves | The card's work is finished (on GitHub repos the server pushes the branch and opens a draft pull request) |
 | Needs review | Running | User approves a plan edit | The chain continues with the edit applied |
 | Needs review | Running | User rejects | The comment goes to the last task's agent as input |
@@ -33,7 +35,7 @@ The user moves cards only from Backlog to Ready; every other move comes from a r
 - A task starts only when every task it depends on is `done` with a complete handoff note, and a concurrency slot is free.
 - `interrupted`: the server restarted mid-run. It is resumed once with `--resume <session-id>`; a second failure makes it `failed` and moves the card to Needs review.
 - `cancelled` and reordering apply only to `pending` tasks.
-- A task hitting its turn or time limit becomes `failed`.
+- A task becomes `failed` when it hits its turn or time limit, its session ends with an error, or its handoff note is missing a part. A failed task sends the card to Needs review (reason `task_failed`).
 
 ## Plan edits
 

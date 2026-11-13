@@ -1,9 +1,18 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "workspaces": {
-    ".": { "entry": [".claude/hooks/*.mjs"] },
-    "apps/server": { "entry": ["src/main.ts"], "project": ["src/**/*.ts"] },
-    "apps/board": { "project": ["**/*.{ts,tsx}"] },
-    "packages/events": { "project": ["src/**/*.ts"] }
+    ".": {
+      "entry": [".claude/hooks/*.mjs"]
+    },
+    "apps/server": {
+      "entry": ["src/main.ts", "src/test-support/*.mjs"],
+      "project": ["src/**/*.ts"]
+    },
+    "apps/board": {
+      "project": ["**/*.{ts,tsx}"]
+    },
+    "packages/events": {
+      "project": ["src/**/*.ts"]
+    }
   }
 }
