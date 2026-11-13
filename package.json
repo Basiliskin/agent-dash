@@ -27,6 +27,8 @@
   },
   "type": "module",
   "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "status": "node scripts/status.mjs",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "eslint . --max-warnings 0",
     "deps": "depcruise apps packages --config .dependency-cruiser.cjs",

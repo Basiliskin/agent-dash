@@ -1,0 +1,49 @@
+#!/usr/bin/env node
+// Builds the server, then runs it and the board together, with each line prefixed by where it came from.
+// Ctrl-C stops both; the server stops its sessions so they resume at the next start.
+//
+// Environment (everything else the server reads is in apps/server/src/infrastructure/config.ts):
+//   PORT        the server's port, default 3001
+//   BOARD_PORT  the board's port, default 3000
+import { execFileSync, spawn } from 'node:child_process';
+import { createInterface } from 'node:readline';
+
+const root = new URL('..', import.meta.url).pathname;
+const serverPort = process.env.PORT ?? '3001';
+const boardPort = process.env.BOARD_PORT ?? '3000';
+
+execFileSync('npm', ['run', 'build', '-w', 'apps/server'], { cwd: root, stdio: 'inherit' });
+
+const children = [
+  start('server', 'node', ['apps/server/dist/main.js'], {
+    PORT: serverPort,
+    BOARD_ORIGIN: process.env.BOARD_ORIGIN ?? `http://localhost:${boardPort}`,
+  }),
+  start('board', 'npx', ['next', 'dev', 'apps/board', '-p', boardPort], {
+    NEXT_PUBLIC_SERVER_URL: process.env.NEXT_PUBLIC_SERVER_URL ?? `http://localhost:${serverPort}`,
+  }),
+];
+console.log(`Board: http://localhost:${boardPort}   Server: http://localhost:${serverPort}`);
+
+function start(name, command, args, env) {
+  const child = spawn(command, args, { cwd: root, env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
+  for (const stream of [child.stdout, child.stderr]) {
+    createInterface({ input: stream }).on('line', (line) => {
+      console.log(`[${name}] ${line}`);
+    });
+  }
+  // When one side stops, stop the other too, so nothing is left running half-way.
+  child.on('exit', (code) => {
+    console.log(`[${name}] exited with ${String(code)}`);
+    stopAll();
+    process.exitCode = code ?? 1;
+  });
+  return child;
+}
+
+function stopAll() {
+  for (const child of children) if (child.exitCode === null) child.kill('SIGINT');
+}
+
+process.on('SIGINT', stopAll);
+process.on('SIGTERM', stopAll);

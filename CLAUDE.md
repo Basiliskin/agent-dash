@@ -4,6 +4,7 @@ A personal, local board where moving a card to Ready starts Claude Code agents o
 
 - **Spec and milestones:** `docs/agents-board-spec.md`. Check which milestone is current before building; build only what that milestone needs.
 - **Words:** `GLOSSARY.md` is the vocabulary. Use its terms in code, events and UI text (Card, Task, Chain, Plan edit, Review, Reviewer agent), and add a term there when a new one is settled.
+- **Setup, run, test, debug:** `docs/playbook.md`. Read it before starting the board, running a trial with real `claude`, or chasing a failed task.
 - **Decisions:** `docs/adr/`. Read them before changing the server's write path or the UI-to-server protocol.
 - **Cards, tasks, columns and statuses:** use the `task-model` skill.
 - **Spawning Claude Code sessions, worktrees, kill and resume:** use the `runner` skill.

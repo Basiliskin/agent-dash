@@ -1,0 +1,104 @@
+# Playbook
+
+How to set up, run, test and debug the Agent Board on this machine. What the board does and why lives in `docs/agents-board-spec.md`; this file is only the how.
+
+## Setup
+
+1. Node 24 or newer (`engines` in `package.json`), then `npm ci` at the repo root. It also installs the git hooks.
+2. The `claude` CLI on your `PATH`, logged in. Agents run on your Claude plan, and the board reads plan usage from their sessions.
+3. For pull requests: `gh` on your `PATH` and `gh auth login`. Without it, approving still works on repos whose `origin` is not on GitHub.
+4. macOS, or anything else where Claude Code's sandbox runs. Every session is started with `failIfUnavailable`, so a missing sandbox fails the task instead of running it unsandboxed.
+
+The server keeps everything in `.agent-board/` (git-ignored): `board.db`, per-task `settings/`, and the agents' own `npm-cache/` and `agent-config/`. Deleting the folder starts an empty board.
+
+## Run
+
+```sh
+npm run dev
+```
+
+This builds the server, then runs it and the board together: the board at <http://localhost:3000>, the server at <http://localhost:3001>. Ctrl-C stops both; running sessions are stopped and resumed at the next start.
+
+When those ports are taken, pick others: `PORT=3101 BOARD_PORT=3100 npm run dev`.
+
+Settings are environment variables. The full list, with defaults, is `loadConfig` in `apps/server/src/infrastructure/config.ts`; the ones you are likely to set:
+
+| Variable | Default | What it does |
+| --- | --- | --- |
+| `AGENT_BOARD_REPO` | this repo | The repo new cards work on |
+| `AGENT_BOARD_DATA_DIR` | `.agent-board/` | Where the database and per-task files go |
+| `AGENT_BOARD_AGENTS_DIR` | `agents/` | Where agents are read from |
+| `AGENT_BOARD_MAX_RUNNING` | 3 | Cards running at once; the rest wait in Ready |
+| `AGENT_BOARD_USAGE_HOLD` | 0.8 | New starts wait while five-hour plan usage is at or above this |
+| `CLAUDE_BIN`, `GH_BIN` | `claude`, `gh` | The CLIs the server calls |
+
+`npm run status` prints every card (agent, column, task status, failure, pull request) and the capacity line from a running server. Point it elsewhere with `SERVER_URL=http://localhost:3101`.
+
+### A trial run that costs little
+
+To try a change against real `claude` without touching the real board or the committed agents:
+
+1. Copy `agents/` somewhere temporary and lower the limits you want to see trip, for example `"maxTurns": 3` or `"timeLimitMinutes": 0.5` in an `agent.json`.
+2. Start with `AGENT_BOARD_DATA_DIR=<temp>/data AGENT_BOARD_AGENTS_DIR=<temp>/agents npm run dev`.
+3. Give cards goals that need no code changes ("List the npm scripts…"), so nothing is committed or published.
+4. To see the usage hold, restart with `AGENT_BOARD_USAGE_HOLD` just below the current usage. Cards in Ready then stay there.
+5. Clean up afterwards (below). A throwaway database still holds its Ready cards, so they start the next time that data folder is used.
+
+## Test
+
+| Command | What it runs | When |
+| --- | --- | --- |
+| `npm run check` | Types, lint, layer rules, unit tests with 100% coverage, a test for every changed file | Before finishing any change; the Stop hook runs it too |
+| `npm run check:full` | `check`, plus format, integration and e2e tests (90% coverage), duplication, dead code | Before every push; the pre-push hook runs it |
+
+One file: `npx vitest run --project unit|int|e2e <path>`. Which suffix a test needs, and why, is in `CLAUDE.md`.
+
+Integration and e2e tests never call the real CLIs. They use `apps/server/src/test-support/fake-claude.mjs`, which replays a recorded session from `fixtures/`, and `fake-gh.mjs`. Each file's header lists the environment variables that steer it: which recording, delays, exit codes, hanging, committing, failing, and recording the arguments it was given.
+
+## Debug
+
+### Where things are
+
+| What | Where |
+| --- | --- |
+| Card, tasks, failure, handoff note, session entries | `GET /cards/:id`, or the card page on the board |
+| Every state change, in order | `domain_events` in `.agent-board/board.db` |
+| Every raw line a session printed | `session_lines.raw` in the same database |
+| A task's working copy | `<repo>-worktrees/<taskId>`, on branch `task/<taskId>` |
+| The sandbox and permission rules a task ran with | `.agent-board/settings/<taskId>.json` |
+| Claude Code's own record of the session | `~/.claude/projects/<worktree path, every / made ->/<sessionId>.jsonl` |
+| Sessions running now | `ps -eo pid,etime,command \| grep "claude -p"` |
+
+To read the database without a SQLite CLI:
+
+```sh
+node -e "const {DatabaseSync}=require('node:sqlite');const db=new DatabaseSync('.agent-board/board.db',{readOnly:true});console.table(db.prepare('SELECT type, substr(card_id,1,8) AS card, at FROM domain_events ORDER BY seq DESC LIMIT 20').all())"
+```
+
+### When a task fails
+
+The task's `failure` says which way it failed:
+
+| `kind` | Meaning | Look at |
+| --- | --- | --- |
+| `session_error` | The session could not start or ended badly. "Could not start the task" means the worktree setup failed, often `npm ci` | The message; then the raw lines and the worktree |
+| `turn_limit` | It used up its agent's `maxTurns` | Whether the goal is too big for one card, or the limit too low |
+| `time_limit` | The server stopped it at the agent's `timeLimitMinutes`. The clock starts when the session starts, after setup | The last session entries: what it was doing |
+| `handoff_note_incomplete` | Its final message lacked a heading of the handoff note | The last `result` entry |
+| `resume_failed` | It was interrupted twice by server restarts | Why the server restarted |
+
+A tool the sandbox or permissions refused shows up as a tool result with an error in the session entries. Compare it with that task's settings file.
+
+### A card that does not start
+
+Check `npm run status`. "Running 3 of 3" means it waits for a slot. "New starts held" means plan usage is at or above the hold; it starts by itself once the five-hour window resets, checked once a minute.
+
+### Cleaning up
+
+Approving a card removes its worktree and keeps its branch. Worktrees and branches of cards that were never approved stay. Before removing one, check it holds no work:
+
+```sh
+git rev-list --count main..task/<taskId>    # 0 means nothing would be lost
+git worktree remove --force ../<repo>-worktrees/<taskId>
+git branch -D task/<taskId>
+```
