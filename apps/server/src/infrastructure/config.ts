@@ -26,8 +26,8 @@ const REPO_ROOT = resolve(import.meta.dirname, '../../../..');
 export function loadConfig(env: Record<string, string | undefined>): ServerConfig {
   const dataDir = env['AGENT_BOARD_DATA_DIR'] ?? join(REPO_ROOT, '.agent-board');
   return {
-    port: Number(env['PORT'] ?? 3001),
-    boardOrigin: env['BOARD_ORIGIN'] ?? 'http://localhost:3000',
+    port: Number(env['PORT'] ?? 4311),
+    boardOrigin: env['BOARD_ORIGIN'] ?? 'http://localhost:4310',
     databasePath: env['AGENT_BOARD_DB'] ?? join(dataDir, 'board.db'),
     dataDir,
     agentsDir: env['AGENT_BOARD_AGENTS_DIR'] ?? join(REPO_ROOT, 'agents'),

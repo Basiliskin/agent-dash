@@ -17,9 +17,9 @@ The server keeps everything in `.agent-board/` (git-ignored): `board.db`, per-ta
 npm run dev
 ```
 
-This builds the server, then runs it and the board together: the board at <http://localhost:3000>, the server at <http://localhost:3001>. Ctrl-C stops both; running sessions are stopped and resumed at the next start.
+This builds the server, then runs it and the board together: the board at <http://localhost:4310>, the server at <http://localhost:4311>. Ctrl-C stops both; running sessions are stopped and resumed at the next start.
 
-When those ports are taken, pick others: `PORT=3101 BOARD_PORT=3100 npm run dev`.
+When those ports are taken, pick others: `PORT=4401 BOARD_PORT=4400 npm run dev`.
 
 Settings are environment variables. The full list, with defaults, is `loadConfig` in `apps/server/src/infrastructure/config.ts`; the ones you are likely to set:
 
@@ -33,7 +33,7 @@ Settings are environment variables. The full list, with defaults, is `loadConfig
 | `AGENT_BOARD_USAGE_HOLD` | 0.8 | New starts wait while five-hour plan usage is at or above this |
 | `CLAUDE_BIN`, `GH_BIN` | `claude`, `gh` | The CLIs the server calls |
 
-`npm run status` prints every card (agent, column, task status, failure, pull request) and the capacity line from a running server. Point it elsewhere with `SERVER_URL=http://localhost:3101`.
+`npm run status` prints every card (column, chain with each task's status, failures, proposed plan edits, pull request) and the capacity line from a running server. Point it elsewhere with `SERVER_URL=http://localhost:4401`.
 
 ### A trial run that costs little
 

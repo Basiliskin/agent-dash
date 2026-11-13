@@ -9,7 +9,7 @@ import type {
 import type { NewCardInput } from '../lib/new-card';
 
 /** The NestJS server. The board holds no rules: it only calls these endpoints. */
-const SERVER_URL = process.env['NEXT_PUBLIC_SERVER_URL'] ?? 'http://localhost:3001';
+const SERVER_URL = process.env['NEXT_PUBLIC_SERVER_URL'] ?? 'http://localhost:4311';
 
 interface ServerApi {
   board(): Promise<CardSummaryView[]>;

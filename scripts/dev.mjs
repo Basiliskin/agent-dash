@@ -3,14 +3,14 @@
 // Ctrl-C stops both; the server stops its sessions so they resume at the next start.
 //
 // Environment (everything else the server reads is in apps/server/src/infrastructure/config.ts):
-//   PORT        the server's port, default 3001
-//   BOARD_PORT  the board's port, default 3000
+//   PORT        the server's port, default 4311
+//   BOARD_PORT  the board's port, default 4310
 import { execFileSync, spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 
 const root = new URL('..', import.meta.url).pathname;
-const serverPort = process.env.PORT ?? '3001';
-const boardPort = process.env.BOARD_PORT ?? '3000';
+const serverPort = process.env.PORT ?? '4311';
+const boardPort = process.env.BOARD_PORT ?? '4310';
 
 execFileSync('npm', ['run', 'build', '-w', 'apps/server'], { cwd: root, stdio: 'inherit' });
 

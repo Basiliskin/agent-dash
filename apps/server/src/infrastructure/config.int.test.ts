@@ -8,8 +8,8 @@ describe('loadConfig', () => {
     const config = loadConfig({});
     expect(existsSync(join(config.defaultRepoPath, 'CLAUDE.md'))).toBe(true);
     expect(config).toMatchObject({
-      port: 3001,
-      boardOrigin: 'http://localhost:3000',
+      port: 4311,
+      boardOrigin: 'http://localhost:4310',
       claudeBin: 'claude',
       ghBin: 'gh',
       agentsDir: join(config.defaultRepoPath, 'agents'),

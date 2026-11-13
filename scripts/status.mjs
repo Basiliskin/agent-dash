@@ -3,8 +3,8 @@
 // capacity, from a running server.
 //
 // Environment:
-//   SERVER_URL  default http://localhost:3001
-const server = process.env.SERVER_URL ?? 'http://localhost:3001';
+//   SERVER_URL  default http://localhost:4311
+const server = process.env.SERVER_URL ?? 'http://localhost:4311';
 
 const get = async (path) => {
   const response = await fetch(`${server}${path}`);
