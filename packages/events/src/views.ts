@@ -37,6 +37,8 @@ export interface SessionLineView extends SessionLineSummary {
 export interface CardDetailView extends CardSummaryView {
   goal: string;
   repoPath: string;
+  /** The draft pull request the server opened when the user approved the card. */
+  pullRequestUrl?: string;
   tasks: TaskView[];
   sessionLines: SessionLineView[];
 }

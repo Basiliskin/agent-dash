@@ -65,7 +65,6 @@ type AgentActor = Extract<Actor, { kind: 'agent' }>;
 // Card events
 // ---------------------------------------------------------------------------
 
-/** Backlog → Ready. The user is ready for the chain to start. */
 /** A task as it is first added to a card's chain. */
 export interface PlannedTask {
   taskId: TaskId;
@@ -82,6 +81,7 @@ export interface CardCreated extends EventBase<'card.created', UserActor> {
   tasks: PlannedTask[];
 }
 
+/** Backlog → Ready. The user is ready for the chain to start. */
 export interface CardMovedToReady extends CardTransition<'card.moved_to_ready', 'backlog', 'ready', UserActor> {}
 
 /** Ready → Running. The chain's first task started. */
@@ -180,12 +180,22 @@ export interface TaskFailed extends TaskTransition<'task.failed', 'running' | 'i
   reason: TaskFailureReason;
 }
 
+/**
+ * done or failed → running. The user rejected the card; the task's agent continues
+ * in the same session, with the comment as its input.
+ */
+export interface TaskReopened extends TaskTransition<'task.reopened', 'done' | 'failed', 'running', UserActor> {
+  sessionId: string;
+  comment: string;
+}
+
 /** pending → cancelled. Only pending tasks can be cancelled, through the `cancel_task` plan edit. */
 export interface TaskCancelled extends TaskTransition<'task.cancelled', 'pending', 'cancelled', AgentActor> {
   planEditEventId: EventId;
 }
 
-export type TaskEvent = TaskStarted | TaskFinished | TaskInterrupted | TaskResumed | TaskFailed | TaskCancelled;
+export type TaskEvent =
+  TaskStarted | TaskFinished | TaskInterrupted | TaskResumed | TaskReopened | TaskFailed | TaskCancelled;
 
 // ---------------------------------------------------------------------------
 // Plan edits

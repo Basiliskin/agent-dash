@@ -5,6 +5,7 @@ import type {
   CardId,
   HandoffNote,
   IsoTimestamp,
+  ReviewRequestReason,
   TaskFailureReason,
   TaskId,
   TaskStatus,
@@ -21,6 +22,8 @@ export interface Task {
   readonly branch?: string;
   readonly handoffNote?: HandoffNote;
   readonly failure?: TaskFailureReason;
+  /** True once the task was resumed after an interruption. It gets only one resume. */
+  readonly resumed?: boolean;
 }
 
 export interface Card {
@@ -30,6 +33,8 @@ export interface Card {
   readonly repoPath: string;
   readonly column: CardColumn;
   readonly tasks: readonly Task[];
+  /** The draft pull request opened when the card was approved. */
+  readonly pullRequestUrl?: string;
 }
 
 /** Time and ids for the events one change produces. Passed in so the domain stays pure. */
@@ -58,8 +63,8 @@ export interface Workspace {
   readonly branch: string;
 }
 
-const SERVER = { kind: 'server' } as const;
-const USER = { kind: 'user' } as const;
+export const SERVER = { kind: 'server' } as const;
+export const USER = { kind: 'user' } as const;
 
 export function createCard(
   input: { title: string; goal: string; repoPath: string; agent: AgentName },
@@ -149,29 +154,38 @@ export function startCard(card: Card, workspace: Workspace, ctx: EventContext): 
 /** Ends the card's running task and sends the card to Needs review. */
 export function finishTask(card: Card, outcome: TaskOutcome, ctx: EventContext): Change {
   requireColumn(card, 'running', 'finish a task of');
-  const task = card.tasks.find((t) => t.status === 'running');
-  if (!task) throw new DomainError(`Card ${card.id} has no running task`);
+  const task = runningTask(card);
   const settled = settleTask(task, outcome);
   const taskEvent = settled.event(card.id, ctx);
-  const reviewReason =
-    settled.task.status === 'done'
-      ? ({ kind: 'chain_finished', lastTaskId: task.id } as const)
-      : ({ kind: 'task_failed', taskId: task.id } as const);
   return {
     card: { ...card, column: 'needs_review', tasks: replaceTask(card.tasks, settled.task) },
-    events: [
-      taskEvent,
-      {
-        id: ctx.nextId(),
-        type: 'card.review_requested',
-        at: ctx.at,
-        cardId: card.id,
-        actor: SERVER,
-        from: 'running',
-        to: 'needs_review',
-        reason: reviewReason,
-      },
-    ],
+    events: [taskEvent, reviewRequested(card.id, reviewReason(settled.task), ctx)],
+  };
+}
+
+/** The running task of a Running card. */
+export function runningTask(card: Card): Task {
+  const task = card.tasks.find((t) => t.status === 'running');
+  if (!task) throw new DomainError(`Card ${card.id} has no running task`);
+  return task;
+}
+
+function reviewReason(task: Task): ReviewRequestReason {
+  if (task.status === 'done') return { kind: 'chain_finished', lastTaskId: task.id };
+  return task.resumed === true ? { kind: 'resume_failed', taskId: task.id } : { kind: 'task_failed', taskId: task.id };
+}
+
+/** Running → Needs review. */
+export function reviewRequested(cardId: CardId, reason: ReviewRequestReason, ctx: EventContext): BoardEvent {
+  return {
+    id: ctx.nextId(),
+    type: 'card.review_requested',
+    at: ctx.at,
+    cardId,
+    actor: SERVER,
+    from: 'running',
+    to: 'needs_review',
+    reason,
   };
 }
 
@@ -202,7 +216,7 @@ function settleTask(task: Task, outcome: TaskOutcome): Settled {
   };
 }
 
-function failed(task: Task, reason: TaskFailureReason): Settled {
+export function failed(task: Task, reason: TaskFailureReason): Settled {
   return {
     task: { ...task, status: 'failed', failure: reason },
     event: (cardId, ctx) => ({
@@ -220,12 +234,12 @@ function failed(task: Task, reason: TaskFailureReason): Settled {
   };
 }
 
-function requireColumn(card: Card, column: CardColumn, action: string): void {
+export function requireColumn(card: Card, column: CardColumn, action: string): void {
   if (card.column !== column) {
     throw new DomainError(`Cannot ${action} card ${card.id}: it is in ${card.column}, not ${column}`);
   }
 }
 
-function replaceTask(tasks: readonly Task[], next: Task): readonly Task[] {
+export function replaceTask(tasks: readonly Task[], next: Task): readonly Task[] {
   return tasks.map((t) => (t.id === next.id ? next : t));
 }

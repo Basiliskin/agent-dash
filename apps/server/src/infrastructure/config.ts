@@ -5,11 +5,13 @@ export interface ServerConfig {
   /** The board's address, allowed to call the server from the browser. */
   readonly boardOrigin: string;
   readonly databasePath: string;
-  /** Per-task settings files and the agents' npm cache. */
+  /** Per-task settings files and the agents' npm cache and config folder. */
   readonly dataDir: string;
   readonly agentsDir: string;
   readonly claudeBin: string;
-  /** The repo a new card works on when none is given. Until milestone 2 that is this repo. */
+  /** The GitHub CLI, which opens the pull request when a card is approved. */
+  readonly ghBin: string;
+  /** The repo a new card works on when none is given: this repo, unless set. */
   readonly defaultRepoPath: string;
 }
 
@@ -25,6 +27,7 @@ export function loadConfig(env: Record<string, string | undefined>): ServerConfi
     dataDir,
     agentsDir: env['AGENT_BOARD_AGENTS_DIR'] ?? join(REPO_ROOT, 'agents'),
     claudeBin: env['CLAUDE_BIN'] ?? 'claude',
+    ghBin: env['GH_BIN'] ?? 'gh',
     defaultRepoPath: env['AGENT_BOARD_REPO'] ?? REPO_ROOT,
   };
 }

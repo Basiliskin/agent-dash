@@ -60,6 +60,14 @@ describe(SqliteCardStore.name, () => {
     store.save({ card: done, events: [] });
     expect(store.get(done.id)?.tasks[0]?.handoffNote).toEqual({ done: 'a', found: 'b', left: 'c', risks: 'd' });
 
+    const approved: Card = {
+      ...done,
+      pullRequestUrl: 'https://pr/1',
+      tasks: done.tasks.map((t) => ({ ...t, resumed: true })),
+    };
+    store.save({ card: approved, events: [] });
+    expect(store.get(done.id)).toEqual(approved);
+
     const types = db
       .prepare('SELECT type FROM domain_events ORDER BY seq')
       .all()

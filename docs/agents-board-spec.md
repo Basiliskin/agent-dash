@@ -142,6 +142,7 @@ A card in Needs review shows the result, the diff, the handoff notes and the tra
    Any failed check changes this spec before building continues.
 2. **M1, one card fully visible.** One agent, one card, a headless run, its live event stream on the card. On the Mac.
 3. **M2, board and review.** All five columns, repo work, approve (draft pull request) and reject.
+   Decided while building: a reject continues the same session with the comment; approve pushes and opens a draft pull request with no extra confirmation and never merges; a restart resumes running tasks once; worktree setup runs `npm ci` and happens after Move to Ready has answered.
 4. **M3, agents as files.** The four starter agents, permission profiles, parallel runs with the measured concurrency cap. Docker here or at M4. The board starts building itself.
 5. **M4, chains.** Templates, handoff notes, plan edits with review, the chain trace.
 6. **M5, fleet and alerts.** Fleet view, stuck detection, limits, pause and kill, replay.

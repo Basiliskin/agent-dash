@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { agentEnv, sessionArgs, sessionSettings } from './session-settings.js';
 
 describe('sessionSettings', () => {
-  const base = { repoPath: '/r', worktreePath: '/wt', npmCache: '/cache' };
+  const base = { repoPath: '/r', worktreePath: '/wt', npmCache: '/cache', configHome: '/config' };
 
   it('sandboxes the session to its worktree and the repo’s git folder, and denies push and the web', () => {
     expect(sessionSettings({ ...base, tools: ['Bash', 'Read'] })).toEqual({
@@ -14,7 +14,7 @@ describe('sessionSettings', () => {
         network: { allowedDomains: ['registry.npmjs.org'] },
         filesystem: {
           denyRead: ['~/'],
-          allowRead: ['/wt', '/r/.git', '/cache'],
+          allowRead: ['/wt', '/r/.git', '/cache', '/config'],
           allowWrite: ['/r/.git', '/cache'],
         },
       },
@@ -30,23 +30,42 @@ describe('sessionSettings', () => {
 
 describe('sessionArgs', () => {
   it('runs headless, isolated from the user’s own setup, with only the profile’s tools', () => {
-    const args = sessionArgs({ prompt: 'Do it', sessionId: 's1', settingsPath: '/s.json', tools: ['Bash', 'Read'] });
+    const args = sessionArgs({
+      prompt: 'Do it',
+      sessionId: 's1',
+      settingsPath: '/s.json',
+      tools: ['Bash', 'Read'],
+      resume: false,
+    });
     expect(args.slice(0, 2)).toEqual(['-p', 'Do it']);
     expect(args.join(' ')).toContain('--output-format stream-json --verbose --session-id s1 --permission-mode dontAsk');
     expect(args.join(' ')).toContain('--settings /s.json --setting-sources project,local --strict-mcp-config');
     expect(args.slice(-3)).toEqual(['{"mcpServers":{}}', '--tools', 'Bash,Read']);
   });
+
+  it('continues an existing session when resuming', () => {
+    const args = sessionArgs({
+      prompt: 'Go on',
+      sessionId: 's1',
+      settingsPath: '/s.json',
+      tools: ['Read'],
+      resume: true,
+    });
+    expect(args.join(' ')).toContain('--verbose --resume s1 --permission-mode');
+    expect(args).not.toContain('--session-id');
+  });
 });
 
 describe('agentEnv', () => {
-  it('makes the agent the author and committer and points npm at the allowed cache', () => {
-    expect(agentEnv('builder', '/cache')).toEqual({
+  it('makes the agent the author and committer and points npm and git at the agent’s own folders', () => {
+    expect(agentEnv('builder', { npmCache: '/cache', configHome: '/config' })).toEqual({
       GIT_AUTHOR_NAME: 'builder',
       GIT_AUTHOR_EMAIL: 'builder@agent-board.local',
       GIT_COMMITTER_NAME: 'builder',
       GIT_COMMITTER_EMAIL: 'builder@agent-board.local',
       GIT_CONFIG_GLOBAL: '/dev/null',
       npm_config_cache: '/cache',
+      XDG_CONFIG_HOME: '/config',
     });
   });
 });

@@ -8,6 +8,8 @@ async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule);
   const config = app.get<ServerConfig>(CONFIG);
   app.enableCors({ origin: config.boardOrigin });
+  // Stops running sessions on Ctrl-C, so they are resumed at the next start instead of left orphaned.
+  app.enableShutdownHooks();
   await app.listen(config.port);
 }
 

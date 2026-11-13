@@ -11,6 +11,7 @@ describe('loadConfig', () => {
       port: 3001,
       boardOrigin: 'http://localhost:3000',
       claudeBin: 'claude',
+      ghBin: 'gh',
       agentsDir: join(config.defaultRepoPath, 'agents'),
       dataDir: join(config.defaultRepoPath, '.agent-board'),
       databasePath: join(config.defaultRepoPath, '.agent-board', 'board.db'),
@@ -26,6 +27,7 @@ describe('loadConfig', () => {
         AGENT_BOARD_DB: '/db.sqlite',
         AGENT_BOARD_AGENTS_DIR: '/a',
         CLAUDE_BIN: '/fake',
+        GH_BIN: '/fake-gh',
         AGENT_BOARD_REPO: '/repo',
       }),
     ).toEqual({
@@ -35,6 +37,7 @@ describe('loadConfig', () => {
       databasePath: '/db.sqlite',
       agentsDir: '/a',
       claudeBin: '/fake',
+      ghBin: '/fake-gh',
       defaultRepoPath: '/repo',
     });
   });

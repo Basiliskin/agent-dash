@@ -16,9 +16,10 @@ import type { CardDetailView, CardSummaryView } from '@agent-board/events';
 import { GetBoardQuery, GetCardQuery } from '../../application/card-queries.js';
 import { CreateCardCommand } from '../../application/create-card.js';
 import { MoveCardToReadyCommand } from '../../application/move-card-to-ready.js';
+import { ApproveCardCommand, RejectCardCommand } from '../../application/review-card.js';
 import { LiveFeed } from '../../application/ports.js';
 import { BoardErrorFilter } from './board-error.filter.js';
-import { parseCreateCardBody } from './create-card-body.js';
+import { parseCreateCardBody, parseRejectCardBody } from './request-bodies.js';
 
 /** The repo a card works on when the request names none. */
 export const DEFAULT_REPO_PATH = Symbol('DEFAULT_REPO_PATH');
@@ -53,6 +54,20 @@ export class CardsController {
   @HttpCode(200)
   ready(@Param('id') id: string): Promise<CardSummaryView> {
     return this.commands.execute(new MoveCardToReadyCommand(id));
+  }
+
+  /** Pushes the card's branch and opens a draft pull request, when its repo is on GitHub. */
+  @Post(':id/approve')
+  @HttpCode(200)
+  approve(@Param('id') id: string): Promise<CardSummaryView> {
+    return this.commands.execute(new ApproveCardCommand(id));
+  }
+
+  /** Sends the card back to its agent, in the same session, with the user's comment. */
+  @Post(':id/reject')
+  @HttpCode(200)
+  reject(@Param('id') id: string, @Body() body: unknown): Promise<CardSummaryView> {
+    return this.commands.execute(new RejectCardCommand(id, parseRejectCardBody(body).comment));
   }
 
   /** Live items for one card while the viewer stays connected. History comes from `GET /cards/:id`. */

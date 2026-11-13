@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState, type ReactElement } from 'react';
 import type { CardDetailView, LiveItem, SessionLineView, TaskView } from '@agent-board/events';
 import { columnLabel } from '../lib/board-columns';
-import { applyLiveItem, describeLine } from '../lib/card-detail';
+import { applyLiveItem, describeLine, reviewActions, visibleLines } from '../lib/card-detail';
 import { serverApi } from './server-api';
 
 /** One card: its goal, its task, and every step the agent takes, live. */
@@ -38,16 +38,106 @@ export function CardView({ id }: { id: string }): ReactElement {
       <h1>{card.title}</h1>
       <p className="column-tag">{columnLabel(card.column)}</p>
       <p className="goal">{card.goal}</p>
+      {card.pullRequestUrl && (
+        <p>
+          Pull request: <a href={card.pullRequestUrl}>{card.pullRequestUrl}</a>
+        </p>
+      )}
       {card.tasks.map((task) => (
         <TaskPanel key={task.id} task={task} />
       ))}
+      <ReviewPanel card={card} />
+      <Session lines={card.sessionLines} />
+    </main>
+  );
+}
+
+/** Runs one server call at a time, keeping its error to show. */
+function useServerAction(onDone: () => void): {
+  busy: boolean;
+  error?: string;
+  act: (action: () => Promise<unknown>) => void;
+} {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const act = (action: () => Promise<unknown>) => {
+    setBusy(true);
+    setError(undefined);
+    action()
+      .then(onDone, (e: unknown) => {
+        setError(String(e));
+      })
+      .finally(() => {
+        setBusy(false);
+      });
+  };
+  return { busy, ...(error === undefined ? {} : { error }), act };
+}
+
+/** Approve or reject a card in Needs review. The server does the work and the live feed shows the result. */
+function ReviewPanel({ card }: { card: CardDetailView }): ReactElement | null {
+  const [comment, setComment] = useState('');
+  const { busy, error, act } = useServerAction(() => {
+    setComment('');
+  });
+  const { canApprove, canReject } = reviewActions(card);
+  if (!canReject) return null;
+  return (
+    <section className="review">
+      <h2>Review</h2>
+      <textarea
+        placeholder="What should the agent change?"
+        value={comment}
+        onChange={(e) => {
+          setComment(e.target.value);
+        }}
+      />
+      <div className="review-buttons">
+        <button
+          disabled={busy || comment.trim() === ''}
+          onClick={() => {
+            act(() => serverApi.reject(card.id, comment));
+          }}
+        >
+          Reject with comment
+        </button>
+        {canApprove && (
+          <button
+            disabled={busy}
+            onClick={() => {
+              act(() => serverApi.approve(card.id));
+            }}
+          >
+            Approve
+          </button>
+        )}
+      </div>
+      {error && <p className="error">{error}</p>}
+    </section>
+  );
+}
+
+function Session({ lines }: { lines: readonly SessionLineView[] }): ReactElement {
+  const [showBackground, setShowBackground] = useState(false);
+  return (
+    <>
       <h2>Session</h2>
+      <label className="toggle">
+        <input
+          type="checkbox"
+          checked={showBackground}
+          onChange={(e) => {
+            setShowBackground(e.target.checked);
+          }}
+        />
+        Show background lines
+      </label>
       <ol className="session">
-        {card.sessionLines.map((line) => (
+        {visibleLines(lines, showBackground).map((line) => (
           <SessionLine key={line.id} line={line} />
         ))}
       </ol>
-    </main>
+    </>
   );
 }
 

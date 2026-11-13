@@ -22,9 +22,9 @@ The user creates a card in Backlog (`card.created`), with its chain already plan
 | Backlog | Ready | User | Any time |
 | Ready | Running | Server | The chain's first task starts |
 | Running | Needs review | Server | The last task finishes; a task fails; an agent makes a plan edit or calls `request_review` |
-| Needs review | Done | User approves | The card's work is finished (on GitHub repos the server pushes the branch and opens a draft pull request) |
+| Needs review | Done | User approves | The last task is `done`. On GitHub repos the server pushes the branch and opens a draft pull request against the default branch, then removes the worktree; the branch stays. It never merges: the user merges on GitHub. If the push fails, the card stays in Needs review |
 | Needs review | Running | User approves a plan edit | The chain continues with the edit applied |
-| Needs review | Running | User rejects | The comment goes to the last task's agent as input |
+| Needs review | Running | User rejects | A comment is required. The last task goes back to `running` (`task.reopened`) and its own session continues with `--resume`, the comment as input |
 
 The user moves cards only from Backlog to Ready; every other move comes from a review decision or from the server.
 
@@ -33,7 +33,8 @@ The user moves cards only from Backlog to Ready; every other move comes from a r
 `pending` → `running` → `done`, with `interrupted`, `failed` and `cancelled` beside them.
 
 - A task starts only when every task it depends on is `done` with a complete handoff note, and a concurrency slot is free.
-- `interrupted`: the server restarted mid-run. It is resumed once with `--resume <session-id>`; a second failure makes it `failed` and moves the card to Needs review.
+- `interrupted`: the server restarted mid-run. On shutdown the runner stops its sessions without reporting an exit, so at the next start every task still `running` becomes `interrupted` and is resumed once with `--resume <session-id>` (`task.resumed`). A second interruption makes it `failed` (`resume_failed`) and moves the card to Needs review.
+- Moving a card to Ready answers at once: the task is `running` with its planned worktree and branch, and the worktree is set up (including `npm ci` for Node repos) in the background. A setup failure fails the task (`session_error`).
 - `cancelled` and reordering apply only to `pending` tasks.
 - A task becomes `failed` when it hits its turn or time limit, its session ends with an error, or its handoff note is missing a part. A failed task sends the card to Needs review (reason `task_failed`).
 

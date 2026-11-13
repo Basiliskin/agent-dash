@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { CardDetailView, SessionLineView } from '@agent-board/events';
-import { applyLiveItem, describeLine, mergeSessionLines } from './card-detail';
+import {
+  applyLiveItem,
+  describeLine,
+  isBackgroundLine,
+  mergeSessionLines,
+  reviewActions,
+  visibleLines,
+} from './card-detail';
 
 const line = (id: string, extra: Partial<SessionLineView> = {}): SessionLineView => ({
   id,
@@ -49,5 +56,37 @@ describe('describeLine', () => {
     expect(describeLine(line('a', { kind: 'other' }))).toEqual({ label: 'Other', tone: 'quiet' });
     expect(describeLine(line('a', { kind: 'tool_result', isError: true }))).toEqual({ label: 'Output', tone: 'error' });
     expect(describeLine(line('a', { kind: 'result', isError: false }))).toEqual({ label: 'Result', tone: 'normal' });
+  });
+});
+
+describe('isBackgroundLine and visibleLines', () => {
+  const lines = [line('1', { kind: 'other' }), line('2'), line('3', { kind: 'other', isError: true })];
+
+  it('treats housekeeping lines as background, unless they report an error', () => {
+    expect(lines.map(isBackgroundLine)).toEqual([true, false, false]);
+  });
+
+  it('hides background lines until the viewer asks for them', () => {
+    expect(visibleLines(lines, false).map((l) => l.id)).toEqual(['2', '3']);
+    expect(visibleLines(lines, true)).toEqual(lines);
+  });
+});
+
+describe('reviewActions', () => {
+  const task = (status: 'done' | 'failed') => ({ id: 't', agent: 'builder', title: 'T', status });
+
+  it('offers approve and reject in Needs review when the last task is done', () => {
+    expect(reviewActions({ ...card, column: 'needs_review', tasks: [task('done')] })).toEqual({
+      canReject: true,
+      canApprove: true,
+    });
+  });
+
+  it('offers only reject when the last task failed, and nothing outside Needs review', () => {
+    expect(reviewActions({ ...card, column: 'needs_review', tasks: [task('failed')] })).toEqual({
+      canReject: true,
+      canApprove: false,
+    });
+    expect(reviewActions({ ...card, tasks: [task('done')] })).toEqual({ canReject: false, canApprove: false });
   });
 });

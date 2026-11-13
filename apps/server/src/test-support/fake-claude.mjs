@@ -13,10 +13,13 @@ import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 const args = process.argv.slice(2);
-const sessionId = args[args.indexOf('--session-id') + 1] ?? 'no-session-id';
+const idFlag = args.includes('--resume') ? '--resume' : '--session-id';
+const sessionId = args[args.indexOf(idFlag) + 1] ?? 'no-session-id';
 const record = process.env.FAKE_CLAUDE_RECORD;
 if (record) {
-  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => /^(GIT_|npm_config_cache)/.test(key)));
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(([key]) => /^(GIT_|npm_config_cache|XDG_CONFIG_HOME)/.test(key)),
+  );
   writeFileSync(record, JSON.stringify({ args, cwd: process.cwd(), env }));
 }
 

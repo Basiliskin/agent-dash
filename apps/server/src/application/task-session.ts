@@ -32,6 +32,12 @@ export class TaskSession {
     if (lines.length > 0) this.feed.publish(cardId, { type: 'session_lines', lines });
   }
 
+  /** Fails the running task without a session result, for example when its worktree could not be set up. */
+  fail(cardId: CardId, message: string): void {
+    const outcome = { kind: 'failed', reason: { kind: 'session_error', message } } as const;
+    this.cards.save(finishTask(this.cards.load(cardId), outcome, this.cards.context()));
+  }
+
   finish(cardId: CardId, taskId: TaskId, exitCode: number | null): void {
     const outcome = taskOutcome(exitCode, this.log.lastResult(taskId));
     this.cards.save(finishTask(this.cards.load(cardId), outcome, this.cards.context()));

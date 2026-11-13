@@ -10,6 +10,7 @@ export function toDetailView(card: Card, sessionLines: SessionLineView[]): CardD
     ...toSummaryView(card),
     goal: card.goal,
     repoPath: card.repoPath,
+    ...(card.pullRequestUrl === undefined ? {} : { pullRequestUrl: card.pullRequestUrl }),
     tasks: card.tasks.map(toTaskView),
     sessionLines,
   };

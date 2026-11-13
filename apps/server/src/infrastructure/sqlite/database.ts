@@ -9,7 +9,8 @@ CREATE TABLE IF NOT EXISTS cards (
   goal TEXT NOT NULL,
   repo_path TEXT NOT NULL,
   column_id TEXT NOT NULL,
-  created_seq INTEGER NOT NULL
+  created_seq INTEGER NOT NULL,
+  pull_request_url TEXT
 );
 CREATE TABLE IF NOT EXISTS tasks (
   id TEXT PRIMARY KEY,
@@ -22,7 +23,8 @@ CREATE TABLE IF NOT EXISTS tasks (
   worktree_path TEXT,
   branch TEXT,
   handoff_note TEXT,
-  failure TEXT
+  failure TEXT,
+  resumed INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS domain_events (
   seq INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -44,12 +46,29 @@ CREATE INDEX IF NOT EXISTS session_lines_by_card ON session_lines(card_id, seq);
 CREATE INDEX IF NOT EXISTS session_lines_by_task ON session_lines(task_id, seq);
 `;
 
+/** Columns added after a table was first created, so databases from earlier versions gain them on open. */
+const ADDED_COLUMNS: readonly { table: string; column: string; definition: string }[] = [
+  { table: 'cards', column: 'pull_request_url', definition: 'TEXT' },
+  { table: 'tasks', column: 'resumed', definition: 'INTEGER NOT NULL DEFAULT 0' },
+];
+
+function addMissingColumns(db: DatabaseSync): void {
+  for (const { table, column, definition } of ADDED_COLUMNS) {
+    const columns = db
+      .prepare(`PRAGMA table_info(${table})`)
+      .all()
+      .map((row) => row['name']);
+    if (!columns.includes(column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+  }
+}
+
 /** Opens (and creates, if needed) the board's SQLite file. Pass ":memory:" for a throwaway database. */
 export function openDatabase(path: string): DatabaseSync {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
   const db = new DatabaseSync(path);
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
   db.exec(SCHEMA);
+  addMissingColumns(db);
   return db;
 }
 

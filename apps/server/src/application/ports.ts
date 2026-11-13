@@ -35,9 +35,31 @@ export abstract class IdGenerator {
   abstract next(): string;
 }
 
+export interface WorktreeSpec {
+  readonly repoPath: string;
+  readonly worktreePath: string;
+  readonly branch: string;
+}
+
 export abstract class Workspaces {
-  /** Creates the task's own git worktree and branch. */
-  abstract prepare(input: { repoPath: string; taskId: TaskId }): Promise<{ worktreePath: string; branch: string }>;
+  /** Where the task's worktree and branch will be. Nothing is created yet. */
+  abstract plan(input: { repoPath: string; taskId: TaskId }): { worktreePath: string; branch: string };
+  /** Creates the planned worktree and branch, ready for the agent to work in. */
+  abstract prepare(spec: WorktreeSpec): Promise<void>;
+  /** Removes the worktree. The branch stays. */
+  abstract remove(spec: WorktreeSpec): Promise<void>;
+}
+
+export interface PublishInput {
+  readonly repoPath: string;
+  readonly branch: string;
+  readonly title: string;
+  readonly body: string;
+}
+
+export abstract class Publisher {
+  /** Pushes the branch and opens a draft pull request, when the repo is on GitHub. */
+  abstract publish(input: PublishInput): Promise<{ pullRequestUrl?: string }>;
 }
 
 export interface RunSpec {
@@ -47,6 +69,8 @@ export interface RunSpec {
   readonly sessionId: string;
   readonly worktreePath: string;
   readonly prompt: string;
+  /** Continue the existing session (`--resume`) instead of starting it. */
+  readonly resume: boolean;
 }
 
 export interface RunListener {

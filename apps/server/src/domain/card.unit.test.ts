@@ -1,6 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import type { Card, EventContext, Workspace } from './card.js';
-import { DomainError, createCard, finishTask, moveCardToReady, nextTask, startCard } from './card.js';
+import {
+  DomainError,
+  SERVER,
+  USER,
+  createCard,
+  failed,
+  finishTask,
+  moveCardToReady,
+  nextTask,
+  replaceTask,
+  requireColumn,
+  reviewRequested,
+  runningTask,
+  startCard,
+} from './card.js';
 
 const HANDOFF = '## Done\nAdded the route\n## Found\nNothing odd\n## Left\nNothing\n## Risks\nNone';
 const WORKSPACE: Workspace = { sessionId: 'session-1', worktreePath: '/tmp/wt/t', branch: 'task/t' };
@@ -146,5 +160,23 @@ describe('finishTask', () => {
       context(),
     );
     expect(card.tasks[1]).toEqual(other);
+  });
+});
+
+describe('shared rules', () => {
+  it('names the actors, finds the running task and builds the review event', () => {
+    expect([SERVER, USER]).toEqual([{ kind: 'server' }, { kind: 'user' }]);
+    expect(runningTask(runningCard()).status).toBe('running');
+    expect(reviewRequested('c', { kind: 'task_failed', taskId: 't' }, context())).toMatchObject({
+      type: 'card.review_requested',
+      from: 'running',
+      to: 'needs_review',
+    });
+    const task = runningTask(runningCard());
+    expect(failed(task, { kind: 'session_error', message: 'x' }).task.status).toBe('failed');
+    expect(replaceTask([task], { ...task, title: 'new' })[0]?.title).toBe('new');
+    expect(() => {
+      requireColumn(newCard(), 'done', 'test');
+    }).toThrow('Cannot test card');
   });
 });

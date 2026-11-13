@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DomainError, createCard } from '../domain/card.js';
-import { fakeApp } from './fakes.test.js';
+import { fakeApp, settle } from './fakes.test.js';
 import { MoveCardToReadyCommand, MoveCardToReadyHandler } from './move-card-to-ready.js';
 
 function setup() {
@@ -13,14 +13,13 @@ function setup() {
 }
 
 describe(MoveCardToReadyHandler.name, () => {
-  it('moves the card through Ready to Running and starts its task in a fresh worktree', async () => {
+  it('answers with the card Running at once, then sets up the worktree and starts the session', async () => {
     const { handler, card, store, runner, workspaces } = setup();
-    const task = card.tasks[0];
+    const taskId = card.tasks[0]?.id ?? '';
 
     const view = await handler.execute(new MoveCardToReadyCommand(card.id));
 
     expect(view.column).toBe('running');
-    expect(workspaces.prepared).toEqual([{ repoPath: '/repo', taskId: task?.id }]);
     expect(store.events.map((e) => e.type)).toEqual([
       'card.created',
       'card.moved_to_ready',
@@ -29,17 +28,21 @@ describe(MoveCardToReadyHandler.name, () => {
     ]);
     expect(store.get(card.id)?.tasks[0]).toMatchObject({
       status: 'running',
-      worktreePath: `/wt/${String(task?.id)}`,
-      branch: `task/${String(task?.id)}`,
+      worktreePath: `/wt/${taskId}`,
+      branch: `task/${taskId}`,
     });
-    expect(runner.started).toHaveLength(1);
-    expect(runner.started[0]?.spec).toMatchObject({ cardId: card.id, taskId: task?.id, agent: 'builder' });
+    await settle();
+    expect(workspaces.prepared).toEqual([
+      { repoPath: '/repo', worktreePath: `/wt/${taskId}`, branch: `task/${taskId}` },
+    ]);
+    expect(runner.started[0]?.spec).toMatchObject({ cardId: card.id, taskId, agent: 'builder', resume: false });
   });
 
-  it('refuses a card that is already running and starts nothing', async () => {
+  it('refuses a card that is already running and starts nothing more', async () => {
     const { handler, card, runner } = setup();
     await handler.execute(new MoveCardToReadyCommand(card.id));
     await expect(handler.execute(new MoveCardToReadyCommand(card.id))).rejects.toThrow(DomainError);
+    await settle();
     expect(runner.started).toHaveLength(1);
   });
 });

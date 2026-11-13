@@ -63,3 +63,15 @@ describe(TaskSession.name, () => {
     expect(store.get(card.id)?.column).toBe('needs_review');
   });
 });
+
+describe('TaskSession.fail', () => {
+  it('fails the running task with the message and sends the card to review', () => {
+    const { session, card, store } = runningApp();
+    session.fail(card.id, 'Could not start the task');
+    expect(store.get(card.id)?.column).toBe('needs_review');
+    expect(store.get(card.id)?.tasks[0]?.failure).toEqual({
+      kind: 'session_error',
+      message: 'Could not start the task',
+    });
+  });
+});

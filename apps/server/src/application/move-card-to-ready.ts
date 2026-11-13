@@ -1,6 +1,7 @@
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import type { CardId, CardSummaryView } from '@agent-board/events';
-import { moveCardToReady, nextTask, startCard, type Card } from '../domain/card.js';
+import { moveCardToReady, nextTask, runningTask, startCard } from '../domain/card.js';
+import { workedTask } from '../domain/review.js';
 import { CardAccess } from './card-access.js';
 import { toSummaryView } from './card-views.js';
 import { TaskLauncher } from './task-launcher.js';
@@ -17,16 +18,14 @@ export class MoveCardToReadyHandler implements ICommandHandler<MoveCardToReadyCo
     private readonly launcher: TaskLauncher,
   ) {}
 
-  async execute(command: MoveCardToReadyCommand): Promise<CardSummaryView> {
-    const ready = this.cards.save(moveCardToReady(this.cards.load(command.cardId), this.cards.context()));
-    return toSummaryView(await this.start(ready));
-  }
-
-  private async start(card: Card): Promise<Card> {
-    const task = nextTask(card);
-    const prepared = await this.launcher.prepare(card, task, this.cards.newId());
-    const running = this.cards.save(startCard(card, prepared.workspace, this.cards.context()));
-    this.launcher.run(card, task, prepared);
-    return running;
+  execute(command: MoveCardToReadyCommand): Promise<CardSummaryView> {
+    return Promise.resolve(command.cardId).then((id) => {
+      const ready = this.cards.save(moveCardToReady(this.cards.load(id), this.cards.context()));
+      const workspace = this.launcher.plan(ready, nextTask(ready), this.cards.newId());
+      const running = this.cards.save(startCard(ready, workspace, this.cards.context()));
+      // Setting up the worktree can take a while, so it runs after the answer is sent.
+      void this.launcher.launch(running, workedTask(runningTask(running)));
+      return toSummaryView(running);
+    });
   }
 }

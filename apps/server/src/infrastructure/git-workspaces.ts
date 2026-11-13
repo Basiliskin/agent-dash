@@ -1,8 +1,9 @@
 import { execFile } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { promisify } from 'node:util';
 import type { TaskId } from '@agent-board/events';
-import { Workspaces } from '../application/ports.js';
+import { Workspaces, type WorktreeSpec } from '../application/ports.js';
 
 const run = promisify(execFile);
 
@@ -11,12 +12,38 @@ export function worktreesDirFor(repoPath: string): string {
   return join(dirname(repoPath), `${basename(repoPath)}-worktrees`);
 }
 
-/** One git worktree per task, on its own `task/<taskId>` branch, created from the repo's current HEAD. */
+/**
+ * One git worktree per task, on its own `task/<taskId>` branch from the repo's current HEAD.
+ * Node projects get their dependencies installed before the agent starts, from the shared npm cache.
+ */
 export class GitWorkspaces extends Workspaces {
-  async prepare(input: { repoPath: string; taskId: TaskId }): Promise<{ worktreePath: string; branch: string }> {
-    const branch = `task/${input.taskId}`;
-    const worktreePath = join(worktreesDirFor(input.repoPath), input.taskId);
-    await run('git', ['-C', input.repoPath, 'worktree', 'add', '-b', branch, worktreePath, 'HEAD']);
-    return { worktreePath, branch };
+  constructor(private readonly npmCache: string) {
+    super();
   }
+
+  plan(input: { repoPath: string; taskId: TaskId }): { worktreePath: string; branch: string } {
+    return { worktreePath: join(worktreesDirFor(input.repoPath), input.taskId), branch: `task/${input.taskId}` };
+  }
+
+  async prepare(spec: WorktreeSpec): Promise<void> {
+    await run('git', ['-C', spec.repoPath, 'worktree', 'add', '-b', spec.branch, spec.worktreePath, 'HEAD']);
+    if (existsSync(join(spec.worktreePath, 'package-lock.json'))) {
+      await run('npm', ['ci', '--prefer-offline', '--no-audit', '--no-fund', '--cache', this.npmCache], {
+        cwd: spec.worktreePath,
+        env: withoutNpmSettings(process.env),
+      });
+    }
+  }
+
+  async remove(spec: WorktreeSpec): Promise<void> {
+    await run('git', ['-C', spec.repoPath, 'worktree', 'remove', '--force', spec.worktreePath]);
+  }
+}
+
+/**
+ * The environment minus the settings npm passes to the scripts it runs. When the server itself was started by
+ * `npm run`, those would leak into the worktree's install and override the project's own .npmrc.
+ */
+export function withoutNpmSettings(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  return Object.fromEntries(Object.entries(env).filter(([key]) => !/^npm_/i.test(key)));
 }

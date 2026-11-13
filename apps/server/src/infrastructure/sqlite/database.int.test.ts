@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync, mkdtempSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { inTransaction, openDatabase } from './database.js';
@@ -21,6 +22,21 @@ describe('openDatabase', () => {
       "INSERT INTO session_lines (card_id, task_id, at, raw, summaries) VALUES ('c', 't', 'now', 'x', '[]')",
     );
     expect(openDatabase(path).prepare('SELECT COUNT(*) AS n FROM session_lines').get()?.['n']).toBe(1);
+  });
+
+  it('adds the columns a database from an earlier version is missing', () => {
+    const path = join(mkdtempSync(join(tmpdir(), 'board-')), 'board.db');
+    const old = new DatabaseSync(path);
+    old.exec('CREATE TABLE cards (id TEXT PRIMARY KEY); CREATE TABLE tasks (id TEXT PRIMARY KEY);');
+    old.close();
+    const db = openDatabase(path);
+    const columns = (table: string) =>
+      db
+        .prepare(`PRAGMA table_info(${table})`)
+        .all()
+        .map((c) => c['name']);
+    expect(columns('cards')).toContain('pull_request_url');
+    expect(columns('tasks')).toContain('resumed');
   });
 });
 

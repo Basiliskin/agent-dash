@@ -14,7 +14,14 @@ const done = {
   handoffNote: { done: 'a', found: 'b', left: 'c', risks: 'd' },
   failure: { kind: 'session_error', message: 'x' },
 } as const;
-const card: Card = { id: 'c1', title: 'T', goal: 'G', repoPath: '/r', column: 'needs_review', tasks: [pending, done] };
+const card: Card = {
+  id: 'c1',
+  title: 'T',
+  goal: 'G',
+  repoPath: '/r',
+  column: 'needs_review',
+  tasks: [pending, done],
+};
 
 describe('toSummaryView', () => {
   it('keeps only what the board shows', () => {
@@ -45,5 +52,12 @@ describe('toDetailView', () => {
       ],
       sessionLines: [line],
     });
+  });
+});
+
+describe('toDetailView with a pull request', () => {
+  it('includes the pull request link once the card has one', () => {
+    expect(toDetailView({ ...card, pullRequestUrl: 'https://pr/1' }, []).pullRequestUrl).toBe('https://pr/1');
+    expect(toDetailView(card, [])).not.toHaveProperty('pullRequestUrl');
   });
 });

@@ -1,26 +1,31 @@
 import { Module } from '@nestjs/common';
 import { CqrsModule } from '@nestjs/cqrs';
+import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { CardAccess } from './application/card-access.js';
 import { GetBoardHandler, GetCardHandler } from './application/card-queries.js';
 import { CreateCardHandler } from './application/create-card.js';
 import { MoveCardToReadyHandler } from './application/move-card-to-ready.js';
+import { ApproveCardHandler, RejectCardHandler } from './application/review-card.js';
 import {
   AgentCatalog,
   CardStore,
   Clock,
   IdGenerator,
   LiveFeed,
+  Publisher,
   SessionLog,
   TaskRunner,
   Workspaces,
 } from './application/ports.js';
 import { TaskLauncher } from './application/task-launcher.js';
+import { TaskRecovery } from './application/task-recovery.js';
 import { TaskSession } from './application/task-session.js';
 import { ClaudeCliRunner } from './infrastructure/claude/claude-cli-runner.js';
 import { loadConfig, type ServerConfig } from './infrastructure/config.js';
 import { FileAgentCatalog } from './infrastructure/file-agent-catalog.js';
 import { GitWorkspaces } from './infrastructure/git-workspaces.js';
+import { GitHubPublisher } from './infrastructure/github-publisher.js';
 import { InMemoryLiveFeed } from './infrastructure/in-memory-live-feed.js';
 import { openDatabase } from './infrastructure/sqlite/database.js';
 import { SqliteCardStore } from './infrastructure/sqlite/sqlite-card-store.js';
@@ -44,7 +49,12 @@ const DATABASE = Symbol('DATABASE');
     { provide: Clock, useClass: SystemClock },
     { provide: IdGenerator, useClass: RandomIds },
     { provide: LiveFeed, useClass: InMemoryLiveFeed },
-    { provide: Workspaces, useClass: GitWorkspaces },
+    {
+      provide: Workspaces,
+      useFactory: (c: ServerConfig) => new GitWorkspaces(join(c.dataDir, 'npm-cache')),
+      inject: [CONFIG],
+    },
+    { provide: Publisher, useFactory: (c: ServerConfig) => new GitHubPublisher(c.ghBin), inject: [CONFIG] },
     { provide: FileAgentCatalog, useFactory: (c: ServerConfig) => new FileAgentCatalog(c.agentsDir), inject: [CONFIG] },
     { provide: AgentCatalog, useExisting: FileAgentCatalog },
     {
@@ -56,8 +66,11 @@ const DATABASE = Symbol('DATABASE');
     CardAccess,
     TaskSession,
     TaskLauncher,
+    TaskRecovery,
     CreateCardHandler,
     MoveCardToReadyHandler,
+    ApproveCardHandler,
+    RejectCardHandler,
     GetBoardHandler,
     GetCardHandler,
   ],

@@ -12,6 +12,7 @@ export interface BootedApp {
   readonly app: INestApplication;
   readonly url: string;
   readonly repo: string;
+  readonly dataDir: string;
 }
 
 export async function bootApp(fakeEnv: Record<string, string> = {}): Promise<BootedApp> {
@@ -20,9 +21,16 @@ export async function bootApp(fakeEnv: Record<string, string> = {}): Promise<Boo
     AGENT_BOARD_DATA_DIR: mkdtempSync(join(tmpdir(), 'board-e2e-')),
     AGENT_BOARD_REPO: repo,
     CLAUDE_BIN: join(import.meta.dirname, '../../test-support/fake-claude.mjs'),
+    GH_BIN: join(import.meta.dirname, '../../test-support/fake-gh.mjs'),
     ...fakeEnv,
   });
   const app = await NestFactory.create(AppModule, { logger: false });
   await app.listen(0);
-  return { app, url: (await app.getUrl()).replace('[::1]', 'localhost'), repo };
+  const url = (await app.getUrl()).replace('[::1]', 'localhost');
+  return {
+    app,
+    url,
+    repo: process.env['AGENT_BOARD_REPO'] ?? repo,
+    dataDir: process.env['AGENT_BOARD_DATA_DIR'] ?? '',
+  };
 }

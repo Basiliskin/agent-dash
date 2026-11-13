@@ -2,8 +2,18 @@
 import type { BoardEvent, CardId, LiveItem, SessionLineSummary, SessionLineView, TaskId } from '@agent-board/events';
 import type { Card, Change } from '../domain/card.js';
 import { CardAccess } from './card-access.js';
-import type { RunListener, RunSpec, SessionLineInput } from './ports.js';
-import { AgentCatalog, CardStore, Clock, IdGenerator, LiveFeed, SessionLog, TaskRunner, Workspaces } from './ports.js';
+import type { PublishInput, RunListener, RunSpec, SessionLineInput, WorktreeSpec } from './ports.js';
+import {
+  AgentCatalog,
+  CardStore,
+  Clock,
+  IdGenerator,
+  LiveFeed,
+  Publisher,
+  SessionLog,
+  TaskRunner,
+  Workspaces,
+} from './ports.js';
 import { TaskLauncher } from './task-launcher.js';
 import { TaskSession } from './task-session.js';
 
@@ -59,10 +69,33 @@ export class SequentialIds extends IdGenerator {
 }
 
 export class FakeWorkspaces extends Workspaces {
-  readonly prepared: { repoPath: string; taskId: TaskId }[] = [];
-  prepare(input: { repoPath: string; taskId: TaskId }): Promise<{ worktreePath: string; branch: string }> {
-    this.prepared.push(input);
-    return Promise.resolve({ worktreePath: `/wt/${input.taskId}`, branch: `task/${input.taskId}` });
+  readonly prepared: WorktreeSpec[] = [];
+  readonly removed: WorktreeSpec[] = [];
+  failPrepare = false;
+  failRemove = false;
+  plan(input: { repoPath: string; taskId: TaskId }): { worktreePath: string; branch: string } {
+    return { worktreePath: `/wt/${input.taskId}`, branch: `task/${input.taskId}` };
+  }
+  prepare(spec: WorktreeSpec): Promise<void> {
+    if (this.failPrepare) return Promise.reject(new Error('git worktree add failed'));
+    this.prepared.push(spec);
+    return Promise.resolve();
+  }
+  remove(spec: WorktreeSpec): Promise<void> {
+    if (this.failRemove) return Promise.reject(new Error('git worktree remove failed'));
+    this.removed.push(spec);
+    return Promise.resolve();
+  }
+}
+
+export class FakePublisher extends Publisher {
+  readonly published: PublishInput[] = [];
+  result: { pullRequestUrl?: string } = { pullRequestUrl: 'https://github.com/o/r/pull/1' };
+  fail = false;
+  publish(input: PublishInput): Promise<{ pullRequestUrl?: string }> {
+    if (this.fail) return Promise.reject(new Error('push rejected'));
+    this.published.push(input);
+    return Promise.resolve(this.result);
   }
 }
 
@@ -97,6 +130,7 @@ export interface FakeApp {
   readonly feed: RecordingFeed;
   readonly runner: FakeRunner;
   readonly workspaces: FakeWorkspaces;
+  readonly publisher: FakePublisher;
   readonly cards: CardAccess;
   readonly session: TaskSession;
   readonly launcher: TaskLauncher;
@@ -109,8 +143,14 @@ export function fakeApp(): FakeApp {
   const feed = new RecordingFeed();
   const runner = new FakeRunner();
   const workspaces = new FakeWorkspaces();
+  const publisher = new FakePublisher();
   const cards = new CardAccess(store, clock, new SequentialIds(), feed);
   const session = new TaskSession(cards, log, clock, feed);
   const launcher = new TaskLauncher(workspaces, new FakeAgents(), runner, session);
-  return { store, log, clock, feed, runner, workspaces, cards, session, launcher };
+  return { store, log, clock, feed, runner, workspaces, publisher, cards, session, launcher };
+}
+
+/** Lets pending promise callbacks (the background task setup) run. */
+export async function settle(): Promise<void> {
+  await new Promise((resolve) => setImmediate(resolve));
 }

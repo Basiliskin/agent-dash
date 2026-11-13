@@ -111,3 +111,21 @@ body {
 .line .label {
   font-weight: 600;
 }
+
+.review textarea {
+  width: 100%;
+  min-height: 5rem;
+  font: inherit;
+}
+
+.review-buttons {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.toggle {
+  display: block;
+  margin-bottom: 0.5rem;
+  font-size: 0.9rem;
+}

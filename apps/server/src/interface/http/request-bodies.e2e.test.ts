@@ -1,6 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
-import { parseCreateCardBody } from './create-card-body.js';
+import { parseCreateCardBody, parseRejectCardBody } from './request-bodies.js';
 
 describe('parseCreateCardBody', () => {
   it('trims the title and goal and keeps a given repo', () => {
@@ -21,5 +21,12 @@ describe('parseCreateCardBody', () => {
     expect(() => parseCreateCardBody({ title: 'T', goal: '  ' })).toThrow('goal is required');
     expect(() => parseCreateCardBody({ title: 'T', goal: 'G', repoPath: 1 })).toThrow('repoPath must be text');
     expect(() => parseCreateCardBody(null)).toThrow(BadRequestException);
+  });
+});
+
+describe('parseRejectCardBody', () => {
+  it('trims the comment and refuses a missing one', () => {
+    expect(parseRejectCardBody({ comment: ' Fix it ' })).toEqual({ comment: 'Fix it' });
+    expect(() => parseRejectCardBody({})).toThrow('comment is required');
   });
 });

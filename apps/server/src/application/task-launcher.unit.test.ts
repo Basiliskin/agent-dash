@@ -1,48 +1,74 @@
 import { describe, expect, it } from 'vitest';
-import { createCard, moveCardToReady, nextTask } from '../domain/card.js';
-import { fakeApp } from './fakes.test.js';
+import { createCard, moveCardToReady, nextTask, startCard, type Card } from '../domain/card.js';
+import { workedTask } from '../domain/review.js';
+import { fakeApp, type FakeApp } from './fakes.test.js';
 import { TaskLauncher } from './task-launcher.js';
 
+function runningCard(app: FakeApp): Card {
+  const { cards, launcher } = app;
+  const created = cards.save(
+    createCard({ title: 'T', goal: 'Do it', repoPath: '/repo', agent: 'builder' }, cards.context()),
+  );
+  const ready = cards.save(moveCardToReady(created, cards.context()));
+  return cards.save(startCard(ready, launcher.plan(ready, nextTask(ready), 'session-1'), cards.context()));
+}
+
 describe(TaskLauncher.name, () => {
-  it('prepares a worktree and a prompt built from the agent role and the card', async () => {
-    const { launcher, cards } = fakeApp();
-    const card = createCard({ title: 'T', goal: 'Do it', repoPath: '/repo', agent: 'builder' }, cards.context()).card;
+  it('plans the worktree and branch for a task without creating anything', () => {
+    const app = fakeApp();
+    const card = createCard({ title: 'T', goal: 'G', repoPath: '/repo', agent: 'builder' }, app.cards.context()).card;
     const task = nextTask(card);
-
-    const prepared = await launcher.prepare(card, task, 'session-1');
-
-    expect(prepared.workspace).toEqual({
-      sessionId: 'session-1',
+    expect(app.launcher.plan(card, task, 's1')).toEqual({
+      sessionId: 's1',
       worktreePath: `/wt/${task.id}`,
       branch: `task/${task.id}`,
     });
-    expect(prepared.prompt.startsWith('Role of builder.\n\n# Card: T\n\nDo it')).toBe(true);
+    expect(app.workspaces.prepared).toEqual([]);
   });
 
-  it('starts the session with a listener that records lines and finishes the task', async () => {
+  it('creates the worktree, then starts a new session with the role and the card as its prompt', async () => {
     const app = fakeApp();
-    const { launcher, cards, runner, store, log } = app;
-    const card = cards.save(
-      moveCardToReady(
-        cards.save(createCard({ title: 'T', goal: 'G', repoPath: '/r', agent: 'builder' }, cards.context())),
-        cards.context(),
-      ),
-    );
-    const task = nextTask(card);
-    const prepared = await launcher.prepare(card, task, 'session-1');
+    const card = runningCard(app);
+    const task = workedTask(card.tasks[0] ?? nextTask(card));
 
-    launcher.run(card, task, prepared);
+    await app.launcher.launch(card, task);
 
-    expect(runner.started[0]?.spec).toEqual({
+    expect(app.workspaces.prepared).toEqual([
+      { repoPath: '/repo', worktreePath: task.worktreePath, branch: task.branch },
+    ]);
+    const started = app.runner.started[0];
+    expect(started?.spec).toMatchObject({
       cardId: card.id,
       taskId: task.id,
       agent: 'builder',
       sessionId: 'session-1',
-      worktreePath: `/wt/${task.id}`,
-      prompt: prepared.prompt,
+      resume: false,
     });
-    runner.started[0]?.listener.onLine('{"type":"system","subtype":"init","model":"m"}');
-    expect(log.lines.map((l) => l.text)).toEqual(['Session started with m']);
-    expect(store.events.at(-1)?.type).toBe('card.moved_to_ready');
+    expect(started?.spec.prompt.startsWith('Role of builder.\n\n# Card: T\n\nDo it')).toBe(true);
+    started?.listener.onLine('{"type":"system","subtype":"init","model":"m"}');
+    expect(app.log.lines.map((l) => l.text)).toEqual(['Session started with m']);
+  });
+
+  it('fails the task and sends the card to review when the worktree cannot be created', async () => {
+    const app = fakeApp();
+    app.workspaces.failPrepare = true;
+    const card = runningCard(app);
+
+    await app.launcher.launch(card, workedTask(card.tasks[0] ?? nextTask(card)));
+
+    expect(app.runner.started).toEqual([]);
+    expect(app.store.get(card.id)?.column).toBe('needs_review');
+    expect(app.store.get(card.id)?.tasks[0]?.failure).toEqual({
+      kind: 'session_error',
+      message: 'Could not start the task: Error: git worktree add failed',
+    });
+  });
+
+  it('continues an existing session with the given input', () => {
+    const app = fakeApp();
+    const card = runningCard(app);
+    app.launcher.resume(card, workedTask(card.tasks[0] ?? nextTask(card)), 'Carry on');
+    expect(app.runner.started[0]?.spec).toMatchObject({ prompt: 'Carry on', resume: true, sessionId: 'session-1' });
+    expect(app.workspaces.prepared).toEqual([]);
   });
 });

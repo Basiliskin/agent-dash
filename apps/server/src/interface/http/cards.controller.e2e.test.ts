@@ -1,6 +1,10 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { CardDetailView, CardSummaryView, LiveItem } from '@agent-board/events';
+import { addGitHubLikeOrigin } from '../../test-support/test-repo.test.js';
 import { bootApp, type BootedApp } from './boot-app.test.js';
 import { CardsController, DEFAULT_REPO_PATH } from './cards.controller.js';
 
@@ -13,6 +17,20 @@ beforeAll(async () => {
 afterAll(async () => {
   await booted.app.close();
 });
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
+/** Makes the fake `claude` write down the arguments of each session it runs; returns a reader for the last one. */
+function recordClaudeArgs(): () => string[] {
+  const record = join(mkdtempSync(join(tmpdir(), 'claude-rec-')), 'record.json');
+  vi.stubEnv('FAKE_CLAUDE_RECORD', record);
+  return () => (JSON.parse(readFileSync(record, 'utf8')) as { args: string[] }).args;
+}
+
+const flagValue = (args: string[], flag: string): string | undefined =>
+  args.includes(flag) ? args[args.indexOf(flag) + 1] : undefined;
 
 async function send(method: string, path: string, body?: unknown): Promise<Response> {
   return fetch(`${booted.url}${path}`, {
@@ -28,13 +46,31 @@ async function createCard(title = 'Add hello route'): Promise<CardSummaryView> {
   return (await response.json()) as CardSummaryView;
 }
 
-async function waitForReview(id: string): Promise<CardDetailView> {
-  for (let i = 0; i < 100; i += 1) {
-    const card = (await (await send('GET', `/cards/${id}`)).json()) as CardDetailView;
-    if (card.column === 'needs_review') return card;
+async function getCard(id: string, url = booted.url): Promise<CardDetailView> {
+  return (await (await fetch(`${url}/cards/${id}`)).json()) as CardDetailView;
+}
+
+async function waitFor(
+  id: string,
+  until: (card: CardDetailView) => boolean,
+  url = booted.url,
+): Promise<CardDetailView> {
+  for (let i = 0; i < 200; i += 1) {
+    const card = await getCard(id, url);
+    if (until(card)) return card;
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
-  throw new Error('card never reached Needs review');
+  throw new Error(`card ${id} never reached the expected state`);
+}
+
+function waitForReview(id: string): Promise<CardDetailView> {
+  return waitFor(id, (card) => card.column === 'needs_review');
+}
+
+async function cardInReview(): Promise<CardDetailView> {
+  const card = await createCard();
+  await send('POST', `/cards/${card.id}/ready`);
+  return waitForReview(card.id);
 }
 
 /** Collects live items from the card's SSE stream until `until` returns true. */
@@ -119,9 +155,77 @@ describe(CardsController.name, () => {
     await waitForReview(card.id);
   });
 
+  it('approves a card: pushes its branch, opens a draft pull request and moves it to Done', async () => {
+    const remote = addGitHubLikeOrigin(booted.repo);
+    const card = await cardInReview();
+    const task = card.tasks[0];
+
+    const response = await send('POST', `/cards/${card.id}/approve`);
+
+    expect(response.status).toBe(200);
+    const detail = await getCard(card.id);
+    expect(detail).toMatchObject({ column: 'done', pullRequestUrl: 'https://github.com/owner/repo/pull/7' });
+    const pushed = execFileSync('git', ['branch', '--list', 'task/*'], { cwd: remote, encoding: 'utf8' });
+    expect(pushed).toContain(task?.branch ?? '?');
+    const worktrees = execFileSync('git', ['worktree', 'list'], { cwd: booted.repo, encoding: 'utf8' });
+    expect(worktrees).not.toContain(task?.id ?? '?');
+    expect((await send('POST', `/cards/${card.id}/approve`)).status).toBe(409);
+  });
+
+  it('rejects a card with a comment: the same session continues and the card comes back to review', async () => {
+    const lastArgs = recordClaudeArgs();
+    const card = await cardInReview();
+    const sessionId = flagValue(lastArgs(), '--session-id');
+    expect((await send('POST', `/cards/${card.id}/reject`, {})).status).toBe(400);
+
+    const response = await send('POST', `/cards/${card.id}/reject`, { comment: 'Name the route /hi' });
+
+    expect(((await response.json()) as CardSummaryView).column).toBe('running');
+    const detail = await waitFor(
+      card.id,
+      (c) => c.column === 'needs_review' && c.sessionLines.length > card.sessionLines.length,
+    );
+    expect(detail.tasks).toHaveLength(1);
+    expect(detail.tasks[0]?.status).toBe('done');
+    expect(flagValue(lastArgs(), '--resume')).toBe(sessionId);
+    expect(lastArgs()[1]).toContain('Name the route /hi');
+  });
+
   it('answers 400 for a card without a goal', async () => {
     const response = await send('POST', '/cards', { title: 'No goal' });
     expect(response.status).toBe(400);
     expect(await response.json()).toMatchObject({ message: 'goal is required' });
+  });
+});
+
+describe('restarting the server', () => {
+  it('stops running sessions quietly and resumes each one, in its own session, at the next start', async () => {
+    const lastArgs = recordClaudeArgs();
+    const first = await bootApp({ FAKE_CLAUDE_HANG: '1' });
+    const card = (await (
+      await fetch(`${first.url}/cards`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ title: 'Long job', goal: 'Take a while' }),
+      })
+    ).json()) as CardSummaryView;
+    await fetch(`${first.url}/cards/${card.id}/ready`, { method: 'POST' });
+    const running = await waitFor(card.id, (c) => c.sessionLines.some((l) => l.kind === 'result'), first.url);
+    const sessionId = flagValue(lastArgs(), '--session-id');
+    await first.app.close();
+
+    const second = await bootApp({
+      FAKE_CLAUDE_HANG: '0',
+      AGENT_BOARD_DATA_DIR: first.dataDir,
+      AGENT_BOARD_REPO: first.repo,
+    });
+    try {
+      const resumed = await waitFor(card.id, (c) => c.column === 'needs_review', second.url);
+      expect(resumed.tasks[0]?.status).toBe('done');
+      expect(flagValue(lastArgs(), '--resume')).toBe(sessionId);
+      expect(resumed.sessionLines.length).toBeGreaterThan(running.sessionLines.length);
+    } finally {
+      await second.app.close();
+    }
   });
 });

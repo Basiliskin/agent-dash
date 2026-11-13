@@ -41,21 +41,22 @@ export class SqliteCardStore extends CardStore {
   private writeCard(card: Card): void {
     this.db
       .prepare(
-        `INSERT INTO cards (id, title, goal, repo_path, column_id, created_seq)
-         VALUES (?, ?, ?, ?, ?, (SELECT COUNT(*) FROM cards))
-         ON CONFLICT(id) DO UPDATE SET title = excluded.title, goal = excluded.goal, column_id = excluded.column_id`,
+        `INSERT INTO cards (id, title, goal, repo_path, column_id, pull_request_url, created_seq)
+         VALUES (?, ?, ?, ?, ?, ?, (SELECT COUNT(*) FROM cards))
+         ON CONFLICT(id) DO UPDATE SET title = excluded.title, goal = excluded.goal, column_id = excluded.column_id,
+           pull_request_url = excluded.pull_request_url`,
       )
-      .run(card.id, card.title, card.goal, card.repoPath, card.column);
+      .run(card.id, card.title, card.goal, card.repoPath, card.column, card.pullRequestUrl ?? null);
   }
 
   private writeTask(cardId: CardId, task: Task, position: number): void {
     this.db
       .prepare(
-        `INSERT INTO tasks (id, card_id, position, agent, title, status, session_id, worktree_path, branch, handoff_note, failure)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO tasks (id, card_id, position, agent, title, status, session_id, worktree_path, branch, handoff_note, failure, resumed)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET position = excluded.position, status = excluded.status,
            session_id = excluded.session_id, worktree_path = excluded.worktree_path, branch = excluded.branch,
-           handoff_note = excluded.handoff_note, failure = excluded.failure`,
+           handoff_note = excluded.handoff_note, failure = excluded.failure, resumed = excluded.resumed`,
       )
       .run(
         task.id,
@@ -69,6 +70,7 @@ export class SqliteCardStore extends CardStore {
         task.branch ?? null,
         task.handoffNote ? JSON.stringify(task.handoffNote) : null,
         task.failure ? JSON.stringify(task.failure) : null,
+        task.resumed ? 1 : 0,
       );
   }
 
@@ -81,6 +83,7 @@ export class SqliteCardStore extends CardStore {
       goal: String(row['goal']),
       repoPath: String(row['repo_path']),
       column: String(row['column_id']) as CardColumn,
+      ...optional('pullRequestUrl', row['pull_request_url']),
       tasks,
     };
   }
@@ -97,6 +100,7 @@ function toTask(row: Row): Task {
     ...optional('branch', row['branch']),
     ...optionalJson<HandoffNote>('handoffNote', row['handoff_note']),
     ...optionalJson<TaskFailureReason>('failure', row['failure']),
+    ...(row['resumed'] === 1 ? { resumed: true } : {}),
   };
 }
 

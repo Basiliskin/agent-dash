@@ -40,3 +40,26 @@ export function describeLine(line: SessionLineView): LineDisplay {
   const quiet = line.kind === 'other' || line.kind === 'tool_result' || line.kind === 'rate_limit';
   return { label: LABELS[line.kind], tone: quiet ? 'quiet' : 'normal' };
 }
+
+/** Housekeeping Claude Code prints in the background, such as thinking-token counts and task notifications. */
+export function isBackgroundLine(line: SessionLineView): boolean {
+  return line.kind === 'other' && line.isError !== true;
+}
+
+/** The session lines to show: background lines only when the viewer asks for them. */
+export function visibleLines(lines: readonly SessionLineView[], showBackground: boolean): SessionLineView[] {
+  return showBackground ? [...lines] : lines.filter((line) => !isBackgroundLine(line));
+}
+
+export interface ReviewActions {
+  /** Reject with a comment: the card's agent continues its session. */
+  readonly canReject: boolean;
+  /** Approve: the server pushes the branch and opens a draft pull request. Only when the last task finished well. */
+  readonly canApprove: boolean;
+}
+
+/** What the user can do with the card from its page. Both actions need the card in Needs review. */
+export function reviewActions(card: CardDetailView): ReviewActions {
+  const inReview = card.column === 'needs_review';
+  return { canReject: inReview, canApprove: inReview && card.tasks.at(-1)?.status === 'done' };
+}

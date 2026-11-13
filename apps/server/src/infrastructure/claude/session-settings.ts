@@ -4,6 +4,8 @@ export interface SessionSettingsInput {
   readonly repoPath: string;
   readonly worktreePath: string;
   readonly npmCache: string;
+  /** The agent's own config folder (`XDG_CONFIG_HOME`), so tools never read the user's. */
+  readonly configHome: string;
   readonly tools: readonly string[];
 }
 
@@ -21,7 +23,7 @@ export function sessionSettings(input: SessionSettingsInput): object {
       network: { allowedDomains: ['registry.npmjs.org'] },
       filesystem: {
         denyRead: ['~/'],
-        allowRead: [input.worktreePath, gitDir, input.npmCache],
+        allowRead: [input.worktreePath, gitDir, input.npmCache, input.configHome],
         allowWrite: [gitDir, input.npmCache],
       },
     },
@@ -37,6 +39,8 @@ export interface SessionArgsInput {
   readonly sessionId: string;
   readonly settingsPath: string;
   readonly tools: readonly string[];
+  /** Continue the session with this id instead of starting a new one. */
+  readonly resume: boolean;
 }
 
 /** The `claude` command-line flags every session gets. */
@@ -47,7 +51,7 @@ export function sessionArgs(input: SessionArgsInput): string[] {
     '--output-format',
     'stream-json',
     '--verbose',
-    '--session-id',
+    input.resume ? '--resume' : '--session-id',
     input.sessionId,
     '--permission-mode',
     'dontAsk',
@@ -63,8 +67,11 @@ export function sessionArgs(input: SessionArgsInput): string[] {
   ];
 }
 
-/** Git identity for the agent's commits. These win over anything the agent tries to set. */
-export function agentEnv(agent: string, npmCache: string): Record<string, string> {
+/**
+ * Git identity for the agent's commits, which wins over anything the agent tries to set, and its own cache and
+ * config folders, so git and npm never reach for the user's (which the sandbox would refuse to read).
+ */
+export function agentEnv(agent: string, folders: { npmCache: string; configHome: string }): Record<string, string> {
   const email = `${agent}@agent-board.local`;
   return {
     GIT_AUTHOR_NAME: agent,
@@ -72,6 +79,7 @@ export function agentEnv(agent: string, npmCache: string): Record<string, string
     GIT_COMMITTER_NAME: agent,
     GIT_COMMITTER_EMAIL: email,
     GIT_CONFIG_GLOBAL: '/dev/null',
-    npm_config_cache: npmCache,
+    npm_config_cache: folders.npmCache,
+    XDG_CONFIG_HOME: folders.configHome,
   };
 }

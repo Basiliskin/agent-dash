@@ -1,0 +1,78 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { execFileSync } from 'node:child_process';
+import { chmodSync, mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { addGitHubLikeOrigin, makeTestRepo } from '../test-support/test-repo.test.js';
+import { GitHubPublisher } from './github-publisher.js';
+
+const FAKE_GH = join(import.meta.dirname, '../test-support/fake-gh.mjs');
+chmodSync(FAKE_GH, 0o755);
+
+function repoWithBranch(): string {
+  const repo = makeTestRepo();
+  execFileSync('git', ['branch', 'task/t1'], { cwd: repo });
+  return repo;
+}
+
+const input = (repoPath: string) => ({ repoPath, branch: 'task/t1', title: 'Add route', body: '## Goal\n\nG' });
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
+describe(GitHubPublisher.name, () => {
+  it('pushes the branch to a GitHub origin and opens a draft pull request against the default branch', async () => {
+    const repo = repoWithBranch();
+    const remote = addGitHubLikeOrigin(repo);
+    const record = join(mkdtempSync(join(tmpdir(), 'gh-')), 'record.json');
+    vi.stubEnv('FAKE_GH_RECORD', record);
+
+    const result = await new GitHubPublisher(FAKE_GH).publish(input(repo));
+
+    expect(result).toEqual({ pullRequestUrl: 'https://github.com/owner/repo/pull/7' });
+    expect(execFileSync('git', ['branch', '--list', 'task/t1'], { cwd: remote, encoding: 'utf8' })).toContain(
+      'task/t1',
+    );
+    const seen = JSON.parse(readFileSync(record, 'utf8')) as { args: string[]; cwd: string };
+    expect(seen.cwd).toBe(repo);
+    expect(seen.args).toEqual([
+      'pr',
+      'create',
+      '--draft',
+      '--head',
+      'task/t1',
+      '--base',
+      'main',
+      '--title',
+      'Add route',
+      '--body',
+      '## Goal\n\nG',
+    ]);
+  });
+
+  it('uses the current branch as the base when origin names no default branch', async () => {
+    const repo = repoWithBranch();
+    addGitHubLikeOrigin(repo);
+    execFileSync('git', ['remote', 'set-head', 'origin', '--delete'], { cwd: repo });
+    const record = join(mkdtempSync(join(tmpdir(), 'gh-')), 'record.json');
+    vi.stubEnv('FAKE_GH_RECORD', record);
+    await new GitHubPublisher(FAKE_GH).publish(input(repo));
+    const seen = JSON.parse(readFileSync(record, 'utf8')) as { args: string[] };
+    expect(seen.args[seen.args.indexOf('--base') + 1]).toBe('main');
+  });
+
+  it('publishes nothing for a repo without a GitHub origin', async () => {
+    expect(await new GitHubPublisher(FAKE_GH).publish(input(repoWithBranch()))).toEqual({});
+    const other = repoWithBranch();
+    execFileSync('git', ['remote', 'add', 'origin', '/srv/git/repo.git'], { cwd: other });
+    expect(await new GitHubPublisher(FAKE_GH).publish(input(other))).toEqual({});
+  });
+
+  it('fails when the pull request cannot be opened', async () => {
+    const repo = repoWithBranch();
+    addGitHubLikeOrigin(repo);
+    vi.stubEnv('FAKE_GH_FAIL', '1');
+    await expect(new GitHubPublisher(FAKE_GH).publish(input(repo))).rejects.toThrow();
+  });
+});

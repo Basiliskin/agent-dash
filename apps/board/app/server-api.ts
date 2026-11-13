@@ -8,6 +8,8 @@ interface ServerApi {
   card(id: string): Promise<CardDetailView>;
   createCard(input: { title: string; goal: string }): Promise<CardSummaryView>;
   moveToReady(id: string): Promise<CardSummaryView>;
+  approve(id: string): Promise<CardSummaryView>;
+  reject(id: string, comment: string): Promise<CardSummaryView>;
   liveUrl(id: string): string;
 }
 
@@ -26,5 +28,7 @@ export const serverApi: ServerApi = {
   card: (id) => call(`/cards/${id}`),
   createCard: (input) => call('/cards', { method: 'POST', body: JSON.stringify(input) }),
   moveToReady: (id) => call(`/cards/${id}/ready`, { method: 'POST' }),
+  approve: (id) => call(`/cards/${id}/approve`, { method: 'POST' }),
+  reject: (id, comment) => call(`/cards/${id}/reject`, { method: 'POST', body: JSON.stringify({ comment }) }),
   liveUrl: (id) => `${SERVER_URL}/cards/${id}/live`,
 };
