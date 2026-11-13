@@ -28,13 +28,17 @@ function writeSwitchedOff(off: boolean): void {
  * Returns a button to switch them on (asking the browser's permission) or off.
  */
 export function useAlerts(cards: readonly CardSummaryView[] | undefined): ReactElement | null {
-  const supported = typeof Notification !== 'undefined';
-  const [permission, setPermission] = useState(supported ? Notification.permission : undefined);
+  // Read after mounting: the server render has no Notification, and both renders must match.
+  const [supported, setSupported] = useState(false);
+  const [permission, setPermission] = useState<NotificationPermission>();
   const [switchedOff, setSwitchedOff] = useState(false);
   const previous = useRef<readonly CardSummaryView[]>(undefined);
   const on = notificationsOn(permission, switchedOff);
 
   useEffect(() => {
+    if (typeof Notification === 'undefined') return;
+    setSupported(true);
+    setPermission(Notification.permission);
     setSwitchedOff(readSwitchedOff());
   }, []);
 

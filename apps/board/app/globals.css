@@ -209,6 +209,7 @@ body {
 
 .badge {
   display: inline-block;
+  align-self: flex-start;
   margin-top: 0.25rem;
   padding: 0 0.4rem;
   border-radius: 0.25rem;
@@ -242,8 +243,11 @@ body {
 }
 
 .fleet-actions {
-  display: flex;
-  gap: 0.4rem;
+  white-space: nowrap;
+}
+
+.fleet-actions button + button {
+  margin-left: 0.4rem;
 }
 
 .link-button {
