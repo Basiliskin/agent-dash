@@ -32,6 +32,10 @@ _Avoid_: Pipeline, workflow, plan graph
 A change an agent makes to its own card's chain, such as adding, splitting or cancelling a task.
 _Avoid_: Replan, chain mutation
 
+**Handoff note**:
+What every task ends with, in four parts: Done, Found, Left and Risks. The next task in a chain cannot start until all four are present.
+_Avoid_: Summary, report, final message
+
 **Review**:
 The user's approve-or-reject decision on a finished card, or on a plan edit.
 _Avoid_: Approval, sign-off, check (and do not confuse with the work of the reviewer agent)
