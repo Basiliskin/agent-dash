@@ -3,6 +3,7 @@ import type {
   CapacityView,
   CardDetailView,
   CardSummaryView,
+  FleetView,
   TemplateView,
   TraceEntryView,
 } from '@agent-board/events';
@@ -25,6 +26,7 @@ interface ServerApi {
   templates(): Promise<TemplateView[]>;
   trace(id: string): Promise<TraceEntryView[]>;
   capacity(): Promise<CapacityView>;
+  fleet(): Promise<FleetView>;
   liveUrl(id: string): string;
 }
 
@@ -52,5 +54,6 @@ export const serverApi: ServerApi = {
   templates: () => call('/templates'),
   trace: (id) => call(`/cards/${id}/trace`),
   capacity: () => call('/capacity'),
+  fleet: () => call('/fleet'),
   liveUrl: (id) => `${SERVER_URL}/cards/${id}/live`,
 };

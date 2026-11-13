@@ -6,6 +6,7 @@ import type { AgentView, CapacityView, CardSummaryView, TemplateView } from '@ag
 import { canMoveToReady, chainLine, groupCardsByColumn, waitingNote } from '../lib/board';
 import { BOARD_COLUMNS } from '../lib/board-columns';
 import { capacityLine } from '../lib/capacity';
+import { flagLabel } from '../lib/fleet';
 import { chainChoices, newCardInput, type NewCardInput } from '../lib/new-card';
 import { serverApi } from './server-api';
 
@@ -51,6 +52,7 @@ export function BoardView(): ReactElement {
   return (
     <>
       <nav className="top-nav">
+        <Link href="/fleet">Fleet</Link>
         <Link href="/agents">Agents</Link>
         {capacity && <span className="capacity">{capacityLine(capacity)}</span>}
       </nav>
@@ -93,6 +95,7 @@ function Column({ label, cards, onReady }: ColumnProps): ReactElement {
           <Link href={`/cards/${card.id}`}>{card.title}</Link>
           <span className="card-agent">{chainLine(card.chain)}</span>
           {waitingNote(card) && <span className="waiting">{waitingNote(card)}</span>}
+          {flagLabel(card.flag) && <span className={`badge ${card.flag ?? ''}`}>{flagLabel(card.flag)}</span>}
           {canMoveToReady(card) && (
             <button
               type="button"

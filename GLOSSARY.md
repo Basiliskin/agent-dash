@@ -60,6 +60,14 @@ _Avoid_: Suspend, hold
 The user stopping a running or paused task for good. The task fails and the card goes to review.
 _Avoid_: Cancel (that word is for pending tasks a plan edit removes), abort
 
+**Fleet**:
+Every task that is running or paused right now, on one page, with what each has cost and whether it looks stuck.
+_Avoid_: Dashboard, monitor
+
+**Looks stuck**:
+A running task that has been quiet for a while or keeps making the same tool call. It is only a warning; the task keeps running.
+_Avoid_: Hung, frozen, stalled
+
 **Repo work**:
 A card whose tasks change a git repository and produce a diff.
 _Avoid_: Code task, dev task

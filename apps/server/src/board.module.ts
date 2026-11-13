@@ -25,7 +25,13 @@ import { TaskLauncher } from './application/task-launcher.js';
 import { TaskRecovery } from './application/task-recovery.js';
 import { TaskSession } from './application/task-session.js';
 import { SchedulingSettings, TaskScheduler } from './application/task-scheduler.js';
-import { GetAgentsHandler, GetCapacityHandler, GetTemplatesHandler } from './application/board-queries.js';
+import {
+  GetAgentsHandler,
+  GetCapacityHandler,
+  GetFleetHandler,
+  GetTemplatesHandler,
+} from './application/board-queries.js';
+import { StuckSettings, TaskWatch } from './application/task-watch.js';
 import { SchedulerTimer } from './infrastructure/scheduler-timer.js';
 import { ClaudeCliRunner } from './infrastructure/claude/claude-cli-runner.js';
 import { loadConfig, type ServerConfig } from './infrastructure/config.js';
@@ -80,6 +86,11 @@ const DATABASE = Symbol('DATABASE');
       inject: [CONFIG],
     },
     {
+      provide: StuckSettings,
+      useFactory: (c: ServerConfig) => new StuckSettings(c.stuckQuietMinutes, c.stuckRepeats),
+      inject: [CONFIG],
+    },
+    {
       provide: CostSettings,
       useFactory: (c: ServerConfig) => new CostSettings(c.cardCostLimitUsd),
       inject: [CONFIG],
@@ -87,6 +98,7 @@ const DATABASE = Symbol('DATABASE');
     { provide: SchedulerTimer, useFactory: (s: TaskScheduler) => new SchedulerTimer(s), inject: [TaskScheduler] },
     CardAccess,
     ChainPolicy,
+    TaskWatch,
     TaskSession,
     TaskLauncher,
     TaskScheduler,
@@ -104,6 +116,7 @@ const DATABASE = Symbol('DATABASE');
     GetTemplatesHandler,
     GetAgentsHandler,
     GetCapacityHandler,
+    GetFleetHandler,
   ],
   exports: [CONFIG],
 })

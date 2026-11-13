@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createCard } from '../domain/card.js';
+import { createCard, moveCardToReady } from '../domain/card.js';
+import { pauseTask } from '../domain/control.js';
 import { CardNotFoundError } from './card-access.js';
 import {
   GetBoardHandler,
@@ -9,7 +10,7 @@ import {
   GetCardTraceHandler,
   GetCardTraceQuery,
 } from './card-queries.js';
-import { fakeApp } from './fakes.test.js';
+import { fakeApp, settle } from './fakes.test.js';
 
 function appWithCard() {
   const app = fakeApp();
@@ -22,11 +23,24 @@ function appWithCard() {
   return { ...app, card };
 }
 
+describe(`${GetBoardHandler.name} badges`, () => {
+  it('flags a card whose task is paused', async () => {
+    const app = fakeApp();
+    const tasks = [{ agent: 'builder', title: 'Build' }];
+    const card = app.cards.save(createCard({ title: 'T', goal: 'G', repoPath: '/r', tasks }, app.cards.context()));
+    app.cards.save(moveCardToReady(card, app.cards.context()));
+    app.scheduler.fill();
+    await settle();
+    app.cards.save(pauseTask(app.cards.load(card.id), 1, app.cards.context()));
+    expect(await new GetBoardHandler(app.store, app.watch).execute()).toMatchObject([{ id: card.id, flag: 'paused' }]);
+  });
+});
+
 describe(GetBoardHandler.name, () => {
   it('lists every card as a summary', async () => {
-    const { store, card } = appWithCard();
+    const { store, watch, card } = appWithCard();
     expect(new GetBoardQuery()).toBeInstanceOf(GetBoardQuery);
-    expect(await new GetBoardHandler(store).execute()).toEqual([
+    expect(await new GetBoardHandler(store, watch).execute()).toEqual([
       {
         id: card.id,
         title: 'T',

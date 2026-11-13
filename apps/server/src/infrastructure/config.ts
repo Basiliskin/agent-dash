@@ -20,6 +20,10 @@ export interface ServerConfig {
   readonly usageHold: number;
   /** The most one card's sessions may cost in all, in US dollars. */
   readonly cardCostLimitUsd: number;
+  /** A running task looks stuck after this many minutes without a session line. */
+  readonly stuckQuietMinutes: number;
+  /** A running task looks stuck after this many identical tool calls in a row. */
+  readonly stuckRepeats: number;
 }
 
 /** This repo's root, from both `src/infrastructure` and `dist/infrastructure`. */
@@ -43,10 +47,12 @@ export function loadConfig(env: Record<string, string | undefined>): ServerConfi
 
 function schedulingConfig(
   env: Record<string, string | undefined>,
-): Pick<ServerConfig, 'maxRunning' | 'usageHold' | 'cardCostLimitUsd'> {
+): Pick<ServerConfig, 'maxRunning' | 'usageHold' | 'cardCostLimitUsd' | 'stuckQuietMinutes' | 'stuckRepeats'> {
   return {
     maxRunning: Number(env['AGENT_BOARD_MAX_RUNNING'] ?? 3),
     usageHold: Number(env['AGENT_BOARD_USAGE_HOLD'] ?? 0.8),
     cardCostLimitUsd: Number(env['AGENT_BOARD_CARD_COST_LIMIT_USD'] ?? 5),
+    stuckQuietMinutes: Number(env['AGENT_BOARD_STUCK_QUIET_MINUTES'] ?? 5),
+    stuckRepeats: Number(env['AGENT_BOARD_STUCK_REPEATS'] ?? 5),
   };
 }

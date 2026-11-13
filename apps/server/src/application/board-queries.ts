@@ -1,7 +1,8 @@
 import { QueryHandler, type IQueryHandler } from '@nestjs/cqrs';
-import type { AgentView, CapacityView, TemplateView } from '@agent-board/events';
+import type { AgentView, CapacityView, FleetView, TemplateView } from '@agent-board/events';
 import { AgentCatalog, TemplateCatalog, type AgentProfile } from './ports.js';
 import { TaskScheduler } from './task-scheduler.js';
+import { TaskWatch } from './task-watch.js';
 
 const WEB_TOOLS = ['WebFetch', 'WebSearch'];
 
@@ -45,6 +46,22 @@ export class GetCapacityHandler implements IQueryHandler<GetCapacityQuery, Capac
 
   execute(): Promise<CapacityView> {
     return Promise.resolve(this.scheduler.capacity());
+  }
+}
+
+/** Every running and paused task, with how full the board is: the Fleet page. */
+// eslint-disable-next-line @typescript-eslint/no-extraneous-class -- a query without parameters is still its own type for the bus
+export class GetFleetQuery {}
+
+@QueryHandler(GetFleetQuery)
+export class GetFleetHandler implements IQueryHandler<GetFleetQuery, FleetView> {
+  constructor(
+    private readonly watch: TaskWatch,
+    private readonly scheduler: TaskScheduler,
+  ) {}
+
+  execute(): Promise<FleetView> {
+    return Promise.resolve({ capacity: this.scheduler.capacity(), tasks: this.watch.fleet() });
   }
 }
 

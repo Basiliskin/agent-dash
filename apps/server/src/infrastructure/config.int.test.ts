@@ -13,6 +13,8 @@ describe('loadConfig', () => {
       claudeBin: 'claude',
       ghBin: 'gh',
       cardCostLimitUsd: 5,
+      stuckQuietMinutes: 5,
+      stuckRepeats: 5,
       agentsDir: join(config.defaultRepoPath, 'agents'),
       templatesDir: join(config.defaultRepoPath, 'templates'),
       dataDir: join(config.defaultRepoPath, '.agent-board'),
@@ -35,6 +37,8 @@ describe('loadConfig', () => {
         AGENT_BOARD_MAX_RUNNING: '5',
         AGENT_BOARD_USAGE_HOLD: '0.9',
         AGENT_BOARD_CARD_COST_LIMIT_USD: '12.5',
+        AGENT_BOARD_STUCK_QUIET_MINUTES: '10',
+        AGENT_BOARD_STUCK_REPEATS: '3',
       }),
     ).toEqual({
       port: 4000,
@@ -49,6 +53,8 @@ describe('loadConfig', () => {
       maxRunning: 5,
       usageHold: 0.9,
       cardCostLimitUsd: 12.5,
+      stuckQuietMinutes: 10,
+      stuckRepeats: 3,
     });
   });
 

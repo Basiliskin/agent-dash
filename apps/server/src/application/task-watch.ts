@@ -1,0 +1,75 @@
+import { Injectable } from '@nestjs/common';
+import type { CardFlag, FleetTaskView, SessionLineView, StuckReason } from '@agent-board/events';
+import type { Card, Task } from '../domain/card.js';
+import { activeTask, currentRunMs } from '../domain/control.js';
+import { cardSpendUsd } from '../domain/cost.js';
+import { quietMs, stuckReason, turnCount } from '../domain/stuck.js';
+import { CardAccess } from './card-access.js';
+import { CardStore, SessionLog } from './ports.js';
+
+/** When a running task looks stuck: after this many quiet minutes, or this many identical tool calls in a row. */
+export class StuckSettings {
+  constructor(
+    readonly quietMinutes: number,
+    readonly repeats: number,
+  ) {}
+}
+
+/** Watches running and paused tasks for the Fleet page and the board's badges. Worked out from stored history. */
+@Injectable()
+export class TaskWatch {
+  constructor(
+    private readonly cards: CardAccess,
+    private readonly store: CardStore,
+    private readonly log: SessionLog,
+    private readonly settings: StuckSettings,
+  ) {}
+
+  /** Every running and paused task, oldest card first. */
+  fleet(): FleetTaskView[] {
+    return this.store.list().flatMap((card) => {
+      const row = this.row(card);
+      return row ? [row] : [];
+    });
+  }
+
+  /** The tile's badge: the card's task is paused or looks stuck. */
+  flag(card: Card): CardFlag | undefined {
+    const row = this.row(card);
+    if (row?.status === 'paused') return 'paused';
+    return row?.stuck === undefined ? undefined : 'looks_stuck';
+  }
+
+  private row(card: Card): FleetTaskView | undefined {
+    const task = watchedTask(card);
+    if (!task) return undefined;
+    const { at } = this.cards.context();
+    const cardLines = this.log.listForCard(card.id);
+    const lines = cardLines.filter((l) => l.taskId === task.id);
+    const run = task.status === 'running' ? currentRunMs(this.store.history(card.id), task.id, at) : 0;
+    const quiet = quietMs(lines, run, at);
+    const stuck = task.status === 'running' ? this.stuck(lines, quiet) : undefined;
+    return {
+      ...{ cardId: card.id, cardTitle: card.title, taskId: task.id, agent: task.agent, status: task.status },
+      ...(task.resumeRequestedAt === undefined ? {} : { resumeRequested: true }),
+      ...{
+        runMs: (task.ranMs ?? 0) + run,
+        turns: turnCount(lines),
+        cardCostUsd: cardSpendUsd(cardLines),
+        quietMs: quiet,
+      },
+      ...(stuck === undefined ? {} : { stuck }),
+    };
+  }
+
+  private stuck(lines: readonly SessionLineView[], quiet: number): StuckReason | undefined {
+    const { quietMinutes, repeats } = this.settings;
+    return stuckReason(lines, quiet, { quietMs: quietMinutes * 60_000, repeats });
+  }
+}
+
+/** The card's running or paused task, if it has one. */
+function watchedTask(card: Card): (Task & { status: 'running' | 'paused' }) | undefined {
+  const task = card.column === 'running' ? activeTask(card) : undefined;
+  return task?.status === 'running' || task?.status === 'paused' ? { ...task, status: task.status } : undefined;
+}

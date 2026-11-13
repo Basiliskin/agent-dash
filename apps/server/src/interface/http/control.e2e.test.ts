@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { CardDetailView, CardSummaryView } from '@agent-board/events';
+import type { CardDetailView, CardSummaryView, FleetView } from '@agent-board/events';
 import { bootApp, type BootedApp } from './boot-app.test.js';
 
 let booted: BootedApp;
@@ -51,6 +51,11 @@ describe('pause, resume and kill', () => {
     const paused = (await (await send('POST', `/cards/${card.id}/pause`)).json()) as CardSummaryView;
     expect(paused.chain).toMatchObject([{ status: 'paused' }]);
     expect(paused.column).toBe('running');
+    const fleet = (await (await fetch(`${booted.url}/fleet`)).json()) as FleetView;
+    expect(fleet.tasks).toMatchObject([{ cardId: card.id, status: 'paused', agent: 'builder' }]);
+    expect(fleet.capacity).toMatchObject({ running: 0 });
+    const board = (await (await fetch(`${booted.url}/cards`)).json()) as CardSummaryView[];
+    expect(board.find((c) => c.id === card.id)?.flag).toBe('paused');
 
     const resumed = (await (await send('POST', `/cards/${card.id}/resume`)).json()) as CardSummaryView;
     expect(resumed.chain).toMatchObject([{ status: 'running' }]);

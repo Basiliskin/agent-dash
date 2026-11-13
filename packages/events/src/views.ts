@@ -23,6 +23,42 @@ export interface CardSummaryView {
   title: string;
   column: CardColumn;
   chain: ChainStepView[];
+  /** A badge for the tile: the card's task is paused, or looks stuck. */
+  flag?: CardFlag;
+}
+
+export type CardFlag = 'paused' | 'looks_stuck';
+
+/**
+ * Why a running task looks stuck: no events for a while (`quiet`), or the same tool call over and over
+ * (`looping`). It is only a flag; nothing stops the task.
+ */
+export type StuckReason = 'quiet' | 'looping';
+
+/** One running or paused task on the Fleet page. */
+export interface FleetTaskView {
+  cardId: CardId;
+  cardTitle: string;
+  taskId: TaskId;
+  agent: AgentName;
+  status: 'running' | 'paused';
+  /** A paused task the user asked to resume, waiting for a free slot. */
+  resumeRequested?: true;
+  /** How long the task has run, pauses left out. */
+  runMs: number;
+  /** The agent's messages so far, across all the task's sessions. */
+  turns: number;
+  /** What the card's finished sessions cost; a running session's cost is known only when it ends. */
+  cardCostUsd: number;
+  /** How long ago the task's last session line arrived, or its current run began if later. */
+  quietMs: number;
+  stuck?: StuckReason;
+}
+
+/** Every running and paused task, and how full the board is. */
+export interface FleetView {
+  capacity: CapacityView;
+  tasks: FleetTaskView[];
 }
 
 export interface TaskView {

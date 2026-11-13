@@ -30,6 +30,7 @@ import {
 import { TaskLauncher } from './task-launcher.js';
 import { SchedulingSettings, TaskScheduler } from './task-scheduler.js';
 import { TaskSession } from './task-session.js';
+import { StuckSettings, TaskWatch } from './task-watch.js';
 
 export class InMemoryCardStore extends CardStore {
   readonly cards = new Map<CardId, Card>();
@@ -203,6 +204,7 @@ export interface FakeApp {
   readonly templates: FakeTemplates;
   readonly policy: ChainPolicy;
   readonly scheduler: TaskScheduler;
+  readonly watch: TaskWatch;
 }
 
 export function fakeApp(): FakeApp {
@@ -220,9 +222,10 @@ export function fakeApp(): FakeApp {
   const session = new TaskSession(cards, log, feed, policy);
   const launcher = new TaskLauncher(policy, agents, runner, session);
   const scheduler = new TaskScheduler(cards, log, launcher, new SchedulingSettings(2, 0.8));
+  const watch = new TaskWatch(cards, store, log, new StuckSettings(5, 3));
   return {
     ...{ store, log, clock, feed, runner, workspaces, publisher, cards, session, launcher },
-    ...{ agents, templates, policy, scheduler },
+    ...{ agents, templates, policy, scheduler, watch },
   };
 }
 

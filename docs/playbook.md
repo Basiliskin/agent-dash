@@ -32,6 +32,8 @@ Settings are environment variables. The full list, with defaults, is `loadConfig
 | `AGENT_BOARD_MAX_RUNNING` | 3 | Cards running at once; the rest wait in Ready |
 | `AGENT_BOARD_USAGE_HOLD` | 0.8 | New starts wait while five-hour plan usage is at or above this |
 | `AGENT_BOARD_CARD_COST_LIMIT_USD` | 5 | The most one card's sessions may cost in all, reruns included |
+| `AGENT_BOARD_STUCK_QUIET_MINUTES` | 5 | A running task looks stuck after this long without a session line |
+| `AGENT_BOARD_STUCK_REPEATS` | 5 | A running task looks stuck after this many identical tool calls in a row |
 | `CLAUDE_BIN`, `GH_BIN` | `claude`, `gh` | The CLIs the server calls |
 
 `npm run status` prints every card (column, chain with each task's status, failures, proposed plan edits, pull request) and the capacity line from a running server. Point it elsewhere with `SERVER_URL=http://localhost:4401`.

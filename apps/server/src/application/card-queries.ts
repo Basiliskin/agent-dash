@@ -4,16 +4,25 @@ import { CardAccess } from './card-access.js';
 import { cardTrace } from './card-trace.js';
 import { toDetailView, toSummaryView } from './card-views.js';
 import { CardStore, SessionLog } from './ports.js';
+import { TaskWatch } from './task-watch.js';
 
 // eslint-disable-next-line @typescript-eslint/no-extraneous-class -- Nest CQRS routes queries by class; this one needs no data.
 export class GetBoardQuery {}
 
 @QueryHandler(GetBoardQuery)
 export class GetBoardHandler implements IQueryHandler<GetBoardQuery, CardSummaryView[]> {
-  constructor(private readonly store: CardStore) {}
+  constructor(
+    private readonly store: CardStore,
+    private readonly watch: TaskWatch,
+  ) {}
 
   execute(): Promise<CardSummaryView[]> {
-    return Promise.resolve(this.store.list().map(toSummaryView));
+    return Promise.resolve(
+      this.store.list().map((card) => {
+        const flag = this.watch.flag(card);
+        return { ...toSummaryView(card), ...(flag === undefined ? {} : { flag }) };
+      }),
+    );
   }
 }
 

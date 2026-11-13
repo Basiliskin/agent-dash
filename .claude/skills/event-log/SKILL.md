@@ -37,4 +37,5 @@ Domain events change state, and are written in the same transaction as that stat
 - Live view: session events for one task, in sequence order, pushed over server-sent events.
 - Trace: domain events for one card, with each task's session events available on demand.
 - Fleet, alerts and metrics: queries over both kinds. Nothing reads Claude Code's own transcript files as a source of truth.
-- Stuck detection: no session event for N minutes, or the same `toolName` failing repeatedly.
+- Stuck detection, worked out on every read and never stored: a running task looks stuck after no session line for `AGENT_BOARD_STUCK_QUIET_MINUTES` (default 5; counted from the start of its current run if that is later), or after `AGENT_BOARD_STUCK_REPEATS` (default 5) `tool_call` lines in a row with the same `toolName` and text. It is only a flag; nothing stops the task.
+- Turns on the Fleet page: stored lines of the task holding `assistant_text` or `tool_call`, each raw line counted once. Cost is the card's finished sessions only, since `result` is the only line that carries it.

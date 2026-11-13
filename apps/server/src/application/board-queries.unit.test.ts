@@ -4,6 +4,8 @@ import {
   GetAgentsQuery,
   GetCapacityHandler,
   GetCapacityQuery,
+  GetFleetHandler,
+  GetFleetQuery,
   GetTemplatesHandler,
   GetTemplatesQuery,
   toAgentView,
@@ -44,6 +46,17 @@ describe(GetCapacityHandler.name, () => {
     const { scheduler } = fakeApp();
     expect(new GetCapacityQuery()).toBeInstanceOf(GetCapacityQuery);
     expect(await new GetCapacityHandler(scheduler).execute()).toEqual({ running: 0, limit: 2, heldForUsage: false });
+  });
+});
+
+describe(GetFleetHandler.name, () => {
+  it('answers with the capacity and every running or paused task', async () => {
+    const { scheduler, watch } = fakeApp();
+    expect(new GetFleetQuery()).toBeInstanceOf(GetFleetQuery);
+    expect(await new GetFleetHandler(watch, scheduler).execute()).toEqual({
+      capacity: { running: 0, limit: 2, heldForUsage: false },
+      tasks: [],
+    });
   });
 });
 

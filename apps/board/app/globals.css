@@ -206,3 +206,42 @@ body {
   align-items: center;
   margin: 1rem 0;
 }
+
+.badge {
+  display: inline-block;
+  margin-top: 0.25rem;
+  padding: 0 0.4rem;
+  border-radius: 0.25rem;
+  font-size: 0.8rem;
+  background: #eee;
+  color: #444;
+}
+
+.badge.looks_stuck,
+.stuck-badge {
+  background: #fde8c8;
+  color: #8a4b00;
+}
+
+.stuck-badge {
+  display: block;
+  width: fit-content;
+}
+
+.fleet table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.fleet th,
+.fleet td {
+  text-align: left;
+  padding: 0.4rem 0.6rem;
+  border-bottom: 1px solid #ddd;
+  vertical-align: top;
+}
+
+.fleet-actions {
+  display: flex;
+  gap: 0.4rem;
+}
