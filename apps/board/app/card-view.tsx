@@ -4,8 +4,10 @@ import Link from 'next/link';
 import { useEffect, useState, type ReactElement } from 'react';
 import type { CardDetailView, LiveItem, ProposalView, SessionLineView, TaskView } from '@agent-board/events';
 import { columnLabel } from '../lib/board-columns';
-import { applyLiveItem, controlActions, describeLine, reviewActions, visibleLines } from '../lib/card-detail';
+import { applyLiveItem, controlActions, reviewActions, visibleLines } from '../lib/card-detail';
+import { ReplayView } from './replay-view';
 import { serverApi } from './server-api';
+import { SessionLine } from './session-line';
 import { TraceView } from './trace-view';
 
 /** One card: its goal, its chain of tasks, how it got here, and every step the agents take, live. */
@@ -50,6 +52,7 @@ export function CardView({ id }: { id: string }): ReactElement {
       <ControlPanel card={card} />
       <ReviewPanel card={card} />
       <TraceView id={card.id} version={`${card.column}:${card.chain.map((s) => s.status).join(',')}`} />
+      <ReplayView card={card} />
       <Session lines={card.sessionLines} />
     </main>
   );
@@ -228,15 +231,5 @@ function TaskPanel({ task, position }: { task: TaskView; position: number }): Re
         </dl>
       )}
     </section>
-  );
-}
-
-function SessionLine({ line }: { line: SessionLineView }): ReactElement {
-  const { label, tone } = describeLine(line);
-  return (
-    <li className={`line ${tone}`}>
-      <span className="label">{label}</span>
-      <span className="text">{line.text}</span>
-    </li>
   );
 }

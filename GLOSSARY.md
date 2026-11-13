@@ -44,6 +44,10 @@ _Avoid_: Pending edits, change request
 The story of one card: every event and every session's result, with turns, time and cost, in the order they happened.
 _Avoid_: Audit log, history, timeline
 
+**Replay**:
+Playing a finished task's session back on its card, line by line in its own rhythm, to see how the agent got there. Nothing runs again.
+_Avoid_: Rerun, playback
+
 **Handoff note**:
 What every task ends with, in four parts: Done, Found, Left and Risks. The next task in a chain cannot start until all four are present.
 _Avoid_: Summary, report, final message

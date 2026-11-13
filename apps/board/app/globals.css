@@ -259,3 +259,16 @@ body {
   cursor: pointer;
   text-decoration: underline;
 }
+
+.replay-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin-bottom: 0.5rem;
+}
+
+.replay-controls input[type='range'] {
+  flex: 1;
+  min-width: 10rem;
+}
