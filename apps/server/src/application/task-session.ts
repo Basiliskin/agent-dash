@@ -2,13 +2,15 @@ import { Injectable } from '@nestjs/common';
 import type { CardId, TaskId } from '@agent-board/events';
 import { finishTask } from '../domain/card.js';
 import { summarizeSessionLine } from '../domain/session-line.js';
-import { taskOutcome } from '../domain/task-outcome.js';
+import { taskOutcome, type SessionExit } from '../domain/task-outcome.js';
 import { CardAccess } from './card-access.js';
 import { Clock, LiveFeed, SessionLog, type RunListener } from './ports.js';
 
 /** Handles what a running task's session reports: each output line, then its exit. */
 @Injectable()
 export class TaskSession {
+  private readonly settledListeners: (() => void)[] = [];
+
   constructor(
     private readonly cards: CardAccess,
     private readonly log: SessionLog,
@@ -16,15 +18,21 @@ export class TaskSession {
     private readonly feed: LiveFeed,
   ) {}
 
-  listener(cardId: CardId, taskId: TaskId): RunListener {
+  /** Reports for one task's session; `maxTurns` is the turn limit it runs with. */
+  listener(cardId: CardId, taskId: TaskId, maxTurns: number): RunListener {
     return {
       onLine: (raw) => {
         this.record(cardId, taskId, raw);
       },
-      onExit: (code) => {
-        this.finish(cardId, taskId, code);
+      onExit: (exit) => {
+        this.finish(cardId, taskId, exit, maxTurns);
       },
     };
+  }
+
+  /** Calls `listener` after each task finishes or fails. */
+  onTaskSettled(listener: () => void): void {
+    this.settledListeners.push(listener);
   }
 
   record(cardId: CardId, taskId: TaskId, raw: string): void {
@@ -36,10 +44,16 @@ export class TaskSession {
   fail(cardId: CardId, message: string): void {
     const outcome = { kind: 'failed', reason: { kind: 'session_error', message } } as const;
     this.cards.save(finishTask(this.cards.load(cardId), outcome, this.cards.context()));
+    this.settled();
   }
 
-  finish(cardId: CardId, taskId: TaskId, exitCode: number | null): void {
-    const outcome = taskOutcome(exitCode, this.log.lastResult(taskId));
+  finish(cardId: CardId, taskId: TaskId, exit: SessionExit, maxTurns: number): void {
+    const outcome = taskOutcome(exit, this.log.lastResult(taskId), maxTurns);
     this.cards.save(finishTask(this.cards.load(cardId), outcome, this.cards.context()));
+    this.settled();
+  }
+
+  private settled(): void {
+    for (const listener of this.settledListeners) listener();
   }
 }

@@ -35,6 +35,8 @@ export interface Card {
   readonly tasks: readonly Task[];
   /** The draft pull request opened when the card was approved. */
   readonly pullRequestUrl?: string;
+  /** When the card was moved to Ready: cards waiting there start in this order. */
+  readonly readyAt?: IsoTimestamp;
 }
 
 /** Time and ids for the events one change produces. Passed in so the domain stays pure. */
@@ -96,7 +98,7 @@ export function createCard(
 export function moveCardToReady(card: Card, ctx: EventContext): Change {
   requireColumn(card, 'backlog', 'move to Ready');
   return {
-    card: { ...card, column: 'ready' },
+    card: { ...card, column: 'ready', readyAt: ctx.at },
     events: [
       {
         id: ctx.nextId(),

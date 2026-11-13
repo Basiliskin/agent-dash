@@ -44,4 +44,27 @@ describe(SqliteSessionLog.name, () => {
     log.append({ cardId: 'c1', taskId: 't2', at: AT, raw: 'r3', summaries: [result('other task')] });
     expect(log.lastResult('t1')).toEqual(result('second'));
   });
+
+  it('finds the plan usage most recently reported by any session', () => {
+    const log = new SqliteSessionLog(openDatabase(':memory:'));
+    expect(log.latestUsage()).toBeUndefined();
+    const usage = (fiveHourUtilization: number, fiveHourResetsAt?: string) =>
+      ({
+        kind: 'rate_limit',
+        text: 'usage',
+        fiveHourUtilization,
+        ...(fiveHourResetsAt ? { fiveHourResetsAt } : {}),
+      }) as const;
+    log.append({ cardId: 'c1', taskId: 't1', at: AT, raw: 'u1', summaries: [usage(0.4, AT)] });
+    expect(log.latestUsage()).toEqual({ fiveHourUtilization: 0.4, fiveHourResetsAt: AT });
+    log.append({ cardId: 'c2', taskId: 't2', at: AT, raw: 'u2', summaries: [usage(0.6)] });
+    log.append({
+      cardId: 'c2',
+      taskId: 't2',
+      at: AT,
+      raw: 'x',
+      summaries: [{ kind: 'rate_limit', text: 'Plan usage updated' }],
+    });
+    expect(log.latestUsage()).toEqual({ fiveHourUtilization: 0.6 });
+  });
 });

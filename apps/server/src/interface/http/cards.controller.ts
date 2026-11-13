@@ -41,8 +41,8 @@ export class CardsController {
 
   @Post()
   create(@Body() body: unknown): Promise<CardSummaryView> {
-    const { title, goal, repoPath } = parseCreateCardBody(body);
-    return this.commands.execute(new CreateCardCommand({ title, goal, repoPath: repoPath ?? this.defaultRepoPath }));
+    const { repoPath, ...rest } = parseCreateCardBody(body);
+    return this.commands.execute(new CreateCardCommand({ ...rest, repoPath: repoPath ?? this.defaultRepoPath }));
   }
 
   @Get(':id')

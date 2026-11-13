@@ -27,6 +27,11 @@ export class CardAccess {
     return card;
   }
 
+  /** Every card, in the order they were created. */
+  all(): Card[] {
+    return this.store.list();
+  }
+
   context(): EventContext {
     return { at: this.clock.now(), nextId: () => this.ids.next() };
   }

@@ -29,6 +29,8 @@ describe('loadConfig', () => {
         CLAUDE_BIN: '/fake',
         GH_BIN: '/fake-gh',
         AGENT_BOARD_REPO: '/repo',
+        AGENT_BOARD_MAX_RUNNING: '5',
+        AGENT_BOARD_USAGE_HOLD: '0.9',
       }),
     ).toEqual({
       port: 4000,
@@ -39,6 +41,8 @@ describe('loadConfig', () => {
       claudeBin: '/fake',
       ghBin: '/fake-gh',
       defaultRepoPath: '/repo',
+      maxRunning: 5,
+      usageHold: 0.9,
     });
   });
 

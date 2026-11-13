@@ -15,3 +15,8 @@ export function groupCardsByColumn(cards: readonly CardSummaryView[]): Record<Ca
 export function canMoveToReady(card: CardSummaryView): boolean {
   return card.column === 'backlog';
 }
+
+/** Cards in Ready wait there until the server has a free slot for them. */
+export function waitingNote(card: CardSummaryView): string | undefined {
+  return card.column === 'ready' ? 'Waiting for a free slot' : undefined;
+}

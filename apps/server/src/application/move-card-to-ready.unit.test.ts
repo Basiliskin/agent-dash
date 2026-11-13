@@ -8,7 +8,7 @@ function setup() {
   const card = app.cards.save(
     createCard({ title: 'Add route', goal: 'Add GET /x', repoPath: '/repo', agent: 'builder' }, app.cards.context()),
   );
-  const handler = new MoveCardToReadyHandler(app.cards, app.launcher);
+  const handler = new MoveCardToReadyHandler(app.cards, app.scheduler);
   return { ...app, card, handler };
 }
 
@@ -35,7 +35,22 @@ describe(MoveCardToReadyHandler.name, () => {
     expect(workspaces.prepared).toEqual([
       { repoPath: '/repo', worktreePath: `/wt/${taskId}`, branch: `task/${taskId}` },
     ]);
-    expect(runner.started[0]?.spec).toMatchObject({ cardId: card.id, taskId, agent: 'builder', resume: false });
+    expect(runner.started[0]?.spec).toMatchObject({
+      cardId: card.id,
+      taskId,
+      profile: { name: 'builder' },
+      resume: false,
+    });
+  });
+
+  it('leaves the card waiting in Ready when every slot is taken', async () => {
+    const { handler, cards, card } = setup();
+    for (const title of ['A', 'B']) {
+      const other = cards.save(createCard({ title, goal: 'G', repoPath: '/repo', agent: 'builder' }, cards.context()));
+      await handler.execute(new MoveCardToReadyCommand(other.id));
+    }
+    const view = await handler.execute(new MoveCardToReadyCommand(card.id));
+    expect(view.column).toBe('ready');
   });
 
   it('refuses a card that is already running and starts nothing more', async () => {

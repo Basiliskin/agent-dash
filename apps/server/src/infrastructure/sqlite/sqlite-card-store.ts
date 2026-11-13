@@ -41,12 +41,20 @@ export class SqliteCardStore extends CardStore {
   private writeCard(card: Card): void {
     this.db
       .prepare(
-        `INSERT INTO cards (id, title, goal, repo_path, column_id, pull_request_url, created_seq)
-         VALUES (?, ?, ?, ?, ?, ?, (SELECT COUNT(*) FROM cards))
+        `INSERT INTO cards (id, title, goal, repo_path, column_id, pull_request_url, ready_at, created_seq)
+         VALUES (?, ?, ?, ?, ?, ?, ?, (SELECT COUNT(*) FROM cards))
          ON CONFLICT(id) DO UPDATE SET title = excluded.title, goal = excluded.goal, column_id = excluded.column_id,
-           pull_request_url = excluded.pull_request_url`,
+           pull_request_url = excluded.pull_request_url, ready_at = excluded.ready_at`,
       )
-      .run(card.id, card.title, card.goal, card.repoPath, card.column, card.pullRequestUrl ?? null);
+      .run(
+        card.id,
+        card.title,
+        card.goal,
+        card.repoPath,
+        card.column,
+        card.pullRequestUrl ?? null,
+        card.readyAt ?? null,
+      );
   }
 
   private writeTask(cardId: CardId, task: Task, position: number): void {
@@ -84,6 +92,7 @@ export class SqliteCardStore extends CardStore {
       repoPath: String(row['repo_path']),
       column: String(row['column_id']) as CardColumn,
       ...optional('pullRequestUrl', row['pull_request_url']),
+      ...optional('readyAt', row['ready_at']),
       tasks,
     };
   }

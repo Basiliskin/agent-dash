@@ -27,6 +27,7 @@ describe('buildRejectionPrompt', () => {
     const prompt = buildRejectionPrompt('  Use other words. ');
     expect(prompt).toContain('rejected it with this comment:\n\nUse other words.\n');
     expect(prompt).toContain('never push');
+    expect(prompt).toContain('covers all the work on this task so far');
     expect(prompt.endsWith('## Risks')).toBe(true);
   });
 });

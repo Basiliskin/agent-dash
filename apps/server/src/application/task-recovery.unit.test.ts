@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createCard, moveCardToReady, nextTask, startCard, type Card } from '../domain/card.js';
 import { interruptTask, resumeTask } from '../domain/recovery.js';
-import { fakeApp, type FakeApp } from './fakes.test.js';
+import { fakeApp, settle, type FakeApp } from './fakes.test.js';
 import { TaskRecovery } from './task-recovery.js';
 
 function running(app: FakeApp): Card {
@@ -14,11 +14,11 @@ function running(app: FakeApp): Card {
 }
 
 function recover(app: FakeApp): void {
-  new TaskRecovery(app.store, app.cards, app.launcher).onApplicationBootstrap();
+  new TaskRecovery(app.cards, app.launcher, app.scheduler).onApplicationBootstrap();
 }
 
 describe(TaskRecovery.name, () => {
-  it('resumes each task that was running when the server stopped, once, in its own session', () => {
+  it('resumes each task that was running when the server stopped, once, in its own session', async () => {
     const app = fakeApp();
     const card = running(app);
     const backlog = app.cards.save(
@@ -26,6 +26,7 @@ describe(TaskRecovery.name, () => {
     );
 
     recover(app);
+    await settle();
 
     expect(app.store.events.slice(-2).map((e) => e.type)).toEqual(['task.interrupted', 'task.resumed']);
     expect(app.store.get(card.id)?.tasks[0]).toMatchObject({ status: 'running', resumed: true });

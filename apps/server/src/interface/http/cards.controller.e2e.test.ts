@@ -157,6 +157,7 @@ describe(CardsController.name, () => {
 
   it('approves a card: pushes its branch, opens a draft pull request and moves it to Done', async () => {
     const remote = addGitHubLikeOrigin(booted.repo);
+    vi.stubEnv('FAKE_CLAUDE_COMMIT', '1');
     const card = await cardInReview();
     const task = card.tasks[0];
 
@@ -170,6 +171,15 @@ describe(CardsController.name, () => {
     const worktrees = execFileSync('git', ['worktree', 'list'], { cwd: booted.repo, encoding: 'utf8' });
     expect(worktrees).not.toContain(task?.id ?? '?');
     expect((await send('POST', `/cards/${card.id}/approve`)).status).toBe(409);
+  });
+
+  it('approves a card whose branch has no commits straight to Done, with no pull request', async () => {
+    // The origin from the test above is still there.
+    const card = await cardInReview();
+    expect((await send('POST', `/cards/${card.id}/approve`)).status).toBe(200);
+    const detail = await getCard(card.id);
+    expect(detail.column).toBe('done');
+    expect(detail).not.toHaveProperty('pullRequestUrl');
   });
 
   it('rejects a card with a comment: the same session continues and the card comes back to review', async () => {

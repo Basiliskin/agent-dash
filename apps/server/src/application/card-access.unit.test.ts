@@ -23,6 +23,7 @@ describe(CardAccess.name, () => {
     const { cards, store, feed } = fakeApp();
     const card = cards.save(createCard({ title: 't', goal: 'g', repoPath: '/r', agent: 'builder' }, cards.context()));
     expect(store.events.map((e) => e.type)).toEqual(['card.created']);
+    expect(cards.all()).toEqual([card]);
     expect(feed.published).toEqual([{ cardId: card.id, item: { type: 'card_changed', column: 'backlog' } }]);
   });
 });

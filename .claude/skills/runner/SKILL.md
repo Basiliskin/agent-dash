@@ -29,7 +29,7 @@ Spawn `claude` with `cwd` = the worktree and these flags, every time:
 | `--setting-sources project,local` | Drops the user's own hooks, plugins and settings |
 | `--strict-mcp-config --mcp-config '{"mcpServers":{}}'` | Drops the user's connected tools, such as Gmail and Atlassian |
 | `--tools <agent profile list>` | Only the built-in tools the agent's profile names |
-| `--model`, `--append-system-prompt-file`, `--max-turns` | From the agent's folder and limits |
+| `--model`, `--max-turns` | From the agent's `agent.json`; its `role.md` goes into the prompt |
 
 Environment, set by the runner and never inherited from the agent's choices:
 
@@ -68,5 +68,5 @@ Environment, set by the runner and never inherited from the agent's choices:
 
 ## Limits
 
-- A turn limit (`--max-turns`) and a time limit (a runner timer, then kill) per task, from the agent's profile.
-- A concurrency cap (default 3). The server also holds new tasks when `five_hour` utilisation from the latest `rate_limit_event` is above its threshold.
+- A turn limit (`--max-turns`) and a time limit (a runner timer, then kill) per task, from the agent's `agent.json` (`maxTurns`, `timeLimitMinutes`). A `result` with subtype `error_max_turns` fails the task with `turn_limit`; the timer fails it with `time_limit`.
+- A concurrency cap (default 3, `AGENT_BOARD_MAX_RUNNING`). The server also holds new starts while `five_hour` utilisation from the latest `rate_limit_event` is at or above its hold (default 0.8, `AGENT_BOARD_USAGE_HOLD`) and its `resetsAt` has not passed.

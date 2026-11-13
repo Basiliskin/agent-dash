@@ -33,6 +33,7 @@ export function buildRejectionPrompt(comment: string): string {
     comment.trim(),
     '',
     'Address the comment, commit the changes to the current branch, and never push.',
+    'Your new handoff note replaces the last one, so it covers all the work on this task so far, not only this change.',
     '',
     ...HANDOFF_INSTRUCTIONS,
   ].join('\n');

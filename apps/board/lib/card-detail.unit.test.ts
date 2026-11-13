@@ -22,6 +22,7 @@ const card: CardDetailView = {
   id: 'c',
   title: 'T',
   column: 'running',
+  agent: 'builder',
   goal: 'G',
   repoPath: '/r',
   tasks: [],

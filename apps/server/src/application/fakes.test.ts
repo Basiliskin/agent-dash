@@ -1,8 +1,9 @@
 // In-memory fakes for every port, shared by the application's unit tests. Not a test suite itself.
 import type { BoardEvent, CardId, LiveItem, SessionLineSummary, SessionLineView, TaskId } from '@agent-board/events';
 import type { Card, Change } from '../domain/card.js';
+import type { PlanUsage } from '../domain/scheduling.js';
 import { CardAccess } from './card-access.js';
-import type { PublishInput, RunListener, RunSpec, SessionLineInput, WorktreeSpec } from './ports.js';
+import type { AgentProfile, PublishInput, RunListener, RunSpec, SessionLineInput, WorktreeSpec } from './ports.js';
 import {
   AgentCatalog,
   CardStore,
@@ -12,9 +13,11 @@ import {
   Publisher,
   SessionLog,
   TaskRunner,
+  UnknownAgentError,
   Workspaces,
 } from './ports.js';
 import { TaskLauncher } from './task-launcher.js';
+import { SchedulingSettings, TaskScheduler } from './task-scheduler.js';
 import { TaskSession } from './task-session.js';
 
 export class InMemoryCardStore extends CardStore {
@@ -51,6 +54,10 @@ export class InMemorySessionLog extends SessionLog {
   }
   lastResult(taskId: TaskId): SessionLineSummary | undefined {
     return this.lines.filter((l) => l.taskId === taskId && l.kind === 'result').at(-1);
+  }
+  usage: PlanUsage | undefined;
+  latestUsage(): PlanUsage | undefined {
+    return this.usage;
   }
 }
 
@@ -117,8 +124,19 @@ export class RecordingFeed extends LiveFeed {
 }
 
 export class FakeAgents extends AgentCatalog {
-  role(agent: string): Promise<string> {
-    return Promise.resolve(`Role of ${agent}.`);
+  readonly names = ['builder', 'investigator'];
+  list(): Promise<AgentProfile[]> {
+    return Promise.all(this.names.map((name) => this.profile(name)));
+  }
+  profile(agent: string): Promise<AgentProfile> {
+    if (!this.names.includes(agent)) return Promise.reject(new UnknownAgentError(agent));
+    return Promise.resolve({
+      name: agent,
+      role: `Role of ${agent}.`,
+      tools: ['Read'],
+      maxTurns: 40,
+      timeLimitMinutes: 20,
+    });
   }
 }
 
@@ -134,6 +152,8 @@ export interface FakeApp {
   readonly cards: CardAccess;
   readonly session: TaskSession;
   readonly launcher: TaskLauncher;
+  readonly agents: FakeAgents;
+  readonly scheduler: TaskScheduler;
 }
 
 export function fakeApp(): FakeApp {
@@ -146,8 +166,10 @@ export function fakeApp(): FakeApp {
   const publisher = new FakePublisher();
   const cards = new CardAccess(store, clock, new SequentialIds(), feed);
   const session = new TaskSession(cards, log, clock, feed);
-  const launcher = new TaskLauncher(workspaces, new FakeAgents(), runner, session);
-  return { store, log, clock, feed, runner, workspaces, publisher, cards, session, launcher };
+  const agents = new FakeAgents();
+  const launcher = new TaskLauncher(workspaces, agents, runner, session);
+  const scheduler = new TaskScheduler(cards, log, launcher, new SchedulingSettings(2, 0.8));
+  return { store, log, clock, feed, runner, workspaces, publisher, cards, session, launcher, agents, scheduler };
 }
 
 /** Lets pending promise callbacks (the background task setup) run. */

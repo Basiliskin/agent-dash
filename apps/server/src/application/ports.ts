@@ -2,6 +2,8 @@
 // Abstract classes rather than interfaces, so each one is also Nest's injection token.
 import type { CardId, IsoTimestamp, LiveItem, SessionLineSummary, SessionLineView, TaskId } from '@agent-board/events';
 import type { Card, Change } from '../domain/card.js';
+import type { PlanUsage } from '../domain/scheduling.js';
+import type { SessionExit } from '../domain/task-outcome.js';
 
 export abstract class CardStore {
   abstract get(id: CardId): Card | undefined;
@@ -24,6 +26,8 @@ export abstract class SessionLog {
   abstract listForCard(cardId: CardId): SessionLineView[];
   /** The last `result` entry the task's session reported, if any. */
   abstract lastResult(taskId: TaskId): SessionLineSummary | undefined;
+  /** The plan usage the most recent session reported, if any has. */
+  abstract latestUsage(): PlanUsage | undefined;
 }
 
 export abstract class Clock {
@@ -65,7 +69,8 @@ export abstract class Publisher {
 export interface RunSpec {
   readonly cardId: CardId;
   readonly taskId: TaskId;
-  readonly agent: string;
+  /** The task's agent: its tools, model and limits shape the session. */
+  readonly profile: AgentProfile;
   readonly sessionId: string;
   readonly worktreePath: string;
   readonly prompt: string;
@@ -75,7 +80,7 @@ export interface RunSpec {
 
 export interface RunListener {
   onLine(raw: string): void;
-  onExit(code: number | null): void;
+  onExit(exit: SessionExit): void;
 }
 
 export abstract class TaskRunner {
@@ -88,7 +93,28 @@ export abstract class LiveFeed {
   abstract subscribe(cardId: CardId, listener: (item: LiveItem) => void): () => void;
 }
 
+/** One agent, read from its folder: what it is told, what it may use, and how long it may run. */
+export interface AgentProfile {
+  readonly name: string;
+  readonly role: string;
+  readonly tools: readonly string[];
+  /** The Claude model; Claude Code's default when absent. */
+  readonly model?: string;
+  readonly maxTurns: number;
+  readonly timeLimitMinutes: number;
+}
+
+/** No agent has this name. */
+export class UnknownAgentError extends Error {
+  override readonly name = 'UnknownAgentError';
+  constructor(readonly agent: string) {
+    super(`There is no agent named ${agent}`);
+  }
+}
+
 export abstract class AgentCatalog {
-  /** The agent's role prompt. */
-  abstract role(agent: string): Promise<string>;
+  /** Every agent, by name. */
+  abstract list(): Promise<AgentProfile[]>;
+  /** One agent; rejects with `UnknownAgentError` when there is none by that name. */
+  abstract profile(agent: string): Promise<AgentProfile>;
 }

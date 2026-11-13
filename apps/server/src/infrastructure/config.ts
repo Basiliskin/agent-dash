@@ -13,6 +13,10 @@ export interface ServerConfig {
   readonly ghBin: string;
   /** The repo a new card works on when none is given: this repo, unless set. */
   readonly defaultRepoPath: string;
+  /** At most this many cards run at once; the rest wait in Ready. */
+  readonly maxRunning: number;
+  /** New starts wait while five-hour plan usage is at or above this share, 0 to 1. */
+  readonly usageHold: number;
 }
 
 /** This repo's root, from both `src/infrastructure` and `dist/infrastructure`. */
@@ -29,5 +33,13 @@ export function loadConfig(env: Record<string, string | undefined>): ServerConfi
     claudeBin: env['CLAUDE_BIN'] ?? 'claude',
     ghBin: env['GH_BIN'] ?? 'gh',
     defaultRepoPath: env['AGENT_BOARD_REPO'] ?? REPO_ROOT,
+    ...schedulingConfig(env),
+  };
+}
+
+function schedulingConfig(env: Record<string, string | undefined>): Pick<ServerConfig, 'maxRunning' | 'usageHold'> {
+  return {
+    maxRunning: Number(env['AGENT_BOARD_MAX_RUNNING'] ?? 3),
+    usageHold: Number(env['AGENT_BOARD_USAGE_HOLD'] ?? 0.8),
   };
 }

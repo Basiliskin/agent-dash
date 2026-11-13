@@ -9,9 +9,13 @@ import { GitHubPublisher } from './github-publisher.js';
 const FAKE_GH = join(import.meta.dirname, '../test-support/fake-gh.mjs');
 chmodSync(FAKE_GH, 0o755);
 
-function repoWithBranch(): string {
+/** A repo with branch task/t1, which has one commit beyond main unless `empty`. */
+function repoWithBranch(empty = false): string {
   const repo = makeTestRepo();
-  execFileSync('git', ['branch', 'task/t1'], { cwd: repo });
+  const git = (...args: string[]) => execFileSync('git', args, { cwd: repo, stdio: 'ignore' });
+  git('checkout', '-q', '-b', 'task/t1');
+  if (!empty) git('-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '--allow-empty', '-m', 'work');
+  git('checkout', '-q', 'main');
   return repo;
 }
 
@@ -60,6 +64,13 @@ describe(GitHubPublisher.name, () => {
     await new GitHubPublisher(FAKE_GH).publish(input(repo));
     const seen = JSON.parse(readFileSync(record, 'utf8')) as { args: string[] };
     expect(seen.args[seen.args.indexOf('--base') + 1]).toBe('main');
+  });
+
+  it('publishes nothing when the branch has no commits beyond the base', async () => {
+    const repo = repoWithBranch(true);
+    const remote = addGitHubLikeOrigin(repo);
+    expect(await new GitHubPublisher(FAKE_GH).publish(input(repo))).toEqual({});
+    expect(execFileSync('git', ['branch', '--list', 'task/t1'], { cwd: remote, encoding: 'utf8' })).toBe('');
   });
 
   it('publishes nothing for a repo without a GitHub origin', async () => {

@@ -40,7 +40,7 @@ describe(TaskLauncher.name, () => {
     expect(started?.spec).toMatchObject({
       cardId: card.id,
       taskId: task.id,
-      agent: 'builder',
+      profile: { name: 'builder', maxTurns: 40 },
       sessionId: 'session-1',
       resume: false,
     });
@@ -64,11 +64,29 @@ describe(TaskLauncher.name, () => {
     });
   });
 
-  it('continues an existing session with the given input', () => {
+  it('continues an existing session with the given input', async () => {
     const app = fakeApp();
     const card = runningCard(app);
-    app.launcher.resume(card, workedTask(card.tasks[0] ?? nextTask(card)), 'Carry on');
+    await app.launcher.resume(card, workedTask(card.tasks[0] ?? nextTask(card)), 'Carry on');
     expect(app.runner.started[0]?.spec).toMatchObject({ prompt: 'Carry on', resume: true, sessionId: 'session-1' });
     expect(app.workspaces.prepared).toEqual([]);
+  });
+
+  it('fails the task when its agent can no longer be read', async () => {
+    const app = fakeApp();
+    const card = runningCard(app);
+    app.agents.names.length = 0;
+    await app.launcher.resume(card, workedTask(card.tasks[0] ?? nextTask(card)), 'Carry on');
+    expect(app.store.get(card.id)?.tasks[0]?.failure).toMatchObject({
+      message: expect.stringContaining('no agent named builder') as unknown,
+    });
+  });
+
+  it('tells the scheduler when a task settles', () => {
+    const app = fakeApp();
+    let settled = 0;
+    app.launcher.whenTaskSettles(() => (settled += 1));
+    app.session.fail(runningCard(app).id, 'x');
+    expect(settled).toBe(1);
   });
 });

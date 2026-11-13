@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { RunSpec } from '../../application/ports.js';
+import type { AgentProfile, RunSpec } from '../../application/ports.js';
+import type { SessionExit } from '../../domain/task-outcome.js';
 import { FileAgentCatalog } from '../file-agent-catalog.js';
 import { GitWorkspaces } from '../git-workspaces.js';
 import { makeTestRepo } from '../../test-support/test-repo.test.js';
@@ -13,21 +14,22 @@ const AGENTS = join(import.meta.dirname, '../../../../../agents');
 
 interface Run {
   lines: string[];
-  code: number | null;
+  exit: SessionExit;
 }
 
-async function setup(agent = 'builder', claudeBin = FAKE_CLAUDE, resume = false) {
+async function setup(profile: Partial<AgentProfile> = {}, claudeBin = FAKE_CLAUDE, resume = false) {
   const repo = makeTestRepo();
   const workspaces = new GitWorkspaces(mkdtempSync(join(tmpdir(), 'npm-cache-')));
   const planned = { repoPath: repo, ...workspaces.plan({ repoPath: repo, taskId: 't1' }) };
   await workspaces.prepare(planned);
   const dataDir = mkdtempSync(join(tmpdir(), 'board-data-'));
-  const runner = new ClaudeCliRunner({ claudeBin, dataDir, agents: new FileAgentCatalog(AGENTS) });
+  const runner = new ClaudeCliRunner({ claudeBin, dataDir, minuteMs: 1000 });
+  const builder = await new FileAgentCatalog(AGENTS).profile('builder');
   const { worktreePath } = planned;
   const spec: RunSpec = {
     cardId: 'c1',
     taskId: 't1',
-    agent,
+    profile: { ...builder, ...profile },
     sessionId: 'session-1',
     worktreePath,
     prompt: 'Do it',
@@ -37,16 +39,16 @@ async function setup(agent = 'builder', claudeBin = FAKE_CLAUDE, resume = false)
 }
 
 async function runSession(
-  agent = 'builder',
+  profile: Partial<AgentProfile> = {},
   claudeBin = FAKE_CLAUDE,
   resume = false,
 ): Promise<Run & { spec: RunSpec; dataDir: string }> {
-  const { runner, spec, dataDir } = await setup(agent, claudeBin, resume);
+  const { runner, spec, dataDir } = await setup(profile, claudeBin, resume);
   const lines: string[] = [];
-  const code = await new Promise<number | null>((resolve) => {
+  const exit = await new Promise<SessionExit>((resolve) => {
     runner.start(spec, { onLine: (line) => lines.push(line), onExit: resolve });
   });
-  return { lines, code, spec, dataDir };
+  return { lines, exit, spec, dataDir };
 }
 
 afterEach(() => {
@@ -55,17 +57,17 @@ afterEach(() => {
 
 describe(ClaudeCliRunner.name, () => {
   it('reports every line the session prints, in order, then its exit code', async () => {
-    const { lines, code } = await runSession();
+    const { lines, exit } = await runSession();
     expect(lines).toHaveLength(7);
     expect(JSON.parse(lines[0] ?? '')).toMatchObject({ type: 'system', session_id: 'session-1' });
     expect(JSON.parse(lines.at(-1) ?? '')).toMatchObject({ type: 'result', is_error: false });
-    expect(code).toBe(0);
+    expect(exit).toEqual({ code: 0 });
   });
 
   it('starts claude in the worktree with the isolation flags, a settings file and the agent’s git identity', async () => {
     const record = join(mkdtempSync(join(tmpdir(), 'rec-')), 'record.json');
     vi.stubEnv('FAKE_CLAUDE_RECORD', record);
-    const { spec, dataDir } = await runSession();
+    const { spec, dataDir } = await runSession({ model: 'opus', maxTurns: 12 });
     const seen = JSON.parse(readFileSync(record, 'utf8')) as {
       args: string[];
       cwd: string;
@@ -81,6 +83,8 @@ describe(ClaudeCliRunner.name, () => {
       XDG_CONFIG_HOME: join(dataDir, 'agent-config'),
     });
     expect(seen.args[seen.args.indexOf('--session-id') + 1]).toBe('session-1');
+    expect(seen.args[seen.args.indexOf('--max-turns') + 1]).toBe('12');
+    expect(seen.args[seen.args.indexOf('--model') + 1]).toBe('opus');
     const settingsPath = seen.args[seen.args.indexOf('--settings') + 1] ?? '';
     expect(settingsPath).toBe(join(dataDir, 'settings', 't1.json'));
     const settings = JSON.parse(readFileSync(settingsPath, 'utf8')) as {
@@ -92,25 +96,36 @@ describe(ClaudeCliRunner.name, () => {
 
   it('passes on a non-zero exit code', async () => {
     vi.stubEnv('FAKE_CLAUDE_EXIT', '3');
-    expect((await runSession()).code).toBe(3);
+    expect((await runSession()).exit).toEqual({ code: 3 });
   });
 
   it('reports a runner error and no exit code when claude cannot be started', async () => {
-    const { lines, code } = await runSession('builder', '/no/such/claude');
-    expect(code).toBeNull();
+    const { lines, exit } = await runSession({}, '/no/such/claude');
+    expect(exit).toEqual({ code: null });
     expect(JSON.parse(lines[0] ?? '')).toMatchObject({ type: 'runner_error' });
   });
 
-  it('reports a runner error when the agent cannot be read', async () => {
-    const { lines, code } = await runSession('ghost');
-    expect(code).toBeNull();
-    expect(lines[0]).toContain('runner_error');
+  it('reports a runner error when the worktree is not a git checkout', async () => {
+    const { runner, spec } = await setup();
+    const exit = await new Promise<SessionExit>((resolve) => {
+      runner.start(
+        { ...spec, worktreePath: mkdtempSync(join(tmpdir(), 'not-git-')) },
+        { onLine: () => undefined, onExit: resolve },
+      );
+    });
+    expect(exit).toEqual({ code: null });
+  });
+
+  it('stops a session that runs past its agent’s time limit and says so', async () => {
+    vi.stubEnv('FAKE_CLAUDE_HANG', '1');
+    const { exit } = await runSession({ timeLimitMinutes: 0.2 });
+    expect(exit.timedOut).toEqual({ elapsedMs: expect.any(Number) as unknown, limitMs: 200 });
   });
 
   it('continues the task’s session when resuming', async () => {
     const record = join(mkdtempSync(join(tmpdir(), 'rec-')), 'record.json');
     vi.stubEnv('FAKE_CLAUDE_RECORD', record);
-    await runSession('builder', FAKE_CLAUDE, true);
+    await runSession({}, FAKE_CLAUDE, true);
     const seen = JSON.parse(readFileSync(record, 'utf8')) as { args: string[] };
     expect(seen.args[seen.args.indexOf('--resume') + 1]).toBe('session-1');
   });
@@ -118,7 +133,7 @@ describe(ClaudeCliRunner.name, () => {
   it('stops its sessions on shutdown without reporting them as exited', async () => {
     vi.stubEnv('FAKE_CLAUDE_HANG', '1');
     const { runner, spec } = await setup();
-    const exits: (number | null)[] = [];
+    const exits: unknown[] = [];
     const started = new Promise<void>((resolve) => {
       runner.start(spec, {
         onLine: () => {

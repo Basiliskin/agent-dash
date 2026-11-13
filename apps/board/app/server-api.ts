@@ -1,4 +1,4 @@
-import type { CardDetailView, CardSummaryView } from '@agent-board/events';
+import type { AgentView, CapacityView, CardDetailView, CardSummaryView } from '@agent-board/events';
 
 /** The NestJS server. The board holds no rules: it only calls these endpoints. */
 const SERVER_URL = process.env['NEXT_PUBLIC_SERVER_URL'] ?? 'http://localhost:3001';
@@ -6,11 +6,19 @@ const SERVER_URL = process.env['NEXT_PUBLIC_SERVER_URL'] ?? 'http://localhost:30
 interface ServerApi {
   board(): Promise<CardSummaryView[]>;
   card(id: string): Promise<CardDetailView>;
-  createCard(input: { title: string; goal: string }): Promise<CardSummaryView>;
+  createCard(input: NewCardInput): Promise<CardSummaryView>;
   moveToReady(id: string): Promise<CardSummaryView>;
   approve(id: string): Promise<CardSummaryView>;
   reject(id: string, comment: string): Promise<CardSummaryView>;
+  agents(): Promise<AgentView[]>;
+  capacity(): Promise<CapacityView>;
   liveUrl(id: string): string;
+}
+
+export interface NewCardInput {
+  readonly title: string;
+  readonly goal: string;
+  readonly agent: string;
 }
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
@@ -30,5 +38,7 @@ export const serverApi: ServerApi = {
   moveToReady: (id) => call(`/cards/${id}/ready`, { method: 'POST' }),
   approve: (id) => call(`/cards/${id}/approve`, { method: 'POST' }),
   reject: (id, comment) => call(`/cards/${id}/reject`, { method: 'POST', body: JSON.stringify({ comment }) }),
+  agents: () => call('/agents'),
+  capacity: () => call('/capacity'),
   liveUrl: (id) => `${SERVER_URL}/cards/${id}/live`,
 };

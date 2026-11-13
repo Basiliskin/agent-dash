@@ -68,8 +68,9 @@ describe('createCard', () => {
 
 describe('moveCardToReady', () => {
   it('moves a Backlog card to Ready and records who did it', () => {
-    const { card, events } = moveCardToReady(newCard(), context());
-    expect(card.column).toBe('ready');
+    const ctx = context();
+    const { card, events } = moveCardToReady(newCard(), ctx);
+    expect(card).toMatchObject({ column: 'ready', readyAt: ctx.at });
     expect(events).toMatchObject([
       { type: 'card.moved_to_ready', actor: { kind: 'user' }, from: 'backlog', to: 'ready' },
     ]);

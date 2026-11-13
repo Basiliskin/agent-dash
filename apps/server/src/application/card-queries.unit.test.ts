@@ -16,7 +16,9 @@ describe(GetBoardHandler.name, () => {
   it('lists every card as a summary', async () => {
     const { store, card } = appWithCard();
     expect(new GetBoardQuery()).toBeInstanceOf(GetBoardQuery);
-    expect(await new GetBoardHandler(store).execute()).toEqual([{ id: card.id, title: 'T', column: 'backlog' }]);
+    expect(await new GetBoardHandler(store).execute()).toEqual([
+      { id: card.id, title: 'T', column: 'backlog', agent: 'builder' },
+    ]);
   });
 });
 

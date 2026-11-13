@@ -3,20 +3,28 @@ import type { CardSummaryView } from '@agent-board/events';
 import { createCard } from '../domain/card.js';
 import { CardAccess } from './card-access.js';
 import { toSummaryView } from './card-views.js';
+import { AgentCatalog } from './ports.js';
 
-/** The one agent a card's chain has until chains arrive (milestone 4). */
+/** The agent a card gets when the user picks none. */
 export const DEFAULT_AGENT = 'builder';
 
 export class CreateCardCommand {
-  constructor(readonly input: { title: string; goal: string; repoPath: string }) {}
+  constructor(readonly input: { title: string; goal: string; repoPath: string; agent?: string }) {}
 }
 
+/** Creates a card in Backlog with one task for the chosen agent (chains arrive in milestone 4). */
 @CommandHandler(CreateCardCommand)
 export class CreateCardHandler implements ICommandHandler<CreateCardCommand, CardSummaryView> {
-  constructor(private readonly cards: CardAccess) {}
+  constructor(
+    private readonly cards: CardAccess,
+    private readonly agents: AgentCatalog,
+  ) {}
 
-  execute(command: CreateCardCommand): Promise<CardSummaryView> {
-    const change = createCard({ ...command.input, agent: DEFAULT_AGENT }, this.cards.context());
-    return Promise.resolve(toSummaryView(this.cards.save(change)));
+  async execute(command: CreateCardCommand): Promise<CardSummaryView> {
+    const agent = command.input.agent ?? DEFAULT_AGENT;
+    // Refuses an agent that has no folder, before anything is recorded.
+    await this.agents.profile(agent);
+    const change = createCard({ ...command.input, agent }, this.cards.context());
+    return toSummaryView(this.cards.save(change));
   }
 }

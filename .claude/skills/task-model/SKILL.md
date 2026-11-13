@@ -20,9 +20,9 @@ The user creates a card in Backlog (`card.created`), with its chain already plan
 | From | To | Triggered by | When |
 | --- | --- | --- | --- |
 | Backlog | Ready | User | Any time |
-| Ready | Running | Server | The chain's first task starts |
+| Ready | Running | Server | A slot is free and plan usage allows it; the chain's first task starts |
 | Running | Needs review | Server | The last task finishes; a task fails; an agent makes a plan edit or calls `request_review` |
-| Needs review | Done | User approves | The last task is `done`. On GitHub repos the server pushes the branch and opens a draft pull request against the default branch, then removes the worktree; the branch stays. It never merges: the user merges on GitHub. If the push fails, the card stays in Needs review |
+| Needs review | Done | User approves | The last task is `done`. A branch with no commits beyond the base is not published. Otherwise, on GitHub repos the server pushes the branch and opens a draft pull request against the default branch, then removes the worktree; the branch stays. It never merges: the user merges on GitHub. If the push fails, the card stays in Needs review |
 | Needs review | Running | User approves a plan edit | The chain continues with the edit applied |
 | Needs review | Running | User rejects | A comment is required. The last task goes back to `running` (`task.reopened`) and its own session continues with `--resume`, the comment as input |
 
@@ -34,7 +34,8 @@ The user moves cards only from Backlog to Ready; every other move comes from a r
 
 - A task starts only when every task it depends on is `done` with a complete handoff note, and a concurrency slot is free.
 - `interrupted`: the server restarted mid-run. On shutdown the runner stops its sessions without reporting an exit, so at the next start every task still `running` becomes `interrupted` and is resumed once with `--resume <session-id>` (`task.resumed`). A second interruption makes it `failed` (`resume_failed`) and moves the card to Needs review.
-- Moving a card to Ready answers at once: the task is `running` with its planned worktree and branch, and the worktree is set up (including `npm ci` for Node repos) in the background. A setup failure fails the task (`session_error`).
+- Ready is a queue. Cards start in the order they were moved there (`readyAt`) while fewer than the cap (default 3) are running and five-hour plan usage is below its hold (default 80%) or its window has reset. The scheduler fills free slots when a card is moved to Ready, when a task settles, at server start, and once a minute.
+- Starting a card answers at once: the task is `running` with its planned worktree and branch, and the worktree is set up (including `npm ci` for Node repos) in the background. A setup failure fails the task (`session_error`).
 - `cancelled` and reordering apply only to `pending` tasks.
 - A task becomes `failed` when it hits its turn or time limit, its session ends with an error, or its handoff note is missing a part. A failed task sends the card to Needs review (reason `task_failed`).
 

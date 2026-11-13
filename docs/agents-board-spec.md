@@ -144,6 +144,7 @@ A card in Needs review shows the result, the diff, the handoff notes and the tra
 3. **M2, board and review.** All five columns, repo work, approve (draft pull request) and reject.
    Decided while building: a reject continues the same session with the comment; approve pushes and opens a draft pull request with no extra confirmation and never merges; a restart resumes running tasks once; worktree setup runs `npm ci` and happens after Move to Ready has answered.
 4. **M3, agents as files.** The four starter agents, permission profiles, parallel runs with the measured concurrency cap. Docker here or at M4. The board starts building itself.
+   Decided while building: each card gets one agent, picked when it is created (chains wait for M4); Docker waits for M4; at most 3 cards run at once and the rest wait in Ready, first moved first started; new starts wait while five-hour plan usage is at or above 80% until its window resets; both limits are server config. Each agent's `agent.json` sets its tools, turn limit, time limit and optional model. Investigator, planner and reviewer change no files, so approving their cards publishes nothing; a branch with no commits never gets a pull request. After a reject, the new handoff note covers the whole task, not only the change.
 5. **M4, chains.** Templates, handoff notes, plan edits with review, the chain trace.
 6. **M5, fleet and alerts.** Fleet view, stuck detection, limits, pause and kill, replay.
 7. **M6, learning loop.** Rejections become proposed diffs to agent files.

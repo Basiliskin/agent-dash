@@ -6,7 +6,8 @@ const run = promisify(execFile);
 
 /**
  * Publishes an approved card: pushes its branch to `origin` and opens a draft pull request with `gh`.
- * The server does this, never an agent. A repo whose `origin` is not on GitHub is left alone.
+ * The server does this, never an agent. A repo whose `origin` is not on GitHub is left alone, and so is a branch
+ * with no commits beyond the base: there is nothing to review.
  */
 export class GitHubPublisher extends Publisher {
   constructor(private readonly ghBin: string) {
@@ -16,8 +17,10 @@ export class GitHubPublisher extends Publisher {
   async publish(input: PublishInput): Promise<{ pullRequestUrl?: string }> {
     const origin = await git(input.repoPath, ['remote', 'get-url', 'origin']).catch(() => '');
     if (!/github\.com[:/]/.test(origin)) return {};
-    await git(input.repoPath, ['push', 'origin', `${input.branch}:${input.branch}`]);
     const base = await defaultBranch(input.repoPath);
+    const ahead = await git(input.repoPath, ['rev-list', '--count', `${base}..${input.branch}`]);
+    if (ahead === '0') return {};
+    await git(input.repoPath, ['push', 'origin', `${input.branch}:${input.branch}`]);
     const { stdout } = await run(
       this.ghBin,
       ['pr', 'create', '--draft', '--head', input.branch, '--base', base, '--title', input.title, '--body', input.body],

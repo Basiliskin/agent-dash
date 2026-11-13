@@ -1,3 +1,5 @@
+import type { IsoTimestamp } from './base.js';
+
 /**
  * Session events: what a task's Claude Code session printed, one stream-json line at a time.
  * The raw line is stored verbatim; a line is summarised into zero or more readable entries.
@@ -23,8 +25,12 @@ export interface SessionLineSummary {
   isError?: boolean;
   /** rate_limit entries: share of the plan's five-hour window used, 0 to 1. */
   fiveHourUtilization?: number;
+  /** rate_limit entries: when the five-hour window resets. */
+  fiveHourResetsAt?: IsoTimestamp;
   /** result entries: Claude Code's cost estimate in dollars. */
   costUsd?: number;
   /** result entries: number of turns the session took. */
   turns?: number;
+  /** result entries: the session stopped because it reached its turn limit. */
+  hitTurnLimit?: boolean;
 }

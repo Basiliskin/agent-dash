@@ -21,6 +21,9 @@ import {
 import { TaskLauncher } from './application/task-launcher.js';
 import { TaskRecovery } from './application/task-recovery.js';
 import { TaskSession } from './application/task-session.js';
+import { SchedulingSettings, TaskScheduler } from './application/task-scheduler.js';
+import { GetAgentsHandler, GetCapacityHandler } from './application/board-queries.js';
+import { SchedulerTimer } from './infrastructure/scheduler-timer.js';
 import { ClaudeCliRunner } from './infrastructure/claude/claude-cli-runner.js';
 import { loadConfig, type ServerConfig } from './infrastructure/config.js';
 import { FileAgentCatalog } from './infrastructure/file-agent-catalog.js';
@@ -31,6 +34,7 @@ import { openDatabase } from './infrastructure/sqlite/database.js';
 import { SqliteCardStore } from './infrastructure/sqlite/sqlite-card-store.js';
 import { SqliteSessionLog } from './infrastructure/sqlite/sqlite-session-log.js';
 import { RandomIds, SystemClock } from './infrastructure/system.js';
+import { BoardController } from './interface/http/board.controller.js';
 import { CardsController, DEFAULT_REPO_PATH } from './interface/http/cards.controller.js';
 
 export const CONFIG = Symbol('CONFIG');
@@ -39,7 +43,7 @@ const DATABASE = Symbol('DATABASE');
 /** Wires the board's ports to their adapters. Configuration comes from the environment at boot. */
 @Module({
   imports: [CqrsModule],
-  controllers: [CardsController],
+  controllers: [CardsController, BoardController],
   providers: [
     { provide: CONFIG, useFactory: (): ServerConfig => loadConfig(process.env) },
     { provide: DATABASE, useFactory: (c: ServerConfig) => openDatabase(c.databasePath), inject: [CONFIG] },
@@ -55,17 +59,22 @@ const DATABASE = Symbol('DATABASE');
       inject: [CONFIG],
     },
     { provide: Publisher, useFactory: (c: ServerConfig) => new GitHubPublisher(c.ghBin), inject: [CONFIG] },
-    { provide: FileAgentCatalog, useFactory: (c: ServerConfig) => new FileAgentCatalog(c.agentsDir), inject: [CONFIG] },
-    { provide: AgentCatalog, useExisting: FileAgentCatalog },
+    { provide: AgentCatalog, useFactory: (c: ServerConfig) => new FileAgentCatalog(c.agentsDir), inject: [CONFIG] },
     {
       provide: TaskRunner,
-      useFactory: (c: ServerConfig, agents: FileAgentCatalog) =>
-        new ClaudeCliRunner({ claudeBin: c.claudeBin, dataDir: c.dataDir, agents }),
-      inject: [CONFIG, FileAgentCatalog],
+      useFactory: (c: ServerConfig) => new ClaudeCliRunner({ claudeBin: c.claudeBin, dataDir: c.dataDir }),
+      inject: [CONFIG],
     },
+    {
+      provide: SchedulingSettings,
+      useFactory: (c: ServerConfig) => new SchedulingSettings(c.maxRunning, c.usageHold),
+      inject: [CONFIG],
+    },
+    { provide: SchedulerTimer, useFactory: (s: TaskScheduler) => new SchedulerTimer(s), inject: [TaskScheduler] },
     CardAccess,
     TaskSession,
     TaskLauncher,
+    TaskScheduler,
     TaskRecovery,
     CreateCardHandler,
     MoveCardToReadyHandler,
@@ -73,6 +82,8 @@ const DATABASE = Symbol('DATABASE');
     RejectCardHandler,
     GetBoardHandler,
     GetCardHandler,
+    GetAgentsHandler,
+    GetCapacityHandler,
   ],
   exports: [CONFIG],
 })

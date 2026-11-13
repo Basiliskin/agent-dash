@@ -57,13 +57,16 @@ function summarizeToolResult(block: Json): SessionLineSummary[] {
 }
 
 function summarizeRateLimit(event: Json): SessionLineSummary {
-  const windows = asObject(asObject(event['rate_limit_info'])?.['unifiedWindows']);
-  const utilization = asObject(windows?.['five_hour'])?.['utilization'];
+  const window = asObject(asObject(asObject(event['rate_limit_info'])?.['unifiedWindows'])?.['five_hour']);
+  const utilization = window?.['utilization'];
   if (typeof utilization !== 'number') return { kind: 'rate_limit', text: 'Plan usage updated' };
+  const resetsAt = window?.['resetsAt'];
   return {
     kind: 'rate_limit',
     text: `Plan usage: ${String(Math.round(utilization * 100))}% of the five-hour window`,
     fiveHourUtilization: utilization,
+    // Claude Code gives the reset time in Unix seconds.
+    ...(typeof resetsAt === 'number' ? { fiveHourResetsAt: new Date(resetsAt * 1000).toISOString() } : {}),
   };
 }
 
@@ -79,6 +82,7 @@ function summarizeResult(event: Json): SessionLineSummary {
     ...summary,
     ...(typeof cost === 'number' ? { costUsd: cost } : {}),
     ...(typeof turns === 'number' ? { turns } : {}),
+    ...(event['subtype'] === 'error_max_turns' ? { hitTurnLimit: true } : {}),
   };
 }
 

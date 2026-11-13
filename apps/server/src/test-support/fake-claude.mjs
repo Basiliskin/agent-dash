@@ -8,6 +8,8 @@
 //   FAKE_CLAUDE_EXIT      exit code after the last line, default 0
 //   FAKE_CLAUDE_HANG      "1" keeps running after the last line, until killed
 //   FAKE_CLAUDE_RECORD    a file to write {args, cwd, env} into, so tests can check what the runner passed
+//   FAKE_CLAUDE_COMMIT    "1" makes an empty commit in the working folder, as an agent that did work would
+import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -22,6 +24,8 @@ if (record) {
   );
   writeFileSync(record, JSON.stringify({ args, cwd: process.cwd(), env }));
 }
+
+if (process.env.FAKE_CLAUDE_COMMIT === '1') execFileSync('git', ['commit', '-q', '--allow-empty', '-m', 'Fake work']);
 
 const fixture = join(import.meta.dirname, 'fixtures', process.env.FAKE_CLAUDE_FIXTURE ?? 'success.jsonl');
 const delay = Number(process.env.FAKE_CLAUDE_DELAY_MS ?? 0);

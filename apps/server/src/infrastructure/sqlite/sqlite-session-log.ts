@@ -1,6 +1,7 @@
 import type { DatabaseSync, SQLOutputValue } from 'node:sqlite';
 import type { CardId, SessionLineSummary, SessionLineView, TaskId } from '@agent-board/events';
 import { SessionLog, type SessionLineInput } from '../../application/ports.js';
+import type { PlanUsage } from '../../domain/scheduling.js';
 
 type Row = Record<string, SQLOutputValue>;
 
@@ -31,6 +32,18 @@ export class SqliteSessionLog extends SessionLog {
       )
       .all(taskId);
     return rows.flatMap(parseSummaries).find((summary) => summary.kind === 'result');
+  }
+
+  latestUsage(): PlanUsage | undefined {
+    const rows = this.db
+      .prepare(
+        `SELECT summaries FROM session_lines WHERE summaries LIKE '%"fiveHourUtilization"%' ORDER BY seq DESC LIMIT 1`,
+      )
+      .all();
+    const summary = rows.flatMap(parseSummaries).find((s) => s.fiveHourUtilization !== undefined);
+    if (summary?.fiveHourUtilization === undefined) return undefined;
+    const { fiveHourUtilization, fiveHourResetsAt } = summary;
+    return { fiveHourUtilization, ...(fiveHourResetsAt === undefined ? {} : { fiveHourResetsAt }) };
   }
 }
 

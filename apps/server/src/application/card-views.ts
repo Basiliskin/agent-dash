@@ -2,7 +2,7 @@ import type { CardDetailView, CardSummaryView, SessionLineView, TaskView } from 
 import type { Card, Task } from '../domain/card.js';
 
 export function toSummaryView(card: Card): CardSummaryView {
-  return { id: card.id, title: card.title, column: card.column };
+  return { id: card.id, title: card.title, column: card.column, agent: card.tasks[0]?.agent ?? '' };
 }
 
 export function toDetailView(card: Card, sessionLines: SessionLineView[]): CardDetailView {

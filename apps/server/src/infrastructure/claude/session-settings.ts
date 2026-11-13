@@ -41,6 +41,9 @@ export interface SessionArgsInput {
   readonly tools: readonly string[];
   /** Continue the session with this id instead of starting a new one. */
   readonly resume: boolean;
+  readonly maxTurns: number;
+  /** Claude Code's default when absent. */
+  readonly model?: string;
 }
 
 /** The `claude` command-line flags every session gets. */
@@ -64,6 +67,9 @@ export function sessionArgs(input: SessionArgsInput): string[] {
     '{"mcpServers":{}}',
     '--tools',
     input.tools.join(','),
+    '--max-turns',
+    String(input.maxTurns),
+    ...(input.model === undefined ? [] : ['--model', input.model]),
   ];
 }
 

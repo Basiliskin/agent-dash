@@ -47,6 +47,7 @@ describe(SqliteCardStore.name, () => {
 
     const stored = store.get(created.card.id);
     expect(stored).toEqual(finished.card);
+    expect(stored?.readyAt).toBe(ready.card.readyAt);
     expect(stored?.tasks[0]).toMatchObject({
       sessionId: 's',
       branch: 'task/x',

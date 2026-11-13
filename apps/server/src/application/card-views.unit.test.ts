@@ -25,7 +25,8 @@ const card: Card = {
 
 describe('toSummaryView', () => {
   it('keeps only what the board shows', () => {
-    expect(toSummaryView(card)).toEqual({ id: 'c1', title: 'T', column: 'needs_review' });
+    expect(toSummaryView(card)).toEqual({ id: 'c1', title: 'T', column: 'needs_review', agent: 'builder' });
+    expect(toSummaryView({ ...card, tasks: [] }).agent).toBe('');
   });
 });
 
@@ -36,6 +37,7 @@ describe('toDetailView', () => {
       id: 'c1',
       title: 'T',
       column: 'needs_review',
+      agent: 'builder',
       goal: 'G',
       repoPath: '/r',
       tasks: [

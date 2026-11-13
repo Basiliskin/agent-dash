@@ -50,6 +50,7 @@ CREATE INDEX IF NOT EXISTS session_lines_by_task ON session_lines(task_id, seq);
 const ADDED_COLUMNS: readonly { table: string; column: string; definition: string }[] = [
   { table: 'cards', column: 'pull_request_url', definition: 'TEXT' },
   { table: 'tasks', column: 'resumed', definition: 'INTEGER NOT NULL DEFAULT 0' },
+  { table: 'cards', column: 'ready_at', definition: 'TEXT' },
 ];
 
 function addMissingColumns(db: DatabaseSync): void {

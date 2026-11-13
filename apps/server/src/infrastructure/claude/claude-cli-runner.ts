@@ -5,7 +5,7 @@ import { createInterface } from 'node:readline';
 import { promisify } from 'node:util';
 import type { OnApplicationShutdown } from '@nestjs/common';
 import { TaskRunner, type RunListener, type RunSpec } from '../../application/ports.js';
-import type { FileAgentCatalog } from '../file-agent-catalog.js';
+import type { SessionExit } from '../../domain/task-outcome.js';
 import { agentEnv, sessionArgs, sessionSettings } from './session-settings.js';
 
 export interface ClaudeCliRunnerOptions {
@@ -13,11 +13,13 @@ export interface ClaudeCliRunnerOptions {
   readonly claudeBin: string;
   /** Holds per-task settings files and the agents' npm cache and config folder. */
   readonly dataDir: string;
-  readonly agents: FileAgentCatalog;
+  /** The length of a minute for agents' time limits; tests shorten it. */
+  readonly minuteMs?: number;
 }
 
 /**
- * Runs each task as a headless `claude` session and reports every stdout line, then the exit code.
+ * Runs each task as a headless `claude` session and reports every stdout line, then how it exited.
+ * A session still running at its agent's time limit is stopped and reported as timed out.
  * When the server shuts down it stops its sessions without reporting them as exited, so they stay
  * running in the store and are resumed when the server starts again.
  */
@@ -32,7 +34,7 @@ export class ClaudeCliRunner extends TaskRunner implements OnApplicationShutdown
   start(spec: RunSpec, listener: RunListener): void {
     this.spawnSession(spec, listener).catch((error: unknown) => {
       listener.onLine(JSON.stringify({ type: 'runner_error', message: String(error) }));
-      listener.onExit(null);
+      listener.onExit({ code: null });
     });
   }
 
@@ -45,7 +47,7 @@ export class ClaudeCliRunner extends TaskRunner implements OnApplicationShutdown
   }
 
   private async spawnSession(spec: RunSpec, listener: RunListener): Promise<void> {
-    const { tools } = await this.options.agents.profile(spec.agent);
+    const { name, tools, maxTurns, model } = spec.profile;
     const folders = await this.folders();
     const settingsPath = join(this.options.dataDir, 'settings', `${spec.taskId}.json`);
     const repoPath = await gitCommonRepo(spec.worktreePath);
@@ -55,23 +57,31 @@ export class ClaudeCliRunner extends TaskRunner implements OnApplicationShutdown
       JSON.stringify(sessionSettings({ repoPath, worktreePath: spec.worktreePath, tools, ...folders })),
     );
     if (this.stopping) return;
-    const child = spawn(this.options.claudeBin, sessionArgs({ ...spec, settingsPath, tools }), {
+    const args = sessionArgs({ ...spec, settingsPath, tools, maxTurns, ...(model === undefined ? {} : { model }) });
+    const child = spawn(this.options.claudeBin, args, {
       cwd: spec.worktreePath,
-      env: { ...process.env, ...agentEnv(spec.agent, folders) },
+      env: { ...process.env, ...agentEnv(name, folders) },
       detached: true,
       stdio: ['ignore', 'pipe', 'ignore'],
     });
     this.sessions.add(child);
-    this.report(child, listener);
+    this.report(child, listener, spec.profile.timeLimitMinutes * (this.options.minuteMs ?? 60_000));
   }
 
-  private report(child: ChildProcess, listener: RunListener): void {
+  private report(child: ChildProcess, listener: RunListener, limitMs: number): void {
+    const startedAt = Date.now();
+    let timedOut: SessionExit['timedOut'];
+    const timer = setTimeout(() => {
+      timedOut = { elapsedMs: Date.now() - startedAt, limitMs };
+      if (child.pid !== undefined) process.kill(-child.pid, 'SIGTERM');
+    }, limitMs);
     let exited = false;
     const exit = (code: number | null) => {
+      clearTimeout(timer);
       this.sessions.delete(child);
       if (exited || this.stopping) return;
       exited = true;
-      listener.onExit(code);
+      listener.onExit({ code, ...(timedOut ? { timedOut } : {}) });
     };
     if (child.stdout)
       createInterface({ input: child.stdout }).on('line', (line) => {

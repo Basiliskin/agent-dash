@@ -1,0 +1,29 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { AgentView } from '@agent-board/events';
+import { BoardController } from './board.controller.js';
+import { bootApp, type BootedApp } from './boot-app.test.js';
+
+describe(BoardController.name, () => {
+  let booted: BootedApp;
+
+  beforeAll(async () => {
+    booted = await bootApp();
+  });
+
+  afterAll(async () => {
+    await booted.app.close();
+  });
+
+  it('lists the agents from the agents folder', async () => {
+    const response = await fetch(`${booted.url}/agents`);
+    expect(response.status).toBe(200);
+    const agents = (await response.json()) as AgentView[];
+    expect(agents.map((a) => a.name)).toEqual(['builder', 'investigator', 'planner', 'reviewer']);
+    expect(agents[1]).toMatchObject({ web: true, maxTurns: 40, timeLimitMinutes: 20 });
+  });
+
+  it('says how many cards run and how many may', async () => {
+    const response = await fetch(`${booted.url}/capacity`);
+    expect(await response.json()).toEqual({ running: 0, limit: 3, heldForUsage: false });
+  });
+});

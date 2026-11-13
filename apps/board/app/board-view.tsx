@@ -2,25 +2,31 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useState, type ReactElement } from 'react';
-import type { CardSummaryView } from '@agent-board/events';
-import { canMoveToReady, groupCardsByColumn } from '../lib/board';
+import type { AgentView, CapacityView, CardSummaryView } from '@agent-board/events';
+import { canMoveToReady, groupCardsByColumn, waitingNote } from '../lib/board';
 import { BOARD_COLUMNS } from '../lib/board-columns';
-import { serverApi } from './server-api';
+import { capacityLine } from '../lib/capacity';
+import { serverApi, type NewCardInput } from './server-api';
 
 const REFRESH_MS = 2000;
 
-/** The board: every card in its column, refreshed every two seconds. */
-export function BoardView(): ReactElement {
+/** The cards and capacity, refreshed every two seconds, and the agents, read once. */
+function useBoardData() {
   const [cards, setCards] = useState<CardSummaryView[]>([]);
+  const [capacity, setCapacity] = useState<CapacityView>();
+  const [agents, setAgents] = useState<AgentView[]>([]);
   const [error, setError] = useState<string>();
+  const fail = (e: unknown) => {
+    setError(String(e));
+  };
 
   const refresh = useCallback(() => {
-    serverApi.board().then(setCards, (e: unknown) => {
-      setError(String(e));
-    });
+    serverApi.board().then(setCards, fail);
+    serverApi.capacity().then(setCapacity, fail);
   }, []);
 
   useEffect(() => {
+    serverApi.agents().then(setAgents, fail);
     refresh();
     const timer = setInterval(refresh, REFRESH_MS);
     return () => {
@@ -30,15 +36,23 @@ export function BoardView(): ReactElement {
 
   const act = (action: Promise<unknown>) => {
     setError(undefined);
-    action.then(refresh, (e: unknown) => {
-      setError(String(e));
-    });
+    action.then(refresh, fail);
   };
+  return { cards, capacity, agents, error, act };
+}
 
+/** The board: every card in its column, how many run, and a form for new cards. */
+export function BoardView(): ReactElement {
+  const { cards, capacity, agents, error, act } = useBoardData();
   const groups = groupCardsByColumn(cards);
   return (
     <>
+      <nav className="top-nav">
+        <Link href="/agents">Agents</Link>
+        {capacity && <span className="capacity">{capacityLine(capacity)}</span>}
+      </nav>
       <NewCardForm
+        agents={agents}
         onCreate={(input) => {
           act(serverApi.createCard(input));
         }}
@@ -73,6 +87,8 @@ function Column({ label, cards, onReady }: ColumnProps): ReactElement {
       {cards.map((card) => (
         <article key={card.id} className="card">
           <Link href={`/cards/${card.id}`}>{card.title}</Link>
+          <span className="card-agent">{card.agent}</span>
+          {waitingNote(card) && <span className="waiting">{waitingNote(card)}</span>}
           {canMoveToReady(card) && (
             <button
               type="button"
@@ -89,15 +105,21 @@ function Column({ label, cards, onReady }: ColumnProps): ReactElement {
   );
 }
 
-function NewCardForm({ onCreate }: { onCreate: (input: { title: string; goal: string }) => void }): ReactElement {
+interface NewCardFormProps {
+  readonly agents: readonly AgentView[];
+  readonly onCreate: (input: NewCardInput) => void;
+}
+
+function NewCardForm({ agents, onCreate }: NewCardFormProps): ReactElement {
   const [title, setTitle] = useState('');
   const [goal, setGoal] = useState('');
+  const [agent, setAgent] = useState('builder');
   return (
     <form
       className="new-card"
       onSubmit={(event) => {
         event.preventDefault();
-        onCreate({ title, goal });
+        onCreate({ title, goal, agent });
         setTitle('');
         setGoal('');
       }}
@@ -120,6 +142,19 @@ function NewCardForm({ onCreate }: { onCreate: (input: { title: string; goal: st
         }}
         required
       />
+      <select
+        aria-label="Agent"
+        value={agent}
+        onChange={(e) => {
+          setAgent(e.target.value);
+        }}
+      >
+        {agents.map((a) => (
+          <option key={a.name} value={a.name} title={a.summary}>
+            {a.name}
+          </option>
+        ))}
+      </select>
       <button type="submit">Add to Backlog</button>
     </form>
   );

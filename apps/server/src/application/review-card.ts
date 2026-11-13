@@ -57,7 +57,7 @@ export class RejectCardHandler implements ICommandHandler<RejectCardCommand, Car
     return Promise.resolve(command.cardId).then((id) => {
       const card = this.cards.load(id);
       const running = this.cards.save(rejectCard(card, command.comment, this.cards.context()));
-      this.launcher.resume(running, reviewedTask(card), buildRejectionPrompt(command.comment));
+      void this.launcher.resume(running, reviewedTask(card), buildRejectionPrompt(command.comment));
       return toSummaryView(running);
     });
   }

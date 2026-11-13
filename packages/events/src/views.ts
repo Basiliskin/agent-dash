@@ -15,6 +15,8 @@ export interface CardSummaryView {
   id: CardId;
   title: string;
   column: CardColumn;
+  /** The agent of the card's task (one per card until chains arrive). */
+  agent: AgentName;
 }
 
 export interface TaskView {
@@ -46,3 +48,25 @@ export interface CardDetailView extends CardSummaryView {
 /** What the live endpoint pushes for one card. */
 export type LiveItem =
   { type: 'session_lines'; lines: SessionLineView[] } | { type: 'card_changed'; column: CardColumn };
+
+/** One agent, as the board shows it. The board reads agents and never edits them. */
+export interface AgentView {
+  name: AgentName;
+  /** The first line of the agent's role. */
+  summary: string;
+  tools: string[];
+  /** Whether the agent may search and read the web. */
+  web: boolean;
+  model?: string;
+  maxTurns: number;
+  timeLimitMinutes: number;
+}
+
+/** How many tasks run now, how many may, and whether plan usage holds new starts. */
+export interface CapacityView {
+  running: number;
+  limit: number;
+  fiveHourUtilization?: number;
+  /** New tasks wait in Ready until plan usage drops or the window resets. */
+  heldForUsage: boolean;
+}

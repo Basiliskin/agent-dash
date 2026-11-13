@@ -11,6 +11,14 @@ describe('parseCreateCardBody', () => {
     });
   });
 
+  it('keeps a chosen agent', () => {
+    expect(parseCreateCardBody({ title: 'T', goal: 'G', agent: 'planner' })).toEqual({
+      title: 'T',
+      goal: 'G',
+      agent: 'planner',
+    });
+  });
+
   it('leaves the repo out when it is missing or empty', () => {
     expect(parseCreateCardBody({ title: 'T', goal: 'G' })).toEqual({ title: 'T', goal: 'G' });
     expect(parseCreateCardBody({ title: 'T', goal: 'G', repoPath: '' })).toEqual({ title: 'T', goal: 'G' });
@@ -20,6 +28,7 @@ describe('parseCreateCardBody', () => {
     expect(() => parseCreateCardBody({ goal: 'G' })).toThrow('title is required');
     expect(() => parseCreateCardBody({ title: 'T', goal: '  ' })).toThrow('goal is required');
     expect(() => parseCreateCardBody({ title: 'T', goal: 'G', repoPath: 1 })).toThrow('repoPath must be text');
+    expect(() => parseCreateCardBody({ title: 'T', goal: 'G', agent: 1 })).toThrow('agent must be text');
     expect(() => parseCreateCardBody(null)).toThrow(BadRequestException);
   });
 });

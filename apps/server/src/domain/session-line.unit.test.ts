@@ -104,6 +104,14 @@ describe('summarizeSessionLine', () => {
     ]);
   });
 
+  it('reads when the five-hour window resets', () => {
+    const raw = line({
+      type: 'rate_limit_event',
+      rate_limit_info: { unifiedWindows: { five_hour: { utilization: 0.5, resetsAt: 1794569400 } } },
+    });
+    expect(summarizeSessionLine(raw)[0]?.fiveHourResetsAt).toBe('2026-11-13T11:30:00.000Z');
+  });
+
   it('reads the final result with cost and turns when present', () => {
     const full = line({ type: 'result', result: 'done', is_error: false, total_cost_usd: 0.25, num_turns: 7 });
     expect(summarizeSessionLine(full)).toEqual([
@@ -111,6 +119,13 @@ describe('summarizeSessionLine', () => {
     ]);
     expect(summarizeSessionLine(line({ type: 'result', is_error: true }))).toEqual([
       { kind: 'result', text: '', isError: true },
+    ]);
+  });
+
+  it('marks a result that stopped at the turn limit', () => {
+    const raw = line({ type: 'result', subtype: 'error_max_turns', is_error: true, num_turns: 41 });
+    expect(summarizeSessionLine(raw)).toEqual([
+      { kind: 'result', text: '', isError: true, turns: 41, hitTurnLimit: true },
     ]);
   });
 

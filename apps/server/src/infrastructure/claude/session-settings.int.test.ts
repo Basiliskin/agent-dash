@@ -36,11 +36,12 @@ describe('sessionArgs', () => {
       settingsPath: '/s.json',
       tools: ['Bash', 'Read'],
       resume: false,
+      maxTurns: 30,
     });
     expect(args.slice(0, 2)).toEqual(['-p', 'Do it']);
     expect(args.join(' ')).toContain('--output-format stream-json --verbose --session-id s1 --permission-mode dontAsk');
     expect(args.join(' ')).toContain('--settings /s.json --setting-sources project,local --strict-mcp-config');
-    expect(args.slice(-3)).toEqual(['{"mcpServers":{}}', '--tools', 'Bash,Read']);
+    expect(args.slice(-5)).toEqual(['{"mcpServers":{}}', '--tools', 'Bash,Read', '--max-turns', '30']);
   });
 
   it('continues an existing session when resuming', () => {
@@ -50,8 +51,11 @@ describe('sessionArgs', () => {
       settingsPath: '/s.json',
       tools: ['Read'],
       resume: true,
+      maxTurns: 30,
+      model: 'sonnet',
     });
     expect(args.join(' ')).toContain('--verbose --resume s1 --permission-mode');
+    expect(args.slice(-2)).toEqual(['--model', 'sonnet']);
     expect(args).not.toContain('--session-id');
   });
 });
