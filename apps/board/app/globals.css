@@ -245,3 +245,13 @@ body {
   display: flex;
   gap: 0.4rem;
 }
+
+.link-button {
+  margin-left: auto;
+  border: none;
+  background: none;
+  color: #666;
+  font-size: 0.85rem;
+  cursor: pointer;
+  text-decoration: underline;
+}

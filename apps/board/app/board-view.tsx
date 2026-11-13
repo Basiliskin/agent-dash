@@ -9,12 +9,13 @@ import { capacityLine } from '../lib/capacity';
 import { flagLabel } from '../lib/fleet';
 import { chainChoices, newCardInput, type NewCardInput } from '../lib/new-card';
 import { serverApi } from './server-api';
+import { useAlerts } from './use-alerts';
 
 const REFRESH_MS = 2000;
 
 /** The cards and capacity, refreshed every two seconds, and the agents and templates, read once. */
 function useBoardData() {
-  const [cards, setCards] = useState<CardSummaryView[]>([]);
+  const [cards, setCards] = useState<CardSummaryView[]>();
   const [capacity, setCapacity] = useState<CapacityView>();
   const [agents, setAgents] = useState<AgentView[]>([]);
   const [templates, setTemplates] = useState<TemplateView[]>([]);
@@ -48,13 +49,15 @@ function useBoardData() {
 /** The board: every card in its column, how many run, and a form for new cards. */
 export function BoardView(): ReactElement {
   const { cards, capacity, agents, templates, error, act } = useBoardData();
-  const groups = groupCardsByColumn(cards);
+  const groups = groupCardsByColumn(cards ?? []);
+  const alertsButton = useAlerts(cards);
   return (
     <>
       <nav className="top-nav">
         <Link href="/fleet">Fleet</Link>
         <Link href="/agents">Agents</Link>
         {capacity && <span className="capacity">{capacityLine(capacity)}</span>}
+        {alertsButton}
       </nav>
       <NewCardForm
         agents={agents}

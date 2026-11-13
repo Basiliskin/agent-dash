@@ -7,7 +7,12 @@ export function toSummaryView(card: Card): CardSummaryView {
     id: card.id,
     title: card.title,
     column: card.column,
-    chain: card.tasks.map((t) => ({ taskId: t.id, agent: t.agent, status: t.status })),
+    chain: card.tasks.map((t) => ({
+      taskId: t.id,
+      agent: t.agent,
+      status: t.status,
+      ...(t.failure === undefined ? {} : { failure: t.failure.kind }),
+    })),
   };
 }
 

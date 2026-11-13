@@ -29,7 +29,10 @@ describe('toSummaryView', () => {
       id: 'c1',
       title: 'T',
       column: 'needs_review',
-      chain: card.tasks.map((t) => ({ taskId: t.id, agent: t.agent, status: t.status })),
+      chain: [
+        { taskId: 't1', agent: 'builder', status: 'pending' },
+        { taskId: 't2', agent: 'builder', status: 'failed', failure: 'session_error' },
+      ],
     });
   });
 });
@@ -43,7 +46,7 @@ describe('toDetailView', () => {
       column: 'needs_review',
       chain: [
         { taskId: 't1', agent: 'builder', status: 'pending' },
-        { taskId: 't2', agent: 'builder', status: 'failed' },
+        { taskId: 't2', agent: 'builder', status: 'failed', failure: 'session_error' },
       ],
       goal: 'G',
       repoPath: '/r',

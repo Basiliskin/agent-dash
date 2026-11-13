@@ -16,6 +16,8 @@ export interface ChainStepView {
   taskId: TaskId;
   agent: AgentName;
   status: TaskStatus;
+  /** Why a failed task failed, such as `cost_limit`. */
+  failure?: TaskFailureReason['kind'];
 }
 
 export interface CardSummaryView {
