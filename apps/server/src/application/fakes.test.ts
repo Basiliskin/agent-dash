@@ -3,7 +3,7 @@ import type { BoardEvent, CardId, LiveItem, SessionLineSummary, SessionLineView,
 import type { Card, Change } from '../domain/card.js';
 import type { PlanUsage } from '../domain/scheduling.js';
 import { CardAccess } from './card-access.js';
-import { ChainPolicy } from './chain-policy.js';
+import { ChainPolicy, CostSettings } from './chain-policy.js';
 import type {
   AgentProfile,
   PublishInput,
@@ -216,7 +216,7 @@ export function fakeApp(): FakeApp {
   const cards = new CardAccess(store, clock, new SequentialIds(), feed);
   const agents = new FakeAgents();
   const templates = new FakeTemplates();
-  const policy = new ChainPolicy(agents, workspaces, cards);
+  const policy = new ChainPolicy(agents, workspaces, cards, new CostSettings(5));
   const session = new TaskSession(cards, log, feed, policy);
   const launcher = new TaskLauncher(policy, agents, runner, session);
   const scheduler = new TaskScheduler(cards, log, launcher, new SchedulingSettings(2, 0.8));

@@ -70,3 +70,4 @@ Environment, set by the runner and never inherited from the agent's choices:
 
 - A turn limit (`--max-turns`) and a time limit (a runner timer, then kill) per task, from the agent's `agent.json` (`maxTurns`, `timeLimitMinutes`). A `result` with subtype `error_max_turns` fails the task with `turn_limit`; the timer fails it with `time_limit`.
 - A concurrency cap (default 3, `AGENT_BOARD_MAX_RUNNING`). The server also holds new starts while `five_hour` utilisation from the latest `rate_limit_event` is at or above its hold (default 0.8, `AGENT_BOARD_USAGE_HOLD`) and its `resetsAt` has not passed.
+- A cost limit per card (default $5, `AGENT_BOARD_CARD_COST_LIMIT_USD`), over the `total_cost_usd` of every session's `result`, reruns included. `claude` reports cost only when a session ends, so it is checked then: work that ends with the card over the limit fails with `cost_limit`. A session that is paused, killed or timed out prints no `result`, so its cost is not counted.

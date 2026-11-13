@@ -7,6 +7,7 @@ import type {
   TaskFailureReason,
   TraceEntryView,
 } from '@agent-board/events';
+import { usd } from '../domain/cost.js';
 import type { Card } from '../domain/card.js';
 import { describePlanEdit } from '../domain/plan.js';
 
@@ -130,6 +131,8 @@ function failure(reason: TaskFailureReason): string {
       return 'time limit';
     case 'stopped_by_user':
       return 'stopped by you';
+    case 'cost_limit':
+      return `card cost limit (${usd(reason.costUsd)} of ${usd(reason.limitUsd)})`;
     case 'resume_failed':
     case 'session_error':
     case 'plan_edit_invalid':

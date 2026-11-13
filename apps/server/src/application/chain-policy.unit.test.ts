@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createCard, type Card, type Task } from '../domain/card.js';
 import { workedTask } from '../domain/review.js';
-import { ChainPolicy, changesFiles } from './chain-policy.js';
+import { ChainPolicy, CostSettings, changesFiles } from './chain-policy.js';
 import { fakeApp, type FakeApp } from './fakes.test.js';
 
 function cardWithTwoRuns(app = fakeApp()): { app: FakeApp; card: Card } {
@@ -63,5 +63,13 @@ describe(ChainPolicy.name, () => {
     const profile = { name: 'a', role: 'r', maxTurns: 1, timeLimitMinutes: 1 };
     expect(changesFiles({ ...profile, tools: ['Read', 'Write'] })).toBe(true);
     expect(changesFiles({ ...profile, tools: ['Read', 'Bash'] })).toBe(false);
+  });
+});
+
+describe('ChainPolicy cost limit', () => {
+  it('gives the most one card may spend, from the cost settings', () => {
+    const app = fakeApp();
+    expect(app.policy.cardCostLimitUsd).toBe(5);
+    expect(new ChainPolicy(app.agents, app.workspaces, app.cards, new CostSettings(12)).cardCostLimitUsd).toBe(12);
   });
 });

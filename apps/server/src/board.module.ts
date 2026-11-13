@@ -3,7 +3,7 @@ import { CqrsModule } from '@nestjs/cqrs';
 import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { CardAccess } from './application/card-access.js';
-import { ChainPolicy } from './application/chain-policy.js';
+import { ChainPolicy, CostSettings } from './application/chain-policy.js';
 import { GetBoardHandler, GetCardHandler, GetCardTraceHandler } from './application/card-queries.js';
 import { KillTaskHandler, PauseTaskHandler, ResumeTaskHandler } from './application/control-task.js';
 import { CreateCardHandler } from './application/create-card.js';
@@ -77,6 +77,11 @@ const DATABASE = Symbol('DATABASE');
     {
       provide: SchedulingSettings,
       useFactory: (c: ServerConfig) => new SchedulingSettings(c.maxRunning, c.usageHold),
+      inject: [CONFIG],
+    },
+    {
+      provide: CostSettings,
+      useFactory: (c: ServerConfig) => new CostSettings(c.cardCostLimitUsd),
       inject: [CONFIG],
     },
     { provide: SchedulerTimer, useFactory: (s: TaskScheduler) => new SchedulerTimer(s), inject: [TaskScheduler] },

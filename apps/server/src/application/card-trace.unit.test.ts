@@ -422,5 +422,8 @@ describe('cardTrace', () => {
     expect(failedWith({ kind: 'session_error', message: 'boom' })).toBe('Failed: boom');
     expect(failedWith({ kind: 'resume_failed', message: 'again' })).toBe('Failed: again');
     expect(failedWith({ kind: 'stopped_by_user' })).toBe('Failed: stopped by you');
+    expect(failedWith({ kind: 'cost_limit', costUsd: 5.2, limitUsd: 5 })).toBe(
+      'Failed: card cost limit ($5.20 of $5.00)',
+    );
   });
 });

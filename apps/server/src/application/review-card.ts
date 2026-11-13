@@ -1,4 +1,5 @@
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
+import { cardSpendUsd, requireCostRoom } from '../domain/cost.js';
 import type { CardId, CardSummaryView } from '@agent-board/events';
 import type { Card } from '../domain/card.js';
 import { runningTask } from '../domain/card.js';
@@ -16,7 +17,7 @@ import { buildRejectionPrompt } from '../domain/task-prompt.js';
 import { CardAccess } from './card-access.js';
 import { ChainPolicy } from './chain-policy.js';
 import { toSummaryView } from './card-views.js';
-import { Publisher } from './ports.js';
+import { Publisher, SessionLog } from './ports.js';
 import { TaskLauncher } from './task-launcher.js';
 
 /**
@@ -73,11 +74,13 @@ export class RejectCardHandler implements ICommandHandler<RejectCardCommand, Car
     private readonly cards: CardAccess,
     private readonly launcher: TaskLauncher,
     private readonly chain: ChainPolicy,
+    private readonly log: SessionLog,
   ) {}
 
   async execute(command: RejectCardCommand): Promise<CardSummaryView> {
     const canChangeFiles = await this.chain.canChangeFiles();
     const card = this.cards.load(command.cardId);
+    requireCostRoom(card.id, cardSpendUsd(this.log.listForCard(card.id)), this.chain.cardCostLimitUsd);
     const running = this.cards.save(rejectCard(card, command.comment, this.cards.context(), canChangeFiles));
     void this.launcher.resume(running, rejectionTarget(card, canChangeFiles), buildRejectionPrompt(command.comment));
     return toSummaryView(running);

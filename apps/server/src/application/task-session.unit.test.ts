@@ -50,6 +50,20 @@ describe(TaskSession.name, () => {
     expect(store.get(card.id)?.tasks[0]).toMatchObject({ status: 'done', handoffNote: { done: 'A' } });
   });
 
+  it('fails finished work that leaves the card over its cost limit, counting every session', async () => {
+    const { session, card, taskId, store } = runningApp();
+    const costing = (usd: number) =>
+      JSON.stringify({ type: 'result', result: HANDOFF, is_error: false, total_cost_usd: usd });
+    session.record(card.id, taskId, costing(3));
+    session.record(card.id, taskId, costing(2.5));
+    await session.finish(card.id, taskId, { code: 0 }, 40);
+    expect(store.get(card.id)?.column).toBe('needs_review');
+    expect(store.get(card.id)?.tasks[0]).toMatchObject({
+      status: 'failed',
+      failure: { kind: 'cost_limit', costUsd: 5.5, limitUsd: 5 },
+    });
+  });
+
   it('fails the task when the session ended without a result', async () => {
     const { session, card, taskId, store } = runningApp();
     await session.finish(card.id, taskId, { code: 143 }, 40);

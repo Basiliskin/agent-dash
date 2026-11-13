@@ -38,7 +38,7 @@ function approve(app: FakeApp): ApproveCardHandler {
 }
 
 function reject(app: FakeApp): RejectCardHandler {
-  return new RejectCardHandler(app.cards, app.launcher, app.policy);
+  return new RejectCardHandler(app.cards, app.launcher, app.policy, app.log);
 }
 
 describe(ApproveCardHandler.name, () => {
@@ -147,6 +147,25 @@ describe(RejectCardHandler.name, () => {
     expect(app.store.events.slice(-2).map((e) => e.type)).toEqual(['card.rejected', 'task.reopened']);
     expect(app.runner.started[0]?.spec).toMatchObject({ sessionId: 'session-1', resume: true });
     expect(app.runner.started[0]?.spec.prompt).toContain('Use other words');
+  });
+
+  it('refuses to run another session on a card over its cost limit', async () => {
+    const app = fakeApp();
+    const card = cardInReview(app);
+    const taskId = card.tasks[0]?.id ?? '';
+    app.log.append({
+      cardId: card.id,
+      taskId,
+      at: 'now',
+      raw: '',
+      summaries: [{ kind: 'result', text: 'x', costUsd: 6 }],
+    });
+
+    await expect(reject(app).execute(new RejectCardCommand(card.id, 'Again'))).rejects.toThrow(
+      'has spent $6.00 of its $5.00 cost limit',
+    );
+    expect(app.store.get(card.id)?.column).toBe('needs_review');
+    expect(app.runner.started).toHaveLength(0);
   });
 
   it('refuses an empty comment and starts nothing', async () => {

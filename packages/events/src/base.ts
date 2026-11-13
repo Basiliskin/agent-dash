@@ -42,6 +42,8 @@ export type TaskFailureReason =
   | { kind: 'resume_failed'; message: string }
   /** The task's final message proposed plan edits that cannot apply, such as one naming a task that already ran. */
   | { kind: 'plan_edit_invalid'; message: string }
+  /** The card's sessions, this one included, cost more than the card may spend. */
+  | { kind: 'cost_limit'; costUsd: number; limitUsd: number }
   /** The user stopped the task for good. */
   | { kind: 'stopped_by_user' }
   /** The session exited with an error. */

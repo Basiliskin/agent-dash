@@ -42,7 +42,7 @@ The user moves cards only from Backlog to Ready; every other move comes from a r
 - `paused`: the user paused a `running` task (`task.paused`). Its session is stopped at once and it gives up its slot; the card stays in Running. Its `ranMs` keeps the time it ran, so the time limit counts only running time. Resume (`task.resume_requested`) queues it ahead of Ready cards, oldest request first; when a slot is free the server continues its own session with `--resume` (`task.resumed` from `paused`). A paused task survives restarts. Only one task per card is ever `running` or `paused`.
 - Kill (`task.killed`) stops a `running` or `paused` task: it becomes `failed` (`stopped_by_user`) and the card goes to Needs review, where a reject restarts it.
 - `cancelled` and reordering apply only to `pending` tasks.
-- A task becomes `failed` when it hits its turn or time limit, its session ends with an error, its handoff note is missing a part, or its plan edits cannot be read or applied (`plan_edit_invalid`). A failed task sends the card to Needs review (reason `task_failed`), even with tasks left.
+- A task becomes `failed` when its session ends with the card over its cost limit (`cost_limit`; a reject is then refused, since any rerun would fail too), when it hits its turn or time limit, its session ends with an error, its handoff note is missing a part, or its plan edits cannot be read or applied (`plan_edit_invalid`). A failed task sends the card to Needs review (reason `task_failed`), even with tasks left.
 
 ## Plan edits
 

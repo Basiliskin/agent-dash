@@ -13,14 +13,28 @@ export function changesFiles(profile: AgentProfile): boolean {
   return profile.tools.some((tool) => FILE_TOOLS.includes(tool));
 }
 
-/** What the chain's rules need from outside the domain: the agents that exist, and where tasks work. */
+/** How much one card's sessions may cost in all, in US dollars. */
+export class CostSettings {
+  constructor(readonly cardLimitUsd: number) {}
+}
+
+/**
+ * What the chain's rules need from outside the domain: the agents that exist, where tasks work, and how much
+ * a card may spend.
+ */
 @Injectable()
 export class ChainPolicy {
   constructor(
     private readonly agents: AgentCatalog,
     private readonly workspaces: Workspaces,
     private readonly cards: CardAccess,
+    private readonly cost: CostSettings,
   ) {}
+
+  /** The most one card's sessions may cost in all. */
+  get cardCostLimitUsd(): number {
+    return this.cost.cardLimitUsd;
+  }
 
   /** Where the task will work, in a new session. Nothing is created until the task is launched. */
   workspace(card: Card, task: Task): Workspace {

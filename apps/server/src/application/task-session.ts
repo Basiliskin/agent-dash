@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { CardId, TaskId } from '@agent-board/events';
 import type { Card, TaskOutcome } from '../domain/card.js';
 import { finishTask } from '../domain/chain.js';
+import { cardSpendUsd, withinCostLimit } from '../domain/cost.js';
 import { workedTask, type WorkedTask } from '../domain/review.js';
 import { summarizeSessionLine } from '../domain/session-line.js';
 import { taskOutcome, type SessionExit } from '../domain/task-outcome.js';
@@ -69,7 +70,9 @@ export class TaskSession {
   }
 
   finish(cardId: CardId, taskId: TaskId, exit: SessionExit, maxTurns: number): Promise<void> {
-    return this.end(cardId, taskOutcome(exit, this.log.lastResult(taskId), maxTurns));
+    const outcome = taskOutcome(exit, this.log.lastResult(taskId), maxTurns);
+    const spent = cardSpendUsd(this.log.listForCard(cardId));
+    return this.end(cardId, withinCostLimit(outcome, spent, this.policy.cardCostLimitUsd));
   }
 
   private async end(cardId: CardId, outcome: TaskOutcome): Promise<void> {

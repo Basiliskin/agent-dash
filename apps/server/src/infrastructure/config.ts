@@ -18,6 +18,8 @@ export interface ServerConfig {
   readonly maxRunning: number;
   /** New starts wait while five-hour plan usage is at or above this share, 0 to 1. */
   readonly usageHold: number;
+  /** The most one card's sessions may cost in all, in US dollars. */
+  readonly cardCostLimitUsd: number;
 }
 
 /** This repo's root, from both `src/infrastructure` and `dist/infrastructure`. */
@@ -39,9 +41,12 @@ export function loadConfig(env: Record<string, string | undefined>): ServerConfi
   };
 }
 
-function schedulingConfig(env: Record<string, string | undefined>): Pick<ServerConfig, 'maxRunning' | 'usageHold'> {
+function schedulingConfig(
+  env: Record<string, string | undefined>,
+): Pick<ServerConfig, 'maxRunning' | 'usageHold' | 'cardCostLimitUsd'> {
   return {
     maxRunning: Number(env['AGENT_BOARD_MAX_RUNNING'] ?? 3),
     usageHold: Number(env['AGENT_BOARD_USAGE_HOLD'] ?? 0.8),
+    cardCostLimitUsd: Number(env['AGENT_BOARD_CARD_COST_LIMIT_USD'] ?? 5),
   };
 }

@@ -12,6 +12,7 @@ describe('loadConfig', () => {
       boardOrigin: 'http://localhost:4310',
       claudeBin: 'claude',
       ghBin: 'gh',
+      cardCostLimitUsd: 5,
       agentsDir: join(config.defaultRepoPath, 'agents'),
       templatesDir: join(config.defaultRepoPath, 'templates'),
       dataDir: join(config.defaultRepoPath, '.agent-board'),
@@ -33,6 +34,7 @@ describe('loadConfig', () => {
         AGENT_BOARD_REPO: '/repo',
         AGENT_BOARD_MAX_RUNNING: '5',
         AGENT_BOARD_USAGE_HOLD: '0.9',
+        AGENT_BOARD_CARD_COST_LIMIT_USD: '12.5',
       }),
     ).toEqual({
       port: 4000,
@@ -46,6 +48,7 @@ describe('loadConfig', () => {
       defaultRepoPath: '/repo',
       maxRunning: 5,
       usageHold: 0.9,
+      cardCostLimitUsd: 12.5,
     });
   });
 
