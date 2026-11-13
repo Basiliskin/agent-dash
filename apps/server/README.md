@@ -12,3 +12,5 @@ The server reads these environment variables in `src/infrastructure/config.ts`. 
 | `CLAUDE_BIN` | `claude` | The `claude` CLI the runner spawns. |
 | `GH_BIN` | `gh` | The GitHub CLI, which opens the pull request when a card is approved. |
 | `AGENT_BOARD_REPO` | `<repo root>` | The repo a new card works on when none is given. |
+
+In tests, `GH_BIN` and `CLAUDE_BIN` point at fakes: `src/test-support/fake-gh.mjs` and `src/test-support/fake-claude.mjs`.
