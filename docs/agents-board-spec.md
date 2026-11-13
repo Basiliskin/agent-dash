@@ -66,7 +66,7 @@ flowchart LR
 ```
 
 - **Stack:** TypeScript throughout. NestJS server with CQRS, Next.js used only to draw the board, SQLite. See [ADR 0001](adr/0001-cqrs-with-state-tables-and-event-log.md) and [ADR 0002](adr/0002-rest-and-sse-not-graphql.md).
-- **Runner:** spawns `claude -p --output-format stream-json --verbose --session-id <uuid>` per task and parses its output. No Agent SDK: its docs restrict claude.ai sign-in for third-party products.
+- **Runner:** spawns `claude -p --output-format stream-json --verbose --session-id <uuid> --permission-mode dontAsk` plus the isolation flags listed under "Spike results", once per task, and parses its output. No Agent SDK: its docs restrict claude.ai sign-in for third-party products.
 - **Runner interface:** start, stream, pause, kill. Kept small so a hosted runtime can replace it.
 - **Event source:** stream-json is primary. Hooks are added only where it lacks detail; OpenTelemetry is not used in v0.
 - **Sign-in:** on the Mac, sessions use the normal sign-in. When Docker arrives, use `claude setup-token` and pass `CLAUDE_CODE_OAUTH_TOKEN` (the macOS sign-in lives in the Keychain and cannot be mounted).
@@ -93,7 +93,7 @@ The append-only event log is the record of what happened; every view reads from 
 **Alerts and controls**
 
 - Stuck detection: no events for N minutes, or the same tool failing in a loop.
-- Limits: a task stops at its turn or time limit. The dollar estimate is shown, never enforced. A usage-window alert is added once the spike has measured usage.
+- Limits: a task stops at its turn or time limit. The dollar estimate is shown, never enforced. Plan utilisation from `rate_limit_event` is shown, and new tasks are held above a threshold.
 - Pause, resume and kill per task and per card.
 - Replay: step through a finished run event by event.
 
@@ -148,8 +148,29 @@ A card in Needs review shows the result, the diff, the handoff notes and the tra
 8. **General work.** Decide what "done" means without a diff.
 9. **M7, adapters.** First tracker sync, schedule and webhook triggers.
 
+## Spike results (2026-11-13)
+
+All five checks passed. Three sessions ran in parallel in separate worktrees, and each committed working code that passes `tsc --noEmit`: empty NestJS server, empty Next.js board, shared event types. Total wall time was 87 s.
+
+| Check | Result |
+| --- | --- |
+| 1. Three parallel sessions | Passed; no interference between worktrees |
+| 2. Events saved live | Passed; longest silence between events was 25 s |
+| 3. Kill and resume | Passed; SIGTERM gave exit 143, and `--resume <id>` finished the task and committed |
+| 4. Guardrails | Passed; `git push` was denied by a rule, `example.com` was blocked, the npm registry was allowed, `~/.ssh` and writes outside the worktree were blocked |
+| 5. Usage | 3 small tasks cost about $0.85 (estimated) and moved the five-hour window from 27% to 28% |
+
+**What changes in the design**
+
+- **Plan usage is in the stream.** Every session emits `rate_limit_event` with `five_hour` and `seven_day` utilisation. The fleet view shows it, and the scheduler can hold new tasks above a threshold. This replaces the planned usage-window alert.
+- **Sessions must be isolated from the user's own setup.** Without flags, a session inherits the user's hooks, plugins, 100+ MCP tools including Gmail and Atlassian, and user skills. The runner always passes `--setting-sources project,local --strict-mcp-config --mcp-config '{"mcpServers":{}}' --tools <list from the agent profile>`. This also cut startup cost by about 60%.
+- **Headless permission mode is `dontAsk`** with explicit allow and deny lists from the agent profile.
+- **The runner sets the git identity.** Agents tried to commit with `-c user.name/email` as the user, one with an invented email. `GIT_AUTHOR_*` and `GIT_COMMITTER_*` set by the runner win over that, so commits show the agent. The runner also sets `GIT_CONFIG_GLOBAL=/dev/null`, because the sandbox blocks `~/.gitconfig`.
+- **The sandbox needs write access to the shared `.git`** so commits work from a worktree. It also needs an npm cache path inside its allowed writes, because the sandbox's `TMPDIR` is not `os.tmpdir()`.
+- **Agents leave side effects.** The server agent started a server on a port to test it, but cleaned up afterwards. Kill on task end must also kill the task's process group.
+- **Concurrency of 3 stays the default.** Real tasks are larger, so revisit after M1 using the utilisation numbers.
+
 ## Still open
 
-- [ ] Do parallel sessions share one usage allowance, and how fast do they use it? (Spike check 5.)
 - [ ] For general work, what counts as done when there is no diff and no tests? (Before step 8.)
 - [ ] Stuck-detection thresholds and default turn and time limits. (After M1, from real runs.)
