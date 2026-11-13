@@ -1,0 +1,18 @@
+{
+  "name": "@agent-board/events",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Event, card column and task status types shared by the Agent Board server and board UI. Types only.",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts"
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2"
+  }
+}
