@@ -46,6 +46,7 @@ describe(SqliteCardStore.name, () => {
   it('saves lessons with the change that asked for them, oldest first, and updates them in place', () => {
     const store = new SqliteCardStore(openDatabase(':memory:'));
     const { card } = newChange();
+    const handoffNote = { done: 'd', found: 'f', left: 'l', risks: 'r' };
     const lesson = (id: string) => ({
       id,
       cardId: card.id,
@@ -54,10 +55,13 @@ describe(SqliteCardStore.name, () => {
       comment: `Lesson ${id}`,
       status: 'drafting' as const,
       requestedAt: '2026-11-13T10:00:00.000Z',
+      handoffNote,
     });
     store.save({ card, events: [], lessons: [lesson('b'), lesson('a')] });
-    store.save({ card, events: [], lessons: [lesson('b')] });
-    expect(store.lessons()).toEqual([lesson('b'), lesson('a')]);
+    const draft = { kind: 'proposed', baseRole: 'Old', role: 'New', why: 'W', costUsd: 0.004 } as const;
+    const drafted = { ...lesson('b'), status: 'proposed' as const, draft };
+    store.save({ card, events: [], lessons: [drafted] });
+    expect(store.lessons()).toEqual([drafted, lesson('a')]);
   });
 
   it('saves a new card with its task and reads it back', () => {

@@ -189,6 +189,7 @@ export function withLessonRequest(rejection: Change, task: Task, comment: string
     comment: comment.trim(),
     status: 'drafting',
     requestedAt: ctx.at,
+    ...(task.handoffNote === undefined ? {} : { handoffNote: task.handoffNote }),
   };
   const { id: lessonId, cardId, taskId, agent } = lesson;
   return {

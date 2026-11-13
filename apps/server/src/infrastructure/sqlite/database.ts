@@ -65,6 +65,8 @@ const ADDED_COLUMNS: readonly { table: string; column: string; definition: strin
   { table: 'cards', column: 'proposal', definition: 'TEXT' },
   { table: 'tasks', column: 'ran_ms', definition: 'INTEGER' },
   { table: 'tasks', column: 'resume_requested_at', definition: 'TEXT' },
+  { table: 'lessons', column: 'handoff_note', definition: 'TEXT' },
+  { table: 'lessons', column: 'draft', definition: 'TEXT' },
 ];
 
 function addMissingColumns(db: DatabaseSync): void {

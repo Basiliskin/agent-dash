@@ -3,9 +3,10 @@ import type { BoardEvent, CardId, LiveItem, SessionLineSummary, SessionLineView,
 import type { Card, Change, Lesson } from '../domain/card.js';
 import type { PlanUsage } from '../domain/scheduling.js';
 import { CardAccess } from './card-access.js';
-import { ChainPolicy, CostSettings } from './chain-policy.js';
+import { CardCost, ChainPolicy } from './chain-policy.js';
 import type {
   AgentProfile,
+  DraftAnswer,
   PublishInput,
   RunListener,
   RunSpec,
@@ -18,6 +19,7 @@ import {
   CardStore,
   Clock,
   IdGenerator,
+  LessonDrafter,
   LiveFeed,
   Publisher,
   SessionLog,
@@ -27,6 +29,7 @@ import {
   UnknownTemplateError,
   Workspaces,
 } from './ports.js';
+import { LessonDrafting } from './lesson-drafting.js';
 import { TaskLauncher } from './task-launcher.js';
 import { SchedulingSettings, TaskScheduler } from './task-scheduler.js';
 import { TaskSession } from './task-session.js';
@@ -173,6 +176,20 @@ export class FakeAgents extends AgentCatalog {
   }
 }
 
+/** Answers every drafting prompt with `answer`, or fails when `fail` is set. */
+export class FakeDrafter extends LessonDrafter {
+  readonly prompts: string[] = [];
+  answer: DraftAnswer = {
+    text: '<decision>change</decision><why>Run the tests first.</why><instructions>Run the tests.</instructions>',
+    costUsd: 0.004,
+  };
+  fail = false;
+  draft(prompt: string): Promise<DraftAnswer> {
+    this.prompts.push(prompt);
+    return this.fail ? Promise.reject(new Error('claude exited with 1')) : Promise.resolve(this.answer);
+  }
+}
+
 export class FakeTemplates extends TemplateCatalog {
   readonly templates: Template[] = [
     {
@@ -210,6 +227,8 @@ export interface FakeApp {
   readonly policy: ChainPolicy;
   readonly scheduler: TaskScheduler;
   readonly watch: TaskWatch;
+  readonly drafter: FakeDrafter;
+  readonly drafting: LessonDrafting;
 }
 
 export function fakeApp(): FakeApp {
@@ -223,14 +242,16 @@ export function fakeApp(): FakeApp {
   const cards = new CardAccess(store, clock, new SequentialIds(), feed);
   const agents = new FakeAgents();
   const templates = new FakeTemplates();
-  const policy = new ChainPolicy(agents, workspaces, cards, new CostSettings(5));
+  const policy = new ChainPolicy(agents, workspaces, cards, new CardCost(5, log));
   const session = new TaskSession(cards, log, feed, policy);
   const launcher = new TaskLauncher(policy, agents, runner, session);
   const scheduler = new TaskScheduler(cards, log, launcher, new SchedulingSettings(2, 0.8));
   const watch = new TaskWatch(cards, store, log, new StuckSettings(5, 3));
+  const drafter = new FakeDrafter();
+  const drafting = new LessonDrafting(cards, store, agents, drafter);
   return {
     ...{ store, log, clock, feed, runner, workspaces, publisher, cards, session, launcher },
-    ...{ agents, templates, policy, scheduler, watch },
+    ...{ agents, templates, policy, scheduler, watch, drafter, drafting },
   };
 }
 

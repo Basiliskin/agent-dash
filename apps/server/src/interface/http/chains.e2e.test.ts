@@ -112,6 +112,11 @@ describe('a chain card', () => {
     const trace = (await (await fetch(`${booted.url}/cards/${card.id}/trace`)).json()) as TraceEntryView[];
     expect(trace.map((e) => e.text)).toContain('Asked for a lesson for builder');
     await waitFor(card.id, (c) => c.column === 'needs_review');
+    const drafted = (await (await fetch(`${booted.url}/lessons`)).json()) as LessonView[];
+    expect(drafted.find((l) => l.cardId === card.id)).toMatchObject({
+      status: 'proposed',
+      draft: { kind: 'proposed', why: 'Run the tests before writing the handoff note.', costUsd: 0.0042 },
+    });
   });
 
   it('stops for plan edits, then applies them and continues when approved', async () => {

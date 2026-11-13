@@ -113,6 +113,46 @@ const EVENTS: [BoardEvent, string][] = [
   [
     {
       ...base,
+      at: '086',
+      type: 'lesson.drafted',
+      actor: server,
+      lessonId: 'l',
+      agent: 'builder',
+      outcome: 'proposed',
+      why: 'Test first.',
+      costUsd: 0.004,
+    },
+    'Lesson for builder drafted: Test first.',
+  ],
+  [
+    {
+      ...base,
+      at: '087',
+      type: 'lesson.drafted',
+      actor: server,
+      lessonId: 'l',
+      agent: 'builder',
+      outcome: 'no_change',
+      why: 'Card only.',
+      costUsd: 0.002,
+    },
+    'No lesson for builder: Card only.',
+  ],
+  [
+    {
+      ...base,
+      at: '088',
+      type: 'lesson.draft_failed',
+      actor: server,
+      lessonId: 'l',
+      agent: 'builder',
+      message: 'timed out',
+    },
+    'Lesson for builder could not be drafted: timed out',
+  ],
+  [
+    {
+      ...base,
       at: '09',
       type: 'card.chain_continued',
       actor: user,

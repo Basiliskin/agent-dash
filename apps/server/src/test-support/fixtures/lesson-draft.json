@@ -1,0 +1,8 @@
+{
+  "type": "result",
+  "subtype": "success",
+  "is_error": false,
+  "result": "<decision>change</decision>\n<why>Run the tests before writing the handoff note.</why>\n<instructions>\nYou build what the card asks for.\nRun the tests before writing your handoff note.\n</instructions>",
+  "total_cost_usd": 0.0042,
+  "num_turns": 1
+}

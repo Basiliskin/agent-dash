@@ -4,6 +4,7 @@ import type {
   CardColumn,
   CardId,
   HandoffNote,
+  LessonDraft,
   LessonStatus,
   TaskFailureReason,
   TaskStatus,
@@ -54,11 +55,21 @@ export class SqliteCardStore extends CardStore {
   private writeLesson(lesson: Lesson): void {
     this.db
       .prepare(
-        `INSERT INTO lessons (id, card_id, task_id, agent, comment, status, requested_at, requested_seq)
-         VALUES (?, ?, ?, ?, ?, ?, ?, (SELECT COUNT(*) FROM lessons))
-         ON CONFLICT(id) DO UPDATE SET status = excluded.status`,
+        `INSERT INTO lessons (id, card_id, task_id, agent, comment, status, requested_at, handoff_note, draft, requested_seq)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COUNT(*) FROM lessons))
+         ON CONFLICT(id) DO UPDATE SET status = excluded.status, draft = excluded.draft`,
       )
-      .run(lesson.id, lesson.cardId, lesson.taskId, lesson.agent, lesson.comment, lesson.status, lesson.requestedAt);
+      .run(
+        lesson.id,
+        lesson.cardId,
+        lesson.taskId,
+        lesson.agent,
+        lesson.comment,
+        lesson.status,
+        lesson.requestedAt,
+        lesson.handoffNote ? JSON.stringify(lesson.handoffNote) : null,
+        lesson.draft ? JSON.stringify(lesson.draft) : null,
+      );
   }
 
   history(id: CardId): BoardEvent[] {
@@ -160,6 +171,8 @@ function toLesson(row: Row): Lesson {
     comment: String(row['comment']),
     status: String(row['status']) as LessonStatus,
     requestedAt: String(row['requested_at']),
+    ...optionalJson<HandoffNote>('handoffNote', row['handoff_note']),
+    ...optionalJson<LessonDraft>('draft', row['draft']),
   };
 }
 

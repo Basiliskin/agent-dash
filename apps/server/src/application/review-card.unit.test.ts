@@ -38,7 +38,7 @@ function approve(app: FakeApp): ApproveCardHandler {
 }
 
 function reject(app: FakeApp): RejectCardHandler {
-  return new RejectCardHandler(app.cards, app.launcher, app.policy, app.log);
+  return new RejectCardHandler(app.cards, app.launcher, app.policy, app.drafting);
 }
 
 describe(ApproveCardHandler.name, () => {
@@ -171,6 +171,9 @@ describe(RejectCardHandler.name, () => {
       'task.requeued',
       'lesson.requested',
     ]);
+    await settle();
+    expect(app.store.lessons()[0]?.status).toBe('proposed');
+    expect(app.drafter.prompts[0]).toContain('Run the tests first');
   });
 
   it('refuses to run another session on a card over its cost limit', async () => {

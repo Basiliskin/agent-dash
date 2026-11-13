@@ -1,0 +1,8 @@
+{
+  "type": "result",
+  "subtype": "success",
+  "is_error": false,
+  "result": "<decision>no change</decision>\n<why>The comment is about this card only.</why>",
+  "total_cost_usd": 0.0021,
+  "num_turns": 1
+}

@@ -17,8 +17,27 @@ export type CardId = string;
 export type TaskId = string;
 export type LessonId = string;
 
-/** `drafting`: the lesson was asked for and its draft is not ready yet. */
-export type LessonStatus = 'drafting';
+/**
+ * `drafting`: asked for, the draft is not ready yet. `proposed`: a change to the agent's instructions waits for
+ * the user. `no_change`: the comment held no lesson beyond its card. `draft_failed`: the drafting session failed.
+ */
+export type LessonStatus = 'drafting' | 'proposed' | 'no_change' | 'draft_failed';
+
+/** What the drafting session made of a rejection comment. Costs are shown on the lesson, outside the card's limit. */
+export type LessonDraft =
+  | {
+      kind: 'proposed';
+      /** The agent's role.md as it was when drafted; accepting needs the file to still read exactly this. */
+      baseRole: string;
+      /** The proposed new role.md. */
+      role: string;
+      why: string;
+      /** A limit or tool problem the drafting session saw, left for the user. */
+      note?: string;
+      costUsd: number;
+    }
+  | { kind: 'no_change'; reason: string; note?: string; costUsd: number }
+  | { kind: 'failed'; message: string };
 export type EventId = string;
 /** The name of an agent folder under `agents/`, e.g. "builder" or "reviewer". */
 export type AgentName = string;

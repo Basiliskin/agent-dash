@@ -1,6 +1,7 @@
 import type {
   BoardEvent,
   CardEvent,
+  LessonEvent,
   ReviewRequestReason,
   SessionLineView,
   TaskEvent,
@@ -49,12 +50,35 @@ function agentOf(card: Card, taskId: string): string {
 }
 
 function describeEvent(card: Card, event: BoardEvent): string {
-  if (event.type === 'lesson.requested') return `Asked for a lesson for ${event.agent}`;
+  if (isLessonEvent(event)) return describeLessonEvent(event);
   if ('taskId' in event) return describeTaskEvent(event);
   if (event.type === 'chain.plan_edit_proposed') {
     return `Proposed: ${describePlanEdit(card, event.edit)}. Reason: ${event.reason}`;
   }
   return describeCardEvent(event);
+}
+
+const LESSON_EVENTS: ReadonlySet<BoardEvent['type']> = new Set([
+  'lesson.requested',
+  'lesson.drafted',
+  'lesson.draft_failed',
+]);
+
+function isLessonEvent(event: BoardEvent): event is LessonEvent {
+  return LESSON_EVENTS.has(event.type);
+}
+
+function describeLessonEvent(event: LessonEvent): string {
+  switch (event.type) {
+    case 'lesson.requested':
+      return `Asked for a lesson for ${event.agent}`;
+    case 'lesson.drafted':
+      return event.outcome === 'proposed'
+        ? `Lesson for ${event.agent} drafted: ${event.why}`
+        : `No lesson for ${event.agent}: ${event.why}`;
+    case 'lesson.draft_failed':
+      return `Lesson for ${event.agent} could not be drafted: ${event.message}`;
+  }
 }
 
 function describeCardEvent(event: CardEvent): string {

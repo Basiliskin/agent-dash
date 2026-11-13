@@ -165,3 +165,14 @@ export abstract class TemplateCatalog {
   /** One template; rejects with `UnknownTemplateError` when there is none by that name. */
   abstract template(name: string): Promise<Template>;
 }
+
+/** What a one-turn drafting session answered, and what it cost. */
+export interface DraftAnswer {
+  readonly text: string;
+  readonly costUsd: number;
+}
+
+/** Runs the short session that drafts a lesson. Rejects when the session fails. */
+export abstract class LessonDrafter {
+  abstract draft(prompt: string): Promise<DraftAnswer>;
+}

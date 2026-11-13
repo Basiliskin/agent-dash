@@ -6,6 +6,7 @@ import type {
   EventId,
   HandoffNote,
   IsoTimestamp,
+  LessonDraft,
   LessonId,
   LessonStatus,
   NewTask,
@@ -87,6 +88,9 @@ export interface Lesson {
   readonly comment: string;
   readonly status: LessonStatus;
   readonly requestedAt: IsoTimestamp;
+  /** The reopened task's handoff note as it was when rejected; reopening clears it from the task. */
+  readonly handoffNote?: HandoffNote;
+  readonly draft?: LessonDraft;
 }
 
 /** A rule of the task model was broken, such as starting a card that is not Ready. */

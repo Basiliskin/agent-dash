@@ -1,9 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import type { Card, Task, Workspace } from '../domain/card.js';
 import { baseBranch, type ChainRules } from '../domain/chain.js';
+import { cardSpendUsd, requireCostRoom } from '../domain/cost.js';
 import type { WorkedTask } from '../domain/review.js';
 import { CardAccess } from './card-access.js';
-import { AgentCatalog, Workspaces, type AgentProfile } from './ports.js';
+import { AgentCatalog, SessionLog, Workspaces, type AgentProfile } from './ports.js';
 
 /** The tools that write to the worktree. An agent with none of them only reads and reports. */
 const FILE_TOOLS = ['Edit', 'Write', 'MultiEdit', 'NotebookEdit'];
@@ -13,9 +14,17 @@ export function changesFiles(profile: AgentProfile): boolean {
   return profile.tools.some((tool) => FILE_TOOLS.includes(tool));
 }
 
-/** How much one card's sessions may cost in all, in US dollars. */
-export class CostSettings {
-  constructor(readonly cardLimitUsd: number) {}
+/** How much one card's sessions may cost in all, in US dollars, and how much they cost so far. */
+export class CardCost {
+  constructor(
+    readonly limitUsd: number,
+    private readonly log: SessionLog,
+  ) {}
+
+  /** Refuses another session on a card whose sessions already cost more than the limit. */
+  requireRoom(cardId: string): void {
+    requireCostRoom(cardId, cardSpendUsd(this.log.listForCard(cardId)), this.limitUsd);
+  }
 }
 
 /**
@@ -28,12 +37,17 @@ export class ChainPolicy {
     private readonly agents: AgentCatalog,
     private readonly workspaces: Workspaces,
     private readonly cards: CardAccess,
-    private readonly cost: CostSettings,
+    private readonly cost: CardCost,
   ) {}
 
   /** The most one card's sessions may cost in all. */
   get cardCostLimitUsd(): number {
-    return this.cost.cardLimitUsd;
+    return this.cost.limitUsd;
+  }
+
+  /** Refuses another session on a card whose sessions already cost more than the limit. */
+  requireCostRoom(cardId: string): void {
+    this.cost.requireRoom(cardId);
   }
 
   /** Where the task will work, in a new session. Nothing is created until the task is launched. */

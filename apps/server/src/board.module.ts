@@ -3,7 +3,7 @@ import { CqrsModule } from '@nestjs/cqrs';
 import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { CardAccess } from './application/card-access.js';
-import { ChainPolicy, CostSettings } from './application/chain-policy.js';
+import { CardCost, ChainPolicy } from './application/chain-policy.js';
 import { GetBoardHandler, GetCardHandler, GetCardTraceHandler } from './application/card-queries.js';
 import { KillTaskHandler, PauseTaskHandler, ResumeTaskHandler } from './application/control-task.js';
 import { CreateCardHandler } from './application/create-card.js';
@@ -14,6 +14,7 @@ import {
   CardStore,
   Clock,
   IdGenerator,
+  LessonDrafter,
   LiveFeed,
   Publisher,
   SessionLog,
@@ -32,9 +33,11 @@ import {
   GetTemplatesHandler,
 } from './application/board-queries.js';
 import { StuckSettings, TaskWatch } from './application/task-watch.js';
+import { LessonDrafting } from './application/lesson-drafting.js';
 import { GetLessonsHandler } from './application/lesson-queries.js';
 import { SchedulerTimer } from './infrastructure/scheduler-timer.js';
 import { ClaudeCliRunner } from './infrastructure/claude/claude-cli-runner.js';
+import { ClaudeLessonDrafter } from './infrastructure/claude/claude-lesson-drafter.js';
 import { loadConfig, type ServerConfig } from './infrastructure/config.js';
 import { FileAgentCatalog } from './infrastructure/file-agent-catalog.js';
 import { FileTemplateCatalog } from './infrastructure/file-template-catalog.js';
@@ -92,8 +95,14 @@ const DATABASE = Symbol('DATABASE');
       inject: [CONFIG],
     },
     {
-      provide: CostSettings,
-      useFactory: (c: ServerConfig) => new CostSettings(c.cardCostLimitUsd),
+      provide: CardCost,
+      useFactory: (c: ServerConfig, log: SessionLog) => new CardCost(c.cardCostLimitUsd, log),
+      inject: [CONFIG, SessionLog],
+    },
+    {
+      provide: LessonDrafter,
+      useFactory: (c: ServerConfig) =>
+        new ClaudeLessonDrafter({ claudeBin: c.claudeBin, dataDir: c.dataDir, model: 'haiku', timeoutMs: 120_000 }),
       inject: [CONFIG],
     },
     { provide: SchedulerTimer, useFactory: (s: TaskScheduler) => new SchedulerTimer(s), inject: [TaskScheduler] },
@@ -104,6 +113,7 @@ const DATABASE = Symbol('DATABASE');
     TaskLauncher,
     TaskScheduler,
     TaskRecovery,
+    LessonDrafting,
     CreateCardHandler,
     MoveCardToReadyHandler,
     ApproveCardHandler,

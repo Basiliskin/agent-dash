@@ -18,7 +18,12 @@ describe(GetLessonsHandler.name, () => {
   it('lists every lesson, oldest first, with the title of the card it came from', async () => {
     const { store } = fakeApp();
     const card = finishedChain();
-    store.save({ card, events: [], lessons: [lesson('l1', card.id), lesson('l2', 'gone')] });
+    const draft = { kind: 'no_change', reason: 'Card only.', costUsd: 0.002 } as const;
+    store.save({
+      card,
+      events: [],
+      lessons: [{ ...lesson('l1', card.id), status: 'no_change', draft }, lesson('l2', 'gone')],
+    });
     expect(new GetLessonsQuery()).toBeInstanceOf(GetLessonsQuery);
     expect(await new GetLessonsHandler(store).execute()).toEqual([
       {
@@ -27,8 +32,9 @@ describe(GetLessonsHandler.name, () => {
         cardId: card.id,
         cardTitle: card.title,
         comment: 'Run the tests',
-        status: 'drafting',
+        status: 'no_change',
         requestedAt: '2026-11-13T10:00:00.000Z',
+        draft,
       },
       {
         id: 'l2',

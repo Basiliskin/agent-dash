@@ -66,6 +66,10 @@ Environment, set by the runner and never inherited from the agent's choices:
 - **Resume:** `claude -p <note> --resume <sessionId>` with the same flags and settings. A cut-off tool call is not re-run, so the note says: "You were interrupted. Check git status and the files you already wrote, then continue the original task."
 - **Server restart:** every task still `running` becomes `interrupted` and is resumed once. A second failure makes it `failed` (see the `task-model` skill).
 
+## Lesson drafting
+
+A lesson is drafted by a separate one-turn `claude` call, not a task session: no worktree, no slot, no session line, so its cost never counts toward the card. `ClaudeLessonDrafter` runs `claude -p <prompt> --output-format json --model haiku --max-turns 1 --tools "" --permission-mode dontAsk --setting-sources project,local --strict-mcp-config --mcp-config '{"mcpServers":{}}' --no-session-persistence` in an empty `<dataDir>/lesson-drafts` folder, with a 2-minute timeout. The output is one JSON document whose `result` holds the answer tags and `total_cost_usd` the cost. Verified with real `claude` on 2026-11-13: about 6 seconds and under $0.002 a draft. The fake `claude` answers any call with `--no-session-persistence` from `FAKE_CLAUDE_DRAFT_FIXTURE`.
+
 ## Limits
 
 - A turn limit (`--max-turns`) and a time limit (a runner timer, then kill) per task, from the agent's `agent.json` (`maxTurns`, `timeLimitMinutes`). A `result` with subtype `error_max_turns` fails the task with `turn_limit`; the timer fails it with `time_limit`.

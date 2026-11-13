@@ -264,6 +264,7 @@ describe('asking for a lesson', () => {
         comment: 'Run the tests',
         status: 'drafting',
         requestedAt: ctx.at,
+        handoffNote: target.handoffNote,
       },
     ]);
     expect(once.events.slice(rejection.events.length)).toEqual([
@@ -279,6 +280,14 @@ describe('asking for a lesson', () => {
         comment: 'Run the tests',
       },
     ]);
+    expect(target.handoffNote).toBeDefined();
     expect(twice.lessons?.map((l) => l.comment)).toEqual(['Run the tests', 'Again']);
+    const noNote = withLessonRequest(
+      rejection,
+      { id: target.id, agent: target.agent, title: target.title, status: target.status },
+      'x',
+      ctx,
+    );
+    expect(noNote.lessons?.[0]).not.toHaveProperty('handoffNote');
   });
 });

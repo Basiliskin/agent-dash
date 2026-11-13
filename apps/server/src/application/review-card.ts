@@ -1,5 +1,4 @@
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import { cardSpendUsd, requireCostRoom } from '../domain/cost.js';
 import type { CardId, CardSummaryView } from '@agent-board/events';
 import type { Card } from '../domain/card.js';
 import { runningTask } from '../domain/card.js';
@@ -18,7 +17,8 @@ import { buildRejectionPrompt } from '../domain/task-prompt.js';
 import { CardAccess } from './card-access.js';
 import { ChainPolicy } from './chain-policy.js';
 import { toSummaryView } from './card-views.js';
-import { Publisher, SessionLog } from './ports.js';
+import { LessonDrafting } from './lesson-drafting.js';
+import { Publisher } from './ports.js';
 import { TaskLauncher } from './task-launcher.js';
 
 /**
@@ -77,20 +77,20 @@ export class RejectCardHandler implements ICommandHandler<RejectCardCommand, Car
     private readonly cards: CardAccess,
     private readonly launcher: TaskLauncher,
     private readonly chain: ChainPolicy,
-    private readonly log: SessionLog,
+    private readonly drafting: LessonDrafting,
   ) {}
 
   async execute(command: RejectCardCommand): Promise<CardSummaryView> {
     const canChangeFiles = await this.chain.canChangeFiles();
     const card = this.cards.load(command.cardId);
-    requireCostRoom(card.id, cardSpendUsd(this.log.listForCard(card.id)), this.chain.cardCostLimitUsd);
+    this.chain.requireCostRoom(card.id);
     const ctx = this.cards.context();
     const target = rejectionTarget(card, canChangeFiles);
     const rejection = rejectCard(card, command.comment, ctx, canChangeFiles);
-    const running = this.cards.save(
-      command.lesson ? withLessonRequest(rejection, target, command.comment, ctx) : rejection,
-    );
+    const change = command.lesson ? withLessonRequest(rejection, target, command.comment, ctx) : rejection;
+    const running = this.cards.save(change);
     void this.launcher.resume(running, target, buildRejectionPrompt(command.comment));
+    for (const lesson of change.lessons ?? []) void this.drafting.draft(lesson);
     return toSummaryView(running);
   }
 }

@@ -13,6 +13,7 @@ import type {
   EventId,
   HandoffNote,
   IsoTimestamp,
+  LessonDraft,
   LessonId,
   TaskFailureReason,
   TaskId,
@@ -279,7 +280,24 @@ export interface LessonRequested extends EventBase<'lesson.requested', UserActor
   comment: string;
 }
 
-export type LessonEvent = LessonRequested;
+/** The drafting session answered: a proposed change, or no lesson beyond this card. */
+export interface LessonDrafted extends EventBase<'lesson.drafted', ServerActor> {
+  lessonId: LessonId;
+  agent: AgentName;
+  outcome: Exclude<LessonDraft['kind'], 'failed'>;
+  /** The lesson, or why there is none. */
+  why: string;
+  costUsd: number;
+}
+
+/** The drafting session failed or its answer could not be read. */
+export interface LessonDraftFailed extends EventBase<'lesson.draft_failed', ServerActor> {
+  lessonId: LessonId;
+  agent: AgentName;
+  message: string;
+}
+
+export type LessonEvent = LessonRequested | LessonDrafted | LessonDraftFailed;
 
 // ---------------------------------------------------------------------------
 // All events

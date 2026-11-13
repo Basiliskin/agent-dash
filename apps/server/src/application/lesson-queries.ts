@@ -18,6 +18,6 @@ export class GetLessonsHandler implements IQueryHandler<GetLessonsQuery, LessonV
 }
 
 function toLessonView(lesson: Lesson, cardTitle: string): LessonView {
-  const { id, agent, cardId, comment, status, requestedAt } = lesson;
-  return { id, agent, cardId, cardTitle, comment, status, requestedAt };
+  const { id, agent, cardId, comment, status, requestedAt, draft } = lesson;
+  return { id, agent, cardId, cardTitle, comment, status, requestedAt, ...(draft === undefined ? {} : { draft }) };
 }

@@ -5,6 +5,7 @@ import type {
   CardId,
   HandoffNote,
   IsoTimestamp,
+  LessonDraft,
   LessonId,
   LessonStatus,
   TaskFailureReason,
@@ -161,4 +162,5 @@ export interface LessonView {
   comment: string;
   status: LessonStatus;
   requestedAt: IsoTimestamp;
+  draft?: LessonDraft;
 }
