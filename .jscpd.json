@@ -1,0 +1,11 @@
+{
+  "threshold": 1,
+  "minTokens": 50,
+  "minLines": 6,
+  "reporters": ["console"],
+  "format": ["typescript", "tsx"],
+  "pattern": "{apps,packages}/**/*.{ts,tsx}",
+  "ignore": ["**/node_modules/**", "**/dist/**", "**/.next/**", "**/*.test.ts"],
+  "exitCode": 1,
+  "gitignore": true
+}

@@ -1,0 +1,6 @@
+# Fast gate on what is about to be committed (~10 s).
+npx lint-staged
+npm run typecheck
+npm run deps
+npm run test:unit
+node .claude/hooks/check-tests.mjs --staged

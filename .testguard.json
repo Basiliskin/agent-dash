@@ -1,0 +1,25 @@
+{
+  "levels": [
+    { "match": "^apps/server/src/(domain|application)/", "suffix": ".unit.test.ts", "level": "unit" },
+    { "match": "^apps/server/src/infrastructure/", "suffix": ".int.test.ts", "level": "integration" },
+    { "match": "^apps/server/src/interface/", "suffix": ".e2e.test.ts", "level": "e2e" },
+    { "match": "^apps/board/lib/", "suffix": ".unit.test.ts", "level": "unit" },
+    { "match": ".*", "suffix": ".unit.test.ts", "level": "unit" }
+  ],
+  "testLocations": ["{dir}/{base}{suffix}"],
+  "ignore": [
+    "\\.d\\.ts$",
+    "\\.test\\.ts$",
+    "/types\\.ts$",
+    "/ports\\.ts$",
+    "/index\\.ts$",
+    "^/apps/server/src/main\\.ts$",
+    "\\.module\\.ts$",
+    "\\.config\\.ts$",
+    "^/packages/events/",
+    "^/spike/",
+    "^/\\.claude/",
+    "^/apps/board/app/"
+  ],
+  "requireSymbolMentions": true
+}

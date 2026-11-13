@@ -13,6 +13,20 @@ A personal, local board where moving a card to Ready starts Claude Code agents o
 
 TypeScript throughout. NestJS server with `@nestjs/cqrs`, Next.js for the UI only (every rule lives in NestJS), SQLite, REST plus server-sent events. The runner spawns the `claude` CLI with `--output-format stream-json`, not the Agent SDK.
 
+## Layers and tests
+
+Server code lives in `apps/server/src/{domain,application,infrastructure,interface}`; `main.ts` and `*.module.ts` only wire things together. Board display logic lives in `apps/board/lib` as plain functions; components in `apps/board/app` stay thin. Why: `docs/adr/0003-pure-core-and-layer-rules.md`.
+
+| Code in | Test with | Coverage |
+| --- | --- | --- |
+| `domain/`, `application/`, `apps/board/lib/` | `*.unit.test.ts` next to the file, in-memory fakes for ports | 100% |
+| `infrastructure/` | `*.int.test.ts` against real SQLite and the fake `claude` | 90% |
+| `interface/` | `*.e2e.test.ts` booting the app | 90% |
+
+`npm run check` is the fast gate (types, lint, import rules, unit tests with coverage, a test for every changed file). The Stop hook runs it and will not let a session finish while it is red. `npm run check:full` adds format, integration and e2e tests, duplication and dead-code checks; it runs before every push. When a check fails, fix the code. Changing a rule, threshold or exclusion list is the user's decision.
+
+TypeScript is pinned to 6.0 because typescript-eslint does not support 7 yet.
+
 ## Rules that hold everywhere
 
 - Every state change is a command that writes the new state and appends its event in one SQLite transaction. A change without an event is a bug.

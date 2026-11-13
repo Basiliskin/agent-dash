@@ -1,14 +1,9 @@
 {
+  "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "target": "ES2022",
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
-    "strict": true,
-    "exactOptionalPropertyTypes": true,
-    "noUncheckedIndexedAccess": true,
-    "isolatedModules": true,
     "verbatimModuleSyntax": true,
-    "skipLibCheck": true,
     "noEmit": true
   },
   "include": ["src"]

@@ -1,0 +1,2 @@
+# Full gate before anything leaves this machine (~1-2 min).
+npm run check:full

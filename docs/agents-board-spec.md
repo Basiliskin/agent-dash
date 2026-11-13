@@ -132,6 +132,7 @@ A card in Needs review shows the result, the diff, the handoff notes and the tra
 ### Milestones
 
 0. **Groundwork.** git, this spec, glossary, ADRs, `CLAUDE.md`, `task-model` skill.
+0.5. **Quality gates.** Workspace, layer and purity rules, coverage thresholds, duplication and dead-code checks, git hooks and Claude Code hooks, each proven to fail on a planted violation.
 1. **Spike (at most 2 days, script thrown away).** It passes when one script can:
    1. run 3 headless sessions at once, each in its own worktree of this repo, on real small tasks (for example: empty NestJS app, empty Next.js app);
    2. save every event from each session to its own file as it happens;

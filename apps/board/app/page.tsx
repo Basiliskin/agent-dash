@@ -1,11 +1,12 @@
-const COLUMNS = ["Backlog", "Ready", "Running", "Needs review", "Done"] as const;
+import type { ReactElement } from 'react';
+import { BOARD_COLUMNS } from '../lib/board-columns';
 
-export default function BoardPage() {
+export default function BoardPage(): ReactElement {
   return (
     <main className="board">
-      {COLUMNS.map((column) => (
-        <section key={column} className="column" aria-label={column}>
-          <h2>{column}</h2>
+      {BOARD_COLUMNS.map((column) => (
+        <section key={column.id} className="column" aria-label={column.label}>
+          <h2>{column.label}</h2>
         </section>
       ))}
     </main>
