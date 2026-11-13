@@ -3,7 +3,8 @@ import { CqrsModule } from '@nestjs/cqrs';
 import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { CardAccess } from './application/card-access.js';
-import { GetBoardHandler, GetCardHandler } from './application/card-queries.js';
+import { ChainPolicy } from './application/chain-policy.js';
+import { GetBoardHandler, GetCardHandler, GetCardTraceHandler } from './application/card-queries.js';
 import { CreateCardHandler } from './application/create-card.js';
 import { MoveCardToReadyHandler } from './application/move-card-to-ready.js';
 import { ApproveCardHandler, RejectCardHandler } from './application/review-card.js';
@@ -16,17 +17,19 @@ import {
   Publisher,
   SessionLog,
   TaskRunner,
+  TemplateCatalog,
   Workspaces,
 } from './application/ports.js';
 import { TaskLauncher } from './application/task-launcher.js';
 import { TaskRecovery } from './application/task-recovery.js';
 import { TaskSession } from './application/task-session.js';
 import { SchedulingSettings, TaskScheduler } from './application/task-scheduler.js';
-import { GetAgentsHandler, GetCapacityHandler } from './application/board-queries.js';
+import { GetAgentsHandler, GetCapacityHandler, GetTemplatesHandler } from './application/board-queries.js';
 import { SchedulerTimer } from './infrastructure/scheduler-timer.js';
 import { ClaudeCliRunner } from './infrastructure/claude/claude-cli-runner.js';
 import { loadConfig, type ServerConfig } from './infrastructure/config.js';
 import { FileAgentCatalog } from './infrastructure/file-agent-catalog.js';
+import { FileTemplateCatalog } from './infrastructure/file-template-catalog.js';
 import { GitWorkspaces } from './infrastructure/git-workspaces.js';
 import { GitHubPublisher } from './infrastructure/github-publisher.js';
 import { InMemoryLiveFeed } from './infrastructure/in-memory-live-feed.js';
@@ -61,6 +64,11 @@ const DATABASE = Symbol('DATABASE');
     { provide: Publisher, useFactory: (c: ServerConfig) => new GitHubPublisher(c.ghBin), inject: [CONFIG] },
     { provide: AgentCatalog, useFactory: (c: ServerConfig) => new FileAgentCatalog(c.agentsDir), inject: [CONFIG] },
     {
+      provide: TemplateCatalog,
+      useFactory: (c: ServerConfig) => new FileTemplateCatalog(c.templatesDir),
+      inject: [CONFIG],
+    },
+    {
       provide: TaskRunner,
       useFactory: (c: ServerConfig) => new ClaudeCliRunner({ claudeBin: c.claudeBin, dataDir: c.dataDir }),
       inject: [CONFIG],
@@ -72,6 +80,7 @@ const DATABASE = Symbol('DATABASE');
     },
     { provide: SchedulerTimer, useFactory: (s: TaskScheduler) => new SchedulerTimer(s), inject: [TaskScheduler] },
     CardAccess,
+    ChainPolicy,
     TaskSession,
     TaskLauncher,
     TaskScheduler,
@@ -82,6 +91,8 @@ const DATABASE = Symbol('DATABASE');
     RejectCardHandler,
     GetBoardHandler,
     GetCardHandler,
+    GetCardTraceHandler,
+    GetTemplatesHandler,
     GetAgentsHandler,
     GetCapacityHandler,
   ],

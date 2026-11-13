@@ -1,6 +1,6 @@
 import { QueryHandler, type IQueryHandler } from '@nestjs/cqrs';
-import type { AgentView, CapacityView } from '@agent-board/events';
-import { AgentCatalog, type AgentProfile } from './ports.js';
+import type { AgentView, CapacityView, TemplateView } from '@agent-board/events';
+import { AgentCatalog, TemplateCatalog, type AgentProfile } from './ports.js';
 import { TaskScheduler } from './task-scheduler.js';
 
 const WEB_TOOLS = ['WebFetch', 'WebSearch'];
@@ -15,6 +15,23 @@ export class GetAgentsHandler implements IQueryHandler<GetAgentsQuery, AgentView
 
   async execute(): Promise<AgentView[]> {
     return (await this.agents.list()).map(toAgentView);
+  }
+}
+
+/** Every chain template, as the board offers them for new cards. */
+// eslint-disable-next-line @typescript-eslint/no-extraneous-class -- a query without parameters is still its own type for the bus
+export class GetTemplatesQuery {}
+
+@QueryHandler(GetTemplatesQuery)
+export class GetTemplatesHandler implements IQueryHandler<GetTemplatesQuery, TemplateView[]> {
+  constructor(private readonly templates: TemplateCatalog) {}
+
+  async execute(): Promise<TemplateView[]> {
+    return (await this.templates.list()).map((t) => ({
+      name: t.name,
+      summary: t.summary,
+      tasks: t.tasks.map((task) => ({ agent: task.agent, title: task.title })),
+    }));
   }
 }
 

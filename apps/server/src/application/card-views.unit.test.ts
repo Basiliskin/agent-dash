@@ -25,8 +25,12 @@ const card: Card = {
 
 describe('toSummaryView', () => {
   it('keeps only what the board shows', () => {
-    expect(toSummaryView(card)).toEqual({ id: 'c1', title: 'T', column: 'needs_review', agent: 'builder' });
-    expect(toSummaryView({ ...card, tasks: [] }).agent).toBe('');
+    expect(toSummaryView(card)).toEqual({
+      id: 'c1',
+      title: 'T',
+      column: 'needs_review',
+      chain: card.tasks.map((t) => ({ taskId: t.id, agent: t.agent, status: t.status })),
+    });
   });
 });
 
@@ -37,7 +41,10 @@ describe('toDetailView', () => {
       id: 'c1',
       title: 'T',
       column: 'needs_review',
-      agent: 'builder',
+      chain: [
+        { taskId: 't1', agent: 'builder', status: 'pending' },
+        { taskId: 't2', agent: 'builder', status: 'failed' },
+      ],
       goal: 'G',
       repoPath: '/r',
       tasks: [
@@ -53,6 +60,21 @@ describe('toDetailView', () => {
         },
       ],
       sessionLines: [line],
+    });
+  });
+});
+
+describe('toDetailView with a proposal', () => {
+  it('describes each proposed plan edit with its reason', () => {
+    const proposal = {
+      taskId: 't2',
+      agent: 'builder',
+      edits: [{ eventId: 'e1', edit: { kind: 'cancel_task', taskId: 't1' }, reason: 'not needed' }],
+    } as const;
+    expect(toDetailView({ ...card, proposal }, []).proposal).toEqual({
+      taskId: 't2',
+      agent: 'builder',
+      edits: [{ description: 'Cancel task 1 (builder: T)', reason: 'not needed' }],
     });
   });
 });

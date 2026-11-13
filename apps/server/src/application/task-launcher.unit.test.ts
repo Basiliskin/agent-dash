@@ -7,19 +7,27 @@ import { TaskLauncher } from './task-launcher.js';
 function runningCard(app: FakeApp): Card {
   const { cards, launcher } = app;
   const created = cards.save(
-    createCard({ title: 'T', goal: 'Do it', repoPath: '/repo', agent: 'builder' }, cards.context()),
+    createCard(
+      { title: 'T', goal: 'Do it', repoPath: '/repo', tasks: [{ agent: 'builder', title: 'Build' }] },
+      cards.context(),
+    ),
   );
   const ready = cards.save(moveCardToReady(created, cards.context()));
-  return cards.save(startCard(ready, launcher.plan(ready, nextTask(ready), 'session-1'), cards.context()));
+  return cards.save(
+    startCard(ready, { ...launcher.plan(ready, nextTask(ready)), sessionId: 'session-1' }, cards.context()),
+  );
 }
 
 describe(TaskLauncher.name, () => {
   it('plans the worktree and branch for a task without creating anything', () => {
     const app = fakeApp();
-    const card = createCard({ title: 'T', goal: 'G', repoPath: '/repo', agent: 'builder' }, app.cards.context()).card;
+    const card = createCard(
+      { title: 'T', goal: 'G', repoPath: '/repo', tasks: [{ agent: 'builder', title: 'Build' }] },
+      app.cards.context(),
+    ).card;
     const task = nextTask(card);
-    expect(app.launcher.plan(card, task, 's1')).toEqual({
-      sessionId: 's1',
+    expect(app.launcher.plan(card, task)).toEqual({
+      sessionId: 'id-4',
       worktreePath: `/wt/${task.id}`,
       branch: `task/${task.id}`,
     });
@@ -82,11 +90,11 @@ describe(TaskLauncher.name, () => {
     });
   });
 
-  it('tells the scheduler when a task settles', () => {
+  it('tells the scheduler when a task settles', async () => {
     const app = fakeApp();
     let settled = 0;
     app.launcher.whenTaskSettles(() => (settled += 1));
-    app.session.fail(runningCard(app).id, 'x');
+    await app.session.fail(runningCard(app).id, 'x');
     expect(settled).toBe(1);
   });
 });

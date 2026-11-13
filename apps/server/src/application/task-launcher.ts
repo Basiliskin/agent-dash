@@ -2,32 +2,40 @@ import { Injectable } from '@nestjs/common';
 import type { Card, Task, Workspace } from '../domain/card.js';
 import type { WorkedTask } from '../domain/review.js';
 import { buildTaskPrompt } from '../domain/task-prompt.js';
-import { AgentCatalog, TaskRunner, Workspaces, type AgentProfile } from './ports.js';
+import { ChainPolicy } from './chain-policy.js';
+import { AgentCatalog, TaskRunner, type AgentProfile } from './ports.js';
 import { TaskSession } from './task-session.js';
 
-/** Sets up a task's worktree and runs its session, or continues a session that already ran. */
+/**
+ * Sets up a task's worktree and runs its session, or continues a session that already ran.
+ * Also launches each task a chain moves on to.
+ */
 @Injectable()
 export class TaskLauncher {
   constructor(
-    private readonly workspaces: Workspaces,
+    private readonly policy: ChainPolicy,
     private readonly agents: AgentCatalog,
     private readonly runner: TaskRunner,
     private readonly session: TaskSession,
-  ) {}
+  ) {
+    session.onTaskStarted((card, task) => {
+      void this.launch(card, task);
+    });
+  }
 
-  /** Where the task will work. Nothing is created until `launch`. */
-  plan(card: Card, task: Task, sessionId: string): Workspace {
-    return { sessionId, ...this.workspaces.plan({ repoPath: card.repoPath, taskId: task.id }) };
+  /** Where the task will work, in a new session. Nothing is created until `launch`. */
+  plan(card: Card, task: Task): Workspace {
+    return this.policy.workspace(card, task);
   }
 
   /** Creates the worktree and starts the session. A setup failure fails the task, so the card never hangs. */
   async launch(card: Card, task: WorkedTask): Promise<void> {
     try {
       const profile = await this.agents.profile(task.agent);
-      await this.workspaces.prepare({ repoPath: card.repoPath, worktreePath: task.worktreePath, branch: task.branch });
+      await this.policy.prepare(card, task);
       this.start(card, task, profile, { prompt: buildTaskPrompt({ card, task, role: profile.role }), resume: false });
     } catch (error) {
-      this.session.fail(card.id, `Could not start the task: ${String(error)}`);
+      await this.session.fail(card.id, `Could not start the task: ${String(error)}`);
     }
   }
 
@@ -36,7 +44,7 @@ export class TaskLauncher {
     try {
       this.start(card, task, await this.agents.profile(task.agent), { prompt, resume: true });
     } catch (error) {
-      this.session.fail(card.id, `Could not resume the task: ${String(error)}`);
+      await this.session.fail(card.id, `Could not resume the task: ${String(error)}`);
     }
   }
 

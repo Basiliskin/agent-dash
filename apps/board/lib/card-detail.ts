@@ -52,14 +52,24 @@ export function visibleLines(lines: readonly SessionLineView[], showBackground: 
 }
 
 export interface ReviewActions {
-  /** Reject with a comment: the card's agent continues its session. */
+  /** Reject with a comment: the last task that can change files continues its session, and the tasks after it run again. */
   readonly canReject: boolean;
-  /** Approve: the server pushes the branch and opens a draft pull request. Only when the last task finished well. */
+  /** Approve: plan edits are applied and the chain goes on, or the server pushes and opens a draft pull request. */
   readonly canApprove: boolean;
+  /** What the approve button says. */
+  readonly approveLabel: string;
 }
 
-/** What the user can do with the card from its page. Both actions need the card in Needs review. */
+/**
+ * What the user can do with the card from its page. Both actions need the card in Needs review, and approving
+ * also needs the last task that ran to have finished well.
+ */
 export function reviewActions(card: CardDetailView): ReviewActions {
   const inReview = card.column === 'needs_review';
-  return { canReject: inReview, canApprove: inReview && card.tasks.at(-1)?.status === 'done' };
+  const lastRun = card.tasks.findLast((t) => t.status === 'done' || t.status === 'failed');
+  return {
+    canReject: inReview,
+    canApprove: inReview && lastRun?.status === 'done',
+    approveLabel: card.proposal ? 'Approve plan edits' : 'Approve',
+  };
 }

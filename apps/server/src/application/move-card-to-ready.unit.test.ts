@@ -6,7 +6,10 @@ import { MoveCardToReadyCommand, MoveCardToReadyHandler } from './move-card-to-r
 function setup() {
   const app = fakeApp();
   const card = app.cards.save(
-    createCard({ title: 'Add route', goal: 'Add GET /x', repoPath: '/repo', agent: 'builder' }, app.cards.context()),
+    createCard(
+      { title: 'Add route', goal: 'Add GET /x', repoPath: '/repo', tasks: [{ agent: 'builder', title: 'Build' }] },
+      app.cards.context(),
+    ),
   );
   const handler = new MoveCardToReadyHandler(app.cards, app.scheduler);
   return { ...app, card, handler };
@@ -46,7 +49,12 @@ describe(MoveCardToReadyHandler.name, () => {
   it('leaves the card waiting in Ready when every slot is taken', async () => {
     const { handler, cards, card } = setup();
     for (const title of ['A', 'B']) {
-      const other = cards.save(createCard({ title, goal: 'G', repoPath: '/repo', agent: 'builder' }, cards.context()));
+      const other = cards.save(
+        createCard(
+          { title, goal: 'G', repoPath: '/repo', tasks: [{ agent: 'builder', title: 'Build' }] },
+          cards.context(),
+        ),
+      );
       await handler.execute(new MoveCardToReadyCommand(other.id));
     }
     const view = await handler.execute(new MoveCardToReadyCommand(card.id));

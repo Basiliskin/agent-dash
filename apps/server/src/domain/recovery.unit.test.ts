@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { finishTask } from './card.js';
-import { WORKSPACE, context, reviewCard, runningCard } from './fixtures.test.js';
+import { finishTask } from './chain.js';
+import { RULES, WORKSPACE, context, reviewCard, runningCard } from './fixtures.test.js';
 import { interruptTask, resumeTask } from './recovery.js';
 
 describe('interruptTask', () => {
@@ -55,7 +55,7 @@ describe('resumeTask', () => {
   it('makes a later failure of the resumed task a failed resume', () => {
     const resumed = resumeTask(interruptTask(runningCard(), context()).card, context()).card;
     const reason = { kind: 'session_error', message: 'boom' } as const;
-    const { events } = finishTask(resumed, { kind: 'failed', reason }, context());
+    const { events } = finishTask(resumed, { kind: 'failed', reason }, context(), RULES);
     expect(events[1]).toMatchObject({ reason: { kind: 'resume_failed' } });
   });
 });

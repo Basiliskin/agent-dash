@@ -1,0 +1,371 @@
+import { describe, expect, it } from 'vitest';
+import type { BoardEvent, SessionLineView } from '@agent-board/events';
+import type { Card } from '../domain/card.js';
+import { cardTrace } from './card-trace.js';
+
+const card: Card = {
+  id: 'c',
+  title: 'T',
+  goal: 'G',
+  repoPath: '/r',
+  column: 'done',
+  tasks: [
+    { id: 'b', agent: 'builder', title: 'Build', status: 'done' },
+    { id: 'r', agent: 'reviewer', title: 'Review', status: 'cancelled' },
+  ],
+};
+
+const base = { cardId: 'c', id: 'e' } as const;
+const user = { kind: 'user' } as const;
+const server = { kind: 'server' } as const;
+const note = { done: 'Built it', found: 'f', left: 'l', risks: 'r' };
+const task = (taskId: string, agent: string) => ({ ...base, taskId, agent });
+
+const EVENTS: [BoardEvent, string][] = [
+  [
+    {
+      ...base,
+      at: '01',
+      type: 'card.created',
+      actor: user,
+      title: 'T',
+      goal: 'G',
+      repoPath: '/r',
+      template: 'build',
+      tasks: [
+        { taskId: 'b', agent: 'builder', title: 'x' },
+        { taskId: 'r', agent: 'reviewer', title: 'y' },
+      ],
+    },
+    'Created with template build: builder → reviewer',
+  ],
+  [
+    {
+      ...base,
+      at: '02',
+      type: 'card.created',
+      actor: user,
+      title: 'T',
+      goal: 'G',
+      repoPath: '/r',
+      tasks: [{ taskId: 'b', agent: 'builder', title: 'x' }],
+    },
+    'Created with builder',
+  ],
+  [{ ...base, at: '03', type: 'card.moved_to_ready', actor: user, from: 'backlog', to: 'ready' }, 'Moved to Ready'],
+  [
+    { ...base, at: '04', type: 'card.started', actor: server, from: 'ready', to: 'running', firstTaskId: 'b' },
+    'Started',
+  ],
+  [
+    {
+      ...task('b', 'builder'),
+      at: '05',
+      type: 'task.started',
+      actor: server,
+      from: 'pending',
+      to: 'running',
+      sessionId: 's',
+      worktreePath: '/w',
+      branch: 'task/b',
+    },
+    'Started on task/b',
+  ],
+  [
+    {
+      ...task('b', 'builder'),
+      at: '06',
+      type: 'task.finished',
+      actor: server,
+      from: 'running',
+      to: 'done',
+      handoffNote: note,
+    },
+    'Finished: Built it',
+  ],
+  [
+    {
+      ...base,
+      at: '07',
+      type: 'chain.plan_edit_proposed',
+      actor: { kind: 'agent', agent: 'builder', taskId: 'b' },
+      edit: { kind: 'cancel_task', taskId: 'r' },
+      reason: 'no need',
+    },
+    'Proposed: Cancel task 2 (reviewer: Review). Reason: no need',
+  ],
+  [
+    {
+      ...base,
+      at: '08',
+      type: 'card.review_requested',
+      actor: server,
+      from: 'running',
+      to: 'needs_review',
+      reason: { kind: 'plan_edit', taskId: 'b', planEditEventIds: ['e'] },
+    },
+    'Stopped for review: plan edits to approve',
+  ],
+  [
+    {
+      ...base,
+      at: '09',
+      type: 'card.chain_continued',
+      actor: user,
+      from: 'needs_review',
+      to: 'running',
+      appliedPlanEditEventIds: ['e'],
+      nextTaskId: 'r',
+    },
+    'Approved 1 plan edit(s); the chain continues',
+  ],
+  [
+    {
+      ...task('r', 'reviewer'),
+      at: '10',
+      type: 'task.cancelled',
+      actor: user,
+      from: 'pending',
+      to: 'cancelled',
+      planEditEventId: 'e',
+    },
+    'Cancelled by an approved plan edit',
+  ],
+  [
+    {
+      ...base,
+      at: '11',
+      type: 'card.rejected',
+      actor: user,
+      from: 'needs_review',
+      to: 'running',
+      comment: ' Redo ',
+      returnedToTaskId: 'b',
+    },
+    'Rejected: Redo',
+  ],
+  [
+    {
+      ...task('b', 'builder'),
+      at: '12',
+      type: 'task.reopened',
+      actor: user,
+      from: 'done',
+      to: 'running',
+      sessionId: 's',
+      comment: 'Redo',
+    },
+    'Reopened with the review comment',
+  ],
+  [
+    {
+      ...task('r', 'reviewer'),
+      at: '13',
+      type: 'task.requeued',
+      actor: user,
+      from: 'done',
+      to: 'pending',
+      rejectionEventId: 'e',
+    },
+    'Will run again after the rework',
+  ],
+  [
+    {
+      ...task('b', 'builder'),
+      at: '14',
+      type: 'task.interrupted',
+      actor: server,
+      from: 'running',
+      to: 'interrupted',
+      sessionId: 's',
+    },
+    'Interrupted by a server restart',
+  ],
+  [
+    {
+      ...task('b', 'builder'),
+      at: '15',
+      type: 'task.resumed',
+      actor: server,
+      from: 'interrupted',
+      to: 'running',
+      sessionId: 's',
+    },
+    'Resumed after the restart',
+  ],
+  [
+    {
+      ...task('b', 'builder'),
+      at: '16',
+      type: 'task.failed',
+      actor: server,
+      from: 'running',
+      to: 'failed',
+      reason: { kind: 'turn_limit', turns: 9, limit: 8 },
+    },
+    'Failed: turn limit (8)',
+  ],
+  [
+    {
+      ...task('b', 'builder'),
+      at: '17',
+      type: 'task.failed',
+      actor: server,
+      from: 'running',
+      to: 'failed',
+      reason: { kind: 'time_limit', elapsedMs: 2, limitMs: 1 },
+    },
+    'Failed: time limit',
+  ],
+  [
+    {
+      ...task('b', 'builder'),
+      at: '18',
+      type: 'task.failed',
+      actor: server,
+      from: 'running',
+      to: 'failed',
+      reason: { kind: 'handoff_note_incomplete', missing: ['left', 'risks'] },
+    },
+    'Failed: the handoff note lacks left, risks',
+  ],
+  [
+    {
+      ...task('b', 'builder'),
+      at: '19',
+      type: 'task.failed',
+      actor: server,
+      from: 'running',
+      to: 'failed',
+      reason: { kind: 'plan_edit_invalid', message: 'bad edit' },
+    },
+    'Failed: bad edit',
+  ],
+  [
+    {
+      ...base,
+      at: '20',
+      type: 'card.review_requested',
+      actor: server,
+      from: 'running',
+      to: 'needs_review',
+      reason: { kind: 'chain_finished', lastTaskId: 'b' },
+    },
+    'Stopped for review: the chain finished',
+  ],
+  [
+    {
+      ...base,
+      at: '21',
+      type: 'card.review_requested',
+      actor: server,
+      from: 'running',
+      to: 'needs_review',
+      reason: { kind: 'task_failed', taskId: 'b' },
+    },
+    'Stopped for review: a task failed',
+  ],
+  [
+    {
+      ...base,
+      at: '22',
+      type: 'card.review_requested',
+      actor: server,
+      from: 'running',
+      to: 'needs_review',
+      reason: { kind: 'resume_failed', taskId: 'b' },
+    },
+    'Stopped for review: a task failed after its resume',
+  ],
+  [{ ...base, at: '23', type: 'card.approved', actor: user, from: 'needs_review', to: 'done' }, 'Approved'],
+  [
+    {
+      ...base,
+      at: '24',
+      type: 'card.approved',
+      actor: user,
+      from: 'needs_review',
+      to: 'done',
+      pullRequestUrl: 'https://pr/1',
+    },
+    'Approved; pull request https://pr/1',
+  ],
+];
+
+describe('cardTrace', () => {
+  it('describes every kind of event in words, naming the task’s agent', () => {
+    const trace = cardTrace(
+      card,
+      EVENTS.map(([event]) => event),
+      [],
+    );
+    expect(trace.map((entry) => entry.text)).toEqual(EVENTS.map(([, text]) => text));
+    expect(trace[4]).toEqual({
+      at: '05',
+      type: 'task.started',
+      text: 'Started on task/b',
+      taskId: 'b',
+      agent: 'builder',
+    });
+    expect(trace[0]).not.toHaveProperty('taskId');
+  });
+
+  it('puts session results among the events by time, with turns, duration and cost', () => {
+    const line = (at: string, extra: Partial<SessionLineView>): SessionLineView => ({
+      id: at,
+      taskId: 'b',
+      at,
+      kind: 'result',
+      text: '',
+      ...extra,
+    });
+    const lines = [
+      line('05', { turns: 7, durationMs: 60_000, costUsd: 0.4 }),
+      line('06', { isError: true }),
+      { ...line('06', {}), kind: 'init' as const },
+      { ...line('07', {}), taskId: 'gone' },
+    ];
+    const trace = cardTrace(
+      card,
+      EVENTS.slice(4, 6).map(([event]) => event),
+      lines,
+    );
+    expect(trace).toEqual([
+      { at: '05', type: 'task.started', text: 'Started on task/b', taskId: 'b', agent: 'builder' },
+      {
+        at: '05',
+        type: 'session.result',
+        text: 'Session ended',
+        taskId: 'b',
+        agent: 'builder',
+        turns: 7,
+        durationMs: 60_000,
+        costUsd: 0.4,
+      },
+      { at: '06', type: 'task.finished', text: 'Finished: Built it', taskId: 'b', agent: 'builder' },
+      { at: '06', type: 'session.result', text: 'Session ended with an error', taskId: 'b', agent: 'builder' },
+      { at: '07', type: 'session.result', text: 'Session ended', taskId: 'gone', agent: '' },
+    ]);
+  });
+
+  it('describes a session error and a failed resume by their message', () => {
+    const failedWith = (reason: Extract<BoardEvent, { type: 'task.failed' }>['reason']): string =>
+      cardTrace(
+        card,
+        [
+          {
+            ...task('b', 'builder'),
+            at: '1',
+            type: 'task.failed',
+            actor: server,
+            from: 'running',
+            to: 'failed',
+            reason,
+          },
+        ],
+        [],
+      )[0]?.text ?? '';
+    expect(failedWith({ kind: 'session_error', message: 'boom' })).toBe('Failed: boom');
+    expect(failedWith({ kind: 'resume_failed', message: 'again' })).toBe('Failed: again');
+  });
+});

@@ -2,19 +2,21 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useState, type ReactElement } from 'react';
-import type { AgentView, CapacityView, CardSummaryView } from '@agent-board/events';
-import { canMoveToReady, groupCardsByColumn, waitingNote } from '../lib/board';
+import type { AgentView, CapacityView, CardSummaryView, TemplateView } from '@agent-board/events';
+import { canMoveToReady, chainLine, groupCardsByColumn, waitingNote } from '../lib/board';
 import { BOARD_COLUMNS } from '../lib/board-columns';
 import { capacityLine } from '../lib/capacity';
-import { serverApi, type NewCardInput } from './server-api';
+import { chainChoices, newCardInput, type NewCardInput } from '../lib/new-card';
+import { serverApi } from './server-api';
 
 const REFRESH_MS = 2000;
 
-/** The cards and capacity, refreshed every two seconds, and the agents, read once. */
+/** The cards and capacity, refreshed every two seconds, and the agents and templates, read once. */
 function useBoardData() {
   const [cards, setCards] = useState<CardSummaryView[]>([]);
   const [capacity, setCapacity] = useState<CapacityView>();
   const [agents, setAgents] = useState<AgentView[]>([]);
+  const [templates, setTemplates] = useState<TemplateView[]>([]);
   const [error, setError] = useState<string>();
   const fail = (e: unknown) => {
     setError(String(e));
@@ -27,6 +29,7 @@ function useBoardData() {
 
   useEffect(() => {
     serverApi.agents().then(setAgents, fail);
+    serverApi.templates().then(setTemplates, fail);
     refresh();
     const timer = setInterval(refresh, REFRESH_MS);
     return () => {
@@ -38,12 +41,12 @@ function useBoardData() {
     setError(undefined);
     action.then(refresh, fail);
   };
-  return { cards, capacity, agents, error, act };
+  return { cards, capacity, agents, templates, error, act };
 }
 
 /** The board: every card in its column, how many run, and a form for new cards. */
 export function BoardView(): ReactElement {
-  const { cards, capacity, agents, error, act } = useBoardData();
+  const { cards, capacity, agents, templates, error, act } = useBoardData();
   const groups = groupCardsByColumn(cards);
   return (
     <>
@@ -53,6 +56,7 @@ export function BoardView(): ReactElement {
       </nav>
       <NewCardForm
         agents={agents}
+        templates={templates}
         onCreate={(input) => {
           act(serverApi.createCard(input));
         }}
@@ -87,7 +91,7 @@ function Column({ label, cards, onReady }: ColumnProps): ReactElement {
       {cards.map((card) => (
         <article key={card.id} className="card">
           <Link href={`/cards/${card.id}`}>{card.title}</Link>
-          <span className="card-agent">{card.agent}</span>
+          <span className="card-agent">{chainLine(card.chain)}</span>
           {waitingNote(card) && <span className="waiting">{waitingNote(card)}</span>}
           {canMoveToReady(card) && (
             <button
@@ -107,19 +111,20 @@ function Column({ label, cards, onReady }: ColumnProps): ReactElement {
 
 interface NewCardFormProps {
   readonly agents: readonly AgentView[];
+  readonly templates: readonly TemplateView[];
   readonly onCreate: (input: NewCardInput) => void;
 }
 
-function NewCardForm({ agents, onCreate }: NewCardFormProps): ReactElement {
+function NewCardForm({ agents, templates, onCreate }: NewCardFormProps): ReactElement {
   const [title, setTitle] = useState('');
   const [goal, setGoal] = useState('');
-  const [agent, setAgent] = useState('builder');
+  const [choice, setChoice] = useState('agent:builder');
   return (
     <form
       className="new-card"
       onSubmit={(event) => {
         event.preventDefault();
-        onCreate({ title, goal, agent });
+        onCreate(newCardInput(title, goal, choice));
         setTitle('');
         setGoal('');
       }}
@@ -143,15 +148,15 @@ function NewCardForm({ agents, onCreate }: NewCardFormProps): ReactElement {
         required
       />
       <select
-        aria-label="Agent"
-        value={agent}
+        aria-label="Chain"
+        value={choice}
         onChange={(e) => {
-          setAgent(e.target.value);
+          setChoice(e.target.value);
         }}
       >
-        {agents.map((a) => (
-          <option key={a.name} value={a.name} title={a.summary}>
-            {a.name}
+        {chainChoices(templates, agents).map((c) => (
+          <option key={c.value} value={c.value} title={c.hint}>
+            {c.label}
           </option>
         ))}
       </select>

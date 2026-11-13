@@ -4,6 +4,8 @@ import {
   GetAgentsQuery,
   GetCapacityHandler,
   GetCapacityQuery,
+  GetTemplatesHandler,
+  GetTemplatesQuery,
   toAgentView,
 } from './board-queries.js';
 import { fakeApp } from './fakes.test.js';
@@ -12,7 +14,28 @@ describe(GetAgentsHandler.name, () => {
   it('lists every agent as the board shows it', async () => {
     const { agents } = fakeApp();
     expect(new GetAgentsQuery()).toBeInstanceOf(GetAgentsQuery);
-    expect((await new GetAgentsHandler(agents).execute()).map((a) => a.name)).toEqual(['builder', 'investigator']);
+    expect((await new GetAgentsHandler(agents).execute()).map((a) => a.name)).toEqual([
+      'builder',
+      'investigator',
+      'reviewer',
+    ]);
+  });
+});
+
+describe(GetTemplatesHandler.name, () => {
+  it('lists every template with its chain', async () => {
+    const { templates } = fakeApp();
+    expect(new GetTemplatesQuery()).toBeInstanceOf(GetTemplatesQuery);
+    expect(await new GetTemplatesHandler(templates).execute()).toEqual([
+      {
+        name: 'build',
+        summary: 'Build, then review',
+        tasks: [
+          { agent: 'builder', title: 'Build it' },
+          { agent: 'reviewer', title: 'Review it' },
+        ],
+      },
+    ]);
   });
 });
 

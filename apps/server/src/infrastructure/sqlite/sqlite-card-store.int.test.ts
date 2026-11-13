@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createCard, finishTask, moveCardToReady, startCard, type Card, type EventContext } from '../../domain/card.js';
+import { createCard, moveCardToReady, startCard, type Card, type EventContext } from '../../domain/card.js';
+import { finishTask, type ChainRules } from '../../domain/chain.js';
 import { openDatabase } from './database.js';
 import { SqliteCardStore } from './sqlite-card-store.js';
 
@@ -11,11 +12,37 @@ function context(): EventContext {
   return { at: '2026-11-13T10:00:00.000Z', nextId: () => `id-${String(++n)}-${String(Math.random())}` };
 }
 
+const RULES: ChainRules = {
+  isAgent: () => true,
+  workspaceFor: () => ({ sessionId: 's', worktreePath: '/w', branch: 'b' }),
+};
+
 function newChange() {
-  return createCard({ title: 'T', goal: 'G', repoPath: '/r', agent: 'builder' }, context());
+  return createCard(
+    { title: 'T', goal: 'G', repoPath: '/r', tasks: [{ agent: 'builder', title: 'Build' }] },
+    context(),
+  );
 }
 
 describe(SqliteCardStore.name, () => {
+  it('keeps a card’s proposal until it is dropped, and returns a card’s events in order', () => {
+    const store = new SqliteCardStore(openDatabase(':memory:'));
+    const created = newChange();
+    store.save(created);
+    const proposal = {
+      taskId: created.card.tasks[0]?.id ?? '',
+      agent: 'builder',
+      edits: [{ eventId: 'e1', edit: { kind: 'cancel_task', taskId: 'x' } as const, reason: 'r' }],
+    };
+    store.save({ card: { ...created.card, proposal }, events: [] });
+    expect(store.get(created.card.id)?.proposal).toEqual(proposal);
+    const moved = moveCardToReady(created.card, context());
+    store.save(moved);
+    expect(store.get(created.card.id)).not.toHaveProperty('proposal');
+    expect(store.history(created.card.id).map((e) => e.type)).toEqual(['card.created', 'card.moved_to_ready']);
+    expect(store.history('other')).toEqual([]);
+  });
+
   it('saves a new card with its task and reads it back', () => {
     const store = new SqliteCardStore(openDatabase(':memory:'));
     const { card } = newChange();
@@ -42,7 +69,7 @@ describe(SqliteCardStore.name, () => {
     store.save(ready);
     const running = startCard(ready.card, { sessionId: 's', worktreePath: '/wt', branch: 'task/x' }, context());
     store.save(running);
-    const finished = finishTask(running.card, { kind: 'succeeded', resultText: 'no note' }, context());
+    const finished = finishTask(running.card, { kind: 'succeeded', resultText: 'no note' }, context(), RULES);
     store.save(finished);
 
     const stored = store.get(created.card.id);

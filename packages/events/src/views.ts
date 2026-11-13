@@ -11,12 +11,18 @@ import type {
 } from './base.js';
 import type { SessionLineSummary } from './session.js';
 
+/** One task of a card's chain, in the order the chain runs them. */
+export interface ChainStepView {
+  taskId: TaskId;
+  agent: AgentName;
+  status: TaskStatus;
+}
+
 export interface CardSummaryView {
   id: CardId;
   title: string;
   column: CardColumn;
-  /** The agent of the card's task (one per card until chains arrive). */
-  agent: AgentName;
+  chain: ChainStepView[];
 }
 
 export interface TaskView {
@@ -42,7 +48,38 @@ export interface CardDetailView extends CardSummaryView {
   /** The draft pull request the server opened when the user approved the card. */
   pullRequestUrl?: string;
   tasks: TaskView[];
+  /** Plan edits the last task proposed, waiting for the user's review. */
+  proposal?: ProposalView;
   sessionLines: SessionLineView[];
+}
+
+/** Plan edits a task proposed, each described in words with the agent's reason. */
+export interface ProposalView {
+  taskId: TaskId;
+  agent: AgentName;
+  edits: { description: string; reason: string }[];
+}
+
+/** One chain template: the agents a new card's tasks get, in order. */
+export interface TemplateView {
+  name: string;
+  summary: string;
+  tasks: { agent: AgentName; title: string }[];
+}
+
+/** One line of a card's trace: how the card got where it is, read from its events. */
+export interface TraceEntryView {
+  at: IsoTimestamp;
+  /** The event type, such as "task.finished". */
+  type: string;
+  /** What happened, in words. */
+  text: string;
+  taskId?: TaskId;
+  agent?: AgentName;
+  /** For a task's run that ended: turns, minutes and the dollar estimate its session reported. */
+  turns?: number;
+  durationMs?: number;
+  costUsd?: number;
 }
 
 /** What the live endpoint pushes for one card. */

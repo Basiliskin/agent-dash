@@ -42,6 +42,7 @@ CREATE TABLE IF NOT EXISTS session_lines (
   raw TEXT NOT NULL,
   summaries TEXT NOT NULL
 );
+CREATE INDEX IF NOT EXISTS domain_events_by_card ON domain_events(card_id, seq);
 CREATE INDEX IF NOT EXISTS session_lines_by_card ON session_lines(card_id, seq);
 CREATE INDEX IF NOT EXISTS session_lines_by_task ON session_lines(task_id, seq);
 `;
@@ -51,6 +52,7 @@ const ADDED_COLUMNS: readonly { table: string; column: string; definition: strin
   { table: 'cards', column: 'pull_request_url', definition: 'TEXT' },
   { table: 'tasks', column: 'resumed', definition: 'INTEGER NOT NULL DEFAULT 0' },
   { table: 'cards', column: 'ready_at', definition: 'TEXT' },
+  { table: 'cards', column: 'proposal', definition: 'TEXT' },
 ];
 
 function addMissingColumns(db: DatabaseSync): void {

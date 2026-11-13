@@ -5,16 +5,24 @@ export interface CreateCardBody {
   readonly goal: string;
   readonly repoPath?: string;
   readonly agent?: string;
+  readonly template?: string;
 }
 
-/** Checks the body of `POST /cards`: a title and a goal, and optionally the repo to work on and the agent. */
+/**
+ * Checks the body of `POST /cards`: a title and a goal, and optionally the repo to work on and either
+ * a chain template or a single agent.
+ */
 export function parseCreateCardBody(body: unknown): CreateCardBody {
   const value = asObject(body);
+  const pick = { ...optionalText(value, 'agent'), ...optionalText(value, 'template') };
+  if (pick.agent !== undefined && pick.template !== undefined) {
+    throw new BadRequestException('Pick a template or an agent, not both');
+  }
   return {
     title: requiredText(value, 'title'),
     goal: requiredText(value, 'goal'),
     ...optionalText(value, 'repoPath'),
-    ...optionalText(value, 'agent'),
+    ...pick,
   };
 }
 

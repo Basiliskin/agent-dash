@@ -1,4 +1,4 @@
-import type { CardColumn, CardSummaryView } from '@agent-board/events';
+import type { CardColumn, CardSummaryView, ChainStepView, TaskStatus } from '@agent-board/events';
 import { BOARD_COLUMNS } from './board-columns';
 
 /** The cards in each column, in the order the server listed them. Every column is present, even when empty. */
@@ -19,4 +19,18 @@ export function canMoveToReady(card: CardSummaryView): boolean {
 /** Cards in Ready wait there until the server has a free slot for them. */
 export function waitingNote(card: CardSummaryView): string | undefined {
   return card.column === 'ready' ? 'Waiting for a free slot' : undefined;
+}
+
+const MARKS: Record<TaskStatus, string> = {
+  pending: '',
+  running: ' ▶',
+  done: ' ✓',
+  interrupted: ' ⏸',
+  failed: ' ✗',
+  cancelled: ' –',
+};
+
+/** The card's chain on its tile, each agent with a mark for how its task stands: "builder ✓ → reviewer ▶". */
+export function chainLine(chain: readonly ChainStepView[]): string {
+  return chain.map((step) => `${step.agent}${MARKS[step.status]}`).join(' → ');
 }

@@ -12,8 +12,8 @@ import {
 } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { Observable } from 'rxjs';
-import type { CardDetailView, CardSummaryView } from '@agent-board/events';
-import { GetBoardQuery, GetCardQuery } from '../../application/card-queries.js';
+import type { CardDetailView, CardSummaryView, TraceEntryView } from '@agent-board/events';
+import { GetBoardQuery, GetCardQuery, GetCardTraceQuery } from '../../application/card-queries.js';
 import { CreateCardCommand } from '../../application/create-card.js';
 import { MoveCardToReadyCommand } from '../../application/move-card-to-ready.js';
 import { ApproveCardCommand, RejectCardCommand } from '../../application/review-card.js';
@@ -48,6 +48,11 @@ export class CardsController {
   @Get(':id')
   card(@Param('id') id: string): Promise<CardDetailView> {
     return this.queries.execute(new GetCardQuery(id));
+  }
+
+  @Get(':id/trace')
+  trace(@Param('id') id: string): Promise<TraceEntryView[]> {
+    return this.queries.execute(new GetCardTraceQuery(id));
   }
 
   @Post(':id/ready')

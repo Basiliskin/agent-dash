@@ -1,0 +1,160 @@
+import type { BoardEvent, EventId, PlanEdit, TaskId } from '@agent-board/events';
+import { DomainError, USER, type Card, type EventContext, type Proposal, type Task } from './card.js';
+import type { WrittenEdit } from './plan-edits.js';
+
+/** Turns written edits into plan edits on the card's tasks, or says why one cannot apply. */
+export function resolvePlanEdits(
+  card: Card,
+  edits: readonly WrittenEdit[],
+  rules: ResolveRules,
+): { ok: true; edits: PlanEdit[] } | { ok: false; message: string } {
+  try {
+    return { ok: true, edits: edits.map((edit) => resolve(card, edit, rules)) };
+  } catch (error) {
+    if (error instanceof DomainError) return { ok: false, message: error.message };
+    throw error;
+  }
+}
+
+interface ResolveRules {
+  proposer: TaskId;
+  isAgent: (name: string) => boolean;
+  nextId: () => string;
+}
+
+function resolve(card: Card, edit: WrittenEdit, rules: ResolveRules): PlanEdit {
+  const pending = (position: number): TaskId => {
+    const task = taskAt(card, position);
+    if (task.status !== 'pending') throw new DomainError(`Task ${String(position)} has already started`);
+    return task.id;
+  };
+  switch (edit.kind) {
+    case 'add':
+      return resolveAdd(card, edit, rules);
+    case 'split':
+      edit.into.forEach((t) => {
+        requireAgent(t.agent, rules);
+      });
+      return {
+        kind: 'split_task',
+        taskId: pending(edit.position),
+        into: edit.into.map((task) => ({ task, newTaskId: rules.nextId() })),
+      };
+    case 'reorder':
+      if (new Set(edit.order).size !== edit.order.length) throw new DomainError('A reorder names a task twice');
+      return { kind: 'reorder', order: edit.order.map(pending) };
+    case 'cancel':
+      return { kind: 'cancel_task', taskId: pending(edit.position) };
+  }
+}
+
+function resolveAdd(card: Card, edit: Extract<WrittenEdit, { kind: 'add' }>, rules: ResolveRules): PlanEdit {
+  requireAgent(edit.task.agent, rules);
+  const after = edit.after === undefined ? undefined : taskAt(card, edit.after);
+  if (after && after.id !== rules.proposer && after.status !== 'pending') {
+    throw new DomainError('A task can only be added after this task or one that has not started');
+  }
+  return { kind: 'add_task', task: edit.task, newTaskId: rules.nextId(), ...(after ? { after: after.id } : {}) };
+}
+
+function requireAgent(agent: string, rules: ResolveRules): void {
+  if (!rules.isAgent(agent)) throw new DomainError(`There is no agent "${agent}"`);
+}
+
+function taskAt(card: Card, position: number): Task {
+  const task = card.tasks[position - 1];
+  if (!task) throw new DomainError(`The chain has no task ${String(position)}`);
+  return task;
+}
+
+/** The card's tasks as they will be once the proposal's edits apply. */
+export function proposedChain(card: Card): readonly Task[] {
+  return requireProposal(card).edits.reduce((tasks, { edit }) => applyEdit(tasks, edit), card.tasks);
+}
+
+/** The card's tasks with the proposal's edits applied, and the events for tasks the edits cancelled. */
+export function applyProposal(card: Card, ctx: EventContext): { tasks: readonly Task[]; events: BoardEvent[] } {
+  const events = requireProposal(card).edits.flatMap(({ edit, eventId }) =>
+    cancelledBy(edit).map((id) => taskCancelled(card, id, eventId, ctx)),
+  );
+  return { tasks: proposedChain(card), events };
+}
+
+export function requireProposal(card: Card): Proposal {
+  if (!card.proposal) throw new DomainError(`Card ${card.id} has no plan edits to approve`);
+  return card.proposal;
+}
+
+function applyEdit(tasks: readonly Task[], edit: PlanEdit): readonly Task[] {
+  switch (edit.kind) {
+    case 'add_task': {
+      const added: Task = { id: edit.newTaskId, ...edit.task, status: 'pending' };
+      return insertAfter(tasks, edit.after, [added]);
+    }
+    case 'split_task': {
+      const parts = edit.into.map(({ task, newTaskId }): Task => ({ id: newTaskId, ...task, status: 'pending' }));
+      return insertAfter(cancel(tasks, edit.taskId), edit.taskId, parts);
+    }
+    case 'reorder':
+      return reorder(tasks, edit.order);
+    case 'cancel_task':
+      return cancel(tasks, edit.taskId);
+  }
+}
+
+function insertAfter(tasks: readonly Task[], after: TaskId | undefined, added: readonly Task[]): readonly Task[] {
+  const index = after === undefined ? -1 : tasks.findIndex((t) => t.id === after);
+  if (index === -1) return [...tasks, ...added];
+  return [...tasks.slice(0, index + 1), ...added, ...tasks.slice(index + 1)];
+}
+
+function cancel(tasks: readonly Task[], id: TaskId): readonly Task[] {
+  return tasks.map((t) => (t.id === id ? { ...t, status: 'cancelled' } : t));
+}
+
+/** The named tasks take each other's places, in the given order; every other task stays where it is. */
+function reorder(tasks: readonly Task[], order: readonly TaskId[]): readonly Task[] {
+  const listed = order.flatMap((id) => tasks.filter((t) => t.id === id));
+  const slots = tasks.flatMap((t, i) => (order.includes(t.id) ? [i] : []));
+  return tasks.map((t, i) => listed[slots.indexOf(i)] ?? t);
+}
+
+function cancelledBy(edit: PlanEdit): TaskId[] {
+  if (edit.kind === 'cancel_task' || edit.kind === 'split_task') return [edit.taskId];
+  return [];
+}
+
+function taskCancelled(card: Card, taskId: TaskId, planEditEventId: EventId, ctx: EventContext): BoardEvent {
+  const task = card.tasks.find((t) => t.id === taskId);
+  return {
+    id: ctx.nextId(),
+    type: 'task.cancelled',
+    at: ctx.at,
+    cardId: card.id,
+    actor: USER,
+    taskId,
+    agent: task?.agent ?? '',
+    from: 'pending',
+    to: 'cancelled',
+    planEditEventId,
+  };
+}
+
+/** Describes a plan edit in words, naming tasks by their number in the chain as it stands. */
+export function describePlanEdit(card: Card, edit: PlanEdit): string {
+  const name = (id: TaskId): string => {
+    const index = card.tasks.findIndex((t) => t.id === id);
+    const task = card.tasks[index];
+    return task ? `task ${String(index + 1)} (${task.agent}: ${task.title})` : 'a task';
+  };
+  switch (edit.kind) {
+    case 'add_task':
+      return `Add ${edit.task.agent}: ${edit.task.title}, ${edit.after ? `after ${name(edit.after)}` : 'at the end'}`;
+    case 'split_task':
+      return `Split ${name(edit.taskId)} into ${edit.into.map((p) => `${p.task.agent}: ${p.task.title}`).join('; ')}`;
+    case 'reorder':
+      return `Run ${edit.order.map(name).join(', then ')}`;
+    case 'cancel_task':
+      return `Cancel ${name(edit.taskId)}`;
+  }
+}

@@ -1,6 +1,14 @@
 // Ports: what the application needs from the outside world. Infrastructure implements them.
 // Abstract classes rather than interfaces, so each one is also Nest's injection token.
-import type { CardId, IsoTimestamp, LiveItem, SessionLineSummary, SessionLineView, TaskId } from '@agent-board/events';
+import type {
+  BoardEvent,
+  CardId,
+  IsoTimestamp,
+  LiveItem,
+  SessionLineSummary,
+  SessionLineView,
+  TaskId,
+} from '@agent-board/events';
 import type { Card, Change } from '../domain/card.js';
 import type { PlanUsage } from '../domain/scheduling.js';
 import type { SessionExit } from '../domain/task-outcome.js';
@@ -10,6 +18,8 @@ export abstract class CardStore {
   abstract list(): Card[];
   /** Writes the card's new state and appends its events in one transaction. */
   abstract save(change: Change): void;
+  /** Every event of the card, in the order they were appended. */
+  abstract history(id: CardId): BoardEvent[];
 }
 
 export interface SessionLineInput {
@@ -43,12 +53,17 @@ export interface WorktreeSpec {
   readonly repoPath: string;
   readonly worktreePath: string;
   readonly branch: string;
+  /** The branch the new one starts from: the previous task's in a chain. The repo's HEAD when absent. */
+  readonly base?: string;
 }
 
 export abstract class Workspaces {
   /** Where the task's worktree and branch will be. Nothing is created yet. */
   abstract plan(input: { repoPath: string; taskId: TaskId }): { worktreePath: string; branch: string };
-  /** Creates the planned worktree and branch, ready for the agent to work in. */
+  /**
+   * Creates the planned worktree and branch, ready for the agent to work in. A task that runs again
+   * starts afresh: its old worktree goes and its branch restarts from `base`.
+   */
   abstract prepare(spec: WorktreeSpec): Promise<void>;
   /** Removes the worktree. The branch stays. */
   abstract remove(spec: WorktreeSpec): Promise<void>;
@@ -117,4 +132,27 @@ export abstract class AgentCatalog {
   abstract list(): Promise<AgentProfile[]>;
   /** One agent; rejects with `UnknownAgentError` when there is none by that name. */
   abstract profile(agent: string): Promise<AgentProfile>;
+}
+
+/** One chain template: the tasks a new card gets, in the order they run. */
+export interface Template {
+  readonly name: string;
+  /** What the template is for, in a line. */
+  readonly summary: string;
+  readonly tasks: readonly { readonly agent: string; readonly title: string }[];
+}
+
+/** No template has this name. */
+export class UnknownTemplateError extends Error {
+  override readonly name = 'UnknownTemplateError';
+  constructor(readonly template: string) {
+    super(`There is no template named ${template}`);
+  }
+}
+
+export abstract class TemplateCatalog {
+  /** Every template, by name. */
+  abstract list(): Promise<Template[]>;
+  /** One template; rejects with `UnknownTemplateError` when there is none by that name. */
+  abstract template(name: string): Promise<Template>;
 }

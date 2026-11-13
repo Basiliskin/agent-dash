@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createCard, moveCardToReady, startCard, type Card } from '../domain/card.js';
-import { fakeApp } from './fakes.test.js';
+import { fakeApp, settle } from './fakes.test.js';
 import { TaskSession } from './task-session.js';
 
 const HANDOFF = '## Done\nA\n## Found\nB\n## Left\nC\n## Risks\nD';
@@ -10,7 +10,12 @@ const result = (text: string, isError = false): string =>
 function runningApp() {
   const app = fakeApp();
   const { cards } = app;
-  const created = cards.save(createCard({ title: 'T', goal: 'G', repoPath: '/r', agent: 'builder' }, cards.context()));
+  const created = cards.save(
+    createCard(
+      { title: 'T', goal: 'G', repoPath: '/r', tasks: [{ agent: 'builder', title: 'Build' }] },
+      cards.context(),
+    ),
+  );
   const ready = cards.save(moveCardToReady(created, cards.context()));
   const card: Card = cards.save(
     startCard(ready, { sessionId: 's', worktreePath: '/wt', branch: 'task/x' }, cards.context()),
@@ -37,55 +42,96 @@ describe(TaskSession.name, () => {
     expect(feed.published).toHaveLength(before);
   });
 
-  it('finishes the task from its last result and sends the card to review', () => {
+  it('finishes the task from its last result and sends the card to review', async () => {
     const { session, card, taskId, store } = runningApp();
     session.record(card.id, taskId, result(HANDOFF));
-    session.finish(card.id, taskId, { code: 0 }, 40);
+    await session.finish(card.id, taskId, { code: 0 }, 40);
     expect(store.get(card.id)?.column).toBe('needs_review');
     expect(store.get(card.id)?.tasks[0]).toMatchObject({ status: 'done', handoffNote: { done: 'A' } });
   });
 
-  it('fails the task when the session ended without a result', () => {
+  it('fails the task when the session ended without a result', async () => {
     const { session, card, taskId, store } = runningApp();
-    session.finish(card.id, taskId, { code: 143 }, 40);
+    await session.finish(card.id, taskId, { code: 143 }, 40);
     expect(store.get(card.id)?.tasks[0]).toMatchObject({
       status: 'failed',
       failure: { kind: 'session_error', exitCode: 143 },
     });
   });
 
-  it('gives the runner a listener that records lines and then finishes', () => {
+  it('gives the runner a listener that records lines and then finishes', async () => {
     const { session, card, taskId, store, log } = runningApp();
     const listener = session.listener(card.id, taskId, 40);
     listener.onLine(result(HANDOFF));
     listener.onExit({ code: 0 });
+    await settle();
     expect(log.lines).toHaveLength(1);
     expect(store.get(card.id)?.column).toBe('needs_review');
   });
 });
 
 describe('TaskSession limits and settling', () => {
-  it('fails the task at the turn limit it ran with', () => {
+  it('fails the task at the turn limit it ran with', async () => {
     const { session, card, taskId, store } = runningApp();
     const listener = session.listener(card.id, taskId, 40);
     listener.onLine(JSON.stringify({ type: 'result', subtype: 'error_max_turns', is_error: true, num_turns: 41 }));
     listener.onExit({ code: 1 });
+    await settle();
     expect(store.get(card.id)?.tasks[0]?.failure).toEqual({ kind: 'turn_limit', turns: 41, limit: 40 });
   });
 
-  it('tells its listeners each time a task finishes or fails', () => {
+  it('tells its listeners each time a task finishes or fails', async () => {
     const { session, card, taskId } = runningApp();
     let settled = 0;
     session.onTaskSettled(() => (settled += 1));
-    session.finish(card.id, taskId, { code: null, timedOut: { elapsedMs: 2, limitMs: 1 } }, 40);
+    await session.finish(card.id, taskId, { code: null, timedOut: { elapsedMs: 2, limitMs: 1 } }, 40);
     expect(settled).toBe(1);
   });
 });
 
+describe('TaskSession in a chain', () => {
+  function chainApp() {
+    const app = fakeApp();
+    const { cards } = app;
+    const tasks = [
+      { agent: 'builder', title: 'Build' },
+      { agent: 'reviewer', title: 'Review' },
+    ];
+    const created = cards.save(createCard({ title: 'T', goal: 'G', repoPath: '/r', tasks }, cards.context()));
+    const ready = cards.save(moveCardToReady(created, cards.context()));
+    const card = cards.save(
+      startCard(ready, { sessionId: 's', worktreePath: '/wt', branch: 'task/x' }, cards.context()),
+    );
+    return { ...app, card, taskId: card.tasks[0]?.id ?? '' };
+  }
+
+  it('starts the next task and tells its listeners, which launch it', async () => {
+    const { session, card, taskId, store } = chainApp();
+    const started: string[] = [];
+    session.onTaskStarted((_card, task) => started.push(task.agent));
+    session.record(card.id, taskId, result(HANDOFF));
+    await session.finish(card.id, taskId, { code: 0 }, 40);
+    expect(store.get(card.id)?.tasks.map((t) => t.status)).toEqual(['done', 'running']);
+    expect(store.get(card.id)?.tasks[1]).toMatchObject({ worktreePath: `/wt/${String(card.tasks[1]?.id)}` });
+    expect(started).toEqual(['reviewer']);
+  });
+
+  it('fails a task whose plan edits name an agent that cannot be read', async () => {
+    const { session, card, taskId, store, agents } = chainApp();
+    agents.failList = true;
+    session.record(card.id, taskId, result(`${HANDOFF}\n## Plan edits\n- add builder: More. Reason: x`));
+    await session.finish(card.id, taskId, { code: 0 }, 40);
+    expect(store.get(card.id)?.tasks[0]?.failure).toEqual({
+      kind: 'plan_edit_invalid',
+      message: 'There is no agent "builder"',
+    });
+  });
+});
+
 describe('TaskSession.fail', () => {
-  it('fails the running task with the message and sends the card to review', () => {
+  it('fails the running task with the message and sends the card to review', async () => {
     const { session, card, store } = runningApp();
-    session.fail(card.id, 'Could not start the task');
+    await session.fail(card.id, 'Could not start the task');
     expect(store.get(card.id)?.column).toBe('needs_review');
     expect(store.get(card.id)?.tasks[0]?.failure).toEqual({
       kind: 'session_error',

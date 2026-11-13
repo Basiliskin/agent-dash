@@ -1,21 +1,28 @@
 import { Injectable } from '@nestjs/common';
 import type { CardId, TaskId } from '@agent-board/events';
-import { finishTask } from '../domain/card.js';
+import type { Card, TaskOutcome } from '../domain/card.js';
+import { finishTask } from '../domain/chain.js';
+import { workedTask, type WorkedTask } from '../domain/review.js';
 import { summarizeSessionLine } from '../domain/session-line.js';
 import { taskOutcome, type SessionExit } from '../domain/task-outcome.js';
 import { CardAccess } from './card-access.js';
-import { Clock, LiveFeed, SessionLog, type RunListener } from './ports.js';
+import { ChainPolicy } from './chain-policy.js';
+import { LiveFeed, SessionLog, type RunListener } from './ports.js';
 
-/** Handles what a running task's session reports: each output line, then its exit. */
+/**
+ * Handles what a running task's session reports: each output line, then its exit. Ending a task may start
+ * the chain's next one, which the launcher picks up through `onTaskStarted`.
+ */
 @Injectable()
 export class TaskSession {
   private readonly settledListeners: (() => void)[] = [];
+  private readonly startedListeners: ((card: Card, task: WorkedTask) => void)[] = [];
 
   constructor(
     private readonly cards: CardAccess,
     private readonly log: SessionLog,
-    private readonly clock: Clock,
     private readonly feed: LiveFeed,
+    private readonly policy: ChainPolicy,
   ) {}
 
   /** Reports for one task's session; `maxTurns` is the turn limit it runs with. */
@@ -25,9 +32,14 @@ export class TaskSession {
         this.record(cardId, taskId, raw);
       },
       onExit: (exit) => {
-        this.finish(cardId, taskId, exit, maxTurns);
+        void this.finish(cardId, taskId, exit, maxTurns);
       },
     };
+  }
+
+  /** Calls `listener` when ending a task started the chain's next one. */
+  onTaskStarted(listener: (card: Card, task: WorkedTask) => void): void {
+    this.startedListeners.push(listener);
   }
 
   /** Calls `listener` after each task finishes or fails. */
@@ -36,24 +48,31 @@ export class TaskSession {
   }
 
   record(cardId: CardId, taskId: TaskId, raw: string): void {
-    const lines = this.log.append({ cardId, taskId, at: this.clock.now(), raw, summaries: summarizeSessionLine(raw) });
+    const lines = this.log.append({
+      cardId,
+      taskId,
+      at: this.cards.context().at,
+      raw,
+      summaries: summarizeSessionLine(raw),
+    });
     if (lines.length > 0) this.feed.publish(cardId, { type: 'session_lines', lines });
   }
 
   /** Fails the running task without a session result, for example when its worktree could not be set up. */
-  fail(cardId: CardId, message: string): void {
-    const outcome = { kind: 'failed', reason: { kind: 'session_error', message } } as const;
-    this.cards.save(finishTask(this.cards.load(cardId), outcome, this.cards.context()));
-    this.settled();
+  fail(cardId: CardId, message: string): Promise<void> {
+    return this.end(cardId, { kind: 'failed', reason: { kind: 'session_error', message } });
   }
 
-  finish(cardId: CardId, taskId: TaskId, exit: SessionExit, maxTurns: number): void {
-    const outcome = taskOutcome(exit, this.log.lastResult(taskId), maxTurns);
-    this.cards.save(finishTask(this.cards.load(cardId), outcome, this.cards.context()));
-    this.settled();
+  finish(cardId: CardId, taskId: TaskId, exit: SessionExit, maxTurns: number): Promise<void> {
+    return this.end(cardId, taskOutcome(exit, this.log.lastResult(taskId), maxTurns));
   }
 
-  private settled(): void {
+  private async end(cardId: CardId, outcome: TaskOutcome): Promise<void> {
+    const rules = await this.policy.rules(this.cards.load(cardId));
+    // Loaded again after the wait, so the change applies to the card as it is now.
+    const card = this.cards.save(finishTask(this.cards.load(cardId), outcome, this.cards.context(), rules));
+    const next = card.tasks.find((t) => t.status === 'running');
+    if (next) for (const listener of this.startedListeners) listener(card, workedTask(next));
     for (const listener of this.settledListeners) listener();
   }
 }

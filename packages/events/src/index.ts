@@ -78,6 +78,8 @@ export interface CardCreated extends EventBase<'card.created', UserActor> {
   goal: string;
   /** Absolute path of the git repository the card's tasks work on. */
   repoPath: string;
+  /** The chain template the tasks came from; absent for a card with one chosen agent. */
+  template?: string;
   tasks: PlannedTask[];
 }
 
@@ -93,10 +95,8 @@ export interface CardStarted extends CardTransition<'card.started', 'ready', 'ru
 export type ReviewRequestReason =
   /** The last task in the chain finished. */
   | { kind: 'chain_finished'; lastTaskId: TaskId }
-  /** An agent made a plan edit; the edit's own event carries the details. */
-  | { kind: 'plan_edit'; planEditEventId: EventId }
-  /** An agent called `request_review`. */
-  | { kind: 'agent_requested'; taskId: TaskId; agent: AgentName; reason: string }
+  /** A task finished proposing plan edits; each edit's own event carries the details. */
+  | { kind: 'plan_edit'; taskId: TaskId; planEditEventIds: EventId[] }
   /** A task was interrupted, resumed once, and failed again. */
   | { kind: 'resume_failed'; taskId: TaskId }
   /** A task failed (limit reached, session error, incomplete handoff note); the user decides what next. */
@@ -122,18 +122,25 @@ export interface CardApproved extends CardTransition<'card.approved', 'needs_rev
   comment?: string;
 }
 
-/** Needs review → Running. The user approved a plan edit; the chain continues with it applied. */
-export interface CardPlanEditApproved extends CardTransition<
-  'card.plan_edit_approved',
+/**
+ * Needs review → Running. The user approved a card that still has tasks to run: the chain continues
+ * with the next task, after applying the plan edits the last task proposed, if any.
+ */
+export interface CardChainContinued extends CardTransition<
+  'card.chain_continued',
   'needs_review',
   'running',
   UserActor
 > {
-  planEditEventId: EventId;
-  comment?: string;
+  /** The proposal events whose edits were applied. */
+  appliedPlanEditEventIds: EventId[];
+  nextTaskId: TaskId;
 }
 
-/** Needs review → Running. The user rejected; the comment goes to the last task's agent as input. */
+/**
+ * Needs review → Running. The user rejected; the comment goes to one task's agent as input:
+ * the task that proposed plan edits or failed, or else the last task that can change files.
+ */
 export interface CardRejected extends CardTransition<'card.rejected', 'needs_review', 'running', UserActor> {
   comment: string;
   /** The task whose agent receives the comment. */
@@ -141,13 +148,7 @@ export interface CardRejected extends CardTransition<'card.rejected', 'needs_rev
 }
 
 export type CardEvent =
-  | CardCreated
-  | CardMovedToReady
-  | CardStarted
-  | CardReviewRequested
-  | CardApproved
-  | CardPlanEditApproved
-  | CardRejected;
+  CardCreated | CardMovedToReady | CardStarted | CardReviewRequested | CardApproved | CardChainContinued | CardRejected;
 
 // ---------------------------------------------------------------------------
 // Task events
@@ -189,45 +190,54 @@ export interface TaskReopened extends TaskTransition<'task.reopened', 'done' | '
   comment: string;
 }
 
-/** pending → cancelled. Only pending tasks can be cancelled, through the `cancel_task` plan edit. */
-export interface TaskCancelled extends TaskTransition<'task.cancelled', 'pending', 'cancelled', AgentActor> {
+/**
+ * done or failed → pending. A task after the one a rejection went back to runs again, from the start,
+ * once the reworked task finishes. Its earlier run stays in the log.
+ */
+export interface TaskRequeued extends TaskTransition<'task.requeued', 'done' | 'failed', 'pending', UserActor> {
+  /** The rejected card's `card.rejected` event. */
+  rejectionEventId: EventId;
+}
+
+/** pending → cancelled. Only pending tasks can be cancelled, through an approved `cancel_task` plan edit. */
+export interface TaskCancelled extends TaskTransition<'task.cancelled', 'pending', 'cancelled', UserActor> {
   planEditEventId: EventId;
 }
 
 export type TaskEvent =
-  TaskStarted | TaskFinished | TaskInterrupted | TaskResumed | TaskReopened | TaskFailed | TaskCancelled;
+  TaskStarted | TaskFinished | TaskInterrupted | TaskResumed | TaskReopened | TaskRequeued | TaskFailed | TaskCancelled;
 
 // ---------------------------------------------------------------------------
 // Plan edits
 // ---------------------------------------------------------------------------
 
-/** A task to add to the chain, as an agent describes it. */
+/** A task to add to the chain, as an agent describes it. Its title says what the task should do. */
 export interface NewTask {
   agent: AgentName;
   title: string;
-  /** Tasks the new task depends on. */
-  dependsOn: TaskId[];
 }
 
-/** One plan edit. Each carries a written reason and sends the card to Needs review. */
+/**
+ * One plan edit. The chain runs its tasks in order, so a new task goes right after `after`, or at the
+ * end without it. Only pending tasks can be split, reordered or cancelled.
+ */
 export type PlanEdit =
-  | { kind: 'add_task'; task: NewTask; newTaskId: TaskId }
-  | {
-      kind: 'split_task';
-      taskId: TaskId;
-      into: { task: NewTask; newTaskId: TaskId }[];
-    }
-  /** Only pending tasks can be reordered. `order` is the new order of the given pending tasks. */
+  | { kind: 'add_task'; task: NewTask; newTaskId: TaskId; after?: TaskId }
+  | { kind: 'split_task'; taskId: TaskId; into: { task: NewTask; newTaskId: TaskId }[] }
+  /** `order` is the new order of all the chain's pending tasks. */
   | { kind: 'reorder'; order: TaskId[] }
   | { kind: 'cancel_task'; taskId: TaskId };
 
-/** An agent changed its own card's chain. */
-export interface PlanEdited extends EventBase<'chain.plan_edited', AgentActor> {
+/**
+ * An agent proposed a change to its own card's chain, with a reason. The card stops for review;
+ * the edit applies only when the user approves (`card.chain_continued`).
+ */
+export interface PlanEditProposed extends EventBase<'chain.plan_edit_proposed', AgentActor> {
   edit: PlanEdit;
   reason: string;
 }
 
-export type ChainEvent = PlanEdited;
+export type ChainEvent = PlanEditProposed;
 
 // ---------------------------------------------------------------------------
 // All events

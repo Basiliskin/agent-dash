@@ -1,0 +1,165 @@
+import { describe, expect, it } from 'vitest';
+import type { PlanEdit } from '@agent-board/events';
+import { withoutProposal, type Card, type Task } from './card.js';
+import type { WrittenEdit } from './plan-edits.js';
+import { applyProposal, describePlanEdit, proposedChain, requireProposal, resolvePlanEdits } from './plan.js';
+import { context } from './fixtures.test.js';
+
+const task = (id: string, status: Task['status'], agent = 'builder'): Task => ({ id, agent, title: `T${id}`, status });
+
+/** A chain whose first task is done, second is running, and the last three are pending. */
+function card(edits: readonly PlanEdit[] = []): Card {
+  return {
+    id: 'c',
+    title: 'Card',
+    goal: 'g',
+    repoPath: '/r',
+    column: 'needs_review',
+    tasks: [
+      task('a', 'done'),
+      task('b', 'running'),
+      task('c1', 'pending'),
+      task('d', 'pending'),
+      task('e', 'pending', 'reviewer'),
+    ],
+    proposal: {
+      taskId: 'b',
+      agent: 'builder',
+      edits: edits.map((edit, i) => ({ eventId: `e${String(i)}`, edit, reason: 'r' })),
+    },
+  };
+}
+
+function resolve(edits: WrittenEdit[]): ReturnType<typeof resolvePlanEdits> {
+  let n = 0;
+  return resolvePlanEdits(card(), edits, {
+    proposer: 'b',
+    isAgent: (name) => name !== 'ghost',
+    nextId: () => `new-${String(++n)}`,
+  });
+}
+
+describe('resolvePlanEdits', () => {
+  it('names tasks by id and gives new tasks ids', () => {
+    expect(
+      resolve([
+        { kind: 'add', task: { agent: 'builder', title: 'X' }, after: 2, reason: 'r' },
+        { kind: 'add', task: { agent: 'builder', title: 'Y' }, reason: 'r' },
+        { kind: 'split', position: 3, into: [{ agent: 'builder', title: 'P' }], reason: 'r' },
+        { kind: 'reorder', order: [5, 4], reason: 'r' },
+        { kind: 'cancel', position: 4, reason: 'r' },
+      ]),
+    ).toEqual({
+      ok: true,
+      edits: [
+        { kind: 'add_task', task: { agent: 'builder', title: 'X' }, newTaskId: 'new-1', after: 'b' },
+        { kind: 'add_task', task: { agent: 'builder', title: 'Y' }, newTaskId: 'new-2' },
+        { kind: 'split_task', taskId: 'c1', into: [{ task: { agent: 'builder', title: 'P' }, newTaskId: 'new-3' }] },
+        { kind: 'reorder', order: ['e', 'd'] },
+        { kind: 'cancel_task', taskId: 'd' },
+      ],
+    });
+  });
+
+  it.each<[WrittenEdit, string]>([
+    [{ kind: 'cancel', position: 1, reason: 'r' }, 'Task 1 has already started'],
+    [{ kind: 'cancel', position: 9, reason: 'r' }, 'The chain has no task 9'],
+    [{ kind: 'add', task: { agent: 'ghost', title: 'X' }, reason: 'r' }, 'There is no agent "ghost"'],
+    [{ kind: 'split', position: 3, into: [{ agent: 'ghost', title: 'X' }], reason: 'r' }, 'There is no agent "ghost"'],
+    [
+      { kind: 'add', task: { agent: 'builder', title: 'X' }, after: 1, reason: 'r' },
+      'can only be added after this task',
+    ],
+    [{ kind: 'reorder', order: [3, 3], reason: 'r' }, 'names a task twice'],
+  ])('refuses %o', (edit, message) => {
+    const result = resolve([edit]);
+    expect(result.ok).toBe(false);
+    expect(result).toMatchObject({ message: expect.stringContaining(message) as unknown });
+  });
+
+  it('lets errors that are not rule breaks through', () => {
+    expect(() =>
+      resolvePlanEdits(card(), [{ kind: 'add', task: { agent: 'x', title: 'X' }, reason: 'r' }], {
+        proposer: 'b',
+        isAgent: () => {
+          throw new Error('disk');
+        },
+        nextId: () => 'n',
+      }),
+    ).toThrow('disk');
+  });
+});
+
+describe('proposedChain and applyProposal', () => {
+  const edits: PlanEdit[] = [
+    { kind: 'add_task', task: { agent: 'builder', title: 'X' }, newTaskId: 'x', after: 'b' },
+    { kind: 'add_task', task: { agent: 'planner', title: 'Z' }, newTaskId: 'z', after: 'gone' },
+    { kind: 'split_task', taskId: 'c1', into: [{ task: { agent: 'builder', title: 'P' }, newTaskId: 'p' }] },
+    { kind: 'reorder', order: ['e', 'd', 'missing'] },
+    { kind: 'cancel_task', taskId: 'e' },
+  ];
+
+  it('applies the edits in order', () => {
+    expect(proposedChain(card(edits)).map((t) => `${t.id}:${t.status}`)).toEqual([
+      'a:done',
+      'b:running',
+      'x:pending',
+      'c1:cancelled',
+      'p:pending',
+      'e:cancelled',
+      'd:pending',
+      'z:pending',
+    ]);
+  });
+
+  it('records each task an edit cancelled, pointing at the edit', () => {
+    const { events } = applyProposal(card(edits), context());
+    expect(events).toMatchObject([
+      {
+        type: 'task.cancelled',
+        taskId: 'c1',
+        agent: 'builder',
+        from: 'pending',
+        to: 'cancelled',
+        planEditEventId: 'e2',
+        actor: { kind: 'user' },
+      },
+      { type: 'task.cancelled', taskId: 'e', agent: 'reviewer', planEditEventId: 'e4' },
+    ]);
+  });
+
+  it('names an unknown task without an agent', () => {
+    const { events } = applyProposal(card([{ kind: 'cancel_task', taskId: 'nope' }]), context());
+    expect(events[0]).toMatchObject({ agent: '' });
+  });
+
+  it('refuses a card without a proposal', () => {
+    expect(() => requireProposal(withoutProposal(card()))).toThrow('has no plan edits to approve');
+  });
+});
+
+describe('describePlanEdit', () => {
+  it('says each edit in words', () => {
+    const c = card();
+    expect(
+      describePlanEdit(c, { kind: 'add_task', task: { agent: 'builder', title: 'X' }, newTaskId: 'x', after: 'b' }),
+    ).toBe('Add builder: X, after task 2 (builder: Tb)');
+    expect(describePlanEdit(c, { kind: 'add_task', task: { agent: 'builder', title: 'X' }, newTaskId: 'x' })).toBe(
+      'Add builder: X, at the end',
+    );
+    expect(
+      describePlanEdit(c, {
+        kind: 'split_task',
+        taskId: 'c1',
+        into: [
+          { task: { agent: 'builder', title: 'P' }, newTaskId: 'p' },
+          { task: { agent: 'builder', title: 'Q' }, newTaskId: 'q' },
+        ],
+      }),
+    ).toBe('Split task 3 (builder: Tc1) into builder: P; builder: Q');
+    expect(describePlanEdit(c, { kind: 'reorder', order: ['e', 'd'] })).toBe(
+      'Run task 5 (reviewer: Te), then task 4 (builder: Td)',
+    );
+    expect(describePlanEdit(c, { kind: 'cancel_task', taskId: 'gone' })).toBe('Cancel a task');
+  });
+});

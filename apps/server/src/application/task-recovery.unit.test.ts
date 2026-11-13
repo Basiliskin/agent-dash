@@ -7,10 +7,15 @@ import { TaskRecovery } from './task-recovery.js';
 function running(app: FakeApp): Card {
   const { cards, launcher } = app;
   const created = cards.save(
-    createCard({ title: 'T', goal: 'G', repoPath: '/repo', agent: 'builder' }, cards.context()),
+    createCard(
+      { title: 'T', goal: 'G', repoPath: '/repo', tasks: [{ agent: 'builder', title: 'Build' }] },
+      cards.context(),
+    ),
   );
   const ready = cards.save(moveCardToReady(created, cards.context()));
-  return cards.save(startCard(ready, launcher.plan(ready, nextTask(ready), 'session-1'), cards.context()));
+  return cards.save(
+    startCard(ready, { ...launcher.plan(ready, nextTask(ready)), sessionId: 'session-1' }, cards.context()),
+  );
 }
 
 function recover(app: FakeApp): void {
@@ -22,7 +27,10 @@ describe(TaskRecovery.name, () => {
     const app = fakeApp();
     const card = running(app);
     const backlog = app.cards.save(
-      createCard({ title: 'B', goal: 'G', repoPath: '/r', agent: 'builder' }, app.cards.context()),
+      createCard(
+        { title: 'B', goal: 'G', repoPath: '/r', tasks: [{ agent: 'builder', title: 'Build' }] },
+        app.cards.context(),
+      ),
     );
 
     recover(app);

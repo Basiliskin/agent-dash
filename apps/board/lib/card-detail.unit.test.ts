@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { CardDetailView, SessionLineView } from '@agent-board/events';
+import type { CardDetailView, SessionLineView, TaskStatus } from '@agent-board/events';
 import {
   applyLiveItem,
   describeLine,
@@ -22,7 +22,7 @@ const card: CardDetailView = {
   id: 'c',
   title: 'T',
   column: 'running',
-  agent: 'builder',
+  chain: [],
   goal: 'G',
   repoPath: '/r',
   tasks: [],
@@ -74,20 +74,31 @@ describe('isBackgroundLine and visibleLines', () => {
 });
 
 describe('reviewActions', () => {
-  const task = (status: 'done' | 'failed') => ({ id: 't', agent: 'builder', title: 'T', status });
+  const task = (status: TaskStatus) => ({ id: status, agent: 'builder', title: 'T', status });
+  const inReview = (...statuses: TaskStatus[]): CardDetailView => ({
+    ...card,
+    column: 'needs_review',
+    tasks: statuses.map(task),
+  });
 
-  it('offers approve and reject in Needs review when the last task is done', () => {
-    expect(reviewActions({ ...card, column: 'needs_review', tasks: [task('done')] })).toEqual({
+  it('offers approve and reject in Needs review when the last task that ran is done', () => {
+    expect(reviewActions(inReview('done', 'cancelled'))).toEqual({
       canReject: true,
       canApprove: true,
+      approveLabel: 'Approve',
+    });
+  });
+
+  it('offers to approve plan edits while later tasks wait', () => {
+    const proposal = { taskId: 'done', agent: 'builder', edits: [] };
+    expect(reviewActions({ ...inReview('done', 'pending'), proposal })).toMatchObject({
+      canApprove: true,
+      approveLabel: 'Approve plan edits',
     });
   });
 
   it('offers only reject when the last task failed, and nothing outside Needs review', () => {
-    expect(reviewActions({ ...card, column: 'needs_review', tasks: [task('failed')] })).toEqual({
-      canReject: true,
-      canApprove: false,
-    });
-    expect(reviewActions({ ...card, tasks: [task('done')] })).toEqual({ canReject: false, canApprove: false });
+    expect(reviewActions(inReview('done', 'failed'))).toMatchObject({ canReject: true, canApprove: false });
+    expect(reviewActions({ ...card, tasks: [task('done')] })).toMatchObject({ canReject: false, canApprove: false });
   });
 });

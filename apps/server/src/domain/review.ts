@@ -1,14 +1,19 @@
 import type { TaskStatus } from '@agent-board/events';
+import type { BoardEvent } from '@agent-board/events';
 import {
   DomainError,
   USER,
   replaceTask,
   requireColumn,
+  taskStarted,
+  withoutProposal,
   type Card,
   type Change,
   type EventContext,
   type Task,
+  type Workspace,
 } from './card.js';
+import { applyProposal, proposedChain, requireProposal } from './plan.js';
 
 /** A task that ran, with the workspace it ran in. */
 export type WorkedTask = Task & { readonly sessionId: string; readonly worktreePath: string; readonly branch: string };
@@ -36,13 +41,58 @@ export function taskToApprove(card: Card): WorkedTask {
   return task;
 }
 
-/** Needs review → Done. `pullRequestUrl` is the draft pull request the server opened, if any. */
+/**
+ * The task approving the card starts, when the card holds plan edits that leave a task to run.
+ * Otherwise approving publishes the work and the card is done.
+ */
+export function taskToContinueWith(card: Card): Task | undefined {
+  requireColumn(card, 'needs_review', 'approve');
+  if (!card.proposal) return undefined;
+  return proposedChain(card).find((t) => t.status === 'pending');
+}
+
+/** Needs review → Running: applies the proposed plan edits and starts the next task in `workspace`. */
+export function continueChain(card: Card, workspace: Workspace, ctx: EventContext): Change {
+  const next = taskToContinueWith(card);
+  if (!next) throw new DomainError(`Approving card ${card.id} does not continue its chain`);
+  const proposal = requireProposal(card);
+  const applied = applyProposal(card, ctx);
+  const tasks = replaceTask(applied.tasks, { ...next, status: 'running', ...workspace });
+  const rest = withoutProposal(card);
+  return {
+    card: { ...rest, column: 'running', tasks },
+    events: [
+      ...applied.events,
+      {
+        id: ctx.nextId(),
+        type: 'card.chain_continued',
+        at: ctx.at,
+        cardId: card.id,
+        actor: USER,
+        from: 'needs_review',
+        to: 'running',
+        appliedPlanEditEventIds: proposal.edits.map((e) => e.eventId),
+        nextTaskId: next.id,
+      },
+      taskStarted(card.id, next, workspace, ctx),
+    ],
+  };
+}
+
+/**
+ * Needs review → Done. `pullRequestUrl` is the draft pull request the server opened, if any.
+ * Plan edits that leave nothing to run, such as cancelling the last pending task, apply first.
+ */
 export function approveCard(card: Card, published: { pullRequestUrl?: string }, ctx: EventContext): Change {
   taskToApprove(card);
+  if (taskToContinueWith(card)) throw new DomainError(`Approving card ${card.id} continues its chain`);
+  const applied = card.proposal ? applyProposal(card, ctx) : { tasks: card.tasks, events: [] };
   const url = published.pullRequestUrl === undefined ? {} : { pullRequestUrl: published.pullRequestUrl };
+  const rest = withoutProposal(card);
   return {
-    card: { ...card, column: 'done', ...url },
+    card: { ...rest, tasks: applied.tasks, column: 'done', ...url },
     events: [
+      ...applied.events,
       {
         id: ctx.nextId(),
         type: 'card.approved',
@@ -57,28 +107,36 @@ export function approveCard(card: Card, published: { pullRequestUrl?: string }, 
   };
 }
 
-/** Needs review → Running. The reviewed task runs again in its own session, with the comment as input. */
-export function rejectCard(card: Card, comment: string, ctx: EventContext): Change {
+/**
+ * Needs review → Running. The comment goes to one task, which continues its own session with it: the task
+ * that proposed plan edits (they are dropped), a task that failed, or else the last task whose agent can
+ * change files. Tasks after it that already ran go back to pending and run again once it finishes.
+ */
+export function rejectCard(
+  card: Card,
+  comment: string,
+  ctx: EventContext,
+  canChangeFiles: (agent: string) => boolean,
+): Change {
   requireColumn(card, 'needs_review', 'reject');
   if (comment.trim() === '') throw new DomainError('A rejection needs a comment for the agent');
-  const task = reviewedTask(card);
+  const task = rejectionTarget(card, canChangeFiles);
   const from = task.status as Extract<TaskStatus, 'done' | 'failed'>;
-  const reopened: Task = {
-    id: task.id,
-    agent: task.agent,
-    title: task.title,
-    status: 'running',
-    sessionId: task.sessionId,
-    worktreePath: task.worktreePath,
-    branch: task.branch,
-  };
   const base = { at: ctx.at, cardId: card.id, actor: USER, comment } as const;
+  const rejectionEventId = ctx.nextId();
+  const later = card.tasks.slice(card.tasks.findIndex((t) => t.id === task.id) + 1);
+  const rerun = later.filter((t) => t.status === 'done' || t.status === 'failed');
+  const tasks = [
+    reopened(task),
+    ...rerun.map((t): Task => ({ id: t.id, agent: t.agent, title: t.title, status: 'pending' })),
+  ];
+  const rest = withoutProposal(card);
   return {
-    card: { ...card, column: 'running', tasks: replaceTask(card.tasks, reopened) },
+    card: { ...rest, column: 'running', tasks: tasks.reduce(replaceTask, card.tasks) },
     events: [
       {
         ...base,
-        id: ctx.nextId(),
+        id: rejectionEventId,
         type: 'card.rejected',
         from: 'needs_review',
         to: 'running',
@@ -94,15 +152,49 @@ export function rejectCard(card: Card, comment: string, ctx: EventContext): Chan
         to: 'running',
         sessionId: task.sessionId,
       },
+      ...rerun.map((t) => requeued(card, t, rejectionEventId, ctx)),
     ],
   };
 }
 
-/** The draft pull request's title and description: the card's goal and the task's handoff note. */
+/** The task back at work on the rejection, in its own workspace, without its old note or failure. */
+function reopened(task: WorkedTask): Task {
+  const { id, agent, title, sessionId, worktreePath, branch } = task;
+  return { id, agent, title, status: 'running', sessionId, worktreePath, branch };
+}
+
+/** The task a rejection's comment goes to. */
+export function rejectionTarget(card: Card, canChangeFiles: (agent: string) => boolean): WorkedTask {
+  const last = reviewedTask(card);
+  const proposer = card.tasks.find((t) => t.id === card.proposal?.taskId);
+  if (proposer) return workedTask(proposer);
+  if (last.status === 'failed') return last;
+  const editor = [...card.tasks].reverse().find((t) => t.status === 'done' && canChangeFiles(t.agent));
+  return editor ? workedTask(editor) : last;
+}
+
+function requeued(card: Card, task: Task, rejectionEventId: string, ctx: EventContext): BoardEvent {
+  return {
+    id: ctx.nextId(),
+    type: 'task.requeued',
+    at: ctx.at,
+    cardId: card.id,
+    actor: USER,
+    taskId: task.id,
+    agent: task.agent,
+    from: task.status as Extract<TaskStatus, 'done' | 'failed'>,
+    to: 'pending',
+    rejectionEventId,
+  };
+}
+
+/** The draft pull request's title and description: the card's goal and each finished task's handoff note. */
 export function pullRequestText(card: Card): { title: string; body: string } {
-  const note = taskToApprove(card).handoffNote;
-  const sections = note
-    ? ['## Done', note.done, '## Found', note.found, '## Left', note.left, '## Risks', note.risks]
-    : [];
+  taskToApprove(card);
+  const notes = card.tasks.flatMap((t) => (t.status === 'done' && t.handoffNote ? [{ t, note: t.handoffNote }] : []));
+  const sections = notes.flatMap(({ t, note }) => {
+    const heading = notes.length > 1 ? [`# ${t.agent}: ${t.title}`] : [];
+    return [...heading, '## Done', note.done, '## Found', note.found, '## Left', note.left, '## Risks', note.risks];
+  });
   return { title: card.title, body: ['## Goal', card.goal.trim(), ...sections].join('\n\n') };
 }

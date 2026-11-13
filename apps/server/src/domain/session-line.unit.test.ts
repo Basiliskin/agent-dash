@@ -113,9 +113,16 @@ describe('summarizeSessionLine', () => {
   });
 
   it('reads the final result with cost and turns when present', () => {
-    const full = line({ type: 'result', result: 'done', is_error: false, total_cost_usd: 0.25, num_turns: 7 });
+    const full = line({
+      type: 'result',
+      result: 'done',
+      is_error: false,
+      total_cost_usd: 0.25,
+      num_turns: 7,
+      duration_ms: 9000,
+    });
     expect(summarizeSessionLine(full)).toEqual([
-      { kind: 'result', text: 'done', isError: false, costUsd: 0.25, turns: 7 },
+      { kind: 'result', text: 'done', isError: false, costUsd: 0.25, turns: 7, durationMs: 9000 },
     ]);
     expect(summarizeSessionLine(line({ type: 'result', is_error: true }))).toEqual([
       { kind: 'result', text: '', isError: true },

@@ -31,6 +31,8 @@ export interface SessionLineSummary {
   costUsd?: number;
   /** result entries: number of turns the session took. */
   turns?: number;
+  /** result entries: how long the session ran, in milliseconds. */
+  durationMs?: number;
   /** result entries: the session stopped because it reached its turn limit. */
   hitTurnLimit?: boolean;
 }

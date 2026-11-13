@@ -1,13 +1,28 @@
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import type { CardId, CardSummaryView } from '@agent-board/events';
-import { approveCard, pullRequestText, rejectCard, reviewedTask, taskToApprove } from '../domain/review.js';
+import type { Card } from '../domain/card.js';
+import { runningTask } from '../domain/card.js';
+import {
+  approveCard,
+  continueChain,
+  pullRequestText,
+  rejectCard,
+  rejectionTarget,
+  taskToApprove,
+  taskToContinueWith,
+  workedTask,
+} from '../domain/review.js';
 import { buildRejectionPrompt } from '../domain/task-prompt.js';
 import { CardAccess } from './card-access.js';
+import { ChainPolicy } from './chain-policy.js';
 import { toSummaryView } from './card-views.js';
-import { Publisher, Workspaces } from './ports.js';
+import { Publisher } from './ports.js';
 import { TaskLauncher } from './task-launcher.js';
 
-/** The user approves a card in Needs review. */
+/**
+ * The user approves a card in Needs review. With plan edits that leave a task to run, the edits apply and
+ * the chain continues. Otherwise the work is published and the card is done.
+ */
 export class ApproveCardCommand {
   constructor(readonly cardId: CardId) {}
 }
@@ -17,12 +32,21 @@ export class ApproveCardHandler implements ICommandHandler<ApproveCardCommand, C
   constructor(
     private readonly cards: CardAccess,
     private readonly publisher: Publisher,
-    private readonly workspaces: Workspaces,
+    private readonly launcher: TaskLauncher,
+    private readonly chain: ChainPolicy,
   ) {}
 
-  /** Publishes first: if the push fails, the card stays in Needs review and nothing is recorded. */
   async execute(command: ApproveCardCommand): Promise<CardSummaryView> {
     const card = await Promise.resolve(command.cardId).then((id) => this.cards.load(id));
+    const next = taskToContinueWith(card);
+    if (!next) return this.publish(card);
+    const running = this.cards.save(continueChain(card, this.launcher.plan(card, next), this.cards.context()));
+    void this.launcher.launch(running, workedTask(runningTask(running)));
+    return toSummaryView(running);
+  }
+
+  /** Publishes first: if the push fails, the card stays in Needs review and nothing is recorded. */
+  private async publish(card: Card): Promise<CardSummaryView> {
     const task = taskToApprove(card);
     const published = await this.publisher.publish({
       repoPath: card.repoPath,
@@ -30,10 +54,7 @@ export class ApproveCardHandler implements ICommandHandler<ApproveCardCommand, C
       ...pullRequestText(card),
     });
     const done = this.cards.save(approveCard(card, published, this.cards.context()));
-    // The work is in the branch now; a worktree that cannot be removed is only clutter, not a failed approval.
-    await this.workspaces
-      .remove({ repoPath: card.repoPath, worktreePath: task.worktreePath, branch: task.branch })
-      .catch(() => undefined);
+    await this.chain.removeWorktrees(card);
     return toSummaryView(done);
   }
 }
@@ -51,14 +72,14 @@ export class RejectCardHandler implements ICommandHandler<RejectCardCommand, Car
   constructor(
     private readonly cards: CardAccess,
     private readonly launcher: TaskLauncher,
+    private readonly chain: ChainPolicy,
   ) {}
 
-  execute(command: RejectCardCommand): Promise<CardSummaryView> {
-    return Promise.resolve(command.cardId).then((id) => {
-      const card = this.cards.load(id);
-      const running = this.cards.save(rejectCard(card, command.comment, this.cards.context()));
-      void this.launcher.resume(running, reviewedTask(card), buildRejectionPrompt(command.comment));
-      return toSummaryView(running);
-    });
+  async execute(command: RejectCardCommand): Promise<CardSummaryView> {
+    const canChangeFiles = await this.chain.canChangeFiles();
+    const card = this.cards.load(command.cardId);
+    const running = this.cards.save(rejectCard(card, command.comment, this.cards.context(), canChangeFiles));
+    void this.launcher.resume(running, rejectionTarget(card, canChangeFiles), buildRejectionPrompt(command.comment));
+    return toSummaryView(running);
   }
 }

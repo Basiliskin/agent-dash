@@ -1,0 +1,133 @@
+import { describe, expect, it } from 'vitest';
+import type { Card } from './card.js';
+import { baseBranch, finishTask } from './chain.js';
+import { BUILD, HANDOFF, RULES, backlogCard, context, finished, laterContext, runningCard } from './fixtures.test.js';
+
+const succeeded = (resultText: string) => ({ kind: 'succeeded', resultText }) as const;
+
+describe('finishTask', () => {
+  it('marks the last task done with its handoff note and sends the card to review', () => {
+    const { card, events } = finishTask(runningCard(), succeeded(HANDOFF), laterContext(), RULES);
+    expect(card.column).toBe('needs_review');
+    expect(card.tasks[0]).toMatchObject({ status: 'done', handoffNote: { done: 'Added the route', risks: 'None' } });
+    expect(events).toMatchObject([
+      { type: 'task.finished', from: 'running', to: 'done' },
+      { type: 'card.review_requested', reason: { kind: 'chain_finished', lastTaskId: 'id-2' } },
+    ]);
+  });
+
+  it('starts the next task in its own workspace when the chain goes on', () => {
+    const { card, events } = finishTask(runningCard(BUILD), succeeded(HANDOFF), laterContext(), RULES);
+    expect(card.column).toBe('running');
+    expect(card.tasks.map((t) => t.status)).toEqual(['done', 'running']);
+    expect(card.tasks[1]).toMatchObject({ sessionId: 's-id-3', worktreePath: '/wt/id-3', branch: 'task/id-3' });
+    expect(events).toMatchObject([
+      { type: 'task.finished', taskId: 'id-2' },
+      { type: 'task.started', taskId: 'id-3', from: 'pending', to: 'running', branch: 'task/id-3' },
+    ]);
+  });
+
+  it('fails the task when the handoff note is incomplete', () => {
+    const { card, events } = finishTask(runningCard(), succeeded('## Done\nx'), laterContext(), RULES);
+    expect(card.tasks[0]).toMatchObject({
+      status: 'failed',
+      failure: { kind: 'handoff_note_incomplete', missing: ['found', 'left', 'risks'] },
+    });
+    expect(events).toMatchObject([
+      { type: 'task.failed', to: 'failed' },
+      { type: 'card.review_requested', reason: { kind: 'task_failed', taskId: 'id-2' } },
+    ]);
+  });
+
+  it('stops the chain for review when a task fails, even with tasks left', () => {
+    const reason = { kind: 'session_error', message: 'boom', exitCode: 1 } as const;
+    const { card } = finishTask(runningCard(BUILD), { kind: 'failed', reason }, laterContext(), RULES);
+    expect(card.column).toBe('needs_review');
+    expect(card.tasks.map((t) => t.status)).toEqual(['failed', 'pending']);
+    expect(card.tasks[0]).toMatchObject({ failure: reason });
+  });
+
+  it('stops for review with the plan edits as a proposal', () => {
+    const text = `${HANDOFF}\n\n## Plan edits\n- add builder after 1: Write the docs. Reason: the API changed.\n- cancel 2. Reason: nothing to review.`;
+    const { card, events } = finishTask(runningCard(BUILD), succeeded(text), laterContext(), RULES);
+    expect(card.column).toBe('needs_review');
+    expect(card.tasks.map((t) => t.status)).toEqual(['done', 'pending']);
+    expect(card.tasks[0]?.handoffNote?.risks).toBe('None');
+    expect(card.proposal).toEqual({
+      taskId: 'id-2',
+      agent: 'builder',
+      edits: [
+        {
+          eventId: 'later-3',
+          edit: {
+            kind: 'add_task',
+            task: { agent: 'builder', title: 'Write the docs' },
+            newTaskId: 'later-1',
+            after: 'id-2',
+          },
+          reason: 'the API changed.',
+        },
+        { eventId: 'later-4', edit: { kind: 'cancel_task', taskId: 'id-3' }, reason: 'nothing to review.' },
+      ],
+    });
+    expect(events).toMatchObject([
+      { type: 'task.finished' },
+      { type: 'chain.plan_edit_proposed', id: 'later-3', actor: { kind: 'agent', agent: 'builder', taskId: 'id-2' } },
+      { type: 'chain.plan_edit_proposed', id: 'later-4' },
+      {
+        type: 'card.review_requested',
+        reason: { kind: 'plan_edit', taskId: 'id-2', planEditEventIds: ['later-3', 'later-4'] },
+      },
+    ]);
+  });
+
+  it('fails the task when its plan edits cannot be read or cannot apply', () => {
+    const unreadable = finishTask(
+      runningCard(BUILD),
+      succeeded(`${HANDOFF}\n## Plan edits\n- shuffle all`),
+      context(),
+      RULES,
+    );
+    expect(unreadable.card.tasks[0]?.failure).toEqual({
+      kind: 'plan_edit_invalid',
+      message: 'Cannot read the plan edit "shuffle all"',
+    });
+    const started = finishTask(
+      runningCard(BUILD),
+      succeeded(`${HANDOFF}\n## Plan edits\n- cancel 1. Reason: x`),
+      context(),
+      RULES,
+    );
+    expect(started.card.tasks[0]?.failure).toEqual({
+      kind: 'plan_edit_invalid',
+      message: 'Task 1 has already started',
+    });
+    expect(started.card.column).toBe('needs_review');
+  });
+
+  it('refuses a card that is not Running', () => {
+    expect(() => finishTask(backlogCard(), succeeded(HANDOFF), context(), RULES)).toThrow(
+      'Cannot finish a task of card',
+    );
+  });
+
+  it('refuses a Running card without a running task', () => {
+    const card: Card = { ...runningCard(), tasks: [] };
+    expect(() => finishTask(card, succeeded(HANDOFF), context(), RULES)).toThrow('has no running task');
+  });
+
+  it('runs a whole chain to the end', () => {
+    const card = finished(finished(runningCard(BUILD)));
+    expect(card.column).toBe('needs_review');
+    expect(card.tasks.map((t) => t.status)).toEqual(['done', 'done']);
+  });
+});
+
+describe('baseBranch', () => {
+  it('is the branch of the last finished task before the task, or none for the first', () => {
+    const card = finished(runningCard(BUILD));
+    const [builder, reviewer] = card.tasks;
+    expect(reviewer && baseBranch(card, reviewer)).toBe(builder?.branch);
+    expect(builder && baseBranch(card, builder)).toBeUndefined();
+  });
+});

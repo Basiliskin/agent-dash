@@ -13,7 +13,8 @@ export function worktreesDirFor(repoPath: string): string {
 }
 
 /**
- * One git worktree per task, on its own `task/<taskId>` branch from the repo's current HEAD.
+ * One git worktree per task, on its own `task/<taskId>` branch from the previous task's branch, or the
+ * repo's current HEAD for a chain's first task.
  * Node projects get their dependencies installed before the agent starts, from the shared npm cache.
  */
 export class GitWorkspaces extends Workspaces {
@@ -26,7 +27,17 @@ export class GitWorkspaces extends Workspaces {
   }
 
   async prepare(spec: WorktreeSpec): Promise<void> {
-    await run('git', ['-C', spec.repoPath, 'worktree', 'add', '-b', spec.branch, spec.worktreePath, 'HEAD']);
+    if (existsSync(spec.worktreePath)) await this.remove(spec);
+    await run('git', [
+      '-C',
+      spec.repoPath,
+      'worktree',
+      'add',
+      '-B',
+      spec.branch,
+      spec.worktreePath,
+      spec.base ?? 'HEAD',
+    ]);
     if (existsSync(join(spec.worktreePath, 'package-lock.json'))) {
       await run('npm', ['ci', '--prefer-offline', '--no-audit', '--no-fund', '--cache', this.npmCache], {
         cwd: spec.worktreePath,

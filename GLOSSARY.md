@@ -28,9 +28,21 @@ _Avoid_: Stage, child card, subtask, step
 The tasks inside one card and the order they depend on each other.
 _Avoid_: Pipeline, workflow, plan graph
 
+**Template**:
+A named chain a new card can start from, such as investigator, then planner, then builder, then reviewer.
+_Avoid_: Preset, recipe, workflow
+
 **Plan edit**:
-A change an agent makes to its own card's chain, such as adding, splitting or cancelling a task.
+A change an agent proposes to its own card's chain, such as adding, splitting or cancelling a task. It applies only when the user approves it.
 _Avoid_: Replan, chain mutation
+
+**Proposal**:
+The plan edits one task asked for, waiting on the card for the user's review.
+_Avoid_: Pending edits, change request
+
+**Trace**:
+The story of one card: every event and every session's result, with turns, time and cost, in the order they happened.
+_Avoid_: Audit log, history, timeline
 
 **Handoff note**:
 What every task ends with, in four parts: Done, Found, Left and Risks. The next task in a chain cannot start until all four are present.

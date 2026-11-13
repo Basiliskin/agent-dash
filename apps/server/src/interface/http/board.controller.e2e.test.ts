@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { AgentView } from '@agent-board/events';
+import type { AgentView, TemplateView } from '@agent-board/events';
 import { BoardController } from './board.controller.js';
 import { bootApp, type BootedApp } from './boot-app.test.js';
 
@@ -20,6 +20,14 @@ describe(BoardController.name, () => {
     const agents = (await response.json()) as AgentView[];
     expect(agents.map((a) => a.name)).toEqual(['builder', 'investigator', 'planner', 'reviewer']);
     expect(agents[1]).toMatchObject({ web: true, maxTurns: 40, timeLimitMinutes: 20 });
+  });
+
+  it('lists the chain templates from the templates folder', async () => {
+    const templates = (await (await fetch(`${booted.url}/templates`)).json()) as TemplateView[];
+    expect(templates.map((t) => [t.name, t.tasks.map((task) => task.agent)])).toEqual([
+      ['build', ['builder', 'reviewer']],
+      ['full', ['investigator', 'planner', 'builder', 'reviewer']],
+    ]);
   });
 
   it('says how many cards run and how many may', async () => {

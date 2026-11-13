@@ -1,7 +1,37 @@
 import { describe, expect, it } from 'vitest';
 import { DomainError } from './card.js';
-import { WORKSPACE, backlogCard, context, reviewCard, runningCard } from './fixtures.test.js';
-import { approveCard, pullRequestText, rejectCard, reviewedTask, taskToApprove, workedTask } from './review.js';
+import type { Card } from './card.js';
+import {
+  BUILD,
+  HANDOFF,
+  WORKSPACE,
+  backlogCard,
+  context,
+  finished,
+  finishedChain,
+  laterContext,
+  reviewCard,
+  runningCard,
+} from './fixtures.test.js';
+import {
+  approveCard,
+  continueChain,
+  pullRequestText,
+  rejectCard,
+  rejectionTarget,
+  reviewedTask,
+  taskToApprove,
+  taskToContinueWith,
+  workedTask,
+} from './review.js';
+
+/** Only the builder can change files. */
+const canChangeFiles = (agent: string): boolean => agent === 'builder';
+
+/** A builder → reviewer card whose builder proposed `edits`, stopped for review. */
+function proposingCard(edits: string): Card {
+  return finished(runningCard(BUILD), `${HANDOFF}\n## Plan edits\n${edits}`);
+}
 
 describe('reviewedTask', () => {
   it('is the last task that ran, with its workspace', () => {
@@ -59,7 +89,7 @@ describe('approveCard', () => {
 describe('rejectCard', () => {
   it('sends a finished task back to running in its session, without the old note', () => {
     const before = reviewCard();
-    const { card, events } = rejectCard(before, ' Wrong words ', context());
+    const { card, events } = rejectCard(before, ' Wrong words ', context(), canChangeFiles);
     expect(card.column).toBe('running');
     expect(card.tasks[0]).toEqual({
       id: before.tasks[0]?.id,
@@ -81,18 +111,106 @@ describe('rejectCard', () => {
   });
 
   it('reopens a failed task too, dropping its failure', () => {
-    const { card, events } = rejectCard(reviewCard('no note'), 'Write the note', context());
+    const { card, events } = rejectCard(reviewCard('no note'), 'Write the note', context(), canChangeFiles);
     expect(card.tasks[0]).not.toHaveProperty('failure');
     expect(events[1]).toMatchObject({ from: 'failed' });
   });
 
   it('refuses an empty comment and a card outside Needs review', () => {
-    expect(() => rejectCard(reviewCard(), '  ', context())).toThrow('needs a comment');
-    expect(() => rejectCard(runningCard(), 'x', context())).toThrow('Cannot reject card');
+    expect(() => rejectCard(reviewCard(), '  ', context(), canChangeFiles)).toThrow('needs a comment');
+    expect(() => rejectCard(runningCard(), 'x', context(), canChangeFiles)).toThrow('Cannot reject card');
+  });
+});
+
+describe('rejectCard in a chain', () => {
+  it('returns a finished chain to the last task that can change files, and requeues the tasks after it', () => {
+    const before = finishedChain();
+    const [builder, reviewer] = before.tasks;
+    const { card, events } = rejectCard(before, 'Handle errors', context(), canChangeFiles);
+    expect(card.tasks.map((t) => t.status)).toEqual(['running', 'pending']);
+    expect(card.tasks[1]).toEqual({ id: reviewer?.id, agent: 'reviewer', title: 'Review it', status: 'pending' });
+    expect(events).toMatchObject([
+      { id: 'id-1', type: 'card.rejected', returnedToTaskId: builder?.id },
+      { type: 'task.reopened', taskId: builder?.id },
+      {
+        type: 'task.requeued',
+        taskId: reviewer?.id,
+        from: 'done',
+        to: 'pending',
+        rejectionEventId: 'id-1',
+        actor: { kind: 'user' },
+      },
+    ]);
+  });
+
+  it('returns to the last task when no agent can change files', () => {
+    const card = finishedChain();
+    expect(rejectionTarget(card, () => false).id).toBe(card.tasks[1]?.id);
+  });
+
+  it('returns to a failed task, and to the task that proposed plan edits, dropping them', () => {
+    const failedReviewer = finished(finished(runningCard(BUILD)), 'no note');
+    expect(rejectionTarget(failedReviewer, canChangeFiles).id).toBe(failedReviewer.tasks[1]?.id);
+    const proposing = proposingCard('- cancel 2. Reason: x');
+    const { card } = rejectCard(proposing, 'Keep the review', context(), () => false);
+    expect(card.tasks.map((t) => t.status)).toEqual(['running', 'pending']);
+    expect(card.proposal).toBeUndefined();
+  });
+});
+
+describe('approving plan edits', () => {
+  it('continues the chain with the edits applied, starting the next task', () => {
+    const before = proposingCard('- add builder after 1: Write docs. Reason: x');
+    const next = taskToContinueWith(before);
+    expect(next).toMatchObject({ agent: 'builder', title: 'Write docs', status: 'pending' });
+    const workspace = { sessionId: 's2', worktreePath: '/wt/2', branch: 'task/2' };
+    const { card, events } = continueChain(before, workspace, laterContext());
+    expect(card.column).toBe('running');
+    expect(card.proposal).toBeUndefined();
+    expect(card.tasks.map((t) => `${t.agent}:${t.status}`)).toEqual([
+      'builder:done',
+      'builder:running',
+      'reviewer:pending',
+    ]);
+    expect(card.tasks[1]).toMatchObject(workspace);
+    expect(events).toMatchObject([
+      {
+        type: 'card.chain_continued',
+        from: 'needs_review',
+        to: 'running',
+        appliedPlanEditEventIds: [before.proposal?.edits[0]?.eventId],
+        nextTaskId: next?.id,
+      },
+      { type: 'task.started', taskId: next?.id },
+    ]);
+  });
+
+  it('approves like any card when the edits leave nothing to run', () => {
+    const before = proposingCard('- cancel 2. Reason: no review needed');
+    expect(taskToContinueWith(before)).toBeUndefined();
+    expect(() => continueChain(before, WORKSPACE, context())).toThrow('does not continue its chain');
+    const { card, events } = approveCard(before, {}, context());
+    expect(card.column).toBe('done');
+    expect(card.proposal).toBeUndefined();
+    expect(card.tasks.map((t) => t.status)).toEqual(['done', 'cancelled']);
+    expect(events.map((e) => e.type)).toEqual(['task.cancelled', 'card.approved']);
+  });
+
+  it('refuses to publish a card whose approval continues the chain', () => {
+    const before = proposingCard('- add builder: More. Reason: x');
+    expect(() => approveCard(before, {}, context())).toThrow('continues its chain');
+    expect(taskToContinueWith(reviewCard())).toBeUndefined();
+    expect(() => taskToContinueWith(runningCard())).toThrow('Cannot approve card');
   });
 });
 
 describe('pullRequestText', () => {
+  it('puts each finished task of a chain under its own heading', () => {
+    const body = pullRequestText(finishedChain()).body;
+    expect(body).toContain('# builder: Build it\n\n## Done');
+    expect(body).toContain('# reviewer: Review it');
+  });
+
   it('uses the card title, and the goal followed by the handoff note', () => {
     expect(pullRequestText(reviewCard())).toEqual({
       title: 'Add route',

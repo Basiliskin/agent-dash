@@ -160,3 +160,42 @@ body {
   border-top: 1px solid #ddd;
   padding: 0.5rem 0;
 }
+
+.task.cancelled h2,
+.task.pending h2 {
+  color: #71717a;
+}
+
+.task.cancelled h2 {
+  text-decoration: line-through;
+}
+
+.proposal ol {
+  padding-left: 1.25rem;
+}
+
+.proposal .reason {
+  color: #666;
+}
+
+.trace ol {
+  list-style: none;
+  padding: 0;
+  font-size: 13px;
+}
+
+.trace li {
+  display: grid;
+  grid-template-columns: 72px 96px 1fr auto;
+  gap: 8px;
+  padding: 2px 0;
+}
+
+.trace li.quiet,
+.trace .stats {
+  color: #71717a;
+}
+
+.trace .label {
+  font-weight: 600;
+}

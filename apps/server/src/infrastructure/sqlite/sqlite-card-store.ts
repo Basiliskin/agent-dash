@@ -1,7 +1,7 @@
 import type { DatabaseSync, SQLOutputValue } from 'node:sqlite';
-import type { CardColumn, CardId, HandoffNote, TaskFailureReason, TaskStatus } from '@agent-board/events';
+import type { BoardEvent, CardColumn, CardId, HandoffNote, TaskFailureReason, TaskStatus } from '@agent-board/events';
 import { CardStore } from '../../application/ports.js';
-import type { Card, Change, Task } from '../../domain/card.js';
+import type { Card, Change, Proposal, Task } from '../../domain/card.js';
 import { inTransaction } from './database.js';
 
 type Row = Record<string, SQLOutputValue>;
@@ -38,13 +38,20 @@ export class SqliteCardStore extends CardStore {
     });
   }
 
+  history(id: CardId): BoardEvent[] {
+    return this.db
+      .prepare('SELECT body FROM domain_events WHERE card_id = ? ORDER BY seq')
+      .all(id)
+      .map((row) => JSON.parse(String(row['body'])) as BoardEvent);
+  }
+
   private writeCard(card: Card): void {
     this.db
       .prepare(
-        `INSERT INTO cards (id, title, goal, repo_path, column_id, pull_request_url, ready_at, created_seq)
-         VALUES (?, ?, ?, ?, ?, ?, ?, (SELECT COUNT(*) FROM cards))
+        `INSERT INTO cards (id, title, goal, repo_path, column_id, pull_request_url, ready_at, proposal, created_seq)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, (SELECT COUNT(*) FROM cards))
          ON CONFLICT(id) DO UPDATE SET title = excluded.title, goal = excluded.goal, column_id = excluded.column_id,
-           pull_request_url = excluded.pull_request_url, ready_at = excluded.ready_at`,
+           pull_request_url = excluded.pull_request_url, ready_at = excluded.ready_at, proposal = excluded.proposal`,
       )
       .run(
         card.id,
@@ -54,6 +61,7 @@ export class SqliteCardStore extends CardStore {
         card.column,
         card.pullRequestUrl ?? null,
         card.readyAt ?? null,
+        card.proposal ? JSON.stringify(card.proposal) : null,
       );
   }
 
@@ -93,6 +101,7 @@ export class SqliteCardStore extends CardStore {
       column: String(row['column_id']) as CardColumn,
       ...optional('pullRequestUrl', row['pull_request_url']),
       ...optional('readyAt', row['ready_at']),
+      ...optionalJson<Proposal>('proposal', row['proposal']),
       tasks,
     };
   }

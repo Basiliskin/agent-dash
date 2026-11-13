@@ -1,6 +1,7 @@
 import { QueryHandler, type IQueryHandler } from '@nestjs/cqrs';
-import type { CardDetailView, CardId, CardSummaryView } from '@agent-board/events';
+import type { CardDetailView, CardId, CardSummaryView, TraceEntryView } from '@agent-board/events';
 import { CardAccess } from './card-access.js';
+import { cardTrace } from './card-trace.js';
 import { toDetailView, toSummaryView } from './card-views.js';
 import { CardStore, SessionLog } from './ports.js';
 
@@ -32,6 +33,27 @@ export class GetCardHandler implements IQueryHandler<GetCardQuery, CardDetailVie
     return Promise.resolve(query.cardId).then((id) => {
       const card = this.cards.load(id);
       return toDetailView(card, this.log.listForCard(card.id));
+    });
+  }
+}
+
+export class GetCardTraceQuery {
+  constructor(readonly cardId: CardId) {}
+}
+
+/** How a card got where it is: its events and its sessions' results, in order. */
+@QueryHandler(GetCardTraceQuery)
+export class GetCardTraceHandler implements IQueryHandler<GetCardTraceQuery, TraceEntryView[]> {
+  constructor(
+    private readonly cards: CardAccess,
+    private readonly store: CardStore,
+    private readonly log: SessionLog,
+  ) {}
+
+  execute(query: GetCardTraceQuery): Promise<TraceEntryView[]> {
+    return Promise.resolve(query.cardId).then((id) => {
+      const card = this.cards.load(id);
+      return cardTrace(card, this.store.history(id), this.log.listForCard(id));
     });
   }
 }

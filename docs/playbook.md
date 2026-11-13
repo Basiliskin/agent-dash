@@ -28,6 +28,7 @@ Settings are environment variables. The full list, with defaults, is `loadConfig
 | `AGENT_BOARD_REPO` | this repo | The repo new cards work on |
 | `AGENT_BOARD_DATA_DIR` | `.agent-board/` | Where the database and per-task files go |
 | `AGENT_BOARD_AGENTS_DIR` | `agents/` | Where agents are read from |
+| `AGENT_BOARD_TEMPLATES_DIR` | `templates/` | Where chain templates are read from |
 | `AGENT_BOARD_MAX_RUNNING` | 3 | Cards running at once; the rest wait in Ready |
 | `AGENT_BOARD_USAGE_HOLD` | 0.8 | New starts wait while five-hour plan usage is at or above this |
 | `CLAUDE_BIN`, `GH_BIN` | `claude`, `gh` | The CLIs the server calls |
@@ -86,6 +87,9 @@ The task's `failure` says which way it failed:
 | `time_limit` | The server stopped it at the agent's `timeLimitMinutes`. The clock starts when the session starts, after setup | The last session entries: what it was doing |
 | `handoff_note_incomplete` | Its final message lacked a heading of the handoff note | The last `result` entry |
 | `resume_failed` | It was interrupted twice by server restarts | Why the server restarted |
+| `plan_edit_invalid` | Its "Plan edits" section could not be read, or named a task that already started, an unknown agent or a missing position | The message, and the end of the last `result` entry |
+
+For a chain, `GET /cards/<id>/trace` shows which task ran when, with its turns, time and cost, including reruns after a rejection. A rerun starts its branch afresh from the task before it.
 
 A tool the sandbox or permissions refused shows up as a tool result with an error in the session entries. Compare it with that task's settings file.
 

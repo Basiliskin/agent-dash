@@ -1,0 +1,67 @@
+import { describe, expect, it } from 'vitest';
+import { createCard, type Card, type Task } from '../domain/card.js';
+import { workedTask } from '../domain/review.js';
+import { ChainPolicy, changesFiles } from './chain-policy.js';
+import { fakeApp, type FakeApp } from './fakes.test.js';
+
+function cardWithTwoRuns(app = fakeApp()): { app: FakeApp; card: Card } {
+  const tasks = [
+    { agent: 'builder', title: 'Build' },
+    { agent: 'reviewer', title: 'Review' },
+  ];
+  const card = createCard({ title: 'T', goal: 'G', repoPath: '/repo', tasks }, app.cards.context()).card;
+  const ran = card.tasks.map((t, i): Task => ({
+    ...t,
+    ...app.policy.workspace(card, t),
+    status: i === 0 ? 'done' : 'running',
+  }));
+  return { app, card: { ...card, tasks: ran } };
+}
+
+describe(ChainPolicy.name, () => {
+  it('plans a workspace in a new session', () => {
+    const { app, card } = cardWithTwoRuns();
+    expect(card.tasks[0]).toMatchObject({ sessionId: 'id-5', worktreePath: `/wt/${String(card.tasks[0]?.id)}` });
+    expect(app.workspaces.prepared).toEqual([]);
+  });
+
+  it('prepares a later task’s worktree from the previous task’s branch', async () => {
+    const { app, card } = cardWithTwoRuns();
+    const [first, second] = card.tasks;
+    if (!first || !second) throw new Error('two tasks');
+    await app.policy.prepare(card, workedTask(second));
+    await app.policy.prepare(card, workedTask(first));
+    expect(app.workspaces.prepared).toEqual([
+      { repoPath: '/repo', worktreePath: second.worktreePath, branch: second.branch, base: first.branch },
+      { repoPath: '/repo', worktreePath: first.worktreePath, branch: first.branch },
+    ]);
+  });
+
+  it('removes every worktree, ignoring ones that cannot be removed', async () => {
+    const { app, card } = cardWithTwoRuns();
+    await app.policy.removeWorktrees({
+      ...card,
+      tasks: [...card.tasks, { id: 'x', agent: 'a', title: 't', status: 'pending' }],
+    });
+    expect(app.workspaces.removed).toHaveLength(2);
+    app.workspaces.failRemove = true;
+    await expect(app.policy.removeWorktrees(card)).resolves.toBeUndefined();
+  });
+
+  it('knows which agents exist and which can change files, treating unreadable agents as none', async () => {
+    const { app, card } = cardWithTwoRuns();
+    const rules = await app.policy.rules(card);
+    expect([rules.isAgent('reviewer'), rules.isAgent('ghost')]).toEqual([true, false]);
+    expect(rules.workspaceFor(workedTask(card.tasks[0] ?? ({} as Task))).branch).toMatch(/^task\//);
+    const canChange = await app.policy.canChangeFiles();
+    expect([canChange('builder'), canChange('reviewer')]).toEqual([true, false]);
+    app.agents.failList = true;
+    expect((await app.policy.rules(card)).isAgent('builder')).toBe(false);
+  });
+
+  it('counts an agent with a writing tool as one that changes files', () => {
+    const profile = { name: 'a', role: 'r', maxTurns: 1, timeLimitMinutes: 1 };
+    expect(changesFiles({ ...profile, tools: ['Read', 'Write'] })).toBe(true);
+    expect(changesFiles({ ...profile, tools: ['Read', 'Bash'] })).toBe(false);
+  });
+});

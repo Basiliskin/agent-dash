@@ -6,7 +6,9 @@ import {
   USER,
   createCard,
   failed,
-  finishTask,
+  failureReason,
+  taskStarted,
+  withoutProposal,
   moveCardToReady,
   nextTask,
   replaceTask,
@@ -16,7 +18,6 @@ import {
   startCard,
 } from './card.js';
 
-const HANDOFF = '## Done\nAdded the route\n## Found\nNothing odd\n## Left\nNothing\n## Risks\nNone';
 const WORKSPACE: Workspace = { sessionId: 'session-1', worktreePath: '/tmp/wt/t', branch: 'task/t' };
 
 function context(): EventContext {
@@ -26,7 +27,12 @@ function context(): EventContext {
 
 function newCard(): Card {
   return createCard(
-    { title: 'Add health route', goal: 'Add GET /health', repoPath: '/repo', agent: 'builder' },
+    {
+      title: 'Add health route',
+      goal: 'Add GET /health',
+      repoPath: '/repo',
+      tasks: [{ agent: 'builder', title: 'Add health route' }],
+    },
     context(),
   ).card;
 }
@@ -39,7 +45,12 @@ function runningCard(): Card {
 describe('createCard', () => {
   it('puts a new card in Backlog with one pending task for the agent', () => {
     const { card, events } = createCard(
-      { title: 'Add health route', goal: 'Add GET /health', repoPath: '/repo', agent: 'builder' },
+      {
+        title: 'Add health route',
+        goal: 'Add GET /health',
+        repoPath: '/repo',
+        tasks: [{ agent: 'builder', title: 'Add health route' }],
+      },
       context(),
     );
     expect(card).toEqual({
@@ -63,6 +74,33 @@ describe('createCard', () => {
         tasks: [{ taskId: 'id-2', agent: 'builder', title: 'Add health route' }],
       },
     ]);
+  });
+
+  it('creates one pending task per chain step, in order, and records the template', () => {
+    const { card, events } = createCard(
+      {
+        title: 'T',
+        goal: 'G',
+        repoPath: '/repo',
+        template: 'build',
+        tasks: [
+          { agent: 'builder', title: 'Build' },
+          { agent: 'reviewer', title: 'Review' },
+        ],
+      },
+      context(),
+    );
+    expect(card.tasks.map((t) => [t.agent, t.status])).toEqual([
+      ['builder', 'pending'],
+      ['reviewer', 'pending'],
+    ]);
+    expect(events[0]).toMatchObject({ template: 'build', tasks: [{ agent: 'builder' }, { agent: 'reviewer' }] });
+  });
+
+  it('refuses a card without tasks', () => {
+    expect(() => createCard({ title: 'T', goal: 'G', repoPath: '/r', tasks: [] }, context())).toThrow(
+      'at least one task',
+    );
   });
 });
 
@@ -109,61 +147,6 @@ describe('startCard', () => {
   });
 });
 
-describe('finishTask', () => {
-  it('marks the task done with its handoff note and sends the card to review', () => {
-    const { card, events } = finishTask(runningCard(), { kind: 'succeeded', resultText: HANDOFF }, context());
-    expect(card.column).toBe('needs_review');
-    expect(card.tasks[0]).toMatchObject({ status: 'done', handoffNote: { done: 'Added the route', risks: 'None' } });
-    expect(events).toMatchObject([
-      { type: 'task.finished', from: 'running', to: 'done' },
-      { type: 'card.review_requested', reason: { kind: 'chain_finished', lastTaskId: 'id-2' } },
-    ]);
-  });
-
-  it('fails the task when the handoff note is incomplete', () => {
-    const { card, events } = finishTask(runningCard(), { kind: 'succeeded', resultText: '## Done\nx' }, context());
-    expect(card.tasks[0]).toMatchObject({
-      status: 'failed',
-      failure: { kind: 'handoff_note_incomplete', missing: ['found', 'left', 'risks'] },
-    });
-    expect(events).toMatchObject([
-      { type: 'task.failed', to: 'failed' },
-      { type: 'card.review_requested', reason: { kind: 'task_failed', taskId: 'id-2' } },
-    ]);
-  });
-
-  it('fails the task with the given reason when the session failed', () => {
-    const reason = { kind: 'session_error', message: 'boom', exitCode: 1 } as const;
-    const { card } = finishTask(runningCard(), { kind: 'failed', reason }, context());
-    expect(card.column).toBe('needs_review');
-    expect(card.tasks[0]).toMatchObject({ status: 'failed', failure: reason });
-  });
-
-  it('refuses a card that is not Running', () => {
-    expect(() => finishTask(newCard(), { kind: 'succeeded', resultText: HANDOFF }, context())).toThrow(
-      'Cannot finish a task of card',
-    );
-  });
-
-  it('refuses a Running card without a running task', () => {
-    const card: Card = { ...runningCard(), tasks: [] };
-    expect(() => finishTask(card, { kind: 'succeeded', resultText: HANDOFF }, context())).toThrow(
-      'has no running task',
-    );
-  });
-
-  it('leaves the card’s other tasks untouched', () => {
-    const base = runningCard();
-    const other = { id: 'other', agent: 'reviewer', title: 'Review', status: 'pending' } as const;
-    const { card } = finishTask(
-      { ...base, tasks: [...base.tasks, other] },
-      { kind: 'succeeded', resultText: HANDOFF },
-      context(),
-    );
-    expect(card.tasks[1]).toEqual(other);
-  });
-});
-
 describe('shared rules', () => {
   it('names the actors, finds the running task and builds the review event', () => {
     expect([SERVER, USER]).toEqual([{ kind: 'server' }, { kind: 'user' }]);
@@ -179,5 +162,10 @@ describe('shared rules', () => {
     expect(() => {
       requireColumn(newCard(), 'done', 'test');
     }).toThrow('Cannot test card');
+    expect(failureReason(task)).toEqual({ kind: 'task_failed', taskId: task.id });
+    expect(failureReason({ ...task, resumed: true })).toEqual({ kind: 'resume_failed', taskId: task.id });
+    expect(taskStarted('c', task, WORKSPACE, context())).toMatchObject({ type: 'task.started', ...WORKSPACE });
+    const proposal = { taskId: task.id, agent: 'builder', edits: [] };
+    expect(withoutProposal({ ...newCard(), proposal })).toEqual(newCard());
   });
 });

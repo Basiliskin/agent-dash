@@ -8,6 +8,7 @@ export interface ServerConfig {
   /** Per-task settings files and the agents' npm cache and config folder. */
   readonly dataDir: string;
   readonly agentsDir: string;
+  readonly templatesDir: string;
   readonly claudeBin: string;
   /** The GitHub CLI, which opens the pull request when a card is approved. */
   readonly ghBin: string;
@@ -30,6 +31,7 @@ export function loadConfig(env: Record<string, string | undefined>): ServerConfi
     databasePath: env['AGENT_BOARD_DB'] ?? join(dataDir, 'board.db'),
     dataDir,
     agentsDir: env['AGENT_BOARD_AGENTS_DIR'] ?? join(REPO_ROOT, 'agents'),
+    templatesDir: env['AGENT_BOARD_TEMPLATES_DIR'] ?? join(REPO_ROOT, 'templates'),
     claudeBin: env['CLAUDE_BIN'] ?? 'claude',
     ghBin: env['GH_BIN'] ?? 'gh',
     defaultRepoPath: env['AGENT_BOARD_REPO'] ?? REPO_ROOT,

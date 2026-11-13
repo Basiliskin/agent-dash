@@ -50,7 +50,7 @@ export class TaskScheduler {
 
   private start(cardId: CardId): void {
     const ready = this.cards.load(cardId);
-    const workspace = this.launcher.plan(ready, nextTask(ready), this.cards.newId());
+    const workspace = this.launcher.plan(ready, nextTask(ready));
     const running = this.cards.save(startCard(ready, workspace, this.cards.context()));
     // Setting up the worktree can take a while, so it runs in the background.
     void this.launcher.launch(running, workedTask(runningTask(running)));

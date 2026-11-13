@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Prints every card with its agent, column, task status and failure, then capacity, from a running server.
+// Prints every card with its column and chain (each task's agent and status), any failure or proposal, then
+// capacity, from a running server.
 //
 // Environment:
 //   SERVER_URL  default http://localhost:3001
@@ -14,12 +15,17 @@ const get = async (path) => {
 try {
   for (const summary of await get('/cards')) {
     const card = await get(`/cards/${summary.id}`);
-    const task = card.tasks.at(-1) ?? {};
-    const failure = task.failure ? JSON.stringify(task.failure) : '';
+    const chain = card.tasks.map((t) => `${t.agent}:${t.status}`).join(' → ');
+    const failures = card.tasks.flatMap((t) =>
+      t.failure ? [`\n         ${t.agent}: ${JSON.stringify(t.failure)}`] : [],
+    );
+    const proposal = (card.proposal?.edits ?? []).map((e) => `\n         proposed: ${e.description} (${e.reason})`);
     console.log(
-      [summary.id.slice(0, 8), card.agent.padEnd(12), card.column.padEnd(12), (task.status ?? '').padEnd(11)].join(' '),
+      [summary.id.slice(0, 8), card.column.padEnd(12)].join(' '),
       card.title,
-      failure && `\n         ${failure}`,
+      `\n         ${chain}`,
+      ...failures,
+      ...proposal,
       card.pullRequestUrl ? `\n         ${card.pullRequestUrl}` : '',
     );
   }

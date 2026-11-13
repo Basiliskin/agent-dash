@@ -6,7 +6,9 @@ import { SchedulingSettings, TaskScheduler } from './task-scheduler.js';
 /** A card moved to Ready but not started yet. */
 function waiting(app: FakeApp, title: string): string {
   const { cards } = app;
-  const card = cards.save(createCard({ title, goal: 'G', repoPath: '/repo', agent: 'builder' }, cards.context()));
+  const card = cards.save(
+    createCard({ title, goal: 'G', repoPath: '/repo', tasks: [{ agent: 'builder', title: 'Build' }] }, cards.context()),
+  );
   return cards.save(moveCardToReady(card, cards.context())).id;
 }
 

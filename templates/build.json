@@ -1,0 +1,7 @@
+{
+  "summary": "Build, then review: for work that is already clear",
+  "tasks": [
+    { "agent": "builder", "title": "Build the change" },
+    { "agent": "reviewer", "title": "Review the change" }
+  ]
+}

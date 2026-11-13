@@ -3,7 +3,16 @@ import type { BoardEvent, CardId, LiveItem, SessionLineSummary, SessionLineView,
 import type { Card, Change } from '../domain/card.js';
 import type { PlanUsage } from '../domain/scheduling.js';
 import { CardAccess } from './card-access.js';
-import type { AgentProfile, PublishInput, RunListener, RunSpec, SessionLineInput, WorktreeSpec } from './ports.js';
+import { ChainPolicy } from './chain-policy.js';
+import type {
+  AgentProfile,
+  PublishInput,
+  RunListener,
+  RunSpec,
+  SessionLineInput,
+  Template,
+  WorktreeSpec,
+} from './ports.js';
 import {
   AgentCatalog,
   CardStore,
@@ -13,7 +22,9 @@ import {
   Publisher,
   SessionLog,
   TaskRunner,
+  TemplateCatalog,
   UnknownAgentError,
+  UnknownTemplateError,
   Workspaces,
 } from './ports.js';
 import { TaskLauncher } from './task-launcher.js';
@@ -32,6 +43,9 @@ export class InMemoryCardStore extends CardStore {
   save(change: Change): void {
     this.cards.set(change.card.id, change.card);
     this.events.push(...change.events);
+  }
+  history(id: CardId): BoardEvent[] {
+    return this.events.filter((e) => e.cardId === id);
   }
 }
 
@@ -123,9 +137,12 @@ export class RecordingFeed extends LiveFeed {
   }
 }
 
+/** builder, investigator and reviewer; only the builder can change files. */
 export class FakeAgents extends AgentCatalog {
-  readonly names = ['builder', 'investigator'];
+  readonly names = ['builder', 'investigator', 'reviewer'];
+  failList = false;
   list(): Promise<AgentProfile[]> {
+    if (this.failList) return Promise.reject(new Error('agents folder unreadable'));
     return Promise.all(this.names.map((name) => this.profile(name)));
   }
   profile(agent: string): Promise<AgentProfile> {
@@ -133,10 +150,30 @@ export class FakeAgents extends AgentCatalog {
     return Promise.resolve({
       name: agent,
       role: `Role of ${agent}.`,
-      tools: ['Read'],
+      tools: agent === 'builder' ? ['Read', 'Edit'] : ['Read'],
       maxTurns: 40,
       timeLimitMinutes: 20,
     });
+  }
+}
+
+export class FakeTemplates extends TemplateCatalog {
+  readonly templates: Template[] = [
+    {
+      name: 'build',
+      summary: 'Build, then review',
+      tasks: [
+        { agent: 'builder', title: 'Build it' },
+        { agent: 'reviewer', title: 'Review it' },
+      ],
+    },
+  ];
+  list(): Promise<Template[]> {
+    return Promise.resolve(this.templates);
+  }
+  template(name: string): Promise<Template> {
+    const found = this.templates.find((t) => t.name === name);
+    return found ? Promise.resolve(found) : Promise.reject(new UnknownTemplateError(name));
   }
 }
 
@@ -153,6 +190,8 @@ export interface FakeApp {
   readonly session: TaskSession;
   readonly launcher: TaskLauncher;
   readonly agents: FakeAgents;
+  readonly templates: FakeTemplates;
+  readonly policy: ChainPolicy;
   readonly scheduler: TaskScheduler;
 }
 
@@ -165,11 +204,16 @@ export function fakeApp(): FakeApp {
   const workspaces = new FakeWorkspaces();
   const publisher = new FakePublisher();
   const cards = new CardAccess(store, clock, new SequentialIds(), feed);
-  const session = new TaskSession(cards, log, clock, feed);
   const agents = new FakeAgents();
-  const launcher = new TaskLauncher(workspaces, agents, runner, session);
+  const templates = new FakeTemplates();
+  const policy = new ChainPolicy(agents, workspaces, cards);
+  const session = new TaskSession(cards, log, feed, policy);
+  const launcher = new TaskLauncher(policy, agents, runner, session);
   const scheduler = new TaskScheduler(cards, log, launcher, new SchedulingSettings(2, 0.8));
-  return { store, log, clock, feed, runner, workspaces, publisher, cards, session, launcher, agents, scheduler };
+  return {
+    ...{ store, log, clock, feed, runner, workspaces, publisher, cards, session, launcher },
+    ...{ agents, templates, policy, scheduler },
+  };
 }
 
 /** Lets pending promise callbacks (the background task setup) run. */

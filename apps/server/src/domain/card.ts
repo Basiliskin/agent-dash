@@ -3,14 +3,16 @@ import type {
   BoardEvent,
   CardColumn,
   CardId,
+  EventId,
   HandoffNote,
   IsoTimestamp,
+  NewTask,
+  PlanEdit,
   ReviewRequestReason,
   TaskFailureReason,
   TaskId,
   TaskStatus,
 } from '@agent-board/events';
-import { parseHandoffNote } from './handoff-note.js';
 
 export interface Task {
   readonly id: TaskId;
@@ -37,6 +39,22 @@ export interface Card {
   readonly pullRequestUrl?: string;
   /** When the card was moved to Ready: cards waiting there start in this order. */
   readonly readyAt?: IsoTimestamp;
+  /** Plan edits the last task proposed, waiting for the user's review. */
+  readonly proposal?: Proposal;
+}
+
+/** Plan edits one task proposed. They apply, in order, only when the user approves. */
+export interface Proposal {
+  readonly taskId: TaskId;
+  readonly agent: AgentName;
+  readonly edits: readonly ProposedEdit[];
+}
+
+interface ProposedEdit {
+  /** The `chain.plan_edit_proposed` event that recorded it. */
+  readonly eventId: EventId;
+  readonly edit: PlanEdit;
+  readonly reason: string;
 }
 
 /** Time and ids for the events one change produces. Passed in so the domain stays pure. */
@@ -68,17 +86,25 @@ export interface Workspace {
 export const SERVER = { kind: 'server' } as const;
 export const USER = { kind: 'user' } as const;
 
-export function createCard(
-  input: { title: string; goal: string; repoPath: string; agent: AgentName },
-  ctx: EventContext,
-): Change {
+export interface NewCard {
+  readonly title: string;
+  readonly goal: string;
+  readonly repoPath: string;
+  /** The chain, in the order its tasks run. */
+  readonly tasks: readonly NewTask[];
+  /** The template the tasks came from, if any. */
+  readonly template?: string;
+}
+
+export function createCard(input: NewCard, ctx: EventContext): Change {
+  if (input.tasks.length === 0) throw new DomainError('A card needs at least one task');
   const card: Card = {
     id: ctx.nextId(),
     title: input.title,
     goal: input.goal,
     repoPath: input.repoPath,
     column: 'backlog',
-    tasks: [{ id: ctx.nextId(), agent: input.agent, title: input.title, status: 'pending' }],
+    tasks: input.tasks.map((t) => ({ id: ctx.nextId(), agent: t.agent, title: t.title, status: 'pending' })),
   };
   const tasks = card.tasks.map((t) => ({ taskId: t.id, agent: t.agent, title: t.title }));
   const event: BoardEvent = {
@@ -90,6 +116,7 @@ export function createCard(
     title: card.title,
     goal: card.goal,
     repoPath: card.repoPath,
+    ...(input.template === undefined ? {} : { template: input.template }),
     tasks,
   };
   return { card, events: [event] };
@@ -137,31 +164,24 @@ export function startCard(card: Card, workspace: Workspace, ctx: EventContext): 
         to: 'running',
         firstTaskId: task.id,
       },
-      {
-        id: ctx.nextId(),
-        type: 'task.started',
-        at: ctx.at,
-        cardId: card.id,
-        actor: SERVER,
-        taskId: task.id,
-        agent: task.agent,
-        from: 'pending',
-        to: 'running',
-        ...workspace,
-      },
+      taskStarted(card.id, task, workspace, ctx),
     ],
   };
 }
 
-/** Ends the card's running task and sends the card to Needs review. */
-export function finishTask(card: Card, outcome: TaskOutcome, ctx: EventContext): Change {
-  requireColumn(card, 'running', 'finish a task of');
-  const task = runningTask(card);
-  const settled = settleTask(task, outcome);
-  const taskEvent = settled.event(card.id, ctx);
+/** pending → running, in the given workspace. */
+export function taskStarted(cardId: CardId, task: Task, workspace: Workspace, ctx: EventContext): BoardEvent {
   return {
-    card: { ...card, column: 'needs_review', tasks: replaceTask(card.tasks, settled.task) },
-    events: [taskEvent, reviewRequested(card.id, reviewReason(settled.task), ctx)],
+    id: ctx.nextId(),
+    type: 'task.started',
+    at: ctx.at,
+    cardId,
+    actor: SERVER,
+    taskId: task.id,
+    agent: task.agent,
+    from: 'pending',
+    to: 'running',
+    ...workspace,
   };
 }
 
@@ -170,11 +190,6 @@ export function runningTask(card: Card): Task {
   const task = card.tasks.find((t) => t.status === 'running');
   if (!task) throw new DomainError(`Card ${card.id} has no running task`);
   return task;
-}
-
-function reviewReason(task: Task): ReviewRequestReason {
-  if (task.status === 'done') return { kind: 'chain_finished', lastTaskId: task.id };
-  return task.resumed === true ? { kind: 'resume_failed', taskId: task.id } : { kind: 'task_failed', taskId: task.id };
 }
 
 /** Running → Needs review. */
@@ -191,31 +206,15 @@ export function reviewRequested(cardId: CardId, reason: ReviewRequestReason, ctx
   };
 }
 
-interface Settled {
+/** A task's settled state and the event that records it. */
+export interface Settled {
   readonly task: Task;
   readonly event: (cardId: CardId, ctx: EventContext) => BoardEvent;
 }
 
-function settleTask(task: Task, outcome: TaskOutcome): Settled {
-  if (outcome.kind === 'failed') return failed(task, outcome.reason);
-  const parsed = parseHandoffNote(outcome.resultText);
-  if (!parsed.ok) return failed(task, { kind: 'handoff_note_incomplete', missing: parsed.missing });
-  const done: Task = { ...task, status: 'done', handoffNote: parsed.note };
-  return {
-    task: done,
-    event: (cardId, ctx) => ({
-      id: ctx.nextId(),
-      type: 'task.finished',
-      at: ctx.at,
-      cardId,
-      actor: SERVER,
-      taskId: task.id,
-      agent: task.agent,
-      from: 'running',
-      to: 'done',
-      handoffNote: parsed.note,
-    }),
-  };
+/** Why a card whose task just failed stops for review. */
+export function failureReason(task: Task): ReviewRequestReason {
+  return task.resumed === true ? { kind: 'resume_failed', taskId: task.id } : { kind: 'task_failed', taskId: task.id };
 }
 
 export function failed(task: Task, reason: TaskFailureReason): Settled {
@@ -234,6 +233,13 @@ export function failed(task: Task, reason: TaskFailureReason): Settled {
       reason,
     }),
   };
+}
+
+/** The card without a proposal, once its plan edits were approved or dropped. */
+export function withoutProposal(card: Card): Card {
+  const rest: { -readonly [K in keyof Card]: Card[K] } = { ...card };
+  delete rest.proposal;
+  return rest;
 }
 
 export function requireColumn(card: Card, column: CardColumn, action: string): void {

@@ -1,0 +1,130 @@
+import type {
+  BoardEvent,
+  CardEvent,
+  ReviewRequestReason,
+  SessionLineView,
+  TaskEvent,
+  TaskFailureReason,
+  TraceEntryView,
+} from '@agent-board/events';
+import type { Card } from '../domain/card.js';
+import { describePlanEdit } from '../domain/plan.js';
+
+/**
+ * A card's trace: every event, and every session's result with its turns, time and cost, in the order
+ * they happened. It shows how the chain got where it is, including retries, plan edits and reruns.
+ */
+export function cardTrace(
+  card: Card,
+  events: readonly BoardEvent[],
+  lines: readonly SessionLineView[],
+): TraceEntryView[] {
+  const results = lines.filter((line) => line.kind === 'result').map((line) => resultEntry(card, line));
+  const entries = events.map((event) => eventEntry(card, event));
+  // A stable sort keeps events before the result lines stamped at the same moment.
+  return [...entries, ...results].sort((a, b) => a.at.localeCompare(b.at));
+}
+
+function eventEntry(card: Card, event: BoardEvent): TraceEntryView {
+  const task = 'taskId' in event ? { taskId: event.taskId, agent: agentOf(card, event.taskId) } : {};
+  return { at: event.at, type: event.type, text: describeEvent(card, event), ...task };
+}
+
+function resultEntry(card: Card, line: SessionLineView): TraceEntryView {
+  return {
+    at: line.at,
+    type: 'session.result',
+    text: line.isError === true ? 'Session ended with an error' : 'Session ended',
+    taskId: line.taskId,
+    agent: agentOf(card, line.taskId),
+    ...(line.turns === undefined ? {} : { turns: line.turns }),
+    ...(line.durationMs === undefined ? {} : { durationMs: line.durationMs }),
+    ...(line.costUsd === undefined ? {} : { costUsd: line.costUsd }),
+  };
+}
+
+function agentOf(card: Card, taskId: string): string {
+  return card.tasks.find((t) => t.id === taskId)?.agent ?? '';
+}
+
+function describeEvent(card: Card, event: BoardEvent): string {
+  if ('taskId' in event) return describeTaskEvent(event);
+  if (event.type === 'chain.plan_edit_proposed') {
+    return `Proposed: ${describePlanEdit(card, event.edit)}. Reason: ${event.reason}`;
+  }
+  return describeCardEvent(event);
+}
+
+function describeCardEvent(event: CardEvent): string {
+  switch (event.type) {
+    case 'card.created':
+      return created(event);
+    case 'card.moved_to_ready':
+    case 'card.started':
+      return PLAIN[event.type];
+    case 'card.review_requested':
+      return `Stopped for review: ${reviewReason(event.reason)}`;
+    case 'card.approved':
+      return event.pullRequestUrl === undefined ? 'Approved' : `Approved; pull request ${event.pullRequestUrl}`;
+    case 'card.chain_continued':
+      return `Approved ${String(event.appliedPlanEditEventIds.length)} plan edit(s); the chain continues`;
+    case 'card.rejected':
+      return `Rejected: ${event.comment.trim()}`;
+  }
+}
+
+const PLAIN = { 'card.moved_to_ready': 'Moved to Ready', 'card.started': 'Started' } as const;
+
+function created(event: Extract<BoardEvent, { type: 'card.created' }>): string {
+  const from = event.template === undefined ? '' : `template ${event.template}: `;
+  return `Created with ${from}${event.tasks.map((t) => t.agent).join(' → ')}`;
+}
+
+function describeTaskEvent(event: TaskEvent): string {
+  switch (event.type) {
+    case 'task.started':
+      return `Started on ${event.branch}`;
+    case 'task.finished':
+      return `Finished: ${event.handoffNote.done}`;
+    case 'task.failed':
+      return `Failed: ${failure(event.reason)}`;
+    case 'task.interrupted':
+      return 'Interrupted by a server restart';
+    case 'task.resumed':
+      return 'Resumed after the restart';
+    case 'task.reopened':
+      return 'Reopened with the review comment';
+    case 'task.requeued':
+      return 'Will run again after the rework';
+    case 'task.cancelled':
+      return 'Cancelled by an approved plan edit';
+  }
+}
+
+function reviewReason(reason: ReviewRequestReason): string {
+  switch (reason.kind) {
+    case 'chain_finished':
+      return 'the chain finished';
+    case 'plan_edit':
+      return 'plan edits to approve';
+    case 'task_failed':
+      return 'a task failed';
+    case 'resume_failed':
+      return 'a task failed after its resume';
+  }
+}
+
+function failure(reason: TaskFailureReason): string {
+  switch (reason.kind) {
+    case 'handoff_note_incomplete':
+      return `the handoff note lacks ${reason.missing.join(', ')}`;
+    case 'turn_limit':
+      return `turn limit (${String(reason.limit)})`;
+    case 'time_limit':
+      return 'time limit';
+    case 'resume_failed':
+    case 'session_error':
+    case 'plan_edit_invalid':
+      return reason.message;
+  }
+}

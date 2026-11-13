@@ -13,6 +13,7 @@ describe('loadConfig', () => {
       claudeBin: 'claude',
       ghBin: 'gh',
       agentsDir: join(config.defaultRepoPath, 'agents'),
+      templatesDir: join(config.defaultRepoPath, 'templates'),
       dataDir: join(config.defaultRepoPath, '.agent-board'),
       databasePath: join(config.defaultRepoPath, '.agent-board', 'board.db'),
     });
@@ -26,6 +27,7 @@ describe('loadConfig', () => {
         AGENT_BOARD_DATA_DIR: '/d',
         AGENT_BOARD_DB: '/db.sqlite',
         AGENT_BOARD_AGENTS_DIR: '/a',
+        AGENT_BOARD_TEMPLATES_DIR: '/t',
         CLAUDE_BIN: '/fake',
         GH_BIN: '/fake-gh',
         AGENT_BOARD_REPO: '/repo',
@@ -38,6 +40,7 @@ describe('loadConfig', () => {
       dataDir: '/d',
       databasePath: '/db.sqlite',
       agentsDir: '/a',
+      templatesDir: '/t',
       claudeBin: '/fake',
       ghBin: '/fake-gh',
       defaultRepoPath: '/repo',

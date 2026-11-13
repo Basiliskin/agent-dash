@@ -11,6 +11,17 @@ describe('parseCreateCardBody', () => {
     });
   });
 
+  it('keeps a chosen template, and refuses a template together with an agent', () => {
+    expect(parseCreateCardBody({ title: 'T', goal: 'G', template: 'build' })).toEqual({
+      title: 'T',
+      goal: 'G',
+      template: 'build',
+    });
+    expect(() => parseCreateCardBody({ title: 'T', goal: 'G', template: 'build', agent: 'builder' })).toThrow(
+      'not both',
+    );
+  });
+
   it('keeps a chosen agent', () => {
     expect(parseCreateCardBody({ title: 'T', goal: 'G', agent: 'planner' })).toEqual({
       title: 'T',

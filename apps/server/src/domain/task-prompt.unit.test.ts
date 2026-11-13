@@ -22,6 +22,54 @@ describe('buildTaskPrompt', () => {
   });
 });
 
+describe('buildTaskPrompt in a chain', () => {
+  const note = { done: 'Found the bug', found: 'Old API', left: 'Fix it', risks: 'None' };
+  const chain: Card = {
+    ...card,
+    tasks: [
+      { id: 'a', agent: 'investigator', title: 'Look', status: 'done', handoffNote: note },
+      { id: 'x', agent: 'planner', title: 'Skipped', status: 'cancelled' },
+      { id: 'b', agent: 'builder', title: 'Fix', status: 'running' },
+      { id: 'c', agent: 'reviewer', title: 'Review', status: 'pending' },
+    ],
+  };
+
+  it('shows the chain, this task’s place, earlier handoff notes and how to propose plan edits', () => {
+    const prompt = buildTaskPrompt({
+      card: chain,
+      task: { ...chain.tasks[2], id: 'b' } as Card['tasks'][number],
+      role: 'Role',
+    });
+    expect(prompt).toContain(
+      '1. investigator: Look (done)\n2. planner: Skipped (cancelled)\n3. builder: Fix ← you\n4. reviewer: Review\n',
+    );
+    expect(prompt).toContain(
+      '## Handoff from investigator: Look\n\nDone: Found the bug\nFound: Old API\nLeft: Fix it\nRisks: None',
+    );
+    expect(prompt).toContain('## Plan edits');
+  });
+
+  it('leaves out notes of later tasks and of tasks without one', () => {
+    const first = buildTaskPrompt({
+      card: chain,
+      task: { id: 'a', agent: 'investigator', title: 'Look', status: 'running' },
+      role: 'R',
+    });
+    expect(first).not.toContain('## Handoff from');
+    const bare: Card = {
+      ...chain,
+      tasks: chain.tasks.map((t) => ({ id: t.id, agent: t.agent, title: t.title, status: t.status })),
+    };
+    expect(
+      buildTaskPrompt({
+        card: bare,
+        task: { id: 'c', agent: 'reviewer', title: 'Review', status: 'running' },
+        role: 'R',
+      }),
+    ).not.toContain('## Handoff from');
+  });
+});
+
 describe('buildRejectionPrompt', () => {
   it('gives the agent the comment and asks for a new handoff note', () => {
     const prompt = buildRejectionPrompt('  Use other words. ');

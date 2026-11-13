@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync } from 'node:fs';
+import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { makeTestRepo } from '../test-support/test-repo.test.js';
@@ -64,10 +64,38 @@ describe(GitWorkspaces.name, () => {
     });
   });
 
-  it('fails when the task’s branch already exists', async () => {
+  it('starts a chain’s next task from the previous task’s branch', async () => {
+    const repo = makeTestRepo();
+    const { workspaces, spec } = planned(repo);
+    await workspaces.prepare(spec);
+    commitFile(spec.worktreePath, 'first.txt');
+    const next = { repoPath: repo, ...workspaces.plan({ repoPath: repo, taskId: 't2' }), base: spec.branch };
+    await workspaces.prepare(next);
+    expect(existsSync(join(next.worktreePath, 'first.txt'))).toBe(true);
+  });
+
+  it('starts a task that runs again afresh, from its new base', async () => {
+    const repo = makeTestRepo();
+    const { workspaces, spec } = planned(repo);
+    await workspaces.prepare(spec);
+    commitFile(spec.worktreePath, 'old-run.txt');
+    await workspaces.prepare(spec);
+    expect(existsSync(join(spec.worktreePath, 'old-run.txt'))).toBe(false);
+    expect(execFileSync('git', ['branch', '--show-current'], { cwd: spec.worktreePath, encoding: 'utf8' }).trim()).toBe(
+      'task/t1',
+    );
+  });
+
+  it('fails when the task’s branch is checked out in another worktree', async () => {
     const repo = makeTestRepo();
     const { workspaces, spec } = planned(repo);
     await workspaces.prepare(spec);
     await expect(workspaces.prepare({ ...spec, worktreePath: `${spec.worktreePath}-2` })).rejects.toThrow();
   });
 });
+
+function commitFile(dir: string, name: string): void {
+  writeFileSync(join(dir, name), 'x');
+  execFileSync('git', ['add', name], { cwd: dir });
+  execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-m', name], { cwd: dir });
+}

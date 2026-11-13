@@ -1,32 +1,51 @@
 import { describe, expect, it } from 'vitest';
 import { CreateCardCommand, CreateCardHandler, DEFAULT_AGENT } from './create-card.js';
 import { fakeApp } from './fakes.test.js';
-import { UnknownAgentError } from './ports.js';
+import { UnknownAgentError, UnknownTemplateError } from './ports.js';
 
 const input = { title: 'Add route', goal: 'Add GET /x', repoPath: '/repo' };
 
+function handler(app = fakeApp()): { app: ReturnType<typeof fakeApp>; create: CreateCardHandler } {
+  return { app, create: new CreateCardHandler(app.cards, app.agents, app.templates) };
+}
+
 describe(CreateCardHandler.name, () => {
-  it('creates a Backlog card with one task for the default agent', async () => {
-    const { cards, store, agents } = fakeApp();
-    const view = await new CreateCardHandler(cards, agents).execute(new CreateCardCommand(input));
-    expect(view).toEqual({ id: 'id-1', title: 'Add route', column: 'backlog', agent: 'builder' });
-    expect(store.get('id-1')?.tasks).toMatchObject([{ agent: DEFAULT_AGENT, status: 'pending' }]);
+  it('creates a Backlog card with one task for the default agent, titled like the card', async () => {
+    const { app, create } = handler();
+    const view = await create.execute(new CreateCardCommand(input));
+    expect(view).toMatchObject({ id: 'id-1', title: 'Add route', column: 'backlog', chain: [{ agent: 'builder' }] });
+    expect(app.store.get('id-1')?.tasks).toMatchObject([
+      { agent: DEFAULT_AGENT, title: 'Add route', status: 'pending' },
+    ]);
     expect(DEFAULT_AGENT).toBe('builder');
   });
 
   it('gives the task the agent the user chose', async () => {
-    const { cards, agents } = fakeApp();
-    const view = await new CreateCardHandler(cards, agents).execute(
-      new CreateCardCommand({ ...input, agent: 'investigator' }),
-    );
-    expect(view.agent).toBe('investigator');
+    const { create } = handler();
+    const view = await create.execute(new CreateCardCommand({ ...input, agent: 'investigator' }));
+    expect(view.chain.map((s) => s.agent)).toEqual(['investigator']);
   });
 
-  it('refuses an agent that does not exist, and records nothing', async () => {
-    const { cards, store, agents } = fakeApp();
-    await expect(
-      new CreateCardHandler(cards, agents).execute(new CreateCardCommand({ ...input, agent: 'ghost' })),
-    ).rejects.toThrow(UnknownAgentError);
-    expect(store.events).toEqual([]);
+  it('gives the card a template’s chain, and records the template', async () => {
+    const { app, create } = handler();
+    const view = await create.execute(new CreateCardCommand({ ...input, template: 'build' }));
+    expect(view.chain.map((s) => s.agent)).toEqual(['builder', 'reviewer']);
+    expect(app.store.get(view.id)?.tasks.map((t) => t.title)).toEqual(['Build it', 'Review it']);
+    expect(app.store.events[0]).toMatchObject({ type: 'card.created', template: 'build' });
+  });
+
+  it('refuses an agent or template that does not exist, and records nothing', async () => {
+    const { app, create } = handler();
+    await expect(create.execute(new CreateCardCommand({ ...input, agent: 'ghost' }))).rejects.toThrow(
+      UnknownAgentError,
+    );
+    await expect(create.execute(new CreateCardCommand({ ...input, template: 'none' }))).rejects.toThrow(
+      UnknownTemplateError,
+    );
+    app.templates.templates.push({ name: 'bad', summary: 's', tasks: [{ agent: 'ghost', title: 'x' }] });
+    await expect(create.execute(new CreateCardCommand({ ...input, template: 'bad' }))).rejects.toThrow(
+      UnknownAgentError,
+    );
+    expect(app.store.events).toEqual([]);
   });
 });

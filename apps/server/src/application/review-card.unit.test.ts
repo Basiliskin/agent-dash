@@ -1,26 +1,44 @@
 import { describe, expect, it } from 'vitest';
-import {
-  DomainError,
-  createCard,
-  finishTask,
-  moveCardToReady,
-  nextTask,
-  startCard,
-  type Card,
-} from '../domain/card.js';
-import { fakeApp, type FakeApp } from './fakes.test.js';
+import type { NewTask } from '@agent-board/events';
+import { DomainError, createCard, moveCardToReady, nextTask, startCard, type Card } from '../domain/card.js';
+import { finishTask } from '../domain/chain.js';
+import { fakeApp, settle, type FakeApp } from './fakes.test.js';
 import { ApproveCardCommand, ApproveCardHandler, RejectCardCommand, RejectCardHandler } from './review-card.js';
 
 const HANDOFF = '## Done\nA\n## Found\nB\n## Left\nC\n## Risks\nD';
 
-function cardInReview(app: FakeApp, resultText = HANDOFF): Card {
+const BUILD: NewTask[] = [
+  { agent: 'builder', title: 'Build' },
+  { agent: 'reviewer', title: 'Review' },
+];
+
+function cardInReview(app: FakeApp, resultText = HANDOFF, tasks: NewTask[] = BUILD.slice(0, 1)): Card {
   const { cards, launcher } = app;
-  const created = cards.save(
-    createCard({ title: 'T', goal: 'G', repoPath: '/repo', agent: 'builder' }, cards.context()),
-  );
+  const created = cards.save(createCard({ title: 'T', goal: 'G', repoPath: '/repo', tasks }, cards.context()));
   const ready = cards.save(moveCardToReady(created, cards.context()));
-  const running = cards.save(startCard(ready, launcher.plan(ready, nextTask(ready), 'session-1'), cards.context()));
-  return cards.save(finishTask(running, { kind: 'succeeded', resultText }, cards.context()));
+  const running = cards.save(
+    startCard(ready, { ...launcher.plan(ready, nextTask(ready)), sessionId: 'session-1' }, cards.context()),
+  );
+  return cards.save(finishTask(running, { kind: 'succeeded', resultText }, cards.context(), RULES));
+}
+
+const RULES = {
+  isAgent: () => true,
+  workspaceFor: () => ({ sessionId: 's2', worktreePath: '/wt/2', branch: 'task/2' }),
+};
+
+/** A builder → reviewer card whose reviewer finished too. */
+function chainInReview(app: FakeApp): Card {
+  const running = cardInReview(app, HANDOFF, BUILD);
+  return app.cards.save(finishTask(running, { kind: 'succeeded', resultText: HANDOFF }, app.cards.context(), RULES));
+}
+
+function approve(app: FakeApp): ApproveCardHandler {
+  return new ApproveCardHandler(app.cards, app.publisher, app.launcher, app.policy);
+}
+
+function reject(app: FakeApp): RejectCardHandler {
+  return new RejectCardHandler(app.cards, app.launcher, app.policy);
 }
 
 describe(ApproveCardHandler.name, () => {
@@ -29,9 +47,7 @@ describe(ApproveCardHandler.name, () => {
     const card = cardInReview(app);
     const task = card.tasks[0];
 
-    const view = await new ApproveCardHandler(app.cards, app.publisher, app.workspaces).execute(
-      new ApproveCardCommand(card.id),
-    );
+    const view = await approve(app).execute(new ApproveCardCommand(card.id));
 
     expect(view.column).toBe('done');
     expect(app.publisher.published).toEqual([
@@ -52,9 +68,7 @@ describe(ApproveCardHandler.name, () => {
     app.publisher.fail = true;
     const card = cardInReview(app);
     const before = app.store.events.length;
-    await expect(
-      new ApproveCardHandler(app.cards, app.publisher, app.workspaces).execute(new ApproveCardCommand(card.id)),
-    ).rejects.toThrow('push rejected');
+    await expect(approve(app).execute(new ApproveCardCommand(card.id))).rejects.toThrow('push rejected');
     expect(app.store.get(card.id)?.column).toBe('needs_review');
     expect(app.store.events).toHaveLength(before);
   });
@@ -63,19 +77,62 @@ describe(ApproveCardHandler.name, () => {
     const app = fakeApp();
     app.workspaces.failRemove = true;
     const card = cardInReview(app);
-    const view = await new ApproveCardHandler(app.cards, app.publisher, app.workspaces).execute(
-      new ApproveCardCommand(card.id),
-    );
+    const view = await approve(app).execute(new ApproveCardCommand(card.id));
     expect(view.column).toBe('done');
   });
 
   it('refuses a card whose task failed, before publishing anything', async () => {
     const app = fakeApp();
     const card = cardInReview(app, 'no note');
-    await expect(
-      new ApproveCardHandler(app.cards, app.publisher, app.workspaces).execute(new ApproveCardCommand(card.id)),
-    ).rejects.toThrow(DomainError);
+    await expect(approve(app).execute(new ApproveCardCommand(card.id))).rejects.toThrow(DomainError);
     expect(app.publisher.published).toEqual([]);
+  });
+});
+
+describe('approving plan edits', () => {
+  it('applies them and launches the next task, publishing nothing', async () => {
+    const app = fakeApp();
+    const card = cardInReview(app, `${HANDOFF}\n## Plan edits\n- add builder after 1: Docs. Reason: x`, BUILD);
+    const view = await approve(app).execute(new ApproveCardCommand(card.id));
+    await settle();
+    expect(view.column).toBe('running');
+    expect(view.chain.map((s) => `${s.agent}:${s.status}`)).toEqual([
+      'builder:done',
+      'builder:running',
+      'reviewer:pending',
+    ]);
+    expect(app.publisher.published).toEqual([]);
+    expect(app.runner.started).toHaveLength(1);
+    expect(app.workspaces.prepared.at(-1)).toMatchObject({ base: card.tasks[0]?.branch });
+  });
+});
+
+describe('approving a chain', () => {
+  it('removes the worktree of every task that ran', async () => {
+    const app = fakeApp();
+    const card = chainInReview(app);
+    await approve(app).execute(new ApproveCardCommand(card.id));
+    expect(app.workspaces.removed.map((w) => w.worktreePath)).toEqual(card.tasks.map((t) => t.worktreePath));
+  });
+});
+
+describe('rejecting a chain', () => {
+  it('resumes the last task that can change files and requeues the tasks after it', async () => {
+    const app = fakeApp();
+    const card = chainInReview(app);
+    await reject(app).execute(new RejectCardCommand(card.id, 'Handle errors'));
+    await settle();
+    expect(app.store.get(card.id)?.tasks.map((t) => t.status)).toEqual(['running', 'pending']);
+    expect(app.runner.started[0]?.spec).toMatchObject({ taskId: card.tasks[0]?.id, resume: true });
+  });
+
+  it('goes back to the last task when the agents cannot be read', async () => {
+    const app = fakeApp();
+    const card = chainInReview(app);
+    app.agents.failList = true;
+    await reject(app).execute(new RejectCardCommand(card.id, 'Again'));
+    await settle();
+    expect(app.runner.started[0]?.spec.taskId).toBe(card.tasks[1]?.id);
   });
 });
 
@@ -84,9 +141,7 @@ describe(RejectCardHandler.name, () => {
     const app = fakeApp();
     const card = cardInReview(app);
 
-    const view = await new RejectCardHandler(app.cards, app.launcher).execute(
-      new RejectCardCommand(card.id, 'Use other words'),
-    );
+    const view = await reject(app).execute(new RejectCardCommand(card.id, 'Use other words'));
 
     expect(view.column).toBe('running');
     expect(app.store.events.slice(-2).map((e) => e.type)).toEqual(['card.rejected', 'task.reopened']);
@@ -97,9 +152,7 @@ describe(RejectCardHandler.name, () => {
   it('refuses an empty comment and starts nothing', async () => {
     const app = fakeApp();
     const card = cardInReview(app);
-    await expect(
-      new RejectCardHandler(app.cards, app.launcher).execute(new RejectCardCommand(card.id, ' ')),
-    ).rejects.toThrow(DomainError);
+    await expect(reject(app).execute(new RejectCardCommand(card.id, ' '))).rejects.toThrow(DomainError);
     expect(app.runner.started).toEqual([]);
   });
 });

@@ -2,12 +2,13 @@
 
 import Link from 'next/link';
 import { useEffect, useState, type ReactElement } from 'react';
-import type { CardDetailView, LiveItem, SessionLineView, TaskView } from '@agent-board/events';
+import type { CardDetailView, LiveItem, ProposalView, SessionLineView, TaskView } from '@agent-board/events';
 import { columnLabel } from '../lib/board-columns';
 import { applyLiveItem, describeLine, reviewActions, visibleLines } from '../lib/card-detail';
 import { serverApi } from './server-api';
+import { TraceView } from './trace-view';
 
-/** One card: its goal, its task, and every step the agent takes, live. */
+/** One card: its goal, its chain of tasks, how it got here, and every step the agents take, live. */
 export function CardView({ id }: { id: string }): ReactElement {
   const [card, setCard] = useState<CardDetailView>();
   const [error, setError] = useState<string>();
@@ -43,10 +44,11 @@ export function CardView({ id }: { id: string }): ReactElement {
           Pull request: <a href={card.pullRequestUrl}>{card.pullRequestUrl}</a>
         </p>
       )}
-      {card.tasks.map((task) => (
-        <TaskPanel key={task.id} task={task} />
+      {card.tasks.map((task, i) => (
+        <TaskPanel key={task.id} task={task} position={i + 1} />
       ))}
       <ReviewPanel card={card} />
+      <TraceView id={card.id} version={`${card.column}:${card.chain.map((s) => s.status).join(',')}`} />
       <Session lines={card.sessionLines} />
     </main>
   );
@@ -80,11 +82,12 @@ function ReviewPanel({ card }: { card: CardDetailView }): ReactElement | null {
   const { busy, error, act } = useServerAction(() => {
     setComment('');
   });
-  const { canApprove, canReject } = reviewActions(card);
+  const { canApprove, canReject, approveLabel } = reviewActions(card);
   if (!canReject) return null;
   return (
     <section className="review">
       <h2>Review</h2>
+      {card.proposal && <Proposal proposal={card.proposal} />}
       <textarea
         placeholder="What should the agent change?"
         value={comment}
@@ -108,12 +111,29 @@ function ReviewPanel({ card }: { card: CardDetailView }): ReactElement | null {
               act(() => serverApi.approve(card.id));
             }}
           >
-            Approve
+            {approveLabel}
           </button>
         )}
       </div>
       {error && <p className="error">{error}</p>}
     </section>
+  );
+}
+
+/** The plan edits a task proposed: approving applies them, rejecting drops them and sends the comment back. */
+function Proposal({ proposal }: { proposal: ProposalView }): ReactElement {
+  return (
+    <div className="proposal">
+      <p>{proposal.agent} proposes changing the chain:</p>
+      <ol>
+        {proposal.edits.map((edit, i) => (
+          <li key={i}>
+            {edit.description}
+            <span className="reason"> — {edit.reason}</span>
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }
 
@@ -141,11 +161,11 @@ function Session({ lines }: { lines: readonly SessionLineView[] }): ReactElement
   );
 }
 
-function TaskPanel({ task }: { task: TaskView }): ReactElement {
+function TaskPanel({ task, position }: { task: TaskView; position: number }): ReactElement {
   return (
-    <section className="task">
+    <section className={`task ${task.status}`}>
       <h2>
-        {task.agent}: {task.status}
+        {position}. {task.agent}: {task.title} ({task.status})
       </h2>
       {task.branch && (
         <p>

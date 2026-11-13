@@ -76,14 +76,17 @@ function summarizeResult(event: Json): SessionLineSummary {
     text: text(event['result']),
     isError: event['is_error'] === true,
   };
-  const cost = event['total_cost_usd'];
-  const turns = event['num_turns'];
   return {
     ...summary,
-    ...(typeof cost === 'number' ? { costUsd: cost } : {}),
-    ...(typeof turns === 'number' ? { turns } : {}),
+    ...numberField('costUsd', event['total_cost_usd']),
+    ...numberField('turns', event['num_turns']),
+    ...numberField('durationMs', event['duration_ms']),
     ...(event['subtype'] === 'error_max_turns' ? { hitTurnLimit: true } : {}),
   };
+}
+
+function numberField<K extends string>(key: K, value: unknown): Partial<Record<K, number>> {
+  return typeof value === 'number' ? ({ [key]: value } as Record<K, number>) : {};
 }
 
 /** The most telling field of a tool's input: a command, a file path or a pattern. */

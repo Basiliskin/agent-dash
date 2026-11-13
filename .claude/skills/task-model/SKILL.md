@@ -10,7 +10,8 @@ Terms are defined in `GLOSSARY.md`; this skill holds the rules between them. Whe
 ## Shape
 
 - A **card** belongs to one repo and holds one **chain**.
-- A **chain** is the card's tasks plus their dependency edges. A new card gets the chain template: investigator → planner → builder → reviewer agent.
+- A **chain** is the card's tasks in order; each runs after the one before it is `done`. A new card takes its chain from a **template** (a file under `templates/`) or is a single agent's task.
+- Each task gets its own worktree and branch, branched from the branch of the last `done` task before it. The pull request comes from the last task's branch.
 - A **task** runs one agent in its own worktree on its own branch, under one Claude Code session ID. It ends with a **handoff note** in four parts: done, found, left, risks.
 
 ## Card columns
@@ -21,10 +22,11 @@ The user creates a card in Backlog (`card.created`), with its chain already plan
 | --- | --- | --- | --- |
 | Backlog | Ready | User | Any time |
 | Ready | Running | Server | A slot is free and plan usage allows it; the chain's first task starts |
-| Running | Needs review | Server | The last task finishes; a task fails; an agent makes a plan edit or calls `request_review` |
-| Needs review | Done | User approves | The last task is `done`. A branch with no commits beyond the base is not published. Otherwise, on GitHub repos the server pushes the branch and opens a draft pull request against the default branch, then removes the worktree; the branch stays. It never merges: the user merges on GitHub. If the push fails, the card stays in Needs review |
-| Needs review | Running | User approves a plan edit | The chain continues with the edit applied |
-| Needs review | Running | User rejects | A comment is required. The last task goes back to `running` (`task.reopened`) and its own session continues with `--resume`, the comment as input |
+| Running | Running | Server | A task finishes and the next `pending` task starts (`task.started`) |
+| Running | Needs review | Server | The last task finishes (`chain_finished`); a task fails (`task_failed`); a task proposes plan edits (`plan_edit`) |
+| Needs review | Done | User approves | The last task that ran is `done` and no `pending` task would run next. A proposal is applied first. A branch with no commits beyond the base is not published. Otherwise, on GitHub repos the server pushes the branch and opens a draft pull request against the default branch, then removes the worktree; the branch stays. It never merges: the user merges on GitHub. If the push fails, the card stays in Needs review |
+| Needs review | Running | User approves plan edits | The proposal is applied (`task.cancelled` for each cancelled or split task), `card.chain_continued`, and the first `pending` task starts |
+| Needs review | Running | User rejects | A comment is required. Any proposal is dropped. The target task goes back to `running` (`task.reopened`) and its own session continues with `--resume`, the comment as input; every `done` or `failed` task after it goes back to `pending` (`task.requeued`) and runs again, from a fresh branch, once the target is done. The target is the task that proposed the edits, else a failed last task, else the last `done` task whose agent can change files (Edit, Write, MultiEdit or NotebookEdit), else the last task |
 
 The user moves cards only from Backlog to Ready; every other move comes from a review decision or from the server.
 
@@ -37,13 +39,13 @@ The user moves cards only from Backlog to Ready; every other move comes from a r
 - Ready is a queue. Cards start in the order they were moved there (`readyAt`) while fewer than the cap (default 3) are running and five-hour plan usage is below its hold (default 80%) or its window has reset. The scheduler fills free slots when a card is moved to Ready, when a task settles, at server start, and once a minute.
 - Starting a card answers at once: the task is `running` with its planned worktree and branch, and the worktree is set up (including `npm ci` for Node repos) in the background. A setup failure fails the task (`session_error`).
 - `cancelled` and reordering apply only to `pending` tasks.
-- A task becomes `failed` when it hits its turn or time limit, its session ends with an error, or its handoff note is missing a part. A failed task sends the card to Needs review (reason `task_failed`).
+- A task becomes `failed` when it hits its turn or time limit, its session ends with an error, its handoff note is missing a part, or its plan edits cannot be read or applied (`plan_edit_invalid`). A failed task sends the card to Needs review (reason `task_failed`), even with tasks left.
 
 ## Plan edits
 
-`add_task`, `split_task`, `reorder`, `cancel_task` each carry a written reason, are recorded as one event, and send the card to Needs review.
+`add_task`, `split_task`, `reorder`, `cancel_task` each carry a written reason and are recorded as one `chain.plan_edit_proposed` event.
 
-## Open, decide at M4 and record here
-
-- Does a plan edit apply at once and get undone on reject, or wait as a proposal until approved?
-- Does the task that made a plan edit keep running while the card waits for review?
+- An agent proposes them in a "Plan edits" section of its final message, beside its handoff note, naming tasks by their 1-based position. The server reads them when the task ends; there is no tool to call.
+- They only touch `pending` tasks. A new task goes at the end, or right after the proposing task or a `pending` one.
+- The proposing task is `done` when the card stops; the edits wait as the card's **proposal** until the user decides. Approving applies them; rejecting drops them.
+- Approving edits that leave no `pending` task applies them and publishes, like any approve.

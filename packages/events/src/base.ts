@@ -40,5 +40,7 @@ export type TaskFailureReason =
   | { kind: 'handoff_note_incomplete'; missing: readonly (keyof HandoffNote)[] }
   /** The resumed session failed again. */
   | { kind: 'resume_failed'; message: string }
+  /** The task's final message proposed plan edits that cannot apply, such as one naming a task that already ran. */
+  | { kind: 'plan_edit_invalid'; message: string }
   /** The session exited with an error. */
   | { kind: 'session_error'; message: string; exitCode?: number };
