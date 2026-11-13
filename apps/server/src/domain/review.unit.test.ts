@@ -19,10 +19,12 @@ import {
   pullRequestText,
   rejectCard,
   rejectionTarget,
+  rejectsTo,
   reviewedTask,
   taskToApprove,
   taskToContinueWith,
   workedTask,
+  withLessonRequest,
 } from './review.js';
 
 /** Only the builder can change files. */
@@ -234,5 +236,49 @@ describe('workedTask', () => {
     expect(task && workedTask(task)).toMatchObject(WORKSPACE);
     const pending = backlogCard().tasks[0];
     expect(() => pending && workedTask(pending)).toThrow(DomainError);
+  });
+});
+
+describe('asking for a lesson', () => {
+  it('names the agent a rejection would go back to, only while the card waits for review', () => {
+    expect(rejectsTo(finishedChain(), canChangeFiles)).toBe('builder');
+    expect(rejectsTo(finishedChain(), () => false)).toBe('reviewer');
+    expect(rejectsTo(runningCard(BUILD), canChangeFiles)).toBeUndefined();
+  });
+
+  it('adds a lesson for the reopened task’s agent to the rejection, with its event, in the same change', () => {
+    const card = finishedChain();
+    const ctx = laterContext();
+    const target = rejectionTarget(card, canChangeFiles);
+    const rejection = rejectCard(card, 'Run the tests', ctx, canChangeFiles);
+    const once = withLessonRequest(rejection, target, ' Run the tests ', ctx);
+    const twice = withLessonRequest(once, target, 'Again', ctx);
+
+    expect(once.card).toBe(rejection.card);
+    expect(once.lessons).toEqual([
+      {
+        id: once.lessons?.[0]?.id,
+        cardId: card.id,
+        taskId: target.id,
+        agent: 'builder',
+        comment: 'Run the tests',
+        status: 'drafting',
+        requestedAt: ctx.at,
+      },
+    ]);
+    expect(once.events.slice(rejection.events.length)).toEqual([
+      {
+        id: once.events.at(-1)?.id,
+        type: 'lesson.requested',
+        at: ctx.at,
+        actor: { kind: 'user' },
+        cardId: card.id,
+        lessonId: once.lessons?.[0]?.id,
+        taskId: target.id,
+        agent: 'builder',
+        comment: 'Run the tests',
+      },
+    ]);
+    expect(twice.lessons?.map((l) => l.comment)).toEqual(['Run the tests', 'Again']);
   });
 });

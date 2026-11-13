@@ -107,6 +107,10 @@ const EVENTS: [BoardEvent, string][] = [
     'Stopped for review: plan edits to approve',
   ],
   [
+    { ...task('b', 'builder'), at: '085', type: 'lesson.requested', actor: user, lessonId: 'l', comment: 'Test first' },
+    'Asked for a lesson for builder',
+  ],
+  [
     {
       ...base,
       at: '09',

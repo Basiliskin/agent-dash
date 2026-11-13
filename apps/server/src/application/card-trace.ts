@@ -49,6 +49,7 @@ function agentOf(card: Card, taskId: string): string {
 }
 
 function describeEvent(card: Card, event: BoardEvent): string {
+  if (event.type === 'lesson.requested') return `Asked for a lesson for ${event.agent}`;
   if ('taskId' in event) return describeTaskEvent(event);
   if (event.type === 'chain.plan_edit_proposed') {
     return `Proposed: ${describePlanEdit(card, event.edit)}. Reason: ${event.reason}`;

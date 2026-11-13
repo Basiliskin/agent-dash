@@ -9,7 +9,7 @@ import type {
   SessionLineView,
   TaskId,
 } from '@agent-board/events';
-import type { Card, Change } from '../domain/card.js';
+import type { Card, Change, Lesson } from '../domain/card.js';
 import type { PlanUsage } from '../domain/scheduling.js';
 import type { SessionExit } from '../domain/task-outcome.js';
 
@@ -20,6 +20,8 @@ export abstract class CardStore {
   abstract save(change: Change): void;
   /** Every event of the card, in the order they were appended. */
   abstract history(id: CardId): BoardEvent[];
+  /** Every lesson, oldest first. */
+  abstract lessons(): Lesson[];
 }
 
 export interface SessionLineInput {

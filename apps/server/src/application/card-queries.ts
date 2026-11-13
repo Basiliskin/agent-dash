@@ -1,6 +1,8 @@
 import { QueryHandler, type IQueryHandler } from '@nestjs/cqrs';
 import type { CardDetailView, CardId, CardSummaryView, TraceEntryView } from '@agent-board/events';
+import { rejectsTo } from '../domain/review.js';
 import { CardAccess } from './card-access.js';
+import { ChainPolicy } from './chain-policy.js';
 import { cardTrace } from './card-trace.js';
 import { toDetailView, toSummaryView } from './card-views.js';
 import { CardStore, SessionLog } from './ports.js';
@@ -35,14 +37,13 @@ export class GetCardHandler implements IQueryHandler<GetCardQuery, CardDetailVie
   constructor(
     private readonly cards: CardAccess,
     private readonly log: SessionLog,
+    private readonly chain: ChainPolicy,
   ) {}
 
-  execute(query: GetCardQuery): Promise<CardDetailView> {
-    // Run inside the promise so a missing card rejects rather than throwing synchronously.
-    return Promise.resolve(query.cardId).then((id) => {
-      const card = this.cards.load(id);
-      return toDetailView(card, this.log.listForCard(card.id));
-    });
+  async execute(query: GetCardQuery): Promise<CardDetailView> {
+    const canChangeFiles = await this.chain.canChangeFiles();
+    const card = this.cards.load(query.cardId);
+    return toDetailView(card, this.log.listForCard(card.id), rejectsTo(card, canChangeFiles));
   }
 }
 

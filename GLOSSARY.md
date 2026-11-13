@@ -48,6 +48,10 @@ _Avoid_: Audit log, history, timeline
 Playing a finished task's session back on its card, line by line in its own rhythm, to see how the agent got there. Nothing runs again.
 _Avoid_: Rerun, playback
 
+**Lesson**:
+A proposed change to one agent's instructions, drafted from a rejection comment. It changes nothing until the user accepts it.
+_Avoid_: Learning, feedback, agent diff
+
 **Handoff note**:
 What every task ends with, in four parts: Done, Found, Left and Risks. The next task in a chain cannot start until all four are present.
 _Avoid_: Summary, report, final message

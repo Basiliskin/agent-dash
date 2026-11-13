@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState, type ReactElement } from 'react';
 import type { CardDetailView, LiveItem, ProposalView, SessionLineView, TaskView } from '@agent-board/events';
 import { columnLabel } from '../lib/board-columns';
-import { applyLiveItem, controlActions, reviewActions, visibleLines } from '../lib/card-detail';
+import { applyLiveItem, controlActions, lessonLabel, reviewActions, visibleLines } from '../lib/card-detail';
 import { ReplayView } from './replay-view';
 import { serverApi } from './server-api';
 import { SessionLine } from './session-line';
@@ -124,8 +124,10 @@ function ControlPanel({ card }: { card: CardDetailView }): ReactElement | null {
 /** Approve or reject a card in Needs review. The server does the work and the live feed shows the result. */
 function ReviewPanel({ card }: { card: CardDetailView }): ReactElement | null {
   const [comment, setComment] = useState('');
+  const [lesson, setLesson] = useState(false);
   const { busy, error, act } = useServerAction(() => {
     setComment('');
+    setLesson(false);
   });
   const { canApprove, canReject, approveLabel } = reviewActions(card);
   if (!canReject) return null;
@@ -140,11 +142,12 @@ function ReviewPanel({ card }: { card: CardDetailView }): ReactElement | null {
           setComment(e.target.value);
         }}
       />
+      <LessonBox label={lessonLabel(card)} checked={lesson} onChange={setLesson} />
       <div className="review-buttons">
         <button
           disabled={busy || comment.trim() === ''}
           onClick={() => {
-            act(() => serverApi.reject(card.id, comment));
+            act(() => serverApi.reject(card.id, comment, lesson));
           }}
         >
           Reject with comment
@@ -162,6 +165,29 @@ function ReviewPanel({ card }: { card: CardDetailView }): ReactElement | null {
       </div>
       {error && <p className="error">{error}</p>}
     </section>
+  );
+}
+
+interface LessonBoxProps {
+  label: string | undefined;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}
+
+/** Ticked, the rejection also asks for a lesson: a proposed change to the agent's instructions. */
+function LessonBox({ label, checked, onChange }: LessonBoxProps): ReactElement | null {
+  if (label === undefined) return null;
+  return (
+    <label className="lesson-box">
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(e) => {
+          onChange(e.target.checked);
+        }}
+      />
+      {label}
+    </label>
   );
 }
 

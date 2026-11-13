@@ -6,6 +6,7 @@ import {
   isBackgroundLine,
   controlActions,
   mergeSessionLines,
+  lessonLabel,
   reviewActions,
   visibleLines,
 } from './card-detail';
@@ -71,6 +72,15 @@ describe('isBackgroundLine and visibleLines', () => {
   it('hides background lines until the viewer asks for them', () => {
     expect(visibleLines(lines, false).map((l) => l.id)).toEqual(['2', '3']);
     expect(visibleLines(lines, true)).toEqual(lines);
+  });
+});
+
+describe('lessonLabel', () => {
+  it('names the agent a rejection goes back to, and offers nothing outside review', () => {
+    expect(lessonLabel({ ...card, column: 'needs_review', rejectsTo: 'builder' })).toBe(
+      "Also suggest a change to builder's instructions",
+    );
+    expect(lessonLabel(card)).toBeUndefined();
   });
 });
 

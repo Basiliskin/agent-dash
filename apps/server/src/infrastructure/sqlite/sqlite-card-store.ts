@@ -1,7 +1,15 @@
 import type { DatabaseSync, SQLOutputValue } from 'node:sqlite';
-import type { BoardEvent, CardColumn, CardId, HandoffNote, TaskFailureReason, TaskStatus } from '@agent-board/events';
+import type {
+  BoardEvent,
+  CardColumn,
+  CardId,
+  HandoffNote,
+  LessonStatus,
+  TaskFailureReason,
+  TaskStatus,
+} from '@agent-board/events';
 import { CardStore } from '../../application/ports.js';
-import type { Card, Change, Proposal, Task } from '../../domain/card.js';
+import type { Card, Change, Lesson, Proposal, Task } from '../../domain/card.js';
 import { inTransaction } from './database.js';
 
 type Row = Record<string, SQLOutputValue>;
@@ -35,7 +43,22 @@ export class SqliteCardStore extends CardStore {
           .prepare('INSERT INTO domain_events (id, type, card_id, at, body) VALUES (?, ?, ?, ?, ?)')
           .run(event.id, event.type, event.cardId, event.at, JSON.stringify(event));
       }
+      for (const lesson of change.lessons ?? []) this.writeLesson(lesson);
     });
+  }
+
+  lessons(): Lesson[] {
+    return this.db.prepare('SELECT * FROM lessons ORDER BY requested_seq').all().map(toLesson);
+  }
+
+  private writeLesson(lesson: Lesson): void {
+    this.db
+      .prepare(
+        `INSERT INTO lessons (id, card_id, task_id, agent, comment, status, requested_at, requested_seq)
+         VALUES (?, ?, ?, ?, ?, ?, ?, (SELECT COUNT(*) FROM lessons))
+         ON CONFLICT(id) DO UPDATE SET status = excluded.status`,
+      )
+      .run(lesson.id, lesson.cardId, lesson.taskId, lesson.agent, lesson.comment, lesson.status, lesson.requestedAt);
   }
 
   history(id: CardId): BoardEvent[] {
@@ -125,6 +148,18 @@ function toTask(row: Row): Task {
     ...(row['resumed'] === 1 ? { resumed: true } : {}),
     ...(row['ran_ms'] === null || row['ran_ms'] === undefined ? {} : { ranMs: Number(row['ran_ms']) }),
     ...optional('resumeRequestedAt', row['resume_requested_at']),
+  };
+}
+
+function toLesson(row: Row): Lesson {
+  return {
+    id: String(row['id']),
+    cardId: String(row['card_id']),
+    taskId: String(row['task_id']),
+    agent: String(row['agent']),
+    comment: String(row['comment']),
+    status: String(row['status']) as LessonStatus,
+    requestedAt: String(row['requested_at']),
   };
 }
 

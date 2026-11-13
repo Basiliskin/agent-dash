@@ -272,3 +272,10 @@ body {
   flex: 1;
   min-width: 10rem;
 }
+
+.lesson-box {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  margin: 0.4rem 0;
+}

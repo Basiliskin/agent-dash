@@ -147,6 +147,30 @@ describe(RejectCardHandler.name, () => {
     expect(app.store.events.slice(-2).map((e) => e.type)).toEqual(['card.rejected', 'task.reopened']);
     expect(app.runner.started[0]?.spec).toMatchObject({ sessionId: 'session-1', resume: true });
     expect(app.runner.started[0]?.spec.prompt).toContain('Use other words');
+    expect(app.store.lessons()).toEqual([]);
+  });
+
+  it('asks for a lesson for the agent the comment goes back to, saved with the rejection', async () => {
+    const app = fakeApp();
+    const card = chainInReview(app);
+
+    await reject(app).execute(new RejectCardCommand(card.id, 'Run the tests first', true));
+
+    expect(app.store.lessons()).toMatchObject([
+      {
+        cardId: card.id,
+        taskId: card.tasks[0]?.id,
+        agent: 'builder',
+        comment: 'Run the tests first',
+        status: 'drafting',
+      },
+    ]);
+    expect(app.store.events.slice(-4).map((e) => e.type)).toEqual([
+      'card.rejected',
+      'task.reopened',
+      'task.requeued',
+      'lesson.requested',
+    ]);
   });
 
   it('refuses to run another session on a card over its cost limit', async () => {

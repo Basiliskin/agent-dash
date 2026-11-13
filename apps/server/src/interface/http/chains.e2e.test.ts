@@ -2,7 +2,7 @@
 // rejection goes back to the builder before the reviewer runs again.
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import type { CardDetailView, CardSummaryView, TraceEntryView } from '@agent-board/events';
+import type { CardDetailView, CardSummaryView, LessonView, TraceEntryView } from '@agent-board/events';
 import { bootApp, type BootedApp } from './boot-app.test.js';
 
 let booted: BootedApp;
@@ -96,6 +96,22 @@ describe('a chain card', () => {
       'reviewer',
       'reviewer',
     ]);
+  });
+
+  it('asks for a lesson for the builder when a rejection goes back to it', async () => {
+    const card = await startedChain();
+    const inReview = await waitFor(card.id, (c) => c.column === 'needs_review');
+    expect(inReview.rejectsTo).toBe('builder');
+
+    await send('POST', `/cards/${card.id}/reject`, { comment: 'Run the tests first', lesson: true });
+
+    const lessons = (await (await fetch(`${booted.url}/lessons`)).json()) as LessonView[];
+    expect(lessons.filter((l) => l.cardId === card.id)).toMatchObject([
+      { agent: 'builder', cardTitle: 'Hello', comment: 'Run the tests first', status: 'drafting' },
+    ]);
+    const trace = (await (await fetch(`${booted.url}/cards/${card.id}/trace`)).json()) as TraceEntryView[];
+    expect(trace.map((e) => e.text)).toContain('Asked for a lesson for builder');
+    await waitFor(card.id, (c) => c.column === 'needs_review');
   });
 
   it('stops for plan edits, then applies them and continues when approved', async () => {

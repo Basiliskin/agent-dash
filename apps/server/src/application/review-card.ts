@@ -9,6 +9,7 @@ import {
   pullRequestText,
   rejectCard,
   rejectionTarget,
+  withLessonRequest,
   taskToApprove,
   taskToContinueWith,
   workedTask,
@@ -60,11 +61,13 @@ export class ApproveCardHandler implements ICommandHandler<ApproveCardCommand, C
   }
 }
 
-/** The user rejects a card in Needs review, with a comment for the agent. */
+/** The user rejects a card in Needs review, with a comment for the agent and, if asked, a lesson for it. */
 export class RejectCardCommand {
   constructor(
     readonly cardId: CardId,
     readonly comment: string,
+    /** Also ask for a lesson for the agent the comment goes back to. */
+    readonly lesson = false,
   ) {}
 }
 
@@ -81,8 +84,13 @@ export class RejectCardHandler implements ICommandHandler<RejectCardCommand, Car
     const canChangeFiles = await this.chain.canChangeFiles();
     const card = this.cards.load(command.cardId);
     requireCostRoom(card.id, cardSpendUsd(this.log.listForCard(card.id)), this.chain.cardCostLimitUsd);
-    const running = this.cards.save(rejectCard(card, command.comment, this.cards.context(), canChangeFiles));
-    void this.launcher.resume(running, rejectionTarget(card, canChangeFiles), buildRejectionPrompt(command.comment));
+    const ctx = this.cards.context();
+    const target = rejectionTarget(card, canChangeFiles);
+    const rejection = rejectCard(card, command.comment, ctx, canChangeFiles);
+    const running = this.cards.save(
+      command.lesson ? withLessonRequest(rejection, target, command.comment, ctx) : rejection,
+    );
+    void this.launcher.resume(running, target, buildRejectionPrompt(command.comment));
     return toSummaryView(running);
   }
 }

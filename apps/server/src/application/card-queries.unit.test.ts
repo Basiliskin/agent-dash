@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createCard, moveCardToReady } from '../domain/card.js';
 import { pauseTask } from '../domain/control.js';
+import { finishedChain } from '../domain/fixtures.test.js';
 import { CardNotFoundError } from './card-access.js';
 import {
   GetBoardHandler,
@@ -53,15 +54,26 @@ describe(GetBoardHandler.name, () => {
 
 describe(GetCardHandler.name, () => {
   it('returns the card with its session lines', async () => {
-    const { cards, log, card } = appWithCard();
+    const { cards, log, policy, card } = appWithCard();
     log.append({ cardId: card.id, taskId: 't', at: 'now', raw: '{}', summaries: [{ kind: 'other', text: 'x' }] });
-    const view = await new GetCardHandler(cards, log).execute(new GetCardQuery(card.id));
+    const view = await new GetCardHandler(cards, log, policy).execute(new GetCardQuery(card.id));
     expect(view).toMatchObject({ id: card.id, goal: 'G', sessionLines: [{ text: 'x' }] });
+    expect(view).not.toHaveProperty('rejectsTo');
+  });
+
+  it('names the agent a rejection would go back to while the card waits for review', async () => {
+    const { cards, store, log, policy } = appWithCard();
+    const card = finishedChain();
+    store.save({ card, events: [] });
+    const view = await new GetCardHandler(cards, log, policy).execute(new GetCardQuery(card.id));
+    expect(view.rejectsTo).toBe('builder');
   });
 
   it('refuses an unknown card', async () => {
-    const { cards, log } = appWithCard();
-    await expect(new GetCardHandler(cards, log).execute(new GetCardQuery('nope'))).rejects.toThrow(CardNotFoundError);
+    const { cards, log, policy } = appWithCard();
+    await expect(new GetCardHandler(cards, log, policy).execute(new GetCardQuery('nope'))).rejects.toThrow(
+      CardNotFoundError,
+    );
   });
 });
 

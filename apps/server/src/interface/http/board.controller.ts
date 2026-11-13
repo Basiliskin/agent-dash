@@ -1,7 +1,8 @@
 import { Controller, Get } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
-import type { AgentView, CapacityView, FleetView, TemplateView } from '@agent-board/events';
+import type { AgentView, CapacityView, FleetView, LessonView, TemplateView } from '@agent-board/events';
 import { GetAgentsQuery, GetCapacityQuery, GetFleetQuery, GetTemplatesQuery } from '../../application/board-queries.js';
+import { GetLessonsQuery } from '../../application/lesson-queries.js';
 
 /** What the board shows besides cards: the agents and templates a card can get, and how many cards may run. */
 @Controller()
@@ -22,6 +23,12 @@ export class BoardController {
   @Get('fleet')
   fleet(): Promise<FleetView> {
     return this.queries.execute(new GetFleetQuery());
+  }
+
+  /** Every lesson asked for when rejecting a card, oldest first. */
+  @Get('lessons')
+  lessons(): Promise<LessonView[]> {
+    return this.queries.execute(new GetLessonsQuery());
   }
 
   @Get('capacity')

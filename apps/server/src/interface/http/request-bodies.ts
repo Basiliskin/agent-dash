@@ -26,9 +26,12 @@ export function parseCreateCardBody(body: unknown): CreateCardBody {
   };
 }
 
-/** Checks the body of `POST /cards/:id/reject`: the comment for the agent. */
-export function parseRejectCardBody(body: unknown): { comment: string } {
-  return { comment: requiredText(asObject(body), 'comment') };
+/** Checks the body of `POST /cards/:id/reject`: the comment for the agent, and whether to ask for a lesson. */
+export function parseRejectCardBody(body: unknown): { comment: string; lesson: boolean } {
+  const value = asObject(body);
+  const lesson = value['lesson'] ?? false;
+  if (typeof lesson !== 'boolean') throw new BadRequestException('lesson must be true or false');
+  return { comment: requiredText(value, 'comment'), lesson };
 }
 
 function asObject(body: unknown): Record<string, unknown> {

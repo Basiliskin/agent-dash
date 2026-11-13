@@ -1,6 +1,6 @@
 // In-memory fakes for every port, shared by the application's unit tests. Not a test suite itself.
 import type { BoardEvent, CardId, LiveItem, SessionLineSummary, SessionLineView, TaskId } from '@agent-board/events';
-import type { Card, Change } from '../domain/card.js';
+import type { Card, Change, Lesson } from '../domain/card.js';
 import type { PlanUsage } from '../domain/scheduling.js';
 import { CardAccess } from './card-access.js';
 import { ChainPolicy, CostSettings } from './chain-policy.js';
@@ -35,6 +35,7 @@ import { StuckSettings, TaskWatch } from './task-watch.js';
 export class InMemoryCardStore extends CardStore {
   readonly cards = new Map<CardId, Card>();
   readonly events: BoardEvent[] = [];
+  readonly lessonsById = new Map<string, Lesson>();
   get(id: CardId): Card | undefined {
     return this.cards.get(id);
   }
@@ -44,6 +45,10 @@ export class InMemoryCardStore extends CardStore {
   save(change: Change): void {
     this.cards.set(change.card.id, change.card);
     this.events.push(...change.events);
+    for (const lesson of change.lessons ?? []) this.lessonsById.set(lesson.id, lesson);
+  }
+  lessons(): Lesson[] {
+    return [...this.lessonsById.values()];
   }
   history(id: CardId): BoardEvent[] {
     return this.events.filter((e) => e.cardId === id);

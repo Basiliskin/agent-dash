@@ -15,6 +15,10 @@ export type TaskStatus = 'pending' | 'running' | 'paused' | 'done' | 'interrupte
 
 export type CardId = string;
 export type TaskId = string;
+export type LessonId = string;
+
+/** `drafting`: the lesson was asked for and its draft is not ready yet. */
+export type LessonStatus = 'drafting';
 export type EventId = string;
 /** The name of an agent folder under `agents/`, e.g. "builder" or "reviewer". */
 export type AgentName = string;

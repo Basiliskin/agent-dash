@@ -5,6 +5,8 @@ import type {
   CardId,
   HandoffNote,
   IsoTimestamp,
+  LessonId,
+  LessonStatus,
   TaskFailureReason,
   TaskId,
   TaskStatus,
@@ -91,6 +93,8 @@ export interface CardDetailView extends CardSummaryView {
   /** Plan edits the last task proposed, waiting for the user's review. */
   proposal?: ProposalView;
   sessionLines: SessionLineView[];
+  /** While the card waits for review: the agent a rejection would go back to. */
+  rejectsTo?: AgentName;
 }
 
 /** Plan edits a task proposed, each described in words with the agent's reason. */
@@ -146,4 +150,15 @@ export interface CapacityView {
   fiveHourUtilization?: number;
   /** New tasks wait in Ready until plan usage drops or the window resets. */
   heldForUsage: boolean;
+}
+
+/** A lesson the user asked for when rejecting a card. */
+export interface LessonView {
+  id: LessonId;
+  agent: AgentName;
+  cardId: CardId;
+  cardTitle: string;
+  comment: string;
+  status: LessonStatus;
+  requestedAt: IsoTimestamp;
 }

@@ -10,6 +10,7 @@ import {
   type Card,
   type Change,
   type EventContext,
+  type Lesson,
   type Task,
   type Workspace,
 } from './card.js';
@@ -171,6 +172,43 @@ export function rejectionTarget(card: Card, canChangeFiles: (agent: string) => b
   if (last.status === 'failed') return last;
   const editor = [...card.tasks].reverse().find((t) => t.status === 'done' && canChangeFiles(t.agent));
   return editor ? workedTask(editor) : last;
+}
+
+/** While the card waits for review: the agent a rejection would go back to. */
+export function rejectsTo(card: Card, canChangeFiles: (agent: string) => boolean): string | undefined {
+  return card.column === 'needs_review' ? rejectionTarget(card, canChangeFiles).agent : undefined;
+}
+
+/** Adds a lesson for the agent of `task`, the task the rejection reopened, to the rejection's change. */
+export function withLessonRequest(rejection: Change, task: Task, comment: string, ctx: EventContext): Change {
+  const lesson: Lesson = {
+    id: ctx.nextId(),
+    cardId: rejection.card.id,
+    taskId: task.id,
+    agent: task.agent,
+    comment: comment.trim(),
+    status: 'drafting',
+    requestedAt: ctx.at,
+  };
+  const { id: lessonId, cardId, taskId, agent } = lesson;
+  return {
+    ...rejection,
+    events: [
+      ...rejection.events,
+      {
+        id: ctx.nextId(),
+        type: 'lesson.requested',
+        at: ctx.at,
+        actor: USER,
+        cardId,
+        lessonId,
+        taskId,
+        agent,
+        comment: lesson.comment,
+      },
+    ],
+    lessons: [...(rejection.lessons ?? []), lesson],
+  };
 }
 
 function requeued(card: Card, task: Task, rejectionEventId: string, ctx: EventContext): BoardEvent {

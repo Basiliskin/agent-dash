@@ -21,7 +21,7 @@ interface ServerApi {
   pause(id: string): Promise<CardSummaryView>;
   resume(id: string): Promise<CardSummaryView>;
   kill(id: string): Promise<CardSummaryView>;
-  reject(id: string, comment: string): Promise<CardSummaryView>;
+  reject(id: string, comment: string, lesson: boolean): Promise<CardSummaryView>;
   agents(): Promise<AgentView[]>;
   templates(): Promise<TemplateView[]>;
   trace(id: string): Promise<TraceEntryView[]>;
@@ -49,7 +49,8 @@ export const serverApi: ServerApi = {
   pause: (id) => call(`/cards/${id}/pause`, { method: 'POST' }),
   resume: (id) => call(`/cards/${id}/resume`, { method: 'POST' }),
   kill: (id) => call(`/cards/${id}/kill`, { method: 'POST' }),
-  reject: (id, comment) => call(`/cards/${id}/reject`, { method: 'POST', body: JSON.stringify({ comment }) }),
+  reject: (id, comment, lesson) =>
+    call(`/cards/${id}/reject`, { method: 'POST', body: JSON.stringify({ comment, lesson }) }),
   agents: () => call('/agents'),
   templates: () => call('/templates'),
   trace: (id) => call(`/cards/${id}/trace`),

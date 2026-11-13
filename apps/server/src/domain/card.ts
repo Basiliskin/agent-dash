@@ -6,6 +6,8 @@ import type {
   EventId,
   HandoffNote,
   IsoTimestamp,
+  LessonId,
+  LessonStatus,
   NewTask,
   PlanEdit,
   ReviewRequestReason,
@@ -71,6 +73,20 @@ export interface EventContext {
 export interface Change {
   readonly card: Card;
   readonly events: readonly BoardEvent[];
+  /** Lessons asked for or changed by the same command, written in the same transaction. */
+  readonly lessons?: readonly Lesson[];
+}
+
+/** A proposed change to one agent's instructions, drafted from a rejection comment. */
+export interface Lesson {
+  readonly id: LessonId;
+  readonly cardId: CardId;
+  /** The task the rejection reopened; the lesson is for its agent. */
+  readonly taskId: TaskId;
+  readonly agent: string;
+  readonly comment: string;
+  readonly status: LessonStatus;
+  readonly requestedAt: IsoTimestamp;
 }
 
 /** A rule of the task model was broken, such as starting a card that is not Ready. */

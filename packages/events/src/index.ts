@@ -13,6 +13,7 @@ import type {
   EventId,
   HandoffNote,
   IsoTimestamp,
+  LessonId,
   TaskFailureReason,
   TaskId,
   TaskStatus,
@@ -266,11 +267,26 @@ export interface PlanEditProposed extends EventBase<'chain.plan_edit_proposed', 
 export type ChainEvent = PlanEditProposed;
 
 // ---------------------------------------------------------------------------
+// Lesson events, filed under the card the lesson came from
+// ---------------------------------------------------------------------------
+
+/** The user rejected the card and asked for a lesson for the agent the comment went back to. */
+export interface LessonRequested extends EventBase<'lesson.requested', UserActor> {
+  lessonId: LessonId;
+  /** The task the rejection reopened; the lesson is for its agent. */
+  taskId: TaskId;
+  agent: AgentName;
+  comment: string;
+}
+
+export type LessonEvent = LessonRequested;
+
+// ---------------------------------------------------------------------------
 // All events
 // ---------------------------------------------------------------------------
 
 /** Every event in the log. Narrow on `type`. */
-export type BoardEvent = CardEvent | TaskEvent | ChainEvent;
+export type BoardEvent = CardEvent | TaskEvent | ChainEvent | LessonEvent;
 
 export type BoardEventType = BoardEvent['type'];
 

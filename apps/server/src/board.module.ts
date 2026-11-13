@@ -32,6 +32,7 @@ import {
   GetTemplatesHandler,
 } from './application/board-queries.js';
 import { StuckSettings, TaskWatch } from './application/task-watch.js';
+import { GetLessonsHandler } from './application/lesson-queries.js';
 import { SchedulerTimer } from './infrastructure/scheduler-timer.js';
 import { ClaudeCliRunner } from './infrastructure/claude/claude-cli-runner.js';
 import { loadConfig, type ServerConfig } from './infrastructure/config.js';
@@ -117,6 +118,7 @@ const DATABASE = Symbol('DATABASE');
     GetAgentsHandler,
     GetCapacityHandler,
     GetFleetHandler,
+    GetLessonsHandler,
   ],
   exports: [CONFIG],
 })

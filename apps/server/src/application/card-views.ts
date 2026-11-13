@@ -16,7 +16,7 @@ export function toSummaryView(card: Card): CardSummaryView {
   };
 }
 
-export function toDetailView(card: Card, sessionLines: SessionLineView[]): CardDetailView {
+export function toDetailView(card: Card, sessionLines: SessionLineView[], rejectsTo?: string): CardDetailView {
   return {
     ...toSummaryView(card),
     goal: card.goal,
@@ -25,6 +25,7 @@ export function toDetailView(card: Card, sessionLines: SessionLineView[]): CardD
     tasks: card.tasks.map(toTaskView),
     ...(card.proposal ? { proposal: toProposalView(card, card.proposal) } : {}),
     sessionLines,
+    ...(rejectsTo === undefined ? {} : { rejectsTo }),
   };
 }
 

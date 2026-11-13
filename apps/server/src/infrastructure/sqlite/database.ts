@@ -42,6 +42,16 @@ CREATE TABLE IF NOT EXISTS session_lines (
   raw TEXT NOT NULL,
   summaries TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS lessons (
+  id TEXT PRIMARY KEY,
+  card_id TEXT NOT NULL REFERENCES cards(id),
+  task_id TEXT NOT NULL,
+  agent TEXT NOT NULL,
+  comment TEXT NOT NULL,
+  status TEXT NOT NULL,
+  requested_at TEXT NOT NULL,
+  requested_seq INTEGER NOT NULL
+);
 CREATE INDEX IF NOT EXISTS domain_events_by_card ON domain_events(card_id, seq);
 CREATE INDEX IF NOT EXISTS session_lines_by_card ON session_lines(card_id, seq);
 CREATE INDEX IF NOT EXISTS session_lines_by_task ON session_lines(task_id, seq);

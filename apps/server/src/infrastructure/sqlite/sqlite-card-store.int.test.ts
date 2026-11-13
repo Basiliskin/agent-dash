@@ -43,6 +43,23 @@ describe(SqliteCardStore.name, () => {
     expect(store.history('other')).toEqual([]);
   });
 
+  it('saves lessons with the change that asked for them, oldest first, and updates them in place', () => {
+    const store = new SqliteCardStore(openDatabase(':memory:'));
+    const { card } = newChange();
+    const lesson = (id: string) => ({
+      id,
+      cardId: card.id,
+      taskId: card.tasks[0]?.id ?? '',
+      agent: 'builder',
+      comment: `Lesson ${id}`,
+      status: 'drafting' as const,
+      requestedAt: '2026-11-13T10:00:00.000Z',
+    });
+    store.save({ card, events: [], lessons: [lesson('b'), lesson('a')] });
+    store.save({ card, events: [], lessons: [lesson('b')] });
+    expect(store.lessons()).toEqual([lesson('b'), lesson('a')]);
+  });
+
   it('saves a new card with its task and reads it back', () => {
     const store = new SqliteCardStore(openDatabase(':memory:'));
     const { card } = newChange();

@@ -30,6 +30,10 @@ describe(BoardController.name, () => {
     ]);
   });
 
+  it('lists no lessons before any were asked for', async () => {
+    expect(await (await fetch(`${booted.url}/lessons`)).json()).toEqual([]);
+  });
+
   it('says how many cards run and how many may', async () => {
     const response = await fetch(`${booted.url}/capacity`);
     expect(await response.json()).toEqual({ running: 0, limit: 3, heldForUsage: false });

@@ -46,7 +46,12 @@ describe('parseCreateCardBody', () => {
 
 describe('parseRejectCardBody', () => {
   it('trims the comment and refuses a missing one', () => {
-    expect(parseRejectCardBody({ comment: ' Fix it ' })).toEqual({ comment: 'Fix it' });
+    expect(parseRejectCardBody({ comment: ' Fix it ' })).toEqual({ comment: 'Fix it', lesson: false });
     expect(() => parseRejectCardBody({})).toThrow('comment is required');
+  });
+
+  it('keeps whether a lesson was asked for, and refuses anything but true or false', () => {
+    expect(parseRejectCardBody({ comment: 'Fix it', lesson: true })).toEqual({ comment: 'Fix it', lesson: true });
+    expect(() => parseRejectCardBody({ comment: 'Fix it', lesson: 'yes' })).toThrow('lesson must be true or false');
   });
 });

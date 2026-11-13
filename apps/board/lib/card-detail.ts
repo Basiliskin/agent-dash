@@ -84,6 +84,11 @@ export function controlActions(card: CardDetailView): ControlActions {
   };
 }
 
+/** The reject form's box for asking for a lesson, naming the agent the comment goes back to. */
+export function lessonLabel(card: CardDetailView): string | undefined {
+  return card.rejectsTo === undefined ? undefined : `Also suggest a change to ${card.rejectsTo}'s instructions`;
+}
+
 export function reviewActions(card: CardDetailView): ReviewActions {
   const inReview = card.column === 'needs_review';
   const lastRun = card.tasks.findLast((t) => t.status === 'done' || t.status === 'failed');

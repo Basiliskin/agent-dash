@@ -73,7 +73,8 @@ export class CardsController {
   @Post(':id/reject')
   @HttpCode(200)
   reject(@Param('id') id: string, @Body() body: unknown): Promise<CardSummaryView> {
-    return this.commands.execute(new RejectCardCommand(id, parseRejectCardBody(body).comment));
+    const { comment, lesson } = parseRejectCardBody(body);
+    return this.commands.execute(new RejectCardCommand(id, comment, lesson));
   }
 
   /** Stops the running task's session to continue it later; its slot goes to a waiting card meanwhile. */
