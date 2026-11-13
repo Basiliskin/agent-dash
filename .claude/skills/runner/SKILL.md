@@ -1,0 +1,72 @@
+---
+name: runner
+description: How the Agent Board starts, isolates, limits, resumes and kills headless Claude Code sessions — one per task, each in its own git worktree. Use when writing or changing anything that spawns `claude`, builds its flags or settings, creates or removes worktrees, or stops a task.
+---
+
+# Runner
+
+Every rule here was verified by the spike on 2026-11-13 (see "Spike results" in `docs/agents-board-spec.md`). Changing a flag or setting means re-checking the behaviour it guards.
+
+## Interface
+
+`start(task)`, `stream(task)`, `pause(task)`, `kill(task)`. Nothing else leaves the runner, so a hosted runtime can replace it. The runner turns session output into events (see the `event-log` skill); it never changes card or task state itself. It reports to the server, which issues the command.
+
+## Workspace
+
+- One worktree per task, outside the repo, on branch `task/<taskId>`, created from the card's base branch.
+- The task's agent works only in that worktree. On a successful finish the branch stays for review. The worktree is removed only after the card is Done or the task is cancelled.
+
+## Spawn
+
+Spawn `claude` with `cwd` = the worktree and these flags, every time:
+
+| Flag | Why |
+| --- | --- |
+| `-p <prompt> --output-format stream-json --verbose` | One JSON event per line on stdout |
+| `--session-id <uuid>` | The runner picks the ID up front and stores it on the task before spawning, so resume always works |
+| `--permission-mode dontAsk` | Headless: anything not explicitly allowed is denied instead of waiting for a prompt |
+| `--settings <per-task file>` | Sandbox and permission rules, below |
+| `--setting-sources project,local` | Drops the user's own hooks, plugins and settings |
+| `--strict-mcp-config --mcp-config '{"mcpServers":{}}'` | Drops the user's connected tools, such as Gmail and Atlassian |
+| `--tools <agent profile list>` | Only the built-in tools the agent's profile names |
+| `--model`, `--append-system-prompt-file`, `--max-turns` | From the agent's folder and limits |
+
+Environment, set by the runner and never inherited from the agent's choices:
+
+- `GIT_AUTHOR_NAME`, `GIT_AUTHOR_EMAIL`, `GIT_COMMITTER_NAME`, `GIT_COMMITTER_EMAIL` = the agent's identity, for example `builder <builder@agent-board.local>`. Agents try to commit as the user, sometimes with an invented email; these variables win.
+- `GIT_CONFIG_GLOBAL=/dev/null`, because the sandbox blocks `~/.gitconfig`.
+- `npm_config_cache` = a folder listed in the sandbox's `allowWrite`. The sandbox's own `TMPDIR` is not `os.tmpdir()`.
+
+## Per-task settings file
+
+```json
+{
+  "sandbox": {
+    "enabled": true, "failIfUnavailable": true,
+    "allowUnsandboxedCommands": false, "autoAllowBashIfSandboxed": true,
+    "network": { "allowedDomains": ["registry.npmjs.org"] },
+    "filesystem": {
+      "denyRead": ["~/"],
+      "allowRead": ["<worktree>", "<repo>/.git", "<npm cache>"],
+      "allowWrite": ["<repo>/.git", "<npm cache>"]
+    }
+  },
+  "permissions": {
+    "allow": ["<agent profile tools>"],
+    "deny": ["Bash(git push *)", "<WebFetch and WebSearch unless the profile allows them>"]
+  }
+}
+```
+
+`<repo>/.git` must be writable, or `git commit` fails from a worktree. Agents whose profile allows the web get `WebFetch` and `WebSearch` in `allow` and `--tools`. Their Bash network stays limited to the registry.
+
+## Stop, resume, restart
+
+- **Kill:** send SIGTERM to the session's whole process group (spawn with `detached: true` and kill `-pid`), because agents start servers and watchers of their own. Exit code 143 means it was killed.
+- **Resume:** `claude -p <note> --resume <sessionId>` with the same flags and settings. A cut-off tool call is not re-run, so the note says: "You were interrupted. Check git status and the files you already wrote, then continue the original task."
+- **Server restart:** every task still `running` becomes `interrupted` and is resumed once. A second failure makes it `failed` (see the `task-model` skill).
+
+## Limits
+
+- A turn limit (`--max-turns`) and a time limit (a runner timer, then kill) per task, from the agent's profile.
+- A concurrency cap (default 3). The server also holds new tasks when `five_hour` utilisation from the latest `rate_limit_event` is above its threshold.

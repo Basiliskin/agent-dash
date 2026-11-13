@@ -6,6 +6,8 @@ A personal, local board where moving a card to Ready starts Claude Code agents o
 - **Words:** `GLOSSARY.md` is the vocabulary. Use its terms in code, events and UI text (Card, Task, Chain, Plan edit, Review, Reviewer agent), and add a term there when a new one is settled.
 - **Decisions:** `docs/adr/`. Read them before changing the server's write path or the UI-to-server protocol.
 - **Cards, tasks, columns and statuses:** use the `task-model` skill.
+- **Spawning Claude Code sessions, worktrees, kill and resume:** use the `runner` skill.
+- **Events, session output, and views over history:** use the `event-log` skill.
 
 ## Stack
 
