@@ -3,6 +3,7 @@ import type {
   BoardEvent,
   CardId,
   LiveItem,
+  ProjectEvent,
   SessionLineSummary,
   SessionLineView,
   TaskId,
@@ -10,7 +11,9 @@ import type {
   WorkFileView,
 } from '@agent-board/events';
 import type { Card, Change, Lesson } from '../domain/card.js';
+import type { Project, ProjectChange } from '../domain/project.js';
 import type { PlanUsage } from '../domain/scheduling.js';
+import { Projects, StartRepo } from './projects.js';
 import { CardAccess } from './card-access.js';
 import { CardCost, ChainPolicy } from './chain-policy.js';
 import { WorkPlaces } from './work-places.js';
@@ -36,6 +39,8 @@ import {
   WorkFileNotFoundError,
   WorkFolders,
   CardStore,
+  ProjectStore,
+  RepoCheck,
   Clock,
   IdGenerator,
   LessonDrafter,
@@ -49,8 +54,8 @@ import {
   Workspaces,
 } from './ports.js';
 import { LessonDrafting } from './lesson-drafting.js';
-import { TaskLauncher } from './task-launcher.js';
-import { NewCards } from './new-cards.js';
+import { TaskBriefs, TaskLauncher } from './task-launcher.js';
+import { ChainPicker, NewCards } from './new-cards.js';
 import { ScheduleRunner } from './schedule-runner.js';
 import { IssueSync, IssueSyncSettings } from './issue-sync.js';
 import { SchedulingSettings, TaskScheduler } from './task-scheduler.js';
@@ -77,6 +82,32 @@ export class InMemoryCardStore extends CardStore {
   }
   history(id: CardId): BoardEvent[] {
     return this.events.filter((e) => e.cardId === id);
+  }
+}
+
+export class InMemoryProjectStore extends ProjectStore {
+  readonly projects = new Map<string, Project>();
+  readonly events: ProjectEvent[] = [];
+  get(id: string): Project | undefined {
+    return this.projects.get(id);
+  }
+  list(): Project[] {
+    return [...this.projects.values()];
+  }
+  save(change: ProjectChange): void {
+    this.projects.set(change.project.id, change.project);
+    this.events.push(change.event);
+  }
+  history(id: string): ProjectEvent[] {
+    return this.events.filter((e) => e.projectId === id);
+  }
+}
+
+/** Every folder is a usable repo, except those named in `problems`. */
+export class FakeRepoCheck extends RepoCheck {
+  readonly problems = new Map<string, string>();
+  problem(folder: string): Promise<string | undefined> {
+    return Promise.resolve(this.problems.get(folder));
   }
 }
 
@@ -356,6 +387,9 @@ export interface FakeApp {
   readonly scheduleRunner: ScheduleRunner;
   readonly issues: FakeIssues;
   readonly issueSync: IssueSync;
+  readonly projectStore: InMemoryProjectStore;
+  readonly repos: FakeRepoCheck;
+  readonly projects: Projects;
 }
 
 export function fakeApp(): FakeApp {
@@ -373,21 +407,24 @@ export function fakeApp(): FakeApp {
   const places = new WorkPlaces(workspaces, folders);
   const policy = new ChainPolicy(agents, places, cards, new CardCost(5, log));
   const session = new TaskSession(cards, log, feed, policy);
-  const launcher = new TaskLauncher(policy, agents, runner, session);
+  const projectStore = new InMemoryProjectStore();
+  const repos = new FakeRepoCheck();
+  const projects = new Projects(projectStore, cards, repos, new StartRepo('/repo'));
+  const launcher = new TaskLauncher(policy, new TaskBriefs(agents, projectStore), runner, session);
   const scheduler = new TaskScheduler(cards, log, launcher, new SchedulingSettings(2, 0.8));
   const watch = new TaskWatch(cards, store, log, new StuckSettings(5, 3));
   const drafter = new FakeDrafter();
   const drafting = new LessonDrafting(cards, store, agents, drafter);
   const instructions = new FakeInstructions(agents);
   const schedules = new FakeSchedules();
-  const newCards = new NewCards(cards, agents, templates, folders);
+  const newCards = new NewCards(cards, new ChainPicker(agents, templates), folders, projects);
   const scheduleRunner = new ScheduleRunner(schedules, newCards, cards, scheduler);
   const issues = new FakeIssues();
   const issueSync = new IssueSync(issues, newCards, cards, new IssueSyncSettings(5, '/repo'));
   return {
     ...{ store, log, clock, feed, runner, workspaces, publisher, cards, session, launcher },
     ...{ agents, templates, policy, scheduler, watch, drafter, drafting, instructions, folders },
-    ...{ schedules, newCards, scheduleRunner, issues, issueSync },
+    ...{ schedules, newCards, scheduleRunner, issues, issueSync, projectStore, repos, projects },
   };
 }
 

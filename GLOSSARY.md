@@ -16,6 +16,10 @@ _Avoid_: Review (that word is reserved for the user's decision)
 
 ### Work
 
+**Project**:
+A repo on the user's machine that cards work on, with a name and a description its agents are told. Projects are archived, never deleted.
+_Avoid_: Repo (the folder itself), workspace
+
 **Card**:
 One piece of work the user asked for, shown as a single item on the board.
 _Avoid_: Ticket, issue, job, parent task

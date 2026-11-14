@@ -114,6 +114,12 @@ describe('toSummaryView', () => {
   });
 });
 
+describe('toSummaryView of a card in a project', () => {
+  it('says which project the card belongs to', () => {
+    expect(toSummaryView({ ...card, projectId: 'p1' }).projectId).toBe('p1');
+  });
+});
+
 describe('toDetailView', () => {
   it('shows tasks without internal fields and only the optional fields they have', () => {
     const line = { id: '1.0', taskId: 't2', at: 'now', kind: 'init', text: 'hi' } as const;

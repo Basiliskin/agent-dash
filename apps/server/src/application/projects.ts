@@ -1,0 +1,131 @@
+import { Injectable, type OnModuleInit } from '@nestjs/common';
+import type { CardWork, ProjectFields, ProjectId, ProjectView } from '@agent-board/events';
+import { DomainError } from '../domain/card.js';
+import { archiveProject, assignProject, createProject, editProject, type Project } from '../domain/project.js';
+import { CardAccess } from './card-access.js';
+import { ProjectStore, RepoCheck } from './ports.js';
+
+/** No project has this id. */
+export class ProjectNotFoundError extends Error {
+  override readonly name = 'ProjectNotFoundError';
+  constructor(readonly projectId: ProjectId) {
+    super(`Project ${projectId} not found`);
+  }
+}
+
+/** Where a new card works and which project it belongs to. */
+export interface CardPlace {
+  readonly work: CardWork;
+  readonly projectId?: ProjectId;
+}
+
+/** The repo the server was started with (`AGENT_BOARD_REPO`): the first project's folder. */
+export class StartRepo {
+  constructor(readonly path: string) {}
+}
+
+/** Makes, changes and lists projects, and places new cards in them. */
+@Injectable()
+export class Projects implements OnModuleInit {
+  constructor(
+    private readonly store: ProjectStore,
+    private readonly cards: CardAccess,
+    private readonly repos: RepoCheck,
+    private readonly startRepo: StartRepo,
+  ) {}
+
+  /** Before anything starts: the board has its first project, and older cards are in theirs. */
+  onModuleInit(): void {
+    this.ensureProjects(this.startRepo.path);
+  }
+
+  get(id: ProjectId): Project {
+    const project = this.store.get(id);
+    if (!project) throw new ProjectNotFoundError(id);
+    return project;
+  }
+
+  /** Every project, in the order they were made, with how many cards each has. */
+  views(): ProjectView[] {
+    return this.store.list().map((project) => this.view(project));
+  }
+
+  /** The project as the board shows it, with how many cards it has. */
+  view(project: Project): ProjectView {
+    const own = this.cards.all().filter((c) => c.projectId === project.id);
+    return { ...project, cards: own.length, openCards: own.filter((c) => c.column !== 'done').length };
+  }
+
+  async create(fields: ProjectFields): Promise<Project> {
+    await this.check(fields);
+    const change = createProject(fields, this.cards.context());
+    this.store.save(change);
+    return change.project;
+  }
+
+  async edit(id: ProjectId, fields: ProjectFields): Promise<Project> {
+    const project = this.get(id);
+    await this.check(fields, project);
+    const change = editProject(project, fields, this.cards.context());
+    this.store.save(change);
+    return change.project;
+  }
+
+  archive(id: ProjectId, archived: boolean): Project {
+    const change = archiveProject(this.get(id), archived, this.cards.context());
+    this.store.save(change);
+    return change.project;
+  }
+
+  /**
+   * Repo work takes the project's folder; general work keeps its own folder and only belongs to the project. With
+   * no project picked, repo work joins the project for its folder, if there is one.
+   */
+  placeFor(work: CardWork, projectId: ProjectId | undefined): CardPlace {
+    if (projectId === undefined) {
+      const own = work.kind === 'repo' ? this.store.list().find((p) => p.folder === work.repoPath) : undefined;
+      return own ? { work, projectId: own.id } : { work };
+    }
+    const project = this.get(projectId);
+    if (project.archived) throw new DomainError(`Project ${project.name} is archived`);
+    return { work: work.kind === 'repo' ? { kind: 'repo', repoPath: project.folder } : work, projectId };
+  }
+
+  /**
+   * At start: a board with no projects gets one for the repo it was started with, and every repo card made before
+   * projects joins the project for its folder, which is made when missing.
+   */
+  ensureProjects(startRepo: string): void {
+    if (this.store.list().length === 0) this.make(startRepo);
+    for (const card of this.cards.all()) {
+      if (card.projectId !== undefined || card.work.kind !== 'repo') continue;
+      const { repoPath } = card.work;
+      const project = this.store.list().find((p) => p.folder === repoPath) ?? this.make(repoPath);
+      this.cards.save(assignProject(card, project.id, this.cards.context()));
+    }
+  }
+
+  /** A project the server makes for a folder, named after it; a taken name gets a number. */
+  private make(folder: string): Project {
+    const base = folder.split('/').filter(Boolean).at(-1) ?? 'project';
+    const taken = (name: string) => this.store.list().some((p) => sameName(p.name, name));
+    let name = base;
+    for (let n = 2; taken(name); n++) name = `${base}-${String(n)}`;
+    const change = createProject({ name, description: '', folder }, this.cards.context(), true);
+    this.store.save(change);
+    return change.project;
+  }
+
+  /** A name no other project has, and a folder that is a git repo with a commit. */
+  private async check(fields: ProjectFields, self?: Project): Promise<void> {
+    const clash = this.store.list().find((p) => p.id !== self?.id && sameName(p.name, fields.name.trim()));
+    if (clash) throw new DomainError(`A project named ${clash.name} already exists`);
+    if (fields.folder.trim() === '' || fields.folder.trim() === self?.folder) return;
+    const problem = await this.repos.problem(fields.folder.trim());
+    if (problem !== undefined) throw new DomainError(problem);
+  }
+}
+
+function sameName(a: string, b: string): boolean {
+  return a.toLowerCase() === b.toLowerCase();
+}

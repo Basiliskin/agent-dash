@@ -1,9 +1,12 @@
 import { BadRequestException } from '@nestjs/common';
+import type { ProjectFields } from '@agent-board/events';
 
 export interface CreateCardBody {
   readonly title: string;
   readonly goal: string;
   readonly repoPath?: string;
+  /** The project the card belongs to; repo work then takes its folder. */
+  readonly projectId?: string;
   /** "general" for general work, which has no repo; repo work otherwise. */
   readonly work?: 'repo' | 'general';
   readonly agent?: string;
@@ -23,11 +26,16 @@ export function parseCreateCardBody(body: unknown): CreateCardBody {
   const work = workOf(value);
   const repo = optionalText(value, 'repoPath');
   if (work === 'general' && repo.repoPath !== undefined) throw new BadRequestException('General work has no repo');
+  const project = optionalText(value, 'projectId');
+  if (project.projectId !== undefined && repo.repoPath !== undefined) {
+    throw new BadRequestException('Pick a project or a repoPath, not both');
+  }
   return {
     title: requiredText(value, 'title'),
     goal: requiredText(value, 'goal'),
     ...(work === undefined ? {} : { work }),
     ...repo,
+    ...project,
     ...pick,
   };
 }
@@ -36,6 +44,14 @@ function workOf(value: Record<string, unknown>): 'repo' | 'general' | undefined 
   const work = value['work'];
   if (work === undefined || work === 'repo' || work === 'general') return work;
   throw new BadRequestException('work must be "repo" or "general"');
+}
+
+/** Checks the body of `POST /projects` and `PUT /projects/:id`: a name, a folder and a description that may be empty. */
+export function parseProjectBody(body: unknown): ProjectFields {
+  const value = asObject(body);
+  const description = value['description'] ?? '';
+  if (typeof description !== 'string') throw new BadRequestException('description must be text');
+  return { name: requiredText(value, 'name'), description: description.trim(), folder: requiredText(value, 'folder') };
 }
 
 /** Checks the body of `POST /cards/:id/reject`: the comment for the agent, and whether to ask for a lesson. */

@@ -151,6 +151,10 @@ const EVENTS: [BoardEvent, string][] = [
     'Lesson for builder could not be drafted: timed out',
   ],
   [
+    { ...base, at: '0885', type: 'card.project_assigned', actor: { kind: 'server' }, projectId: 'p' },
+    "Joined its repo's project",
+  ],
+  [
     { ...base, at: '089', type: 'lesson.redraft_requested', actor: user, lessonId: 'l', agent: 'builder' },
     'Asked to draft the lesson for builder again',
   ],

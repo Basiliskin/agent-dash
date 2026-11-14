@@ -83,11 +83,11 @@ export class SqliteCardStore extends CardStore {
     this.db
       .prepare(
         `INSERT INTO cards (id, title, goal, work, repo_path, column_id, pull_request_url, ready_at, proposal, schedule,
-           issue, webhook, created_seq)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COUNT(*) FROM cards))
+           issue, webhook, project_id, created_seq)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COUNT(*) FROM cards))
          ON CONFLICT(id) DO UPDATE SET title = excluded.title, goal = excluded.goal, column_id = excluded.column_id,
            pull_request_url = excluded.pull_request_url, ready_at = excluded.ready_at, proposal = excluded.proposal,
-           schedule = excluded.schedule, issue = excluded.issue`,
+           schedule = excluded.schedule, issue = excluded.issue, project_id = excluded.project_id`,
       )
       .run(
         card.id,
@@ -102,6 +102,7 @@ export class SqliteCardStore extends CardStore {
         card.schedule ? JSON.stringify(card.schedule) : null,
         card.issue ? JSON.stringify(card.issue) : null,
         card.webhook ? JSON.stringify(card.webhook) : null,
+        card.projectId ?? null,
       );
   }
 
@@ -142,6 +143,7 @@ export class SqliteCardStore extends CardStore {
       title: String(row['title']),
       goal: String(row['goal']),
       work: row['work'] === 'general' ? { kind: 'general' } : { kind: 'repo', repoPath: String(row['repo_path']) },
+      ...optional('projectId', row['project_id']),
       column: String(row['column_id']) as CardColumn,
       ...optional('pullRequestUrl', row['pull_request_url']),
       ...optional('readyAt', row['ready_at']),

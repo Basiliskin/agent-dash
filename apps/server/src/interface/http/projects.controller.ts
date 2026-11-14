@@ -1,0 +1,51 @@
+import { Body, Controller, Get, HttpCode, Param, Post, Put, UseFilters } from '@nestjs/common';
+import { CommandBus, QueryBus } from '@nestjs/cqrs';
+import type { ProjectView } from '@agent-board/events';
+import {
+  ArchiveProjectCommand,
+  CreateProjectCommand,
+  EditProjectCommand,
+  GetProjectsQuery,
+} from '../../application/project-commands.js';
+import { BoardErrorFilter } from './board-error.filter.js';
+import { parseProjectBody } from './request-bodies.js';
+
+/** The projects cards work on: made, changed and archived from the board. */
+@Controller('projects')
+@UseFilters(BoardErrorFilter)
+export class ProjectsController {
+  constructor(
+    private readonly commands: CommandBus,
+    private readonly queries: QueryBus,
+  ) {}
+
+  /** Every project, archived ones included, in the order they were made. */
+  @Get()
+  list(): Promise<ProjectView[]> {
+    return this.queries.execute(new GetProjectsQuery());
+  }
+
+  /** A new project; refused when its name is taken or its folder is not a git repo with a commit. */
+  @Post()
+  create(@Body() body: unknown): Promise<ProjectView> {
+    return this.commands.execute(new CreateProjectCommand(parseProjectBody(body)));
+  }
+
+  /** New name, description and folder. Cards already made keep the folder they started in. */
+  @Put(':id')
+  edit(@Param('id') id: string, @Body() body: unknown): Promise<ProjectView> {
+    return this.commands.execute(new EditProjectCommand(id, parseProjectBody(body)));
+  }
+
+  @Post(':id/archive')
+  @HttpCode(200)
+  archive(@Param('id') id: string): Promise<ProjectView> {
+    return this.commands.execute(new ArchiveProjectCommand(id, true));
+  }
+
+  @Post(':id/restore')
+  @HttpCode(200)
+  restore(@Param('id') id: string): Promise<ProjectView> {
+    return this.commands.execute(new ArchiveProjectCommand(id, false));
+  }
+}

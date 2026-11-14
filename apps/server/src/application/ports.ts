@@ -3,6 +3,8 @@
 import type {
   BoardEvent,
   CardId,
+  ProjectEvent,
+  ProjectId,
   CardWork,
   IsoTimestamp,
   LiveItem,
@@ -13,6 +15,7 @@ import type {
   WorkFileView,
 } from '@agent-board/events';
 import type { Card, Change, Lesson } from '../domain/card.js';
+import type { Project, ProjectChange } from '../domain/project.js';
 import type { PlanUsage } from '../domain/scheduling.js';
 import type { SessionExit } from '../domain/task-outcome.js';
 
@@ -25,6 +28,21 @@ export abstract class CardStore {
   abstract history(id: CardId): BoardEvent[];
   /** Every lesson, oldest first. */
   abstract lessons(): Lesson[];
+}
+
+export abstract class ProjectStore {
+  abstract get(id: ProjectId): Project | undefined;
+  /** Every project, in the order they were made. */
+  abstract list(): Project[];
+  /** Writes the project's new state and appends its event in one transaction. */
+  abstract save(change: ProjectChange): void;
+  /** Every event of the project, in the order they were appended. */
+  abstract history(id: ProjectId): ProjectEvent[];
+}
+
+export abstract class RepoCheck {
+  /** Why the folder cannot be a project's, such as "Not a git repository"; nothing when it can. */
+  abstract problem(folder: string): Promise<string | undefined>;
 }
 
 export interface SessionLineInput {

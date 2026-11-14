@@ -1,16 +1,18 @@
 import { Catch, HttpStatus, type ArgumentsHost, type ExceptionFilter } from '@nestjs/common';
 import { CardNotFoundError, LessonNotFoundError } from '../../application/card-access.js';
 import { UnknownAgentError, UnknownTemplateError, WorkFileNotFoundError } from '../../application/ports.js';
+import { ProjectNotFoundError } from '../../application/projects.js';
 import { DomainError } from '../../domain/card.js';
 
 interface JsonResponse {
   status(code: number): { json(body: unknown): void };
 }
 
-/** A missing card, lesson or folder file is 404; an agent that does not exist is 400; a move the rules forbid is 409. */
+/** A missing card, lesson, project or folder file is 404; an agent that does not exist is 400; a move the rules forbid is 409. */
 @Catch(
   CardNotFoundError,
   LessonNotFoundError,
+  ProjectNotFoundError,
   WorkFileNotFoundError,
   UnknownAgentError,
   UnknownTemplateError,
@@ -24,7 +26,9 @@ export class BoardErrorFilter implements ExceptionFilter {
 }
 
 function statusOf(error: Error): HttpStatus {
-  const missing = [CardNotFoundError, LessonNotFoundError, WorkFileNotFoundError].some((type) => error instanceof type);
+  const missing = [CardNotFoundError, LessonNotFoundError, ProjectNotFoundError, WorkFileNotFoundError].some(
+    (type) => error instanceof type,
+  );
   if (missing) return HttpStatus.NOT_FOUND;
   const unknown = error instanceof UnknownAgentError || error instanceof UnknownTemplateError;
   return unknown ? HttpStatus.BAD_REQUEST : HttpStatus.CONFLICT;

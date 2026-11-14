@@ -99,12 +99,15 @@ type NoteEvent = Extract<
       | 'card.webhook_skipped'
       | 'card.issue_changed'
       | 'card.issue_left'
-      | 'card.issue_commented';
+      | 'card.issue_commented'
+      | 'card.project_assigned';
   }
 >;
 
 function isNoteEvent(event: CardEvent): event is NoteEvent {
-  return event.type.endsWith('_skipped') || event.type.startsWith('card.issue_');
+  return (
+    event.type.endsWith('_skipped') || event.type.startsWith('card.issue_') || event.type === 'card.project_assigned'
+  );
 }
 
 function describeNoteEvent(event: NoteEvent): string {
@@ -114,6 +117,7 @@ function describeNoteEvent(event: NoteEvent): string {
   if (event.type === 'card.schedule_skipped') {
     return `Skipped the ${event.schedule} run due ${event.dueAt}: this card is not Done yet`;
   }
+  if (event.type === 'card.project_assigned') return "Joined its repo's project";
   if (event.type === 'card.issue_changed') return `Took the issue's new title and text: ${event.title}`;
   if (event.type === 'card.issue_left') {
     return event.reason === 'closed' ? 'The issue was closed' : `The issue lost the agent-board label`;

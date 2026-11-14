@@ -1,6 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
-import { parseCreateCardBody, parseRejectCardBody, requiredQuery } from './request-bodies.js';
+import { parseCreateCardBody, parseProjectBody, parseRejectCardBody, requiredQuery } from './request-bodies.js';
 
 describe('parseCreateCardBody', () => {
   it('trims the title and goal and keeps a given repo', () => {
@@ -47,6 +47,15 @@ describe('parseCreateCardBody', () => {
     );
   });
 
+  it('keeps a picked project, and refuses a project together with a repo path', () => {
+    expect(parseCreateCardBody({ title: 'T', goal: 'G', projectId: 'p1' })).toEqual({
+      title: 'T',
+      goal: 'G',
+      projectId: 'p1',
+    });
+    expect(() => parseCreateCardBody({ title: 'T', goal: 'G', projectId: 'p1', repoPath: '/r' })).toThrow('not both');
+  });
+
   it('leaves the repo out when it is missing or empty', () => {
     expect(parseCreateCardBody({ title: 'T', goal: 'G' })).toEqual({ title: 'T', goal: 'G' });
     expect(parseCreateCardBody({ title: 'T', goal: 'G', repoPath: '' })).toEqual({ title: 'T', goal: 'G' });
@@ -58,6 +67,20 @@ describe('parseCreateCardBody', () => {
     expect(() => parseCreateCardBody({ title: 'T', goal: 'G', repoPath: 1 })).toThrow('repoPath must be text');
     expect(() => parseCreateCardBody({ title: 'T', goal: 'G', agent: 1 })).toThrow('agent must be text');
     expect(() => parseCreateCardBody(null)).toThrow(BadRequestException);
+  });
+});
+
+describe('parseProjectBody', () => {
+  it('trims the fields, takes a missing description as empty, and refuses a missing name or folder', () => {
+    expect(parseProjectBody({ name: ' shop ', folder: ' /code/shop ' })).toEqual({
+      name: 'shop',
+      description: '',
+      folder: '/code/shop',
+    });
+    expect(parseProjectBody({ name: 'shop', folder: '/s', description: ' Carts. ' }).description).toBe('Carts.');
+    expect(() => parseProjectBody({ folder: '/s' })).toThrow('name is required');
+    expect(() => parseProjectBody({ name: 'shop' })).toThrow('folder is required');
+    expect(() => parseProjectBody({ name: 'shop', folder: '/s', description: 1 })).toThrow('description must be text');
   });
 });
 

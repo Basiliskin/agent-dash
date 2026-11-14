@@ -25,7 +25,7 @@ Settings are environment variables. The full list, with defaults, is `loadConfig
 
 | Variable | Default | What it does |
 | --- | --- | --- |
-| `AGENT_BOARD_REPO` | this repo | The repo new cards work on |
+| `AGENT_BOARD_REPO` | this repo | The first project's folder, made at the first start; add more on the Projects page. New cards with no project picked work here |
 | `AGENT_BOARD_DATA_DIR` | `.agent-board/` | Where the database and per-task files go |
 | `AGENT_BOARD_AGENTS_DIR` | `agents/` | Where agents are read from |
 | `AGENT_BOARD_TEMPLATES_DIR` | `templates/` | Where chain templates are read from |

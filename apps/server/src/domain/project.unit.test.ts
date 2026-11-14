@@ -1,0 +1,97 @@
+import { describe, expect, it } from 'vitest';
+import { createCard } from './card.js';
+import { backlogCard, context, laterContext } from './fixtures.test.js';
+import { archiveProject, assignProject, createProject, editProject, projectFields } from './project.js';
+
+const FIELDS = { name: ' tiny-shop ', description: ' A cart service. ', folder: ' /code/tiny-shop ' };
+
+describe('projectFields', () => {
+  it('trims the fields and needs a name and a folder, not a description', () => {
+    expect(projectFields({ ...FIELDS, description: '  ' })).toEqual({
+      name: 'tiny-shop',
+      description: '',
+      folder: '/code/tiny-shop',
+    });
+    expect(() => projectFields({ ...FIELDS, name: ' ' })).toThrow('A project needs a name');
+    expect(() => projectFields({ ...FIELDS, folder: '' })).toThrow('A project needs a folder');
+  });
+});
+
+describe('createProject', () => {
+  it('makes an active project, recorded as made by the user', () => {
+    const { project, event } = createProject(FIELDS, context());
+    expect(project).toEqual({
+      id: 'id-1',
+      name: 'tiny-shop',
+      description: 'A cart service.',
+      folder: '/code/tiny-shop',
+      archived: false,
+    });
+    expect(event).toEqual({
+      id: 'id-2',
+      type: 'project.created',
+      at: '2026-11-13T10:00:00.000Z',
+      projectId: 'id-1',
+      actor: { kind: 'user' },
+      name: 'tiny-shop',
+      description: 'A cart service.',
+      folder: '/code/tiny-shop',
+    });
+  });
+
+  it('records the first project, from the server’s own repo, as made by the server', () => {
+    expect(createProject(FIELDS, context(), true).event.actor).toEqual({ kind: 'server' });
+  });
+});
+
+describe('editProject', () => {
+  it('changes every field and records the new ones', () => {
+    const { project } = createProject(FIELDS, context());
+    const edited = editProject(project, { name: 'shop', description: '', folder: '/code/shop' }, laterContext());
+    expect(edited.project).toEqual({ ...project, name: 'shop', description: '', folder: '/code/shop' });
+    expect(edited.event).toMatchObject({ type: 'project.edited', projectId: project.id, name: 'shop' });
+  });
+});
+
+describe('archiveProject', () => {
+  it('archives a project and brings it back, refusing to do either twice', () => {
+    const { project } = createProject(FIELDS, context());
+    const archived = archiveProject(project, true, laterContext());
+    expect(archived.project.archived).toBe(true);
+    expect(archived.event).toMatchObject({ type: 'project.archived', projectId: project.id });
+    expect(() => archiveProject(archived.project, true, laterContext())).toThrow('already archived');
+    const restored = archiveProject(archived.project, false, laterContext());
+    expect(restored.project.archived).toBe(false);
+    expect(restored.event.type).toBe('project.restored');
+    expect(() => archiveProject(project, false, laterContext())).toThrow('not archived');
+  });
+});
+
+describe('assignProject', () => {
+  it('puts a card made before projects into one, once', () => {
+    const { card, events } = assignProject(backlogCard(), 'p1', laterContext());
+    expect(card.projectId).toBe('p1');
+    expect(events).toEqual([
+      {
+        id: 'later-1',
+        type: 'card.project_assigned',
+        at: '2026-11-13T11:00:00.000Z',
+        cardId: card.id,
+        actor: { kind: 'server' },
+        projectId: 'p1',
+      },
+    ]);
+    expect(() => assignProject(card, 'p2', laterContext())).toThrow('already belongs');
+  });
+});
+
+describe('a new card in a project', () => {
+  it('keeps its project and records it', () => {
+    const { card, events } = createCard(
+      { title: 'T', goal: 'G', work: { kind: 'general' }, projectId: 'p1', tasks: [{ agent: 'builder', title: 'T' }] },
+      context(),
+    );
+    expect(card.projectId).toBe('p1');
+    expect(events[0]).toMatchObject({ type: 'card.created', projectId: 'p1' });
+  });
+});

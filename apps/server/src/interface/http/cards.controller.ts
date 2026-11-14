@@ -51,6 +51,7 @@ export class CardsController {
 
   @Post()
   create(@Body() body: unknown): Promise<CardSummaryView> {
+    // A picked project replaces the repo path; without one, repo work goes to the start repo's project.
     const { repoPath, work, ...rest } = parseCreateCardBody(body);
     const cardWork: CardWork =
       work === 'general' ? { kind: 'general' } : { kind: 'repo', repoPath: repoPath ?? this.defaultRepoPath };

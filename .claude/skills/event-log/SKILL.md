@@ -16,6 +16,8 @@ The append-only log is the record of what happened. If an agent or the user did 
 
 Lesson events (`lesson.requested`, `lesson.drafted`, `lesson.draft_failed`, `lesson.accepted`, `lesson.discarded`, `lesson.redraft_requested`) are domain events too. They are filed under the card the lesson came from, so they appear in its trace; `lesson.accepted` carries the whole `role.md` before and after.
 
+Project events (`project.created`, `project.edited`, `project.archived`, `project.restored`) are domain events too, each filed under its project's id instead of a card's. A card joins a project when it is made (`projectId` on `card.created`); an older card is placed by the server at start (`card.project_assigned`).
+
 Domain events change state, and are written in the same transaction as that state change. Session events never change state directly. When one matters (a `result` line ends the task, a `permission_denied` repeats), the runner reports it and the server issues a command that writes a domain event.
 
 ## Storing session events

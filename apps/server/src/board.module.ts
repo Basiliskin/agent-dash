@@ -16,6 +16,8 @@ import {
   AgentInstructions,
   WorkFolders,
   CardStore,
+  ProjectStore,
+  RepoCheck,
   Clock,
   IdGenerator,
   LessonDrafter,
@@ -29,7 +31,17 @@ import {
   TemplateCatalog,
   Workspaces,
 } from './application/ports.js';
-import { NewCards } from './application/new-cards.js';
+import { ChainPicker, NewCards } from './application/new-cards.js';
+import { Projects, StartRepo } from './application/projects.js';
+import {
+  ArchiveProjectHandler,
+  CreateProjectHandler,
+  EditProjectHandler,
+  GetProjectsHandler,
+} from './application/project-commands.js';
+import { GitRepoCheck } from './infrastructure/git-repo-check.js';
+import { SqliteProjectStore } from './infrastructure/sqlite/sqlite-project-store.js';
+import { ProjectsController } from './interface/http/projects.controller.js';
 import { GetSchedulesHandler } from './application/schedule-queries.js';
 import { ScheduleRunner } from './application/schedule-runner.js';
 import { GetIssueSyncHandler } from './application/issue-queries.js';
@@ -39,7 +51,7 @@ import { CallWebhookHandler, GetWebhooksHandler } from './application/webhook-ca
 import { FileWebhookCatalog } from './infrastructure/file-webhook-catalog.js';
 import { WebhooksController } from './interface/http/webhooks.controller.js';
 import { FileScheduleCatalog } from './infrastructure/file-schedule-catalog.js';
-import { TaskLauncher } from './application/task-launcher.js';
+import { TaskBriefs, TaskLauncher } from './application/task-launcher.js';
 import { TaskRecovery } from './application/task-recovery.js';
 import { TaskSession } from './application/task-session.js';
 import { SchedulingSettings, TaskScheduler } from './application/task-scheduler.js';
@@ -78,12 +90,20 @@ const DATABASE = Symbol('DATABASE');
 /** Wires the board's ports to their adapters. Configuration comes from the environment at boot. */
 @Module({
   imports: [CqrsModule],
-  controllers: [CardsController, BoardController, LessonsController, WebhooksController],
+  controllers: [CardsController, BoardController, LessonsController, WebhooksController, ProjectsController],
   providers: [
     { provide: CONFIG, useFactory: (): ServerConfig => loadConfig(process.env) },
     { provide: DATABASE, useFactory: (c: ServerConfig) => openDatabase(c.databasePath), inject: [CONFIG] },
     { provide: DEFAULT_REPO_PATH, useFactory: (c: ServerConfig) => c.defaultRepoPath, inject: [CONFIG] },
     { provide: CardStore, useFactory: (db: DatabaseSync) => new SqliteCardStore(db), inject: [DATABASE] },
+    { provide: ProjectStore, useFactory: (db: DatabaseSync) => new SqliteProjectStore(db), inject: [DATABASE] },
+    { provide: RepoCheck, useClass: GitRepoCheck },
+    { provide: StartRepo, useFactory: (c: ServerConfig) => new StartRepo(c.defaultRepoPath), inject: [CONFIG] },
+    Projects,
+    CreateProjectHandler,
+    EditProjectHandler,
+    ArchiveProjectHandler,
+    GetProjectsHandler,
     { provide: SessionLog, useFactory: (db: DatabaseSync) => new SqliteSessionLog(db), inject: [DATABASE] },
     { provide: Clock, useClass: SystemClock },
     { provide: IdGenerator, useClass: RandomIds },
@@ -166,6 +186,7 @@ const DATABASE = Symbol('DATABASE');
     CallWebhookHandler,
     GetWebhooksHandler,
     NewCards,
+    ChainPicker,
     ScheduleRunner,
     GetSchedulesHandler,
     CardAccess,
@@ -174,6 +195,7 @@ const DATABASE = Symbol('DATABASE');
     TaskWatch,
     TaskSession,
     TaskLauncher,
+    TaskBriefs,
     TaskScheduler,
     TaskRecovery,
     LessonDrafting,

@@ -3,8 +3,26 @@ import type { Card, Task, Workspace } from '../domain/card.js';
 import type { WorkedTask } from '../domain/review.js';
 import { buildTaskPrompt } from '../domain/task-prompt.js';
 import { ChainPolicy } from './chain-policy.js';
-import { AgentCatalog, TaskRunner, type AgentProfile } from './ports.js';
+import { AgentCatalog, ProjectStore, TaskRunner, type AgentProfile } from './ports.js';
 import { TaskSession } from './task-session.js';
+
+/** What a task's session is told: its agent's profile and, for a new session, the prompt with the card's project. */
+@Injectable()
+export class TaskBriefs {
+  constructor(
+    private readonly agents: AgentCatalog,
+    private readonly projects: ProjectStore,
+  ) {}
+
+  profile(agent: string): Promise<AgentProfile> {
+    return this.agents.profile(agent);
+  }
+
+  prompt(card: Card, task: Task, profile: AgentProfile): string {
+    const project = card.projectId === undefined ? undefined : this.projects.get(card.projectId);
+    return buildTaskPrompt({ card, task, role: profile.role, ...(project ? { project } : {}) });
+  }
+}
 
 /**
  * Sets up a task's worktree and runs its session, or continues a session that already ran.
@@ -14,7 +32,7 @@ import { TaskSession } from './task-session.js';
 export class TaskLauncher {
   constructor(
     private readonly policy: ChainPolicy,
-    private readonly agents: AgentCatalog,
+    private readonly briefs: TaskBriefs,
     private readonly runner: TaskRunner,
     private readonly session: TaskSession,
   ) {
@@ -31,10 +49,10 @@ export class TaskLauncher {
   /** Creates the worktree and starts the session. A setup failure fails the task, so the card never hangs. */
   async launch(card: Card, task: WorkedTask): Promise<void> {
     try {
-      const profile = await this.agents.profile(task.agent);
+      const profile = await this.briefs.profile(task.agent);
       await this.policy.prepare(card, task);
       if (!this.session.isRunning(card.id, task.id)) return;
-      this.start(card, task, profile, { prompt: buildTaskPrompt({ card, task, role: profile.role }), resume: false });
+      this.start(card, task, profile, { prompt: this.briefs.prompt(card, task, profile), resume: false });
     } catch (error) {
       await this.session.fail(card.id, `Could not start the task: ${String(error)}`);
     }
@@ -43,7 +61,7 @@ export class TaskLauncher {
   /** Continues the task's own session with `prompt` as the next input. */
   async resume(card: Card, task: WorkedTask, prompt: string): Promise<void> {
     try {
-      this.start(card, task, await this.agents.profile(task.agent), { prompt, resume: true });
+      this.start(card, task, await this.briefs.profile(task.agent), { prompt, resume: true });
     } catch (error) {
       await this.session.fail(card.id, `Could not resume the task: ${String(error)}`);
     }

@@ -1,4 +1,4 @@
-import type { CardWork } from '@agent-board/events';
+import type { CardWork, ProjectFields } from '@agent-board/events';
 import type { Card, Task } from './card.js';
 import { PLAN_EDIT_INSTRUCTIONS } from './plan-edits.js';
 
@@ -6,12 +6,13 @@ import { PLAN_EDIT_INSTRUCTIONS } from './plan-edits.js';
  * The prompt a task's session starts with: the agent's role, the card's goal, the chain with this task's
  * place in it, the handoff notes of the tasks before it, and how to end.
  */
-export function buildTaskPrompt(input: { card: Card; task: Task; role: string }): string {
-  const { card, task, role } = input;
+export function buildTaskPrompt(input: { card: Card; task: Task; role: string; project?: ProjectFields }): string {
+  const { card, task, role, project } = input;
   const chain = card.tasks.length > 1 ? chainSection(card, task) : [];
   return [
     role.trim(),
     '',
+    ...(project ? projectSection(project) : []),
     `# Card: ${card.title}`,
     '',
     card.goal.trim(),
@@ -23,6 +24,11 @@ export function buildTaskPrompt(input: { card: Card; task: Task; role: string })
     ...HANDOFF_INSTRUCTIONS,
     ...(card.tasks.length > 1 ? ['', ...PLAN_EDIT_INSTRUCTIONS] : []),
   ].join('\n');
+}
+
+/** The project the card belongs to, with its description as background. */
+function projectSection(project: ProjectFields): string[] {
+  return [`# Project: ${project.name}`, '', ...(project.description === '' ? [] : [project.description, ''])];
 }
 
 function chainSection(card: Card, task: Task): string[] {

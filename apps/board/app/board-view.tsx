@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useState, type ReactElement } from 'react';
-import type { AgentView, CapacityView, CardTileView, LessonView, TemplateView } from '@agent-board/events';
+import type { AgentView, CapacityView, CardTileView, LessonView, ProjectView, TemplateView } from '@agent-board/events';
 import {
   BOARD_FILTERS,
   cardAction,
@@ -16,6 +16,7 @@ import {
 } from '../lib/board';
 import { capacityLine } from '../lib/capacity';
 import { lessonsToReview } from '../lib/lessons';
+import { ANY_PROJECT, defaultProjectId, keepsProject, projectFilterChoices, projectNames } from '../lib/projects';
 import { BoardDetail } from './board-detail';
 import { BoardTile } from './board-tile';
 import { NewCardForm } from './new-card-form';
@@ -24,13 +25,14 @@ import { useAlerts } from './use-alerts';
 import { usePolling, useServerError } from './use-polling';
 import './board.css';
 
-/** The cards, capacity and lessons, refreshed every two seconds, and the agents and templates, read once. */
+/** The cards, capacity and lessons, refreshed every two seconds, and the agents, templates and projects, read once. */
 function useBoardData() {
   const [cards, setCards] = useState<CardTileView[]>();
   const [capacity, setCapacity] = useState<CapacityView>();
   const [lessons, setLessons] = useState<LessonView[]>();
   const [agents, setAgents] = useState<AgentView[]>([]);
   const [templates, setTemplates] = useState<TemplateView[]>([]);
+  const [projects, setProjects] = useState<ProjectView[]>([]);
   const [now, setNow] = useState(() => new Date());
   const { error, fail, clear } = useServerError();
 
@@ -44,6 +46,7 @@ function useBoardData() {
   useEffect(() => {
     serverApi.agents().then(setAgents, fail);
     serverApi.templates().then(setTemplates, fail);
+    serverApi.projects().then(setProjects, fail);
   }, [fail]);
   usePolling(refresh);
 
@@ -54,7 +57,7 @@ function useBoardData() {
       refresh();
     }, fail);
   };
-  return { cards, capacity, lessons, agents, templates, now, error, act };
+  return { cards, capacity, lessons, agents, templates, projects, now, error, act };
 }
 
 /** The ↑ and ↓ keys move the selection through the list, except while typing. */
@@ -75,8 +78,13 @@ function useArrowKeys(ids: readonly string[], selected: string | undefined, sele
   }, [ids, selected, select]);
 }
 
-/** The list's filter, search and selection. The filter opens on what needs the user; the selection stays in view. */
-function useBoardList(cards: readonly CardTileView[] | undefined) {
+/**
+ * The list's project, filter, search and selection. The filter opens on what needs the user; the selection stays in
+ * view. The filters count only the picked project's cards.
+ */
+function useBoardList(allCards: readonly CardTileView[] | undefined) {
+  const [project, setProject] = useState(ANY_PROJECT);
+  const cards = allCards?.filter((c) => keepsProject(c, project));
   const [chosenFilter, setFilter] = useState<BoardFilter>();
   useEffect(() => {
     if (cards && chosenFilter === undefined) setFilter(initialFilter(cards));
@@ -88,7 +96,18 @@ function useBoardList(cards: readonly CardTileView[] | undefined) {
   const ids = groups.flatMap((g) => g.cards.map((c) => c.id));
   const selectedId = chosenId !== undefined && ids.includes(chosenId) ? chosenId : ids[0];
   useArrowKeys(ids, selectedId, setSelected);
-  return { filter, setFilter, search, setSearch, groups, selectedId, setSelected };
+  return {
+    project,
+    setProject,
+    cards: cards ?? [],
+    filter,
+    setFilter,
+    search,
+    setSearch,
+    groups,
+    selectedId,
+    setSelected,
+  };
 }
 
 /** The server call behind each tile's quick action. */
@@ -99,17 +118,25 @@ const QUICK_CALLS: Record<CardAction['kind'], ((id: string) => Promise<unknown>)
   none: undefined,
 };
 
+/** Runs a tile's quick action, if it has one. */
+function quickAction(act: (action: () => Promise<unknown>) => void): (card: CardTileView) => void {
+  return (card) => {
+    const call = QUICK_CALLS[cardAction(card).kind];
+    if (call) act(() => call(card.id));
+  };
+}
+
 /** The board: what needs the user first, every card as a tile grouped by column, and the selected card beside it. */
 export function BoardView(): ReactElement {
   const data = useBoardData();
-  const cards = data.cards ?? [];
   const list = useBoardList(data.cards);
   const [adding, setAdding] = useState(false);
-  const selected = cards.find((c) => c.id === list.selectedId);
+  const selected = list.cards.find((c) => c.id === list.selectedId);
   return (
     <div className="ui board-page">
       <BoardHeader
-        cards={cards}
+        cards={list.cards}
+        projects={data.projects}
         list={list}
         capacity={data.capacity}
         lessons={data.lessons}
@@ -121,6 +148,8 @@ export function BoardView(): ReactElement {
         <NewCardForm
           agents={data.agents}
           templates={data.templates}
+          projects={data.projects}
+          startProject={defaultProjectId(data.projects, list.project)}
           onCreate={(input) => {
             data.act(
               () => serverApi.createCard(input),
@@ -135,14 +164,12 @@ export function BoardView(): ReactElement {
       <main className="board-split">
         <CardList
           groups={list.groups}
+          names={projectNames(data.projects)}
           selectedId={list.selectedId}
           now={data.now}
           loaded={data.cards !== undefined}
           onSelect={list.setSelected}
-          onAction={(card) => {
-            const call = QUICK_CALLS[cardAction(card).kind];
-            if (call) data.act(() => call(card.id));
-          }}
+          onAction={quickAction(data.act)}
         />
         {selected && <BoardDetail tile={selected} now={data.now} act={data.act} />}
       </main>
@@ -152,6 +179,7 @@ export function BoardView(): ReactElement {
 
 interface CardListProps {
   readonly groups: readonly CardGroup[];
+  readonly names: ReadonlyMap<string, string>;
   readonly selectedId: string | undefined;
   readonly now: Date;
   readonly loaded: boolean;
@@ -160,7 +188,7 @@ interface CardListProps {
 }
 
 /** The kept cards as tiles, under a heading for each column. */
-function CardList({ groups, selectedId, now, loaded, onSelect, onAction }: CardListProps): ReactElement {
+function CardList({ groups, names, selectedId, now, loaded, onSelect, onAction }: CardListProps): ReactElement {
   return (
     <div className="board-list">
       {groups.map((group) => (
@@ -172,6 +200,7 @@ function CardList({ groups, selectedId, now, loaded, onSelect, onAction }: CardL
             <BoardTile
               key={card.id}
               card={card}
+              project={card.projectId === undefined ? undefined : names.get(card.projectId)}
               selected={card.id === selectedId}
               now={now}
               onSelect={onSelect}
@@ -187,13 +216,37 @@ function CardList({ groups, selectedId, now, loaded, onSelect, onAction }: CardL
 
 interface HeaderProps {
   readonly cards: readonly CardTileView[];
-  readonly list: Pick<ReturnType<typeof useBoardList>, 'filter' | 'setFilter' | 'search' | 'setSearch'>;
+  readonly projects: readonly ProjectView[];
+  readonly list: Pick<
+    ReturnType<typeof useBoardList>,
+    'project' | 'setProject' | 'filter' | 'setFilter' | 'search' | 'setSearch'
+  >;
   readonly capacity: CapacityView | undefined;
   readonly lessons: readonly LessonView[] | undefined;
   readonly onAdd: () => void;
 }
 
-/** The filters with their counts, search, how full the board is, lessons to review, alerts, and the other pages. */
+/** The project the board shows: all of them, or one. */
+function ProjectFilter({ projects, list }: Pick<HeaderProps, 'projects' | 'list'>): ReactElement {
+  return (
+    <select
+      className="project-filter"
+      aria-label="Project"
+      value={list.project}
+      onChange={(e) => {
+        list.setProject(e.target.value);
+      }}
+    >
+      {projectFilterChoices(projects).map((c) => (
+        <option key={c.value} value={c.value}>
+          {c.label}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+/** The project, the filters with their counts, search, how full the board is, lessons to review, alerts, and the other pages. */
 function BoardHeader(props: HeaderProps): ReactElement {
   const counts = filterCounts(props.cards);
   const alertsButton = useAlerts(props.cards, props.lessons ? [...props.lessons] : undefined);
@@ -201,6 +254,7 @@ function BoardHeader(props: HeaderProps): ReactElement {
   return (
     <header className="board-header">
       <strong className="brand">Agent Board</strong>
+      <ProjectFilter projects={props.projects} list={props.list} />
       <div className="filters" role="group" aria-label="Filter">
         {BOARD_FILTERS.map((f) => (
           <button
@@ -232,6 +286,7 @@ function BoardHeader(props: HeaderProps): ReactElement {
       )}
       {alertsButton}
       <nav className="top-links">
+        <Link href="/projects">Projects</Link>
         <Link href="/fleet">Fleet</Link>
         <Link href="/agents">Agents</Link>
         <Link href="/schedules">Schedules</Link>

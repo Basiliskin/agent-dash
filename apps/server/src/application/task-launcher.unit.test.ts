@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createCard, moveCardToReady, nextTask, startCard, type Card } from '../domain/card.js';
 import { workedTask } from '../domain/review.js';
 import { fakeApp, type FakeApp } from './fakes.test.js';
-import { TaskLauncher } from './task-launcher.js';
+import { TaskBriefs, TaskLauncher } from './task-launcher.js';
 
 function runningCard(app: FakeApp): Card {
   const { cards, launcher } = app;
@@ -65,6 +65,15 @@ describe(TaskLauncher.name, () => {
     expect(started?.spec.prompt.startsWith('Role of builder.\n\n# Card: T\n\nDo it')).toBe(true);
     started?.listener.onLine('{"type":"system","subtype":"init","model":"m"}');
     expect(app.log.lines.map((l) => l.text)).toEqual(['Session started with m']);
+  });
+
+  it(`gives the session the card’s project and its description (${TaskBriefs.name})`, async () => {
+    const app = fakeApp();
+    const project = await app.projects.create({ name: 'shop', description: 'Carts.', folder: '/repo' });
+    const plain = runningCard(app);
+    const card = { ...plain, projectId: project.id };
+    await app.launcher.launch(card, workedTask(card.tasks[0] ?? nextTask(card)));
+    expect(app.runner.started[0]?.spec.prompt).toContain('# Project: shop\n\nCarts.\n\n# Card: T');
   });
 
   it('fails the task and sends the card to review when the worktree cannot be created', async () => {

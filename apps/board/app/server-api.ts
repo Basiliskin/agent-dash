@@ -7,6 +7,8 @@ import type {
   FleetView,
   IssueSyncView,
   LessonView,
+  ProjectFields,
+  ProjectView,
   ScheduleView,
   WebhookView,
   TemplateView,
@@ -41,6 +43,10 @@ interface ServerApi {
   webhooks(): Promise<WebhookView[]>;
   lessons(): Promise<LessonView[]>;
   lessonAction(id: string, action: 'accept' | 'discard' | 'redraft'): Promise<LessonView>;
+  projects(): Promise<ProjectView[]>;
+  createProject(fields: ProjectFields): Promise<ProjectView>;
+  editProject(id: string, fields: ProjectFields): Promise<ProjectView>;
+  archiveProject(id: string, archived: boolean): Promise<ProjectView>;
   liveUrl(id: string): string;
 }
 
@@ -77,5 +83,9 @@ export const serverApi: ServerApi = {
   webhooks: () => call('/webhooks'),
   lessons: () => call('/lessons'),
   lessonAction: (id, action) => call(`/lessons/${id}/${action}`, { method: 'POST' }),
+  projects: () => call('/projects'),
+  createProject: (fields) => call('/projects', { method: 'POST', body: JSON.stringify(fields) }),
+  editProject: (id, fields) => call(`/projects/${id}`, { method: 'PUT', body: JSON.stringify(fields) }),
+  archiveProject: (id, archived) => call(`/projects/${id}/${archived ? 'archive' : 'restore'}`, { method: 'POST' }),
   liveUrl: (id) => `${SERVER_URL}/cards/${id}/live`,
 };

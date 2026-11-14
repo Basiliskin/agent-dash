@@ -99,6 +99,7 @@ export function toSummaryView(card: Card): CardSummaryView {
     title: card.title,
     column: card.column,
     work: card.work.kind,
+    ...(card.projectId === undefined ? {} : { projectId: card.projectId }),
     chain: card.tasks.map((t) => ({
       taskId: t.id,
       agent: t.agent,

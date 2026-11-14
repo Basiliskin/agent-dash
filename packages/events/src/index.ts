@@ -5,6 +5,7 @@
  * Types only: this module must not contain runtime code.
  */
 
+import type { ProjectId } from './projects.js';
 import type {
   Actor,
   AgentName,
@@ -97,6 +98,8 @@ export interface CardCreated extends EventBase<'card.created', UserActor | Serve
   goal: string;
   /** Absolute path of the git repository the card's tasks work on; absent for general work. */
   repoPath?: string;
+  /** The project the card belongs to: always for repo work, by choice for general work. */
+  projectId?: ProjectId;
   /** The chain template the tasks came from; absent for a card with one chosen agent. */
   template?: string;
   tasks: PlannedTask[];
@@ -199,8 +202,17 @@ export interface CardRejected extends CardTransition<'card.rejected', 'needs_rev
   returnedToTaskId: TaskId;
 }
 
+/**
+ * A card made before projects existed joined the project for its repo. The server does this once, at the start
+ * after projects arrived.
+ */
+export interface CardProjectAssigned extends EventBase<'card.project_assigned', ServerActor> {
+  projectId: ProjectId;
+}
+
 export type CardEvent =
   | CardCreated
+  | CardProjectAssigned
   | CardMovedToReady
   | CardScheduleSkipped
   | CardWebhookSkipped
@@ -396,5 +408,6 @@ export type BoardEventType = BoardEvent['type'];
 /** Look up an event's shape by its type, e.g. `EventOfType<"task.failed">`. */
 export type EventOfType<T extends BoardEventType> = Extract<BoardEvent, { type: T }>;
 
+export type * from './projects.js';
 export type * from './session.js';
 export type * from './views.js';

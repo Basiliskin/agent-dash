@@ -14,6 +14,7 @@ import type {
   TaskId,
   TaskStatus,
 } from './base.js';
+import type { ProjectId } from './projects.js';
 import type { SessionLineSummary } from './session.js';
 
 /** One task of a card's chain, in the order the chain runs them. */
@@ -31,6 +32,8 @@ export interface CardSummaryView {
   column: CardColumn;
   /** Repo work or general work. */
   work: CardWork['kind'];
+  /** The project the card belongs to; absent for general work with no project. */
+  projectId?: ProjectId;
   chain: ChainStepView[];
   /** A badge for the tile: the card's task is paused, or looks stuck. */
   flag?: CardFlag;

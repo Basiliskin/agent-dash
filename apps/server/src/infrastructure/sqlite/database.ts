@@ -26,6 +26,15 @@ CREATE TABLE IF NOT EXISTS tasks (
   failure TEXT,
   resumed INTEGER NOT NULL DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS projects (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  description TEXT NOT NULL,
+  folder TEXT NOT NULL,
+  archived INTEGER NOT NULL DEFAULT 0,
+  created_seq INTEGER NOT NULL
+);
+-- card_id is the event's stream: its card's id, or for project.* events the project's id.
 CREATE TABLE IF NOT EXISTS domain_events (
   seq INTEGER PRIMARY KEY AUTOINCREMENT,
   id TEXT NOT NULL UNIQUE,
@@ -71,6 +80,7 @@ const ADDED_COLUMNS: readonly { table: string; column: string; definition: strin
   { table: 'cards', column: 'schedule', definition: 'TEXT' },
   { table: 'cards', column: 'issue', definition: 'TEXT' },
   { table: 'cards', column: 'webhook', definition: 'TEXT' },
+  { table: 'cards', column: 'project_id', definition: 'TEXT' },
 ];
 
 function addMissingColumns(db: DatabaseSync): void {

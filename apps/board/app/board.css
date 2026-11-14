@@ -47,6 +47,11 @@
   margin-left: auto;
 }
 
+/* Which project the board shows. */
+.board-header .project-filter {
+  max-width: 200px;
+}
+
 .board-header .top-links {
   display: flex;
   gap: 12px;
@@ -165,6 +170,13 @@
 
 .tile-top:empty {
   display: none;
+}
+
+/* The card's project, at the far end of the badges. */
+.tile-project {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--dim);
 }
 
 .tile-title {

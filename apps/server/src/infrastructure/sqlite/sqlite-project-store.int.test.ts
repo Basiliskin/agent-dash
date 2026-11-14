@@ -1,0 +1,48 @@
+import { describe, expect, it } from 'vitest';
+import { createCard, type EventContext } from '../../domain/card.js';
+import { archiveProject, assignProject, createProject, editProject } from '../../domain/project.js';
+import { openDatabase } from './database.js';
+import { SqliteCardStore } from './sqlite-card-store.js';
+import { SqliteProjectStore } from './sqlite-project-store.js';
+
+function context(): EventContext {
+  let n = 0;
+  return { at: '2026-11-13T10:00:00.000Z', nextId: () => `id-${String(++n)}-${String(Math.random())}` };
+}
+
+const SHOP = { name: 'shop', description: 'Carts.', folder: '/code/shop' };
+
+describe(SqliteProjectStore.name, () => {
+  it('keeps projects in the order they were made, with each change and its event', () => {
+    const store = new SqliteProjectStore(openDatabase(':memory:'));
+    const made = createProject(SHOP, context());
+    store.save(made);
+    store.save(createProject({ ...SHOP, name: 'other' }, context()));
+    const edited = editProject(made.project, { ...SHOP, description: '' }, context());
+    store.save(edited);
+    store.save(archiveProject(edited.project, true, context()));
+
+    expect(store.get(made.project.id)).toEqual({ ...edited.project, archived: true });
+    expect(store.get('missing')).toBeUndefined();
+    expect(store.list().map((p) => p.name)).toEqual(['shop', 'other']);
+    expect(store.history(made.project.id).map((e) => e.type)).toEqual([
+      'project.created',
+      'project.edited',
+      'project.archived',
+    ]);
+  });
+
+  it('writes a card’s project with the card, beside the card’s own events', () => {
+    const db = openDatabase(':memory:');
+    const cards = new SqliteCardStore(db);
+    const change = createCard(
+      { title: 'T', goal: 'G', work: { kind: 'repo', repoPath: '/r' }, tasks: [{ agent: 'builder', title: 'B' }] },
+      context(),
+    );
+    cards.save(change);
+    expect(cards.get(change.card.id)?.projectId).toBeUndefined();
+    cards.save(assignProject(change.card, 'p1', context()));
+    expect(cards.get(change.card.id)?.projectId).toBe('p1');
+    expect(cards.history(change.card.id).map((e) => e.type)).toEqual(['card.created', 'card.project_assigned']);
+  });
+});

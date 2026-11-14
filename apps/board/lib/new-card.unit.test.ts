@@ -28,14 +28,23 @@ describe('newCardInput', () => {
     expect(newCardInput('T', 'G', '')).toEqual({ title: 'T', goal: 'G' });
   });
 
+  it('sends the picked project, and none for an empty one', () => {
+    expect(newCardInput('T', 'G', '', { projectId: 'p1' })).toEqual({ title: 'T', goal: 'G', projectId: 'p1' });
+    expect(newCardInput('T', 'G', '', { general: true, projectId: '' })).toEqual({
+      title: 'T',
+      goal: 'G',
+      work: 'general',
+    });
+  });
+
   it('asks for general work when chosen, and offers both kinds of work', () => {
-    expect(newCardInput('T', 'G', 'agent:planner', true)).toEqual({
+    expect(newCardInput('T', 'G', 'agent:planner', { general: true })).toEqual({
       title: 'T',
       goal: 'G',
       work: 'general',
       agent: 'planner',
     });
-    expect(newCardInput('T', 'G', '', true)).toEqual({ title: 'T', goal: 'G', work: 'general' });
-    expect(WORK_CHOICES.map((w) => w.label)).toEqual(['This repo', 'No repo: files and a report']);
+    expect(newCardInput('T', 'G', '', { general: true })).toEqual({ title: 'T', goal: 'G', work: 'general' });
+    expect(WORK_CHOICES.map((w) => w.label)).toEqual(["The project's repo", 'No repo: files and a report']);
   });
 });

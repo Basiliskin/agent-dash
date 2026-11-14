@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fakeApp } from './fakes.test.js';
-import { DEFAULT_AGENT, NewCards } from './new-cards.js';
+import { ChainPicker, DEFAULT_AGENT, NewCards } from './new-cards.js';
 
 const input = { title: 'Notes', goal: 'Write notes', work: { kind: 'general' } } as const;
 
@@ -14,6 +14,24 @@ describe(NewCards.name, () => {
     expect(change.events[0]).toMatchObject({ type: 'card.created', actor: { kind: 'server' }, scheduledRun });
     expect(app.folders.created).toEqual([change.card.id]);
     expect(app.store.list()).toEqual([]);
+  });
+
+  it('puts repo work in the picked project’s folder', async () => {
+    const app = fakeApp();
+    const project = await app.projects.create({ name: 'shop', description: '', folder: '/code/shop' });
+    const change = await app.newCards.change({
+      ...input,
+      work: { kind: 'repo', repoPath: '/repo' },
+      projectId: project.id,
+    });
+    expect(change.card).toMatchObject({ work: { kind: 'repo', repoPath: '/code/shop' }, projectId: project.id });
+    expect(change.events[0]).toMatchObject({ repoPath: '/code/shop', projectId: project.id });
+  });
+
+  it(`refuses an agent without a folder before anything is made (the ${ChainPicker.name})`, async () => {
+    const app = fakeApp();
+    await expect(app.newCards.change({ ...input, agent: 'ghost' })).rejects.toThrow('ghost');
+    expect(app.folders.created).toEqual([]);
   });
 
   it('reads a picked name as the template by that name, or else as an agent', async () => {

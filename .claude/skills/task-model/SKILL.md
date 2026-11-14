@@ -10,6 +10,7 @@ Terms are defined in `GLOSSARY.md`; this skill holds the rules between them. Whe
 ## Shape
 
 - A **card** is repo work, on one repo, or general work, in a folder of its own, and holds one **chain**.
+- A repo card belongs to a **project** and works in the project's folder as it was when the card was made. A general card may name a project; it still works only in its own folder. A card cannot be made in an archived project, and a card never changes project.
 - A **chain** is the card's tasks in order; each runs after the one before it is `done`. A new card takes its chain from a **template** (a file under `templates/`) or is a single agent's task.
 - Each task gets its own worktree and branch, branched from the branch of the last `done` task before it. The pull request comes from the last task's branch.
 - General work has no worktrees or branches: every task works in the card's folder, on top of what earlier tasks left there. Its answer is the report, `REPORT.md` in that folder.

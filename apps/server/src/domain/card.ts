@@ -11,6 +11,7 @@ import type {
   LessonId,
   LessonStatus,
   NewTask,
+  ProjectId,
   PlanEdit,
   ReviewRequestReason,
   ScheduledRun,
@@ -44,6 +45,8 @@ export interface Card {
   readonly title: string;
   readonly goal: string;
   readonly work: CardWork;
+  /** The project the card belongs to: always for repo work, by choice for general work. */
+  readonly projectId?: ProjectId;
   readonly column: CardColumn;
   readonly tasks: readonly Task[];
   /** The draft pull request opened when the card was approved. */
@@ -138,6 +141,7 @@ export interface NewCard {
   readonly title: string;
   readonly goal: string;
   readonly work: CardWork;
+  readonly projectId?: ProjectId;
   /** The chain, in the order its tasks run. */
   readonly tasks: readonly NewTask[];
   /** The template the tasks came from, if any. */
@@ -157,6 +161,7 @@ export function createCard(input: NewCard, ctx: EventContext): Change {
     title: input.title,
     goal: input.goal,
     work: input.work,
+    ...(input.projectId === undefined ? {} : { projectId: input.projectId }),
     column: 'backlog',
     tasks: input.tasks.map((t) => ({ id: ctx.nextId(), agent: t.agent, title: t.title, status: 'pending' })),
     ...origin(input).card,
@@ -171,6 +176,7 @@ export function createCard(input: NewCard, ctx: EventContext): Change {
     title: card.title,
     goal: card.goal,
     ...(card.work.kind === 'repo' ? { repoPath: card.work.repoPath } : {}),
+    ...(input.projectId === undefined ? {} : { projectId: input.projectId }),
     ...(input.template === undefined ? {} : { template: input.template }),
     tasks,
     ...origin(input).event,

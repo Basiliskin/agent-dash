@@ -6,6 +6,8 @@ import { cardAction, cardBadges, cardFacts, cardTone } from '../lib/board';
 
 interface TileProps {
   readonly card: CardTileView;
+  /** The name of the card's project, when it has one. */
+  readonly project: string | undefined;
   readonly selected: boolean;
   readonly now: Date;
   readonly onSelect: (id: string) => void;
@@ -13,7 +15,7 @@ interface TileProps {
 }
 
 /** One card in the list: why it waits, what it is doing, its chain, and its one quick action. */
-export function BoardTile({ card, selected, now, onSelect, onAction }: TileProps): ReactElement {
+export function BoardTile({ card, project, selected, now, onSelect, onAction }: TileProps): ReactElement {
   const tone = cardTone(card);
   const action = cardAction(card);
   return (
@@ -30,6 +32,7 @@ export function BoardTile({ card, selected, now, onSelect, onAction }: TileProps
             {badge.text}
           </span>
         ))}
+        {project !== undefined && <span className="tile-project">{project}</span>}
       </div>
       <h3 className="tile-title">{card.title}</h3>
       {card.review && <p className="tile-why">{card.review.summary}</p>}

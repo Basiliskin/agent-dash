@@ -22,6 +22,18 @@ describe('buildTaskPrompt', () => {
   });
 });
 
+describe('buildTaskPrompt in a project', () => {
+  it('names the project before the card, with its description as background when it has one', () => {
+    const project = { name: 'tiny-shop', description: 'A cart service; tests use node --test.', folder: '/r' };
+    expect(buildTaskPrompt({ card, task, role: 'Role.', project })).toContain(
+      'Role.\n\n# Project: tiny-shop\n\nA cart service; tests use node --test.\n\n# Card: Add route\n',
+    );
+    expect(buildTaskPrompt({ card, task, role: 'Role.', project: { ...project, description: '' } })).toContain(
+      'Role.\n\n# Project: tiny-shop\n\n# Card: Add route\n',
+    );
+  });
+});
+
 describe('buildTaskPrompt in a chain', () => {
   const note = { done: 'Found the bug', found: 'Old API', left: 'Fix it', risks: 'None' };
   const chain: Card = {
