@@ -53,7 +53,7 @@ The user moves cards only from Backlog to Ready, and a schedule or webhook only 
 
 `add_task`, `split_task`, `reorder`, `cancel_task` each carry a written reason and are recorded as one `chain.plan_edit_proposed` event.
 
-- An agent proposes them in a "Plan edits" section of its final message, beside its handoff note, naming tasks by their 1-based position. The server reads them when the task ends; there is no tool to call.
+- An agent proposes them in a "Plan edits" section of its final message, beside its handoff note, naming tasks by their 1-based position in the chain as it was before any of the edits, so an edit never names a task another edit adds. Several tasks added after the same one keep the order they were written in. The server reads them when the task ends; there is no tool to call.
 - They only touch `pending` tasks. A new task goes at the end, or right after the proposing task or a `pending` one.
 - The proposing task is `done` when the card stops; the edits wait as the card's **proposal** until the user decides. Approving applies them; rejecting drops them.
 - Approving edits that leave no `pending` task applies them and publishes, like any approve.

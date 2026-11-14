@@ -52,6 +52,14 @@ describe('readPlanEdits', () => {
     expect(readPlanEdits(text)).toEqual({ ok: true, edits: [], rest: '## Done\nd' });
   });
 
+  it('reads an add whose position is followed by more words before the colon', () => {
+    const line = '- add reviewer after 3, to run after the new builder task: Review the fixes. Reason: nobody has';
+    expect(readPlanEdits(`## Plan edits\n${line}`)).toMatchObject({
+      ok: true,
+      edits: [{ kind: 'add', after: 3, task: { agent: 'reviewer', title: 'Review the fixes' }, reason: 'nobody has' }],
+    });
+  });
+
   it('uses the last "Reason:" so a title may mention reasons', () => {
     const read = readPlanEdits('## Plan edits\n- add builder: Log the reason: why. Reason: debugging');
     expect(read).toMatchObject({ ok: true, edits: [{ task: { title: 'Log the reason: why' }, reason: 'debugging' }] });

@@ -63,7 +63,10 @@ describe('resolvePlanEdits', () => {
 
   it.each<[WrittenEdit, string]>([
     [{ kind: 'cancel', position: 1, reason: 'r' }, 'Task 1 has already started'],
-    [{ kind: 'cancel', position: 9, reason: 'r' }, 'The chain has no task 9'],
+    [
+      { kind: 'cancel', position: 9, reason: 'r' },
+      'The chain has no task 9: number tasks as the chain was before your edits',
+    ],
     [{ kind: 'add', task: { agent: 'ghost', title: 'X' }, reason: 'r' }, 'There is no agent "ghost"'],
     [{ kind: 'split', position: 3, into: [{ agent: 'ghost', title: 'X' }], reason: 'r' }, 'There is no agent "ghost"'],
     [
@@ -110,6 +113,15 @@ describe('proposedChain and applyProposal', () => {
       'd:pending',
       'z:pending',
     ]);
+  });
+
+  it('keeps tasks added after the same one in the order they were written', () => {
+    const adds: PlanEdit[] = [
+      { kind: 'add_task', task: { agent: 'builder', title: 'Fix' }, newTaskId: 'f', after: 'e' },
+      { kind: 'add_task', task: { agent: 'reviewer', title: 'Check' }, newTaskId: 'g', after: 'e' },
+      { kind: 'add_task', task: { agent: 'builder', title: 'Then' }, newTaskId: 'h', after: 'b' },
+    ];
+    expect(proposedChain(card(adds)).map((t) => t.id)).toEqual(['a', 'b', 'h', 'c1', 'd', 'e', 'f', 'g']);
   });
 
   it('records each task an edit cancelled, pointing at the edit', () => {

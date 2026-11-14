@@ -63,13 +63,23 @@ function requireAgent(agent: string, rules: ResolveRules): void {
 
 function taskAt(card: Card, position: number): Task {
   const task = card.tasks[position - 1];
-  if (!task) throw new DomainError(`The chain has no task ${String(position)}`);
+  if (!task)
+    throw new DomainError(`The chain has no task ${String(position)}: number tasks as the chain was before your edits`);
   return task;
 }
 
-/** The card's tasks as they will be once the proposal's edits apply. */
+/**
+ * The card's tasks as they will be once the proposal's edits apply. Edits name tasks as the chain was before any of
+ * them, so several tasks added after the same one keep the order they were written in.
+ */
 export function proposedChain(card: Card): readonly Task[] {
-  return requireProposal(card).edits.reduce((tasks, { edit }) => applyEdit(tasks, edit), card.tasks);
+  const lastAdded = new Map<TaskId, TaskId>();
+  return requireProposal(card).edits.reduce((tasks, { edit }) => {
+    if (edit.kind !== 'add_task' || edit.after === undefined) return applyEdit(tasks, edit);
+    const after = lastAdded.get(edit.after) ?? edit.after;
+    lastAdded.set(edit.after, edit.newTaskId);
+    return applyEdit(tasks, { ...edit, after });
+  }, card.tasks);
 }
 
 /** The card's tasks with the proposal's edits applied, and the events for tasks the edits cancelled. */

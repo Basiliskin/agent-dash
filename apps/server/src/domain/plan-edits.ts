@@ -15,7 +15,9 @@ export type PlanEditsRead = { ok: true; edits: WrittenEdit[]; rest: string } | {
 /** How an agent writes plan edits, for its prompt. Kept next to the parser so the two cannot drift. */
 export const PLAN_EDIT_INSTRUCTIONS = [
   'If the rest of the chain should change, add a "## Plan edits" section after the handoff note, one edit per line,',
-  'naming tasks by their number in the chain. Each edit ends with its reason. The user approves them before they apply.',
+  'naming tasks by their number in the chain as shown above. Numbers never count tasks your own edits add: several',
+  'tasks added after the same number go in the order you write them. Each edit ends with its reason. The user',
+  'approves them before they apply.',
   '- add <agent> after <number>: <what the new task does>. Reason: <why>',
   '- split <number> into <agent>: <what>; <agent>: <what>. Reason: <why>',
   '- reorder <number>, <number>. Reason: <why>',
@@ -32,7 +34,8 @@ const AGENT = '([a-z0-9][a-z0-9_-]*)';
 
 const FORMS: readonly { pattern: RegExp; read: (m: RegExpExecArray, reason: string) => WrittenEdit | undefined }[] = [
   {
-    pattern: new RegExp(`^add\\s+${AGENT}(?:\\s+after\\s+${NUMBER})?\\s*:\\s*(.+)$`, 'i'),
+    // Words may follow the number before the colon, as in "add reviewer after 3, once the fixes are in: …".
+    pattern: new RegExp(`^add\\s+${AGENT}(?:\\s+after\\s+${NUMBER}\\b[^:]*)?\\s*:\\s*(.+)$`, 'i'),
     read: (m, reason) => ({
       kind: 'add',
       task: newTask(String(m[1]), String(m[3])),
