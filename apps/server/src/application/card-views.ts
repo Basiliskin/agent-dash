@@ -1,6 +1,97 @@
-import type { CardDetailView, CardSummaryView, ProposalView, SessionLineView, TaskView } from '@agent-board/events';
+import type {
+  BoardEvent,
+  CardDetailView,
+  CardFlag,
+  CardOriginView,
+  CardReviewView,
+  CardSummaryView,
+  CardTileView,
+  IsoTimestamp,
+  ProposalView,
+  SessionLineView,
+  TaskView,
+} from '@agent-board/events';
 import type { Card, Proposal, Task } from '../domain/card.js';
 import { describePlanEdit } from '../domain/plan.js';
+import { describeFailure } from './card-trace.js';
+
+/** What the board's tile is worked out from, besides the card: its events, sessions and running task. */
+export interface TileFacts {
+  readonly history: readonly BoardEvent[];
+  readonly costUsd: number;
+  /** The agent a rejection would go back to. */
+  readonly rejectsTo: string | undefined;
+  /** The running or paused task's badge, run time and last tool call. */
+  readonly glance: { readonly flag?: CardFlag; readonly runMs?: number; readonly now?: string };
+  /** The card's place in the Ready queue, from 1, while it waits there. */
+  readonly queuePlace?: number;
+}
+
+export function toTileView(card: Card, facts: TileFacts): CardTileView {
+  const origin = originOf(card);
+  const review = reviewOf(card, facts.history, facts.rejectsTo);
+  const updatedAt: IsoTimestamp = facts.history.at(-1)?.at ?? '';
+  return {
+    ...toSummaryView(card),
+    costUsd: facts.costUsd,
+    updatedAt,
+    ...facts.glance,
+    ...(facts.queuePlace === undefined ? {} : { queuePlace: facts.queuePlace }),
+    ...(review ? { review } : {}),
+    ...(origin ? { origin } : {}),
+    ...(card.pullRequestUrl === undefined ? {} : { pullRequestUrl: card.pullRequestUrl }),
+  };
+}
+
+function originOf(card: Card): CardOriginView | undefined {
+  if (card.schedule) return { kind: 'schedule', label: card.schedule.name };
+  if (card.issue) return { kind: 'issue', label: `#${String(card.issue.number)}` };
+  if (card.webhook) return { kind: 'webhook', label: card.webhook.name };
+  return undefined;
+}
+
+/** Why a card in Needs review waits there, from the newest review request in its history, in one line. */
+export function reviewOf(card: Card, history: readonly BoardEvent[], rejectsTo?: string): CardReviewView | undefined {
+  if (card.column !== 'needs_review') return undefined;
+  const requested = history
+    .filter((e): e is Extract<BoardEvent, { type: 'card.review_requested' }> => e.type === 'card.review_requested')
+    .at(-1);
+  if (!requested) return undefined;
+  const { reason } = requested;
+  const summary =
+    reason.kind === 'chain_finished'
+      ? finishedSummary(card)
+      : reason.kind === 'plan_edit'
+        ? planSummary(card, card.proposal)
+        : failedSummary(card.tasks.find((t) => t.id === reason.taskId));
+  return { reason: reason.kind, summary, ...(rejectsTo === undefined ? {} : { rejectsTo }) };
+}
+
+function finishedSummary(card: Card): string {
+  const done = card.tasks.filter((t) => t.status === 'done').at(-1)?.handoffNote?.done ?? '';
+  return firstLine(done) || 'The chain finished.';
+}
+
+function planSummary(card: Card, proposal: Proposal | undefined): string {
+  const [first, ...rest] = proposal?.edits ?? [];
+  if (!proposal || !first) return 'Plan edits proposed.';
+  const more = rest.length === 0 ? '' : ` (+${String(rest.length)} more)`;
+  return `${proposal.agent} proposes: ${describePlanEdit(card, first.edit)}: ${first.reason}${more}`;
+}
+
+function failedSummary(task: Task | undefined): string {
+  return task?.failure ? `${task.agent} failed: ${describeFailure(task.failure)}` : 'A task failed.';
+}
+
+/** The first line with text in it. */
+function firstLine(text: string): string {
+  return (
+    text
+      .split('\n')
+      .map((line) => line.trim())
+      .find((line) => line !== '') ?? ''
+  );
+}
 
 export function toSummaryView(card: Card): CardSummaryView {
   return {

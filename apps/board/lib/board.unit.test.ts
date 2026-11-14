@@ -1,59 +1,148 @@
 import { describe, expect, it } from 'vitest';
-import type { CardSummaryView, TaskStatus } from '@agent-board/events';
-import { canMoveToReady, chainLine, groupCardsByColumn, waitingNote, workMark } from './board';
+import type { CardTileView } from '@agent-board/events';
+import {
+  BOARD_FILTERS,
+  ago,
+  cardAction,
+  cardBadges,
+  cardFacts,
+  cardTone,
+  filterCounts,
+  initialFilter,
+  listGroups,
+  money,
+  moveSelection,
+  needsYou,
+  reviewLabel,
+  taskNote,
+} from './board';
 
-describe('groupCardsByColumn', () => {
-  it('puts each card in its column, keeping order, with every column present', () => {
-    const a: CardSummaryView = { id: 'a', title: 'A', column: 'backlog', work: 'repo', chain: [] };
-    const b: CardSummaryView = { id: 'b', title: 'B', column: 'running', work: 'repo', chain: [] };
-    const c: CardSummaryView = { id: 'c', title: 'C', column: 'backlog', work: 'repo', chain: [] };
-    expect(groupCardsByColumn([a, b, c])).toEqual({
-      backlog: [a, c],
-      ready: [],
-      running: [b],
-      needs_review: [],
-      done: [],
+const NOW = new Date('2026-11-14T12:00:00.000Z');
+
+function tile(id: string, column: CardTileView['column'], extra: Partial<CardTileView> = {}): CardTileView {
+  return {
+    id,
+    title: `Card ${id}`,
+    column,
+    work: 'repo',
+    chain: [],
+    costUsd: 0,
+    updatedAt: NOW.toISOString(),
+    ...extra,
+  };
+}
+
+const review = (reason: NonNullable<CardTileView['review']>['reason']) => ({ reason, summary: 's' });
+const cards = [
+  tile('b', 'backlog'),
+  tile('d', 'done'),
+  tile('r', 'running'),
+  tile('s', 'running', { flag: 'looks_stuck' }),
+  tile('n', 'needs_review', { review: review('chain_finished') }),
+  tile('q', 'ready'),
+];
+
+describe('needsYou and the filters', () => {
+  it('counts what waits on the user, and opens on it when there is any', () => {
+    expect(cards.filter(needsYou).map((c) => c.id)).toEqual(['s', 'n']);
+    expect(filterCounts(cards)).toEqual({ needs_you: 2, running: 2, queued: 2, done: 1, all: 6 });
+    expect(initialFilter(cards)).toBe('needs_you');
+    expect(initialFilter([tile('b', 'backlog')])).toBe('all');
+    expect(BOARD_FILTERS.map((f) => f.label)).toEqual(['Needs you', 'Running', 'Queued', 'Done', 'All']);
+  });
+});
+
+describe('listGroups', () => {
+  it('groups the kept cards under their column, Needs review first, leaving empty groups out', () => {
+    expect(listGroups(cards, 'all', '').map((g) => [g.label, g.cards.map((c) => c.id)])).toEqual([
+      ['Needs review', ['n']],
+      ['Running', ['r', 's']],
+      ['Ready', ['q']],
+      ['Backlog', ['b']],
+      ['Done', ['d']],
+    ]);
+    expect(listGroups(cards, 'needs_you', '').map((g) => g.column)).toEqual(['needs_review', 'running']);
+  });
+
+  it('keeps only cards whose title has the search words, in any case', () => {
+    expect(listGroups(cards, 'all', '  card Q ').flatMap((g) => g.cards.map((c) => c.id))).toEqual(['q']);
+    expect(listGroups(cards, 'unknown' as never, 'nothing')).toEqual([]);
+  });
+});
+
+describe('moveSelection', () => {
+  it('steps through the list and wraps round, starting at the first card', () => {
+    expect(moveSelection(['a', 'b', 'c'], 'b', 1)).toBe('c');
+    expect(moveSelection(['a', 'b', 'c'], 'c', 1)).toBe('a');
+    expect(moveSelection(['a', 'b', 'c'], 'a', -1)).toBe('c');
+    expect(moveSelection(['a', 'b'], undefined, 1)).toBe('a');
+    expect(moveSelection(['a', 'b'], 'gone', -1)).toBe('a');
+    expect(moveSelection([], undefined, 1)).toBeUndefined();
+  });
+});
+
+describe('a card’s look', () => {
+  it('labels and colours why a card waits for review', () => {
+    expect(reviewLabel(review('plan_edit'))).toBe('Plan change proposed');
+    expect(cardTone(tile('x', 'needs_review', { review: review('task_failed') }))).toBe('bad');
+    expect(cardTone(tile('x', 'running', { flag: 'paused' }))).toBe('warn');
+    expect(cardTone(tile('x', 'backlog'))).toBeUndefined();
+  });
+
+  it('shows why it waits, its flag, the queue, where it came from and its kind of work', () => {
+    const full = tile('x', 'ready', {
+      queuePlace: 2,
+      review: review('resume_failed'),
+      flag: 'looks_stuck',
+      origin: { kind: 'webhook', label: 'build-failed' },
+      work: 'general',
+      pullRequestUrl: 'https://pr/1',
     });
+    expect(cardBadges(full)).toEqual([
+      { text: 'Task failed', tone: 'bad' },
+      { text: 'Looks stuck', tone: 'warn' },
+      { text: '#2 in line', tone: 'info' },
+      { text: 'Webhook build-failed', tone: 'quiet' },
+      { text: 'No repo', tone: 'quiet' },
+      { text: 'Pull request', tone: 'quiet' },
+    ]);
+    expect(cardBadges(tile('x', 'backlog'))).toEqual([]);
   });
-});
 
-describe('waitingNote', () => {
-  it('tells a card in Ready that it waits for a slot, and says nothing for other columns', () => {
-    expect(waitingNote({ id: 'a', title: 'A', column: 'ready', work: 'repo', chain: [] })).toBe(
-      'Waiting for a free slot',
+  it('puts run time, cost and age at its foot', () => {
+    const at = (minutes: number) => new Date(NOW.getTime() - minutes * 60_000).toISOString();
+    expect(cardFacts(tile('x', 'running', { runMs: 840_000, costUsd: 0.823, updatedAt: at(3) }), NOW)).toBe(
+      '14m 00s · $0.82 · 3m ago',
     );
-    expect(waitingNote({ id: 'a', title: 'A', column: 'running', work: 'repo', chain: [] })).toBeUndefined();
+    expect(cardFacts(tile('x', 'done', { updatedAt: at(0) }), NOW)).toBe('— · now');
+    expect([ago(at(125), NOW), ago(at(2 * 1440 + 5), NOW), ago('not a time', NOW)]).toEqual([
+      '2h ago',
+      '2d ago',
+      'now',
+    ]);
+    expect(money(3)).toBe('$3.00');
   });
 });
 
-describe('workMark', () => {
-  it('marks general work and leaves repo work plain', () => {
-    const general: CardSummaryView = { id: 'a', title: 'A', column: 'backlog', work: 'general', chain: [] };
-    expect(workMark(general)).toBe('No repo');
-    expect(workMark({ ...general, work: 'repo' })).toBeUndefined();
+describe('cardAction', () => {
+  it('offers Move to Ready, Approve, Approve plan or Kill, and nothing for a failed task', () => {
+    expect(cardAction(tile('x', 'backlog'))).toEqual({ kind: 'ready', label: 'Move to Ready' });
+    expect(cardAction(tile('x', 'needs_review', { review: review('chain_finished') }))).toEqual({
+      kind: 'approve',
+      label: 'Approve',
+    });
+    expect(cardAction(tile('x', 'needs_review', { review: review('plan_edit') })).kind).toBe('approve');
+    expect(cardAction(tile('x', 'needs_review', { review: review('task_failed') }))).toEqual({ kind: 'none' });
+    expect(cardAction(tile('x', 'running', { flag: 'looks_stuck' }))).toEqual({ kind: 'kill', label: 'Kill' });
+    expect(cardAction(tile('x', 'running'))).toEqual({ kind: 'none' });
   });
 });
 
-describe('canMoveToReady', () => {
-  it('allows only Backlog cards', () => {
-    expect(canMoveToReady({ id: 'a', title: 'A', column: 'backlog', work: 'repo', chain: [] })).toBe(true);
-    expect(canMoveToReady({ id: 'a', title: 'A', column: 'running', work: 'repo', chain: [] })).toBe(false);
-  });
-});
-
-describe('chainLine', () => {
-  it('names each agent in order with a mark for its task’s status', () => {
-    const step = (agent: string, status: TaskStatus) => ({ taskId: agent, agent, status });
-    expect(
-      chainLine([
-        step('investigator', 'done'),
-        step('planner', 'cancelled'),
-        step('builder', 'running'),
-        step('fixer', 'failed'),
-        step('waiter', 'interrupted'),
-        step('sleeper', 'paused'),
-        step('reviewer', 'pending'),
-      ]),
-    ).toBe('investigator ✓ → planner – → builder ▶ → fixer ✗ → waiter ⏸ → sleeper ‖ → reviewer');
+describe('taskNote', () => {
+  it('is the first line of what the handoff note says the task did', () => {
+    const note = (done: string) => ({ handoffNote: { done, found: '', left: '', risks: '' } });
+    expect(taskNote(note('\n  Added paging.\nAnd tests'))).toBe('Added paging.');
+    expect(taskNote(note('  '))).toBeUndefined();
+    expect(taskNote({})).toBeUndefined();
   });
 });

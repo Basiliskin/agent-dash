@@ -1,10 +1,13 @@
 import { QueryHandler, type IQueryHandler } from '@nestjs/cqrs';
-import type { CardDetailView, CardId, CardSummaryView, TraceEntryView } from '@agent-board/events';
+import type { CardDetailView, CardId, CardTileView, TraceEntryView } from '@agent-board/events';
+import type { Card } from '../domain/card.js';
+import { cardSpendUsd } from '../domain/cost.js';
+import { readyQueue } from '../domain/scheduling.js';
 import { rejectsTo } from '../domain/review.js';
 import { CardAccess } from './card-access.js';
 import { ChainPolicy } from './chain-policy.js';
 import { cardTrace } from './card-trace.js';
-import { toDetailView, toSummaryView } from './card-views.js';
+import { toDetailView, toTileView } from './card-views.js';
 import { CardStore, SessionLog, WorkFolders } from './ports.js';
 import { TaskWatch } from './task-watch.js';
 
@@ -12,19 +15,29 @@ import { TaskWatch } from './task-watch.js';
 export class GetBoardQuery {}
 
 @QueryHandler(GetBoardQuery)
-export class GetBoardHandler implements IQueryHandler<GetBoardQuery, CardSummaryView[]> {
+export class GetBoardHandler implements IQueryHandler<GetBoardQuery, CardTileView[]> {
   constructor(
     private readonly store: CardStore,
     private readonly watch: TaskWatch,
+    private readonly log: SessionLog,
+    private readonly chain: ChainPolicy,
   ) {}
 
-  execute(): Promise<CardSummaryView[]> {
-    return Promise.resolve(
-      this.store.list().map((card) => {
-        const flag = this.watch.flag(card);
-        return { ...toSummaryView(card), ...(flag === undefined ? {} : { flag }) };
-      }),
-    );
+  async execute(): Promise<CardTileView[]> {
+    const canChangeFiles = await this.chain.canChangeFiles();
+    const cards = this.store.list();
+    const queue = readyQueue(cards).map((c) => c.id);
+    return cards.map((card) => this.tile(card, canChangeFiles, queue.indexOf(card.id) + 1));
+  }
+
+  private tile(card: Card, canChangeFiles: (agent: string) => boolean, queuePlace: number): CardTileView {
+    return toTileView(card, {
+      ...(queuePlace > 0 ? { queuePlace } : {}),
+      history: this.store.history(card.id),
+      costUsd: cardSpendUsd(this.log.resultsForCard(card.id)),
+      rejectsTo: rejectsTo(card, canChangeFiles),
+      glance: this.watch.glance(card),
+    });
   }
 }
 

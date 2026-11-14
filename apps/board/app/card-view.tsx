@@ -15,6 +15,7 @@ import {
 } from '../lib/card-detail';
 import { cardVersion } from '../lib/card-files';
 import { ReplayView } from './replay-view';
+import { ReviewComment } from './review-comment';
 import { serverApi } from './server-api';
 import { SessionLine } from './session-line';
 import { TraceView } from './trace-view';
@@ -150,14 +151,14 @@ function ReviewPanel({ card }: { card: CardDetailView }): ReactElement | null {
     <section className="review">
       <h2>Review</h2>
       {card.proposal && <Proposal proposal={card.proposal} />}
-      <textarea
+      <ReviewComment
         placeholder="What should the agent change?"
-        value={comment}
-        onChange={(e) => {
-          setComment(e.target.value);
-        }}
+        comment={comment}
+        onComment={setComment}
+        lessonLabel={lessonLabel(card)}
+        lesson={lesson}
+        onLesson={setLesson}
       />
-      <LessonBox label={lessonLabel(card)} checked={lesson} onChange={setLesson} />
       <div className="review-buttons">
         <button
           disabled={busy || comment.trim() === ''}
@@ -180,29 +181,6 @@ function ReviewPanel({ card }: { card: CardDetailView }): ReactElement | null {
       </div>
       {error && <p className="error">{error}</p>}
     </section>
-  );
-}
-
-interface LessonBoxProps {
-  label: string | undefined;
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-}
-
-/** Ticked, the rejection also asks for a lesson: a proposed change to the agent's instructions. */
-function LessonBox({ label, checked, onChange }: LessonBoxProps): ReactElement | null {
-  if (label === undefined) return null;
-  return (
-    <label className="lesson-box">
-      <input
-        type="checkbox"
-        checked={checked}
-        onChange={(e) => {
-          onChange(e.target.checked);
-        }}
-      />
-      {label}
-    </label>
   );
 }
 

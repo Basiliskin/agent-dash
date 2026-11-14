@@ -33,11 +33,13 @@ export class TaskWatch {
     });
   }
 
-  /** The tile's badge: the card's task is paused or looks stuck. */
-  flag(card: Card): CardFlag | undefined {
+  /** What the board's tile shows of the card's running or paused task: its badge, how long it ran, its last tool call. */
+  glance(card: Card): { flag?: CardFlag; runMs?: number; now?: string } {
     const row = this.row(card);
-    if (row?.status === 'paused') return 'paused';
-    return row?.stuck === undefined ? undefined : 'looks_stuck';
+    if (!row) return {};
+    const flag = row.status === 'paused' ? 'paused' : row.stuck === undefined ? undefined : 'looks_stuck';
+    const now = this.log.lastToolCall(row.taskId)?.text;
+    return { runMs: row.runMs, ...(flag === undefined ? {} : { flag }), ...(now === undefined ? {} : { now }) };
   }
 
   private row(card: Card): FleetTaskView | undefined {

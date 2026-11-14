@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BoardEvent, SessionLineView } from '@agent-board/events';
 import type { Card } from '../domain/card.js';
-import { cardTrace } from './card-trace.js';
+import { cardTrace, describeFailure } from './card-trace.js';
 
 const card: Card = {
   id: 'c',
@@ -576,5 +576,12 @@ describe('cardTrace', () => {
     expect(failedWith({ kind: 'cost_limit', costUsd: 5.2, limitUsd: 5 })).toBe(
       'Failed: card cost limit ($5.20 of $5.00)',
     );
+  });
+});
+
+describe('describeFailure', () => {
+  it('says why a task failed in a few words', () => {
+    expect(describeFailure({ kind: 'turn_limit', turns: 40, limit: 40 })).toBe('turn limit (40)');
+    expect(describeFailure({ kind: 'session_error', message: 'boom' })).toBe('boom');
   });
 });

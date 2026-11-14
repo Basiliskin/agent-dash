@@ -170,7 +170,7 @@ function describeTaskEvent(event: TaskEvent): string {
   if (event.type === 'task.started')
     return event.branch === undefined ? 'Started in the card’s folder' : `Started on ${event.branch}`;
   if (event.type === 'task.finished') return `Finished: ${firstLine(event.handoffNote.done)}`;
-  if (event.type === 'task.failed') return `Failed: ${failure(event.reason)}`;
+  if (event.type === 'task.failed') return `Failed: ${describeFailure(event.reason)}`;
   if (event.type === 'task.resumed') {
     return event.from === 'paused' ? 'Resumed after the pause' : 'Resumed after the restart';
   }
@@ -196,7 +196,8 @@ function reviewReason(reason: ReviewRequestReason): string {
   }
 }
 
-function failure(reason: TaskFailureReason): string {
+/** Why a task failed, in words: "turn limit (40)". */
+export function describeFailure(reason: TaskFailureReason): string {
   switch (reason.kind) {
     case 'handoff_note_incomplete':
       return `the handoff note lacks ${reason.missing.join(', ')}`;

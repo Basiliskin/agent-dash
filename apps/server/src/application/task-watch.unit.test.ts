@@ -53,7 +53,9 @@ describe(TaskWatch.name, () => {
       quietMs: 60_000,
     });
     expect(app.watch.fleet()).toHaveLength(2);
-    expect(app.watch.flag(app.cards.load(id))).toBeUndefined();
+    expect(app.watch.glance(app.cards.load(id))).toEqual({ runMs: 180_000, now: 'ls' });
+    const idle = app.store.list().find((c) => c.title === 'Idle');
+    expect(idle && app.watch.glance(idle)).toEqual({});
   });
 
   it('flags a task that has been quiet too long, or repeats one tool call', async () => {
@@ -66,7 +68,7 @@ describe(TaskWatch.name, () => {
     app.clock.at = '2026-11-13T10:05:00.000Z';
 
     expect(app.watch.fleet().map((r) => r.stuck)).toEqual(['quiet', 'looping']);
-    expect(app.watch.flag(app.cards.load(quiet))).toBe('looks_stuck');
+    expect(app.watch.glance(app.cards.load(quiet)).flag).toBe('looks_stuck');
   });
 
   it('shows a paused task with the time it ran, never as stuck, and whether it waits to resume', async () => {
@@ -77,7 +79,7 @@ describe(TaskWatch.name, () => {
 
     expect(app.watch.fleet()[0]).toMatchObject({ status: 'paused', runMs: 90_000, quietMs: 0 });
     expect(app.watch.fleet()[0]).not.toHaveProperty('stuck');
-    expect(app.watch.flag(paused)).toBe('paused');
+    expect(app.watch.glance(paused)).toEqual({ runMs: 90_000, flag: 'paused' });
 
     app.cards.save(requestResume(paused, app.cards.context()));
     expect(app.watch.fleet()[0]?.resumeRequested).toBe(true);

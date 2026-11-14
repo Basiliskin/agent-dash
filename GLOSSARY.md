@@ -76,6 +76,10 @@ _Avoid_: Dashboard, monitor
 A running task that has been quiet for a while or keeps making the same tool call. It is only a warning; the task keeps running.
 _Avoid_: Hung, frozen, stalled
 
+**Needs you**:
+The cards waiting on the user: those in Needs review and those whose task looks stuck. The board opens on them when there are any.
+_Avoid_: Inbox, attention, action items
+
 **Repo work**:
 A card whose tasks change a git repository and produce a diff.
 _Avoid_: Code task, dev task

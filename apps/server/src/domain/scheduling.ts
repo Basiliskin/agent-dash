@@ -39,8 +39,12 @@ export function cardsToStart(
   if (heldForUsage(usage, limits, now)) return [];
   const free = limits.maxRunning - runningCount(cards);
   if (free <= 0) return [];
-  const ready = cards
+  return [...resumeQueue(cards), ...readyQueue(cards)].slice(0, free);
+}
+
+/** The Ready cards in the order they start: the order they were moved to Ready. */
+export function readyQueue(cards: readonly Card[]): Card[] {
+  return cards
     .filter((card) => card.column === 'ready')
     .sort((a, b) => (a.readyAt ?? '').localeCompare(b.readyAt ?? ''));
-  return [...resumeQueue(cards), ...ready].slice(0, free);
 }

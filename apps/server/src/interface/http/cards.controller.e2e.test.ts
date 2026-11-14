@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { CardDetailView, CardSummaryView, LiveItem } from '@agent-board/events';
+import type { CardDetailView, CardSummaryView, CardTileView, LiveItem } from '@agent-board/events';
 import { addGitHubLikeOrigin } from '../../test-support/test-repo.test.js';
 import { bootApp, type BootedApp } from './boot-app.test.js';
 import { CardsController, DEFAULT_REPO_PATH } from './cards.controller.js';
@@ -107,8 +107,8 @@ describe(CardsController.name, () => {
   it('creates a card in Backlog on the default repo and lists it on the board', async () => {
     const card = await createCard('Listed card');
     expect(card.column).toBe('backlog');
-    const board = (await (await send('GET', '/cards')).json()) as CardSummaryView[];
-    expect(board).toContainEqual(card);
+    const board = (await (await send('GET', '/cards')).json()) as CardTileView[];
+    expect(board).toContainEqual({ ...card, costUsd: 0, updatedAt: expect.any(String) as string });
     const detail = (await (await send('GET', `/cards/${card.id}`)).json()) as CardDetailView;
     expect(detail.repoPath).toBe(booted.app.get<string>(DEFAULT_REPO_PATH));
     expect(detail.tasks).toMatchObject([{ agent: 'builder', status: 'pending' }]);

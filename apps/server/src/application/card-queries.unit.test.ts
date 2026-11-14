@@ -35,21 +35,41 @@ describe(`${GetBoardHandler.name} badges`, () => {
     app.scheduler.fill();
     await settle();
     app.cards.save(pauseTask(app.cards.load(card.id), 1, app.cards.context()));
-    expect(await new GetBoardHandler(app.store, app.watch).execute()).toMatchObject([{ id: card.id, flag: 'paused' }]);
+    expect(await new GetBoardHandler(app.store, app.watch, app.log, app.policy).execute()).toMatchObject([
+      { id: card.id, flag: 'paused', runMs: 1 },
+    ]);
+  });
+});
+
+describe(`${GetBoardHandler.name} queue`, () => {
+  it('gives each Ready card its place in line', async () => {
+    const app = appWithCard();
+    app.cards.save(moveCardToReady(app.card, app.cards.context()));
+    const board = await new GetBoardHandler(app.store, app.watch, app.log, app.policy).execute();
+    expect(board).toMatchObject([{ id: app.card.id, column: 'ready', queuePlace: 1 }]);
   });
 });
 
 describe(GetBoardHandler.name, () => {
-  it('lists every card as a summary', async () => {
-    const { store, watch, card } = appWithCard();
+  it('lists every card as a tile: its summary, cost and when it last changed', async () => {
+    const { store, watch, log, policy, card, clock } = appWithCard();
+    log.append({
+      cardId: card.id,
+      taskId: 'x',
+      at: clock.at,
+      raw: '',
+      summaries: [{ kind: 'result', text: '', costUsd: 0.5 }],
+    });
     expect(new GetBoardQuery()).toBeInstanceOf(GetBoardQuery);
-    expect(await new GetBoardHandler(store, watch).execute()).toEqual([
+    expect(await new GetBoardHandler(store, watch, log, policy).execute()).toEqual([
       {
         id: card.id,
         title: 'T',
         column: 'backlog',
         work: 'repo',
         chain: [{ taskId: card.tasks[0]?.id, agent: 'builder', status: 'pending' }],
+        costUsd: 0.5,
+        updatedAt: clock.at,
       },
     ]);
   });

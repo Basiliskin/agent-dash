@@ -2,27 +2,40 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useState, type ReactElement } from 'react';
-import type { AgentView, CapacityView, CardSummaryView, LessonView, TemplateView } from '@agent-board/events';
-import { canMoveToReady, chainLine, groupCardsByColumn, waitingNote, workMark } from '../lib/board';
-import { BOARD_COLUMNS } from '../lib/board-columns';
+import type { AgentView, CapacityView, CardTileView, LessonView, TemplateView } from '@agent-board/events';
+import {
+  BOARD_FILTERS,
+  cardAction,
+  filterCounts,
+  initialFilter,
+  listGroups,
+  moveSelection,
+  type BoardFilter,
+  type CardAction,
+  type CardGroup,
+} from '../lib/board';
 import { capacityLine } from '../lib/capacity';
-import { flagLabel } from '../lib/fleet';
 import { lessonsToReview } from '../lib/lessons';
-import { WORK_CHOICES, chainChoices, newCardInput, type NewCardInput } from '../lib/new-card';
+import { BoardDetail } from './board-detail';
+import { BoardTile } from './board-tile';
+import { NewCardForm } from './new-card-form';
 import { serverApi } from './server-api';
 import { useAlerts } from './use-alerts';
 import { usePolling, useServerError } from './use-polling';
+import './board.css';
 
 /** The cards, capacity and lessons, refreshed every two seconds, and the agents and templates, read once. */
 function useBoardData() {
-  const [cards, setCards] = useState<CardSummaryView[]>();
+  const [cards, setCards] = useState<CardTileView[]>();
   const [capacity, setCapacity] = useState<CapacityView>();
   const [lessons, setLessons] = useState<LessonView[]>();
   const [agents, setAgents] = useState<AgentView[]>([]);
   const [templates, setTemplates] = useState<TemplateView[]>([]);
+  const [now, setNow] = useState(() => new Date());
   const { error, fail, clear } = useServerError();
 
   const refresh = useCallback(() => {
+    setNow(new Date());
     serverApi.board().then(setCards, fail);
     serverApi.capacity().then(setCapacity, fail);
     serverApi.lessons().then(setLessons, fail);
@@ -34,157 +47,198 @@ function useBoardData() {
   }, [fail]);
   usePolling(refresh);
 
-  const act = (action: Promise<unknown>) => {
+  const act = (action: () => Promise<unknown>, done?: () => void) => {
     clear();
-    action.then(refresh, fail);
+    action().then(() => {
+      done?.();
+      refresh();
+    }, fail);
   };
-  return { cards, capacity, lessons, agents, templates, error, act };
+  return { cards, capacity, lessons, agents, templates, now, error, act };
 }
 
-/** The board: every card in its column, how many run, and a form for new cards. */
+/** The ↑ and ↓ keys move the selection through the list, except while typing. */
+function useArrowKeys(ids: readonly string[], selected: string | undefined, select: (id: string) => void): void {
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+      if (event.target instanceof Element && event.target.closest('input, textarea, select')) return;
+      const next = moveSelection(ids, selected, event.key === 'ArrowDown' ? 1 : -1);
+      if (next === undefined) return;
+      event.preventDefault();
+      select(next);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [ids, selected, select]);
+}
+
+/** The list's filter, search and selection. The filter opens on what needs the user; the selection stays in view. */
+function useBoardList(cards: readonly CardTileView[] | undefined) {
+  const [chosenFilter, setFilter] = useState<BoardFilter>();
+  useEffect(() => {
+    if (cards && chosenFilter === undefined) setFilter(initialFilter(cards));
+  }, [cards, chosenFilter]);
+  const [search, setSearch] = useState('');
+  const [chosenId, setSelected] = useState<string>();
+  const filter = chosenFilter ?? 'all';
+  const groups = listGroups(cards ?? [], filter, search);
+  const ids = groups.flatMap((g) => g.cards.map((c) => c.id));
+  const selectedId = chosenId !== undefined && ids.includes(chosenId) ? chosenId : ids[0];
+  useArrowKeys(ids, selectedId, setSelected);
+  return { filter, setFilter, search, setSearch, groups, selectedId, setSelected };
+}
+
+/** The server call behind each tile's quick action. */
+const QUICK_CALLS: Record<CardAction['kind'], ((id: string) => Promise<unknown>) | undefined> = {
+  ready: (id) => serverApi.moveToReady(id),
+  approve: (id) => serverApi.approve(id),
+  kill: (id) => serverApi.kill(id),
+  none: undefined,
+};
+
+/** The board: what needs the user first, every card as a tile grouped by column, and the selected card beside it. */
 export function BoardView(): ReactElement {
-  const { cards, capacity, lessons, agents, templates, error, act } = useBoardData();
-  const groups = groupCardsByColumn(cards ?? []);
-  const alertsButton = useAlerts(cards, lessons);
-  const toReview = lessonsToReview(lessons ?? []);
+  const data = useBoardData();
+  const cards = data.cards ?? [];
+  const list = useBoardList(data.cards);
+  const [adding, setAdding] = useState(false);
+  const selected = cards.find((c) => c.id === list.selectedId);
   return (
-    <>
-      <nav className="top-nav">
+    <div className="board-page">
+      <BoardHeader
+        cards={cards}
+        list={list}
+        capacity={data.capacity}
+        lessons={data.lessons}
+        onAdd={() => {
+          setAdding((open) => !open);
+        }}
+      />
+      {adding && (
+        <NewCardForm
+          agents={data.agents}
+          templates={data.templates}
+          onCreate={(input) => {
+            data.act(
+              () => serverApi.createCard(input),
+              () => {
+                setAdding(false);
+              },
+            );
+          }}
+        />
+      )}
+      {data.error && <p className="error">{data.error}</p>}
+      <main className="board-split">
+        <CardList
+          groups={list.groups}
+          selectedId={list.selectedId}
+          now={data.now}
+          loaded={data.cards !== undefined}
+          onSelect={list.setSelected}
+          onAction={(card) => {
+            const call = QUICK_CALLS[cardAction(card).kind];
+            if (call) data.act(() => call(card.id));
+          }}
+        />
+        {selected && <BoardDetail tile={selected} now={data.now} act={data.act} />}
+      </main>
+    </div>
+  );
+}
+
+interface CardListProps {
+  readonly groups: readonly CardGroup[];
+  readonly selectedId: string | undefined;
+  readonly now: Date;
+  readonly loaded: boolean;
+  readonly onSelect: (id: string) => void;
+  readonly onAction: (card: CardTileView) => void;
+}
+
+/** The kept cards as tiles, under a heading for each column. */
+function CardList({ groups, selectedId, now, loaded, onSelect, onAction }: CardListProps): ReactElement {
+  return (
+    <div className="board-list">
+      {groups.map((group) => (
+        <section key={group.column} aria-label={group.label}>
+          <h2 className="group-heading">
+            {group.label} <span>{group.cards.length}</span>
+          </h2>
+          {group.cards.map((card) => (
+            <BoardTile
+              key={card.id}
+              card={card}
+              selected={card.id === selectedId}
+              now={now}
+              onSelect={onSelect}
+              onAction={onAction}
+            />
+          ))}
+        </section>
+      ))}
+      {loaded && groups.length === 0 && <p className="empty">Nothing here.</p>}
+    </div>
+  );
+}
+
+interface HeaderProps {
+  readonly cards: readonly CardTileView[];
+  readonly list: Pick<ReturnType<typeof useBoardList>, 'filter' | 'setFilter' | 'search' | 'setSearch'>;
+  readonly capacity: CapacityView | undefined;
+  readonly lessons: readonly LessonView[] | undefined;
+  readonly onAdd: () => void;
+}
+
+/** The filters with their counts, search, how full the board is, lessons to review, alerts, and the other pages. */
+function BoardHeader(props: HeaderProps): ReactElement {
+  const counts = filterCounts(props.cards);
+  const alertsButton = useAlerts(props.cards, props.lessons ? [...props.lessons] : undefined);
+  const toReview = lessonsToReview(props.lessons ?? []);
+  return (
+    <header className="board-header">
+      <strong className="brand">Agent Board</strong>
+      <div className="filters" role="group" aria-label="Filter">
+        {BOARD_FILTERS.map((f) => (
+          <button
+            key={f.id}
+            type="button"
+            aria-pressed={f.id === props.list.filter}
+            onClick={() => {
+              props.list.setFilter(f.id);
+            }}
+          >
+            {f.label} <span>{counts[f.id]}</span>
+          </button>
+        ))}
+      </div>
+      <input
+        className="search"
+        aria-label="Search cards"
+        placeholder="Search cards…"
+        value={props.list.search}
+        onChange={(e) => {
+          props.list.setSearch(e.target.value);
+        }}
+      />
+      {props.capacity && <span className="dim">{capacityLine(props.capacity)}</span>}
+      {toReview && (
+        <Link href="/agents" className="to-review">
+          {toReview}
+        </Link>
+      )}
+      {alertsButton}
+      <nav className="top-links">
         <Link href="/fleet">Fleet</Link>
         <Link href="/agents">Agents</Link>
         <Link href="/schedules">Schedules</Link>
-        {toReview && (
-          <Link href="/agents" className="to-review">
-            {toReview}
-          </Link>
-        )}
-        {capacity && <span className="capacity">{capacityLine(capacity)}</span>}
-        {alertsButton}
       </nav>
-      <NewCardForm
-        agents={agents}
-        templates={templates}
-        onCreate={(input) => {
-          act(serverApi.createCard(input));
-        }}
-      />
-      {error && <p className="error">{error}</p>}
-      <main className="board">
-        {BOARD_COLUMNS.map((column) => (
-          <Column
-            key={column.id}
-            label={column.label}
-            cards={groups[column.id]}
-            onReady={(id) => {
-              act(serverApi.moveToReady(id));
-            }}
-          />
-        ))}
-      </main>
-    </>
-  );
-}
-
-interface ColumnProps {
-  readonly label: string;
-  readonly cards: readonly CardSummaryView[];
-  readonly onReady: (id: string) => void;
-}
-
-function Column({ label, cards, onReady }: ColumnProps): ReactElement {
-  return (
-    <section className="column" aria-label={label}>
-      <h2>{label}</h2>
-      {cards.map((card) => (
-        <article key={card.id} className="card">
-          <Link href={`/cards/${card.id}`}>{card.title}</Link>
-          <span className="card-agent">{chainLine(card.chain)}</span>
-          {workMark(card) && <span className="badge general">{workMark(card)}</span>}
-          {waitingNote(card) && <span className="waiting">{waitingNote(card)}</span>}
-          {flagLabel(card.flag) && <span className={`badge ${card.flag ?? ''}`}>{flagLabel(card.flag)}</span>}
-          {canMoveToReady(card) && (
-            <button
-              type="button"
-              onClick={() => {
-                onReady(card.id);
-              }}
-            >
-              Move to Ready
-            </button>
-          )}
-        </article>
-      ))}
-    </section>
-  );
-}
-
-interface NewCardFormProps {
-  readonly agents: readonly AgentView[];
-  readonly templates: readonly TemplateView[];
-  readonly onCreate: (input: NewCardInput) => void;
-}
-
-function NewCardForm({ agents, templates, onCreate }: NewCardFormProps): ReactElement {
-  const [title, setTitle] = useState('');
-  const [goal, setGoal] = useState('');
-  const [choice, setChoice] = useState('agent:builder');
-  const [work, setWork] = useState<string>('repo');
-  return (
-    <form
-      className="new-card"
-      onSubmit={(event) => {
-        event.preventDefault();
-        onCreate(newCardInput(title, goal, choice, work === 'general'));
-        setTitle('');
-        setGoal('');
-      }}
-    >
-      <input
-        aria-label="Title"
-        placeholder="Card title"
-        value={title}
-        onChange={(e) => {
-          setTitle(e.target.value);
-        }}
-        required
-      />
-      <textarea
-        aria-label="Goal"
-        placeholder="What should the agent do?"
-        value={goal}
-        onChange={(e) => {
-          setGoal(e.target.value);
-        }}
-        required
-      />
-      <ChoiceSelect label="Chain" value={choice} onChange={setChoice} options={chainChoices(templates, agents)} />
-      <ChoiceSelect label="Work" value={work} onChange={setWork} options={WORK_CHOICES} />
-      <button type="submit">Add to Backlog</button>
-    </form>
-  );
-}
-
-interface ChoiceSelectProps {
-  readonly label: string;
-  readonly value: string;
-  readonly onChange: (value: string) => void;
-  readonly options: readonly { readonly value: string; readonly label: string; readonly hint?: string }[];
-}
-
-function ChoiceSelect({ label, value, onChange, options }: ChoiceSelectProps): ReactElement {
-  return (
-    <select
-      aria-label={label}
-      value={value}
-      onChange={(e) => {
-        onChange(e.target.value);
-      }}
-    >
-      {options.map((o) => (
-        <option key={o.value} value={o.value} title={o.hint}>
-          {o.label}
-        </option>
-      ))}
-    </select>
+      <button type="button" className="primary" onClick={props.onAdd}>
+        + New card
+      </button>
+    </header>
   );
 }

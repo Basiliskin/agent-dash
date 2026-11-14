@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import type { BoardEvent } from '@agent-board/events';
 import type { Card } from '../domain/card.js';
-import { toDetailView, toSummaryView } from './card-views.js';
+import { reviewOf, toDetailView, toSummaryView, toTileView } from './card-views.js';
 
 const pending = { id: 't1', agent: 'builder', title: 'T', status: 'pending' } as const;
 const done = {
@@ -22,6 +23,81 @@ const card: Card = {
   column: 'needs_review',
   tasks: [pending, done],
 };
+
+const facts = { history: [], costUsd: 1.5, rejectsTo: undefined, glance: {} };
+
+describe('toTileView', () => {
+  it('adds the facts and where a server-made card came from', () => {
+    expect(toTileView(card, facts)).toMatchObject({ id: 'c1', costUsd: 1.5, updatedAt: '' });
+    expect(toTileView(card, facts)).not.toHaveProperty('origin');
+    expect(toTileView(card, facts)).not.toHaveProperty('review');
+    const failed = requested({ kind: 'task_failed', taskId: 't2' });
+    expect(toTileView(card, { ...facts, history: failed, rejectsTo: 'builder', glance: { runMs: 5 } })).toMatchObject({
+      updatedAt: 'T',
+      runMs: 5,
+      review: { reason: 'task_failed', summary: 'builder failed: x', rejectsTo: 'builder' },
+    });
+    const at = 'T1';
+    expect(toTileView({ ...card, schedule: { name: 'nightly', dueAt: at } }, facts).origin).toEqual({
+      kind: 'schedule',
+      label: 'nightly',
+    });
+    expect(toTileView({ ...card, issue: { number: 5, url: 'u' } }, facts).origin).toEqual({
+      kind: 'issue',
+      label: '#5',
+    });
+    const webhook = { ...card, webhook: { name: 'build-failed', calledAt: at }, pullRequestUrl: 'https://pr/1' };
+    expect(toTileView(webhook, facts)).toMatchObject({
+      origin: { kind: 'webhook', label: 'build-failed' },
+      pullRequestUrl: 'https://pr/1',
+    });
+  });
+});
+
+function requested(reason: Extract<BoardEvent, { type: 'card.review_requested' }>['reason']): BoardEvent[] {
+  const base = { id: 'e', at: 'T', cardId: 'c1', actor: { kind: 'server' } } as const;
+  return [{ ...base, type: 'card.review_requested', from: 'running', to: 'needs_review', reason }];
+}
+
+describe('reviewOf', () => {
+  const finished = {
+    ...done,
+    status: 'done',
+    handoffNote: { done: '\n  Added paging.\nMore', found: '', left: '', risks: '' },
+  } as const;
+
+  it('says why a card waits for review, in one line, and who a rejection goes to', () => {
+    const ok = { ...card, tasks: [finished] };
+    expect(reviewOf(ok, requested({ kind: 'chain_finished', lastTaskId: 't2' }), 'builder')).toEqual({
+      reason: 'chain_finished',
+      summary: 'Added paging.',
+      rejectsTo: 'builder',
+    });
+    expect(reviewOf({ ...card, tasks: [pending] }, requested({ kind: 'chain_finished', lastTaskId: 't1' }))).toEqual({
+      reason: 'chain_finished',
+      summary: 'The chain finished.',
+    });
+    expect(reviewOf(card, requested({ kind: 'task_failed', taskId: 't2' }))?.summary).toBe('builder failed: x');
+    expect(reviewOf(card, requested({ kind: 'resume_failed', taskId: 'nope' }))?.summary).toBe('A task failed.');
+  });
+
+  it('describes the first proposed plan edit with its reason', () => {
+    const edit = { kind: 'cancel_task', taskId: 't1' } as const;
+    const proposal = { taskId: 't2', agent: 'planner', edits: [{ eventId: 'e1', edit, reason: 'not needed' }] };
+    const reason = { kind: 'plan_edit' as const, taskId: 't2', planEditEventIds: ['e1'] };
+    expect(reviewOf({ ...card, proposal }, requested(reason))?.summary).toBe(
+      'planner proposes: Cancel task 1 (builder: T): not needed',
+    );
+    const two = { ...proposal, edits: [...proposal.edits, ...proposal.edits] };
+    expect(reviewOf({ ...card, proposal: two }, requested(reason))?.summary).toMatch(/\(\+1 more\)$/);
+    expect(reviewOf(card, requested(reason))?.summary).toBe('Plan edits proposed.');
+  });
+
+  it('is nothing outside Needs review, or without a review request', () => {
+    expect(reviewOf({ ...card, column: 'done' }, requested({ kind: 'task_failed', taskId: 't2' }))).toBeUndefined();
+    expect(reviewOf(card, [])).toBeUndefined();
+  });
+});
 
 describe('toSummaryView', () => {
   it('keeps only what the board shows', () => {

@@ -4,27 +4,6 @@ body {
   background: #f4f4f5;
 }
 
-.board {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 12px;
-  padding: 16px;
-  min-height: 100vh;
-  box-sizing: border-box;
-}
-
-.column {
-  background: #e4e4e7;
-  border-radius: 8px;
-  padding: 12px;
-}
-
-.column h2 {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 600;
-}
-
 .new-card {
   display: flex;
   gap: 8px;
@@ -38,16 +17,6 @@ body {
 .new-card textarea {
   flex: 1;
   min-height: 2.4em;
-}
-
-.card {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin-top: 8px;
-  padding: 8px;
-  background: #fff;
-  border-radius: 6px;
 }
 
 .error {

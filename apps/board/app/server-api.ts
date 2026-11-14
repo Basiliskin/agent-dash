@@ -3,6 +3,7 @@ import type {
   CapacityView,
   CardDetailView,
   CardSummaryView,
+  CardTileView,
   FleetView,
   IssueSyncView,
   LessonView,
@@ -19,7 +20,7 @@ import type { NewCardInput } from '../lib/new-card';
 export const SERVER_URL = process.env['NEXT_PUBLIC_SERVER_URL'] ?? 'http://localhost:4311';
 
 interface ServerApi {
-  board(): Promise<CardSummaryView[]>;
+  board(): Promise<CardTileView[]>;
   card(id: string): Promise<CardDetailView>;
   createCard(input: NewCardInput): Promise<CardSummaryView>;
   moveToReady(id: string): Promise<CardSummaryView>;

@@ -45,6 +45,25 @@ describe(SqliteSessionLog.name, () => {
     expect(log.lastResult('t1')).toEqual(result('second'));
   });
 
+  it('lists a card’s result entries, and finds a task’s latest tool call', () => {
+    const log = new SqliteSessionLog(openDatabase(':memory:'));
+    expect(log.lastToolCall('t1')).toBeUndefined();
+    const call = (text: string) => ({ kind: 'tool_call', text, toolName: 'Bash' }) as const;
+    const result = { kind: 'result', text: 'ok', costUsd: 0.5 } as const;
+    log.append({
+      cardId: 'c1',
+      taskId: 't1',
+      at: AT,
+      raw: 'a',
+      summaries: [call('ls'), { kind: 'assistant_text', text: 'x' }],
+    });
+    log.append({ cardId: 'c1', taskId: 't1', at: AT, raw: 'b', summaries: [call('first'), call('npm test')] });
+    log.append({ cardId: 'c1', taskId: 't1', at: AT, raw: 'c', summaries: [result] });
+    log.append({ cardId: 'c2', taskId: 't2', at: AT, raw: 'd', summaries: [result, call('other')] });
+    expect(log.lastToolCall('t1')).toEqual(call('npm test'));
+    expect(log.resultsForCard('c1')).toEqual([result]);
+  });
+
   it('finds the plan usage most recently reported by any session', () => {
     const log = new SqliteSessionLog(openDatabase(':memory:'));
     expect(log.latestUsage()).toBeUndefined();

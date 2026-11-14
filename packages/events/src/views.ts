@@ -38,6 +38,40 @@ export interface CardSummaryView {
 
 export type CardFlag = 'paused' | 'looks_stuck';
 
+/** A card on the board's list: its summary with what the board shows at a glance. */
+export interface CardTileView extends CardSummaryView {
+  /** What the card's sessions have cost so far, reruns included. */
+  costUsd: number;
+  /** When anything last happened on the card: its newest event. */
+  updatedAt: IsoTimestamp;
+  /** How long the running or paused task has run, pauses left out. */
+  runMs?: number;
+  /** What the running task did last: its latest tool call, such as "Edit src/app.ts". */
+  now?: string;
+  /** The schedule, issue or webhook that made the card; absent for a card the user made. */
+  origin?: CardOriginView;
+  /** The card's place in the Ready queue, from 1, while it waits there. */
+  queuePlace?: number;
+  /** While the card waits in Needs review: why, in words, and who a rejection goes back to. */
+  review?: CardReviewView;
+  /** The draft pull request opened when the card was approved. */
+  pullRequestUrl?: string;
+}
+
+/** Where a card the server made came from: "nightly-deps", "#5", "build-failed". */
+export interface CardOriginView {
+  kind: 'schedule' | 'issue' | 'webhook';
+  label: string;
+}
+
+/** Why a card waits for review. */
+export interface CardReviewView {
+  reason: 'chain_finished' | 'plan_edit' | 'task_failed' | 'resume_failed';
+  /** One line: the last handoff note's "done", the failure, or the proposed plan edit. */
+  summary: string;
+  rejectsTo?: AgentName;
+}
+
 /**
  * Why a running task looks stuck: no events for a while (`quiet`), or the same tool call over and over
  * (`looping`). It is only a flag; nothing stops the task.

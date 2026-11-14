@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Card, Task } from './card.js';
-import { cardsToStart, heldForUsage, runningCount } from './scheduling.js';
+import { cardsToStart, heldForUsage, readyQueue, runningCount } from './scheduling.js';
 
 const NOW = '2026-11-13T12:00:00.000Z';
 const limits = { maxRunning: 2, usageHold: 0.8 };
@@ -52,6 +52,7 @@ describe('cardsToStart', () => {
     ];
     expect(runningCount(cards)).toBe(1);
     expect(cardsToStart(cards, limits, undefined, NOW).map((c) => c.id)).toEqual(['early']);
+    expect(readyQueue(cards).map((c) => c.id)).toEqual(['early', 'late']);
   });
 
   it('starts nothing when every slot is taken or usage holds new starts', () => {

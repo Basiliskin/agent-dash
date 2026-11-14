@@ -1,42 +1,154 @@
-import type { CardColumn, CardSummaryView, ChainStepView, TaskStatus } from '@agent-board/events';
-import { BOARD_COLUMNS } from './board-columns';
+import type { CardColumn, CardReviewView, CardTileView, IsoTimestamp, TaskView } from '@agent-board/events';
+import { columnLabel } from './board-columns';
+import { duration, flagLabel } from './fleet';
 
-/** The cards in each column, in the order the server listed them. Every column is present, even when empty. */
-export function groupCardsByColumn(cards: readonly CardSummaryView[]): Record<CardColumn, CardSummaryView[]> {
-  const groups = Object.fromEntries(BOARD_COLUMNS.map((c) => [c.id, [] as CardSummaryView[]])) as Record<
-    CardColumn,
-    CardSummaryView[]
+/** A card waits on the user: it is in Needs review, or its running task looks stuck. */
+export function needsYou(card: CardTileView): boolean {
+  return card.column === 'needs_review' || card.flag === 'looks_stuck';
+}
+
+/** The list's filters, left to right, and which cards each keeps. */
+export const BOARD_FILTERS = [
+  { id: 'needs_you', label: 'Needs you', keeps: needsYou },
+  { id: 'running', label: 'Running', keeps: (c: CardTileView) => c.column === 'running' },
+  { id: 'queued', label: 'Queued', keeps: (c: CardTileView) => c.column === 'ready' || c.column === 'backlog' },
+  { id: 'done', label: 'Done', keeps: (c: CardTileView) => c.column === 'done' },
+  { id: 'all', label: 'All', keeps: () => true },
+] as const;
+
+export type BoardFilter = (typeof BOARD_FILTERS)[number]['id'];
+
+/** The board opens on what needs the user, when anything does. */
+export function initialFilter(cards: readonly CardTileView[]): BoardFilter {
+  return cards.some(needsYou) ? 'needs_you' : 'all';
+}
+
+/** How many cards each filter keeps, for its chip. */
+export function filterCounts(cards: readonly CardTileView[]): Record<BoardFilter, number> {
+  return Object.fromEntries(BOARD_FILTERS.map((f) => [f.id, cards.filter(f.keeps).length])) as Record<
+    BoardFilter,
+    number
   >;
-  for (const card of cards) groups[card.column].push(card);
-  return groups;
 }
 
-/** Only a Backlog card can be moved to Ready by the user. */
-export function canMoveToReady(card: CardSummaryView): boolean {
-  return card.column === 'backlog';
+/** The list is read top-down, so what waits on the user leads and what is finished comes last. */
+const LIST_ORDER: readonly CardColumn[] = ['needs_review', 'running', 'ready', 'backlog', 'done'];
+
+export interface CardGroup {
+  readonly column: CardColumn;
+  readonly label: string;
+  readonly cards: readonly CardTileView[];
 }
 
-/** A mark on the tile for general work, which has no repo. */
-export function workMark(card: CardSummaryView): string | undefined {
-  return card.work === 'general' ? 'No repo' : undefined;
+/** The cards the filter and search keep, grouped under their column in list order; empty groups are left out. */
+export function listGroups(cards: readonly CardTileView[], filter: BoardFilter, search: string): CardGroup[] {
+  const keeps = BOARD_FILTERS.find((f) => f.id === filter)?.keeps ?? (() => true);
+  const words = search.trim().toLowerCase();
+  const shown = cards.filter((c) => keeps(c) && c.title.toLowerCase().includes(words));
+  return LIST_ORDER.map((column) => ({
+    column,
+    label: columnLabel(column),
+    cards: shown.filter((c) => c.column === column),
+  })).filter((group) => group.cards.length > 0);
 }
 
-/** Cards in Ready wait there until the server has a free slot for them. */
-export function waitingNote(card: CardSummaryView): string | undefined {
-  return card.column === 'ready' ? 'Waiting for a free slot' : undefined;
+/** The next or previous card in the list (wrapping round), for the ↑ and ↓ keys; the first when none is selected. */
+export function moveSelection(ids: readonly string[], current: string | undefined, step: 1 | -1): string | undefined {
+  const at = current === undefined ? -1 : ids.indexOf(current);
+  if (at === -1) return ids[0];
+  return ids[(at + step + ids.length) % ids.length];
 }
 
-const MARKS: Record<TaskStatus, string> = {
-  pending: '',
-  running: ' ▶',
-  done: ' ✓',
-  interrupted: ' ⏸',
-  paused: ' ‖',
-  failed: ' ✗',
-  cancelled: ' –',
+const REVIEW_LABELS: Record<CardReviewView['reason'], string> = {
+  chain_finished: 'Ready to approve',
+  plan_edit: 'Plan change proposed',
+  task_failed: 'Task failed',
+  resume_failed: 'Task failed',
 };
 
-/** The card's chain on its tile, each agent with a mark for how its task stands: "builder ✓ → reviewer ▶". */
-export function chainLine(chain: readonly ChainStepView[]): string {
-  return chain.map((step) => `${step.agent}${MARKS[step.status]}`).join(' → ');
+/** The coloured label on a card that waits for review. */
+export function reviewLabel(review: CardReviewView): string {
+  return REVIEW_LABELS[review.reason];
+}
+
+export type Tone = 'ok' | 'bad' | 'plan' | 'warn' | 'info' | 'quiet';
+
+export interface Badge {
+  readonly text: string;
+  readonly tone: Tone;
+}
+
+const REVIEW_TONES: Record<CardReviewView['reason'], Tone> = {
+  chain_finished: 'ok',
+  plan_edit: 'plan',
+  task_failed: 'bad',
+  resume_failed: 'bad',
+};
+
+/** The card's tone: what colours its top edge. Only cards that want attention have one. */
+export function cardTone(card: CardTileView): Tone | undefined {
+  if (card.review) return REVIEW_TONES[card.review.reason];
+  return card.flag === undefined ? undefined : 'warn';
+}
+
+/** The labels across a card's top: why it waits, its badge, where it came from, and what kind of work it is. */
+export function cardBadges(card: CardTileView): Badge[] {
+  const badges: Badge[] = [];
+  if (card.review) badges.push({ text: reviewLabel(card.review), tone: REVIEW_TONES[card.review.reason] });
+  const flag = flagLabel(card.flag);
+  if (flag !== undefined) badges.push({ text: flag, tone: 'warn' });
+  if (card.queuePlace !== undefined) badges.push({ text: `#${String(card.queuePlace)} in line`, tone: 'info' });
+  if (card.origin) badges.push({ text: `${originNames[card.origin.kind]} ${card.origin.label}`, tone: 'quiet' });
+  if (card.work === 'general') badges.push({ text: 'No repo', tone: 'quiet' });
+  if (card.pullRequestUrl !== undefined) badges.push({ text: 'Pull request', tone: 'quiet' });
+  return badges;
+}
+
+const originNames = { schedule: 'Schedule', issue: 'Issue', webhook: 'Webhook' } as const;
+
+/** How long ago something happened, in a few characters: "now", "4m ago", "3h ago", "2d ago". */
+export function ago(at: IsoTimestamp, now: Date): string {
+  const minutes = Math.floor((now.getTime() - new Date(at).getTime()) / 60_000);
+  if (!(minutes >= 1)) return 'now';
+  if (minutes < 60) return `${String(minutes)}m ago`;
+  if (minutes < 1440) return `${String(Math.floor(minutes / 60))}h ago`;
+  return `${String(Math.floor(minutes / 1440))}d ago`;
+}
+
+/** Dollars as the board shows them; nothing spent shows as a dash. */
+export function money(usd: number): string {
+  return usd === 0 ? '—' : `$${usd.toFixed(2)}`;
+}
+
+/** The facts at the foot of a card: run time while it runs, then cost and when it last changed. */
+export function cardFacts(card: CardTileView, now: Date): string {
+  const parts = [money(card.costUsd), ago(card.updatedAt, now)];
+  if (card.runMs !== undefined) parts.unshift(duration(card.runMs));
+  return parts.join(' · ');
+}
+
+/** The one action that sits on a card, besides opening it. */
+export type CardAction =
+  | { kind: 'ready'; label: string }
+  | { kind: 'approve'; label: string }
+  | { kind: 'kill'; label: string }
+  | { kind: 'none' };
+
+/**
+ * A card's quick action: Move to Ready in Backlog, Approve when the work can be approved, Kill when it looks stuck.
+ * Sending a card back needs a comment, so it lives in the card's panel.
+ */
+export function cardAction(card: CardTileView): CardAction {
+  if (card.column === 'backlog') return { kind: 'ready', label: 'Move to Ready' };
+  const reason = card.review?.reason;
+  if (reason === 'chain_finished') return { kind: 'approve', label: 'Approve' };
+  if (reason === 'plan_edit') return { kind: 'approve', label: 'Approve plan' };
+  if (card.flag === 'looks_stuck') return { kind: 'kill', label: 'Kill' };
+  return { kind: 'none' };
+}
+
+/** The panel's line under each task of the chain: the first line of what its handoff note says it did. */
+export function taskNote(task: Pick<TaskView, 'handoffNote'>): string | undefined {
+  const done = task.handoffNote?.done.split('\n').find((line) => line.trim() !== '');
+  return done?.trim();
 }
