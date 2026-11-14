@@ -73,6 +73,14 @@ describe(GitHubPublisher.name, () => {
     expect(execFileSync('git', ['branch', '--list', 'task/t1'], { cwd: remote, encoding: 'utf8' })).toBe('');
   });
 
+  it('publishes nothing when the branch no longer exists, as when its work already reached main', async () => {
+    const repo = repoWithBranch();
+    const remote = addGitHubLikeOrigin(repo);
+    execFileSync('git', ['branch', '-q', '-D', 'task/t1'], { cwd: repo });
+    expect(await new GitHubPublisher(FAKE_GH).publish(input(repo))).toEqual({});
+    expect(execFileSync('git', ['branch', '--list', 'task/t1'], { cwd: remote, encoding: 'utf8' })).toBe('');
+  });
+
   it('publishes nothing for a repo without a GitHub origin', async () => {
     expect(await new GitHubPublisher(FAKE_GH).publish(input(repoWithBranch()))).toEqual({});
     const other = repoWithBranch();
