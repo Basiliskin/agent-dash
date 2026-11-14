@@ -2,7 +2,7 @@ import { CommandHandler, QueryHandler, type ICommandHandler, type IQueryHandler 
 import type { CardId, WebhookView } from '@agent-board/events';
 import { openWebhookCard, sameSecret, skipWebhookCall, webhookGoal } from '../domain/webhook-calls.js';
 import { CardAccess } from './card-access.js';
-import { madeCards } from './made-cards.js';
+import { madeCards, specView } from './made-cards.js';
 import { NewCards } from './new-cards.js';
 import { WebhookCatalog, type Webhook, type WebhookFile } from './ports.js';
 import { TaskScheduler } from './task-scheduler.js';
@@ -62,6 +62,7 @@ export class CallWebhookHandler implements ICommandHandler<CallWebhookCommand, W
 
   private async take(name: string, secret: string, text: string): Promise<WebhookOutcome> {
     const webhook = usable(await findFile(this.catalog, name), secret);
+    if (this.newCards.specProblem(webhook.card) !== undefined) throw new WebhookRefusedError(FILE_PROBLEM, 'file');
     const open = openWebhookCard(name, this.cards.all());
     const ctx = this.cards.context();
     if (open) {
@@ -83,10 +84,12 @@ async function findFile(catalog: WebhookCatalog, name: string): Promise<WebhookF
   return file;
 }
 
+const FILE_PROBLEM = 'This webhook cannot take calls now; the board’s Schedules page says why';
+
 /** A broken file's reason is shown on the board, never to a caller, who may not know the secret. */
 function usable(file: WebhookFile, secret: string): Webhook {
   if ('problem' in file) {
-    throw new WebhookRefusedError('This webhook cannot take calls now; the board’s Schedules page says why', 'file');
+    throw new WebhookRefusedError(FILE_PROBLEM, 'file');
   }
   if (!sameSecret(file.webhook.secret, secret)) throw new WebhookRefusedError('Wrong or missing secret', 'secret');
   return file.webhook;
@@ -101,6 +104,7 @@ export class GetWebhooksHandler implements IQueryHandler<GetWebhooksQuery, Webho
   constructor(
     private readonly catalog: WebhookCatalog,
     private readonly cards: CardAccess,
+    private readonly newCards: NewCards,
   ) {}
 
   async execute(): Promise<WebhookView[]> {
@@ -109,14 +113,13 @@ export class GetWebhooksHandler implements IQueryHandler<GetWebhooksQuery, Webho
       if ('problem' in file) return { name: file.name, title: '', work: 'repo', cards: [], problem: file.problem };
       const { name, secretEnv, card } = file.webhook;
       const made = cards.filter((c) => c.webhook?.name === name);
+      const problem = this.newCards.specProblem(card);
       return {
         name,
-        title: card.title,
-        work: card.work.kind,
-        ...(card.template === undefined ? {} : { template: card.template }),
-        ...(card.agent === undefined ? {} : { agent: card.agent }),
+        ...specView(card),
         secretEnv,
         cards: madeCards(made, (id) => this.cards.history(id)),
+        ...(problem === undefined ? {} : { problem }),
       };
     });
   }

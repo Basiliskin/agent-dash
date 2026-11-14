@@ -42,6 +42,10 @@ describe('webhooks', () => {
     expect(webhookCall(view, 'http://s')).toContain('<secret>');
     expect(makesText({ title: 'Tidy', work: 'repo' })).toBe('“Tidy”, builder, this repo');
     expect(makesText({ title: 'Tidy', work: 'repo', template: 'build' })).toBe('“Tidy”, template build, this repo');
+    expect(makesText({ title: 'Tidy', work: 'repo', project: 'shop' })).toBe('“Tidy”, builder, project shop');
+    expect(makesText({ title: 'Tidy', work: 'general', project: 'shop' })).toBe(
+      '“Tidy”, builder, no repo, project shop',
+    );
   });
 });
 

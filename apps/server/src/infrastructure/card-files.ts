@@ -9,7 +9,7 @@ const CARD_FILE = /^([a-z][a-z0-9-]*)\.json$/;
 export interface Fields {
   /** A required line of text. */
   text(key: string): string;
-  /** What a new card takes: `title`, `goal`, optional `template` or `agent`, and `work` ("repo" or "general"). */
+  /** What a new card takes: `title`, `goal`, optional `template` or `agent`, `work` ("repo" or "general") and `project`. */
   card(): CardSpec;
 }
 
@@ -44,7 +44,7 @@ function fields(json: unknown, repoPath: string): Fields {
     if (typeof value !== 'string' || value.trim() === '') throw new Error(`needs "${key}": a line of text`);
     return value;
   };
-  const optional = (key: 'template' | 'agent') => (values[key] === undefined ? {} : { [key]: text(key) });
+  const optional = (key: 'template' | 'agent' | 'project') => (values[key] === undefined ? {} : { [key]: text(key) });
   return {
     text,
     card: () => ({
@@ -53,6 +53,7 @@ function fields(json: unknown, repoPath: string): Fields {
       work: work(values['work'], repoPath),
       ...optional('template'),
       ...optional('agent'),
+      ...optional('project'),
     }),
   };
 }

@@ -3,8 +3,8 @@ import { readCardFiles } from './card-files.js';
 
 /**
  * Reads schedules from `schedules/<name>.json`. Never writes them. Each file holds a five-field `cron` time and the
- * card each run makes: `title`, `goal`, then optional `template` or `agent`, and `work`: `"repo"` (the default, on
- * the board's repo) or `"general"`. A file that cannot be read is listed with the reason, and never runs.
+ * card each run makes: `title`, `goal`, then optional `template` or `agent`, `work`: `"repo"` (the default) or
+ * `"general"`, and `project`, a project's name. Repo work runs in the project's folder, else on the board's repo. A file that cannot be read is listed with the reason, and never runs.
  */
 export class FileScheduleCatalog extends ScheduleCatalog {
   constructor(

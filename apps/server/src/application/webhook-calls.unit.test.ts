@@ -81,7 +81,7 @@ describe(GetWebhooksHandler.name, () => {
     const { app, webhooks, handler } = setup();
     const { cardId } = await handler.execute(new CallWebhookCommand('build-failed', 's3cret', ''));
     expect(new GetWebhooksQuery()).toBeInstanceOf(GetWebhooksQuery);
-    const views = await new GetWebhooksHandler(webhooks, app.cards).execute();
+    const views = await new GetWebhooksHandler(webhooks, app.cards, app.newCards).execute();
     expect(views).toEqual([
       { name: 'broken', title: '', work: 'repo', cards: [], problem: 'webhooks/broken.json: its secret X is not set' },
       {
@@ -95,5 +95,21 @@ describe(GetWebhooksHandler.name, () => {
       { name: 'nightly', title: 'Build failed', work: 'general', template: 'build', secretEnv: 'N', cards: [] },
     ]);
     expect(JSON.stringify(views)).not.toContain('s3cret');
+  });
+
+  it('names the webhook’s project, and refuses calls while it is missing, without telling the caller why', async () => {
+    const { app, webhooks, handler } = setup();
+    webhooks.files = [
+      { name: 'shop', webhook: { name: 'shop', secretEnv: 'S', secret: 's', card: { ...card, project: 'shop' } } },
+    ];
+    const call = handler.execute(new CallWebhookCommand('shop', 's', ''));
+    await expect(call).rejects.toMatchObject({ reason: 'file' });
+    await expect(call).rejects.not.toThrow('shop');
+    const [view] = await new GetWebhooksHandler(webhooks, app.cards, app.newCards).execute();
+    expect(view).toMatchObject({ project: 'shop', problem: 'No project named shop' });
+
+    await app.projects.create({ name: 'shop', description: '', folder: '/code/shop' });
+    expect((await handler.execute(new CallWebhookCommand('shop', 's', ''))).outcome).toBe('made');
+    expect(app.store.list()[0]?.projectId).toBeDefined();
   });
 });

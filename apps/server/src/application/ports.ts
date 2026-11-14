@@ -205,6 +205,8 @@ export interface CardSpec {
   readonly title: string;
   readonly goal: string;
   readonly work: CardWork;
+  /** The name of the project the card goes to; without one, repo work goes to the project for its repo. */
+  readonly project?: string;
   readonly template?: string;
   readonly agent?: string;
 }

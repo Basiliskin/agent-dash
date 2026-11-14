@@ -17,7 +17,7 @@ describe(FileScheduleCatalog.name, () => {
     const dir = schedulesDir({
       'weekly.json': JSON.stringify({ cron: '0 9 * * 1', ...card, template: 'build' }),
       'notes.json': JSON.stringify({ cron: '0 18 * * *', ...card, agent: 'investigator', work: 'general' }),
-      'repo.json': JSON.stringify({ cron: '0 7 * * *', ...card, work: 'repo' }),
+      'repo.json': JSON.stringify({ cron: '0 7 * * *', ...card, work: 'repo', project: 'shop' }),
       'README.md': 'not a schedule',
       'Bad Name.json': '{}',
     });
@@ -32,7 +32,11 @@ describe(FileScheduleCatalog.name, () => {
       },
       {
         name: 'repo',
-        schedule: { name: 'repo', cron: '0 7 * * *', card: { ...card, work: { kind: 'repo', repoPath: '/repo' } } },
+        schedule: {
+          name: 'repo',
+          cron: '0 7 * * *',
+          card: { ...card, work: { kind: 'repo', repoPath: '/repo' }, project: 'shop' },
+        },
       },
       {
         name: 'weekly',

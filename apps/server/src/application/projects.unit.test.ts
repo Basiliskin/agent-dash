@@ -47,6 +47,17 @@ describe('Projects', () => {
     await expect(app.projects.edit('missing', SHOP)).rejects.toBeInstanceOf(ProjectNotFoundError);
   });
 
+  it('finds a project by name, ignoring case, and says why a card cannot go to one', async () => {
+    const app = fakeApp();
+    const made = await app.projects.create(SHOP);
+    expect(app.projects.named('TINY-shop').id).toBe(made.id);
+    expect(() => app.projects.named('nope')).toThrow('No project named nope');
+    expect(app.projects.problemWith('tiny-shop')).toBeUndefined();
+    expect(app.projects.problemWith('nope')).toBe('No project named nope');
+    app.projects.archive(made.id, true);
+    expect(app.projects.problemWith('tiny-shop')).toBe('Project tiny-shop is archived');
+  });
+
   it('archives and restores a project', async () => {
     const app = fakeApp();
     const made = await app.projects.create(SHOP);

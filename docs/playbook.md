@@ -68,7 +68,7 @@ A schedule is a file `schedules/<name>.json` (lowercase letters, digits and dash
 { "cron": "0 9 * * 1", "title": "Check outdated packages", "goal": "List outdated npm packages and what upgrading each would break", "agent": "investigator", "work": "general" }
 ```
 
-- `cron` is five fields (minute hour day month weekday) in the server's local time. `template` or `agent` picks the chain (builder by default); `work` is `"repo"` (the default, on `AGENT_BOARD_REPO`) or `"general"`.
+- `cron` is five fields (minute hour day month weekday) in the server's local time. `template` or `agent` picks the chain (builder by default); `work` is `"repo"` (the default) or `"general"`. `project` names a project on the Projects page (case does not matter): repo work runs in its folder, else on `AGENT_BOARD_REPO`. A project that is missing or archived shows on the Schedules page and makes no card.
 - Its card goes straight to Ready. While that card is not Done, later runs are skipped, and each skip shows in the card's trace.
 - A new file fires only if its time came within the last 2 minutes, so adding one never makes a card for earlier in the day. To try one, set `cron` to the next minute.
 
@@ -85,7 +85,7 @@ curl -X POST -H "x-agent-board-secret: $BUILD_HOOK_SECRET" -H 'content-type: app
   -d '{"text":"tsc: 3 errors in src/app.ts"}' http://localhost:4311/webhooks/build-failed
 ```
 
-- Only calls from this machine are taken (403 otherwise). A wrong or missing secret is 401, an unknown name 404, and a webhook whose file or secret has a problem 422; the reason shows on the Schedules page, not in the answer.
+- Only calls from this machine are taken (403 otherwise). A wrong or missing secret is 401, an unknown name 404, and a webhook whose file, secret or project has a problem 422; the reason shows on the Schedules page, not in the answer.
 - `text` is optional, up to 20,000 characters, and is added to the goal. The answer is 202 with `{"outcome":"made"|"skipped","cardId"}`.
 - The card goes straight to Ready. While it is not Done, later calls are skipped, and each skip shows in its trace.
 - Files are read on every call, so a new or changed file needs no restart; a new secret variable does.

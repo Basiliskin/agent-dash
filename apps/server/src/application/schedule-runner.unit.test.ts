@@ -22,6 +22,22 @@ function dailyAtClock(app: ReturnType<typeof fakeApp>, card: Partial<Schedule['c
 const DAY_MS = 86_400_000;
 
 describe(ScheduleRunner.name, () => {
+  it('makes the card in the project the schedule names, and records an unknown or archived one as its failure', async () => {
+    const app = fakeApp();
+    const shop = await app.projects.create({ name: 'shop', description: '', folder: '/code/shop' });
+    app.schedules.files = [
+      { name: 'daily', schedule: dailyAtClock(app, { project: 'SHOP', work: { kind: 'repo', repoPath: '/r' } }) },
+    ];
+    await app.scheduleRunner.run();
+    expect(app.store.list()[0]).toMatchObject({ projectId: shop.id, work: { kind: 'repo', repoPath: '/code/shop' } });
+
+    const other = fakeApp();
+    other.schedules.files = [{ name: 'daily', schedule: dailyAtClock(other, { project: 'gone' }) }];
+    await other.scheduleRunner.run();
+    expect(other.scheduleRunner.failure('daily')).toBe('No project named gone');
+    expect(other.store.list()).toEqual([]);
+  });
+
   it('makes a due schedule’s card straight in Ready, in one save, and starts it', async () => {
     const app = fakeApp();
     app.schedules.files = [

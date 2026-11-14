@@ -3,8 +3,9 @@ import type { ScheduleView } from '@agent-board/events';
 import type { Card } from '../domain/card.js';
 import { nextRun, parseCron, runsWithin } from '../domain/cron.js';
 import { CardAccess } from './card-access.js';
-import { madeCards } from './made-cards.js';
+import { madeCards, specView } from './made-cards.js';
 import { ScheduleCatalog, type Schedule } from './ports.js';
+import { NewCards } from './new-cards.js';
 import { ScheduleRunner } from './schedule-runner.js';
 
 /** How far ahead a schedule lists its runs, and at most how many. */
@@ -21,6 +22,7 @@ export class GetSchedulesHandler implements IQueryHandler<GetSchedulesQuery, Sch
     private readonly catalog: ScheduleCatalog,
     private readonly cards: CardAccess,
     private readonly runner: ScheduleRunner,
+    private readonly newCards: NewCards,
   ) {}
 
   async execute(): Promise<ScheduleView[]> {
@@ -36,14 +38,11 @@ export class GetSchedulesHandler implements IQueryHandler<GetSchedulesQuery, Sch
   private view(schedule: Schedule, cards: readonly Card[], now: Date): ScheduleView {
     const { card } = schedule;
     const made = cards.filter((c) => c.schedule?.name === schedule.name);
-    const failure = this.runner.failure(schedule.name);
+    const failure = this.newCards.specProblem(card) ?? this.runner.failure(schedule.name);
     const view: ScheduleView = {
       name: schedule.name,
       cron: schedule.cron,
-      title: card.title,
-      work: card.work.kind,
-      ...(card.template === undefined ? {} : { template: card.template }),
-      ...(card.agent === undefined ? {} : { agent: card.agent }),
+      ...specView(card),
       nextRuns: [],
       cards: madeCards(made, (id) => this.cards.history(id)),
     };

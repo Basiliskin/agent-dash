@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { CardWork, IssueLink, NewTask, ProjectId, ScheduledRun, WebhookCall } from '@agent-board/events';
 import { createCard, moveCardToReady, SERVER, type Change } from '../domain/card.js';
 import { CardAccess } from './card-access.js';
-import { AgentCatalog, TemplateCatalog, WorkFolders } from './ports.js';
+import { AgentCatalog, TemplateCatalog, WorkFolders, type CardSpec } from './ports.js';
 import { Projects } from './projects.js';
 
 /** The agent a card gets when neither a template nor an agent is picked. */
@@ -88,10 +88,17 @@ export class NewCards {
    * A card the server makes and moves straight to Ready, as one change: it is never seen in Backlog, and both
    * events land in one transaction.
    */
-  async readyChange(input: CreateCardInput, origin: CardOrigin): Promise<Change> {
+  async readyChange(spec: CardSpec, origin: CardOrigin): Promise<Change> {
+    const { project, ...rest } = spec;
+    const input = project === undefined ? rest : { ...rest, projectId: this.projects.named(project).id };
     const made = await this.change(input, origin);
     const ready = moveCardToReady(made.card, this.cards.context(), SERVER);
     return { card: ready.card, events: [...made.events, ...ready.events] };
+  }
+
+  /** Why a card from a schedule or webhook file cannot be made now, because of the project it names. */
+  specProblem(spec: CardSpec): string | undefined {
+    return spec.project === undefined ? undefined : this.projects.problemWith(spec.project);
   }
 
   /** A name picked outside the form, as on an issue's label: the template by that name, or else the agent. */

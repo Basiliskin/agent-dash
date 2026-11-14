@@ -20,10 +20,14 @@ function pad(n: number): string {
   return String(n).padStart(2, '0');
 }
 
-/** What each run or call makes: the card's title, its chain and where it works; nothing for an unreadable file. */
-export function makesText(view: Pick<ScheduleView, 'title' | 'template' | 'agent' | 'work'>): string {
+/**
+ * What each run or call makes: the card's title, its chain, where it works and its project; nothing for an
+ * unreadable file.
+ */
+export function makesText(view: Pick<ScheduleView, 'title' | 'template' | 'agent' | 'work' | 'project'>): string {
   const chain = view.template ? `template ${view.template}` : (view.agent ?? 'builder');
-  const where = view.work === 'general' ? 'no repo' : 'this repo';
+  const project = view.project === undefined ? '' : `project ${view.project}`;
+  const where = view.work === 'general' ? ['no repo', project].filter(Boolean).join(', ') : project || 'this repo';
   return view.title === '' ? '' : `“${view.title}”, ${chain}, ${where}`;
 }
 

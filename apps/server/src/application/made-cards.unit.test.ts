@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BoardEvent } from '@agent-board/events';
 import type { Card, Task } from '../domain/card.js';
-import { madeCards } from './made-cards.js';
+import { madeCards, specView } from './made-cards.js';
 
 const task = (status: Task['status']) => ({ id: 't', agent: 'builder', title: 'Build', status }) as Task;
 const card = (id: string, column: Card['column'], tasks: Task[] = []) =>
@@ -31,5 +31,19 @@ describe('madeCards', () => {
     const views = madeCards(cards, (id) => made(`2026-11-01T00:${id}:00Z`));
     expect(views).toHaveLength(30);
     expect(views[0]?.cardId).toBe('34');
+  });
+});
+
+describe('specView', () => {
+  it('lists what the cards get, leaving out what the file does not say', () => {
+    const work = { kind: 'repo', repoPath: '/r' } as const;
+    expect(specView({ title: 'T', goal: 'G', work })).toEqual({ title: 'T', work: 'repo' });
+    expect(specView({ title: 'T', goal: 'G', work, project: 'shop', template: 'build', agent: 'x' })).toEqual({
+      title: 'T',
+      work: 'repo',
+      project: 'shop',
+      template: 'build',
+      agent: 'x',
+    });
   });
 });

@@ -27,7 +27,7 @@ describe(GetSchedulesHandler.name, () => {
       new Date(Date.parse(app.clock.at) + (i + 1) * 86_400_000).toISOString(),
     );
     const cards = [{ cardId: made?.id, title: 'Check deps', at: app.clock.at, column: made?.column, failed: false }];
-    const views = await new GetSchedulesHandler(app.schedules, app.cards, app.scheduleRunner).execute();
+    const views = await new GetSchedulesHandler(app.schedules, app.cards, app.scheduleRunner, app.newCards).execute();
 
     expect(views).toEqual([
       {
@@ -71,13 +71,28 @@ describe(GetSchedulesHandler.name, () => {
     ]);
   });
 
+  it('names the schedule’s project, and says when it is missing or archived', async () => {
+    const app = fakeApp();
+    const old = await app.projects.create({ name: 'old', description: '', folder: '/code/old' });
+    app.projects.archive(old.id, true);
+    app.schedules.files = [
+      { name: 'gone', schedule: { name: 'gone', cron: '0 9 * * *', card: { ...card, project: 'gone' } } },
+      { name: 'old', schedule: { name: 'old', cron: '0 9 * * *', card: { ...card, project: 'old' } } },
+    ];
+    const views = await new GetSchedulesHandler(app.schedules, app.cards, app.scheduleRunner, app.newCards).execute();
+    expect(views.map((v) => [v.project, v.problem])).toEqual([
+      ['gone', 'No project named gone'],
+      ['old', 'Project old is archived'],
+    ]);
+  });
+
   it('lists only the next run when none comes within the week', async () => {
     const app = fakeApp();
     const now = new Date(app.clock.at);
     const later = new Date(now.getTime() + 10 * 86_400_000);
     const cron = `0 0 ${String(later.getDate())} ${String(later.getMonth() + 1)} *`;
     app.schedules.files = [{ name: 'later', schedule: { name: 'later', cron, card } }];
-    const [view] = await new GetSchedulesHandler(app.schedules, app.cards, app.scheduleRunner).execute();
+    const [view] = await new GetSchedulesHandler(app.schedules, app.cards, app.scheduleRunner, app.newCards).execute();
     expect(view?.nextRuns).toHaveLength(1);
   });
 });

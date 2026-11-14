@@ -45,6 +45,20 @@ export class Projects implements OnModuleInit {
     return project;
   }
 
+  /** The project by that name, ignoring case. */
+  named(name: string): Project {
+    const project = this.store.list().find((p) => sameName(p.name, name));
+    if (!project) throw new DomainError(`No project named ${name}`);
+    return project;
+  }
+
+  /** Why a card cannot go to the named project now: there is none by that name, or it is archived. */
+  problemWith(name: string): string | undefined {
+    const project = this.store.list().find((p) => sameName(p.name, name));
+    if (!project) return `No project named ${name}`;
+    return project.archived ? `Project ${project.name} is archived` : undefined;
+  }
+
   /** Every project, in the order they were made, with how many cards each has. */
   views(): ProjectView[] {
     return this.store.list().map((project) => this.view(project));

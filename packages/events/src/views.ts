@@ -306,13 +306,15 @@ export interface ScheduleView {
   cron: string;
   title: string;
   work: CardWork['kind'];
+  /** The project its cards go to, by name, when its file names one. */
+  project?: string;
   template?: string;
   agent?: string;
   /** The runs due in the next week, or else the next one within a year; empty when the cron time never comes. */
   nextRuns: IsoTimestamp[];
   /** The cards the schedule made, newest first. */
   cards: MadeCardView[];
-  /** Why the schedule cannot run: its file cannot be read, or its last run failed. */
+  /** Why the schedule cannot run: its file cannot be read, its project is missing or archived, or its last run failed. */
   problem?: string;
 }
 
@@ -343,12 +345,14 @@ export interface WebhookView {
   name: string;
   title: string;
   work: CardWork['kind'];
+  /** The project its cards go to, by name, when its file names one. */
+  project?: string;
   template?: string;
   agent?: string;
   /** The server environment variable holding its secret. */
   secretEnv?: string;
   /** The cards its calls made, newest first. */
   cards: MadeCardView[];
-  /** Why the webhook refuses calls: its file cannot be read, or its secret is not set. */
+  /** Why the webhook refuses calls: its file cannot be read, its secret is not set, or its project is missing or archived. */
   problem?: string;
 }
