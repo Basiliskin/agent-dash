@@ -40,6 +40,18 @@ describe(SqliteCardStore.name, () => {
     expect(store.get(general.card.id)?.work).toEqual({ kind: 'general' });
   });
 
+  it('keeps the issue an issue card came from, with what the server learned about it', () => {
+    const store = new SqliteCardStore(openDatabase(':memory:'));
+    const issue = { number: 12, url: 'https://github.com/o/r/issues/12' };
+    const made = createCard(
+      { title: 'I', goal: 'G', work: { kind: 'general' }, tasks: [{ agent: 'planner', title: 'P' }], issue },
+      context(),
+    );
+    store.save(made);
+    store.save({ card: { ...made.card, issue: { ...issue, left: 'closed', commentUrl: 'https://c/1' } }, events: [] });
+    expect(store.get(made.card.id)?.issue).toEqual({ ...issue, left: 'closed', commentUrl: 'https://c/1' });
+  });
+
   it('keeps which schedule run made a card, and the run it skipped', () => {
     const store = new SqliteCardStore(openDatabase(':memory:'));
     const scheduledRun = { schedule: 'weekly', dueAt: '2026-11-16T09:00:00.000Z' };

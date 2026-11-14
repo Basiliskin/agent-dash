@@ -91,3 +91,7 @@ _Avoid_: Summary, result, output
 **Schedule**:
 A standing order to create the same card at set times and move it to Ready. A run is skipped while the schedule's previous card is not Done.
 _Avoid_: Cron job, recurring task, timer
+
+**Issue card**:
+A card made from a GitHub issue on the board's repo that carries the `agent-board` label. The issue stays the user's; the board only reads it and, on approve, comments once with the pull request.
+_Avoid_: Ticket, imported issue

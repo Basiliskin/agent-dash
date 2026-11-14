@@ -52,6 +52,7 @@ export function CardView({ id }: { id: string }): ReactElement {
       <p className="column-tag">{columnLabel(card.column)}</p>
       <p className="goal">{card.goal}</p>
       <ScheduleMark schedule={card.schedule} />
+      <IssueMark card={card} />
       <WorkPlace card={card} />
       {card.work === 'general' && <WorkFiles id={card.id} version={cardVersion(card)} />}
       {card.pullRequestUrl && (
@@ -270,6 +271,16 @@ function TaskPanel({ task, position }: { task: TaskView; position: number }): Re
         </dl>
       )}
     </section>
+  );
+}
+
+/** The GitHub issue the card came from, if it did. */
+function IssueMark({ card }: { card: CardDetailView }): ReactElement | null {
+  if (card.issue === undefined) return null;
+  return (
+    <p className="hint">
+      From issue <a href={card.issue.url}>#{card.issue.number}</a>
+    </p>
   );
 }
 

@@ -30,6 +30,7 @@ export function toDetailView(
     ...(card.work.kind === 'repo' ? { repoPath: card.work.repoPath } : {}),
     ...(folder === undefined ? {} : { folder }),
     ...(card.schedule ? { schedule: card.schedule.name } : {}),
+    ...(card.issue ? { issue: { number: card.issue.number, url: card.issue.url } } : {}),
     ...(card.pullRequestUrl === undefined ? {} : { pullRequestUrl: card.pullRequestUrl }),
     tasks: card.tasks.map(toTaskView),
     ...(card.proposal ? { proposal: toProposalView(card, card.proposal) } : {}),

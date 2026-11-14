@@ -74,6 +74,11 @@ describe('toDetailView of a scheduled card', () => {
     const scheduled = { ...card, schedule: { name: 'weekly', dueAt: 'D' } };
     expect(toDetailView(scheduled, []).schedule).toBe('weekly');
   });
+
+  it('links the issue an issue card came from, without what the server tracks about it', () => {
+    const fromIssue = { ...card, issue: { number: 12, url: 'https://gh/12', left: 'closed' as const } };
+    expect(toDetailView(fromIssue, []).issue).toEqual({ number: 12, url: 'https://gh/12' });
+  });
 });
 
 describe('toDetailView of a paused task', () => {

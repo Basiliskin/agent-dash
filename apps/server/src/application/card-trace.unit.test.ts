@@ -405,6 +405,32 @@ const EVENTS: [BoardEvent, string][] = [
     { ...base, at: '26', type: 'card.schedule_skipped', actor: server, schedule: 'weekly', dueAt: 'D2' },
     'Skipped the weekly run due D2: this card is not Done yet',
   ],
+  [
+    {
+      ...base,
+      at: '27',
+      type: 'card.created',
+      actor: server,
+      title: 'T',
+      goal: 'G',
+      tasks: [{ taskId: 'b', agent: 'builder', title: 'x' }],
+      issue: { number: 12, url: 'https://gh/12' },
+    },
+    'Created from issue #12 with builder',
+  ],
+  [
+    { ...base, at: '28', type: 'card.issue_changed', actor: server, title: 'Fix sign-in', goal: 'G2' },
+    "Took the issue's new title and text: Fix sign-in",
+  ],
+  [{ ...base, at: '29', type: 'card.issue_left', actor: server, reason: 'closed' }, 'The issue was closed'],
+  [
+    { ...base, at: '30', type: 'card.issue_left', actor: server, reason: 'unlabelled' },
+    'The issue lost the agent-board label',
+  ],
+  [
+    { ...base, at: '31', type: 'card.issue_commented', actor: server, commentUrl: 'https://gh/12#c' },
+    'Commented on the issue with the pull request: https://gh/12#c',
+  ],
 ];
 
 describe('cardTrace', () => {

@@ -25,6 +25,8 @@ export interface ServerConfig {
   readonly stuckQuietMinutes: number;
   /** A running task looks stuck after this many identical tool calls in a row. */
   readonly stuckRepeats: number;
+  /** How often GitHub issues on the repo are read, in minutes; 0 turns the sync off. */
+  readonly issueSyncMinutes: number;
 }
 
 /** This repo's root, from both `src/infrastructure` and `dist/infrastructure`. */
@@ -58,12 +60,16 @@ function folderConfig(
 
 function schedulingConfig(
   env: Record<string, string | undefined>,
-): Pick<ServerConfig, 'maxRunning' | 'usageHold' | 'cardCostLimitUsd' | 'stuckQuietMinutes' | 'stuckRepeats'> {
+): Pick<
+  ServerConfig,
+  'maxRunning' | 'usageHold' | 'cardCostLimitUsd' | 'stuckQuietMinutes' | 'stuckRepeats' | 'issueSyncMinutes'
+> {
   return {
     maxRunning: Number(env['AGENT_BOARD_MAX_RUNNING'] ?? 3),
     usageHold: Number(env['AGENT_BOARD_USAGE_HOLD'] ?? 0.8),
     cardCostLimitUsd: Number(env['AGENT_BOARD_CARD_COST_LIMIT_USD'] ?? 5),
     stuckQuietMinutes: Number(env['AGENT_BOARD_STUCK_QUIET_MINUTES'] ?? 5),
     stuckRepeats: Number(env['AGENT_BOARD_STUCK_REPEATS'] ?? 5),
+    issueSyncMinutes: Number(env['AGENT_BOARD_ISSUE_SYNC_MINUTES'] ?? 5),
   };
 }

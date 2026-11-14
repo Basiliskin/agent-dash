@@ -4,6 +4,7 @@ import type {
   CardDetailView,
   CardSummaryView,
   FleetView,
+  IssueSyncView,
   LessonView,
   ScheduleView,
   TemplateView,
@@ -34,6 +35,7 @@ interface ServerApi {
   capacity(): Promise<CapacityView>;
   fleet(): Promise<FleetView>;
   schedules(): Promise<ScheduleView[]>;
+  issues(): Promise<IssueSyncView>;
   lessons(): Promise<LessonView[]>;
   lessonAction(id: string, action: 'accept' | 'discard' | 'redraft'): Promise<LessonView>;
   liveUrl(id: string): string;
@@ -68,6 +70,7 @@ export const serverApi: ServerApi = {
   capacity: () => call('/capacity'),
   fleet: () => call('/fleet'),
   schedules: () => call('/schedules'),
+  issues: () => call('/issues'),
   lessons: () => call('/lessons'),
   lessonAction: (id, action) => call(`/lessons/${id}/${action}`, { method: 'POST' }),
   liveUrl: (id) => `${SERVER_URL}/cards/${id}/live`,

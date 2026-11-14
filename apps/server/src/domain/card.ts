@@ -14,6 +14,7 @@ import type {
   PlanEdit,
   ReviewRequestReason,
   ScheduledRun,
+  IssueLink,
   TaskFailureReason,
   TaskId,
   TaskStatus,
@@ -52,6 +53,14 @@ export interface Card {
   readonly proposal?: Proposal;
   /** The schedule run that made the card, for a scheduled card. */
   readonly schedule?: CardSchedule;
+  /** The GitHub issue the card was made from, for an issue card. */
+  readonly issue?: CardIssue;
+}
+
+/** The issue behind an issue card: whether it has left (closed or unlabelled), and the comment made on approve. */
+export interface CardIssue extends IssueLink {
+  readonly left?: 'closed' | 'unlabelled';
+  readonly commentUrl?: string;
 }
 
 /** Which schedule made a card, for which due time, and the latest later run skipped because the card was open. */
@@ -132,6 +141,8 @@ export interface NewCard {
   readonly template?: string;
   /** The schedule run creating the card; the server, not the user, creates it then. */
   readonly scheduledRun?: ScheduledRun;
+  /** The GitHub issue creating the card; the server creates it then too. */
+  readonly issue?: IssueLink;
 }
 
 export function createCard(input: NewCard, ctx: EventContext): Change {
@@ -143,7 +154,7 @@ export function createCard(input: NewCard, ctx: EventContext): Change {
     work: input.work,
     column: 'backlog',
     tasks: input.tasks.map((t) => ({ id: ctx.nextId(), agent: t.agent, title: t.title, status: 'pending' })),
-    ...(input.scheduledRun ? { schedule: { name: input.scheduledRun.schedule, dueAt: input.scheduledRun.dueAt } } : {}),
+    ...origin(input).card,
   };
   const tasks = card.tasks.map((t) => ({ taskId: t.id, agent: t.agent, title: t.title }));
   const event: BoardEvent = {
@@ -151,15 +162,33 @@ export function createCard(input: NewCard, ctx: EventContext): Change {
     type: 'card.created',
     at: ctx.at,
     cardId: card.id,
-    actor: input.scheduledRun ? SERVER : USER,
+    actor: origin(input).actor,
     title: card.title,
     goal: card.goal,
     ...(card.work.kind === 'repo' ? { repoPath: card.work.repoPath } : {}),
     ...(input.template === undefined ? {} : { template: input.template }),
     tasks,
-    ...(input.scheduledRun ? { scheduledRun: input.scheduledRun } : {}),
+    ...origin(input).event,
   };
   return { card, events: [event] };
+}
+
+/** What a schedule run or an issue adds to a new card and its event; a card the user creates has neither. */
+function origin(input: NewCard): {
+  card: Pick<Card, 'schedule' | 'issue'>;
+  event: { scheduledRun?: ScheduledRun; issue?: IssueLink };
+  actor: typeof SERVER | typeof USER;
+} {
+  const { scheduledRun, issue } = input;
+  if (scheduledRun) {
+    return {
+      card: { schedule: { name: scheduledRun.schedule, dueAt: scheduledRun.dueAt } },
+      event: { scheduledRun },
+      actor: SERVER,
+    };
+  }
+  if (issue) return { card: { issue: { number: issue.number, url: issue.url } }, event: { issue }, actor: SERVER };
+  return { card: {}, event: {}, actor: USER };
 }
 
 /** The user moves a card to Ready, or the server moves a scheduled card there as soon as it is made. */

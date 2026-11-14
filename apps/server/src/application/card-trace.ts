@@ -90,15 +90,35 @@ function describeLessonEvent(event: LessonEvent): string {
   }
 }
 
+/** Card events that record something the server noticed, without moving the card. */
+type NoteEvent = Extract<
+  CardEvent,
+  { type: 'card.schedule_skipped' | 'card.issue_changed' | 'card.issue_left' | 'card.issue_commented' }
+>;
+
+function isNoteEvent(event: CardEvent): event is NoteEvent {
+  return event.type === 'card.schedule_skipped' || event.type.startsWith('card.issue_');
+}
+
+function describeNoteEvent(event: NoteEvent): string {
+  if (event.type === 'card.schedule_skipped') {
+    return `Skipped the ${event.schedule} run due ${event.dueAt}: this card is not Done yet`;
+  }
+  if (event.type === 'card.issue_changed') return `Took the issue's new title and text: ${event.title}`;
+  if (event.type === 'card.issue_left') {
+    return event.reason === 'closed' ? 'The issue was closed' : `The issue lost the agent-board label`;
+  }
+  return `Commented on the issue with the pull request: ${event.commentUrl}`;
+}
+
 function describeCardEvent(event: CardEvent): string {
+  if (isNoteEvent(event)) return describeNoteEvent(event);
   switch (event.type) {
     case 'card.created':
       return created(event);
     case 'card.moved_to_ready':
     case 'card.started':
       return PLAIN[event.type];
-    case 'card.schedule_skipped':
-      return `Skipped the ${event.schedule} run due ${event.dueAt}: this card is not Done yet`;
     case 'card.review_requested':
       return `Stopped for review: ${reviewReason(event.reason)}`;
     case 'card.approved':
@@ -114,7 +134,11 @@ const PLAIN = { 'card.moved_to_ready': 'Moved to Ready', 'card.started': 'Starte
 
 function created(event: Extract<BoardEvent, { type: 'card.created' }>): string {
   const from = event.template === undefined ? '' : `template ${event.template}: `;
-  const by = event.scheduledRun === undefined ? '' : ` by schedule ${event.scheduledRun.schedule}`;
+  const by = event.scheduledRun
+    ? ` by schedule ${event.scheduledRun.schedule}`
+    : event.issue
+      ? ` from issue #${String(event.issue.number)}`
+      : '';
   return `Created${by} with ${from}${event.tasks.map((t) => t.agent).join(' → ')}`;
 }
 

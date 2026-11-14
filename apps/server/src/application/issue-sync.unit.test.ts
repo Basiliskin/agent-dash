@@ -1,0 +1,153 @@
+import { describe, expect, it } from 'vitest';
+import type { BoardEvent } from '@agent-board/events';
+import type { Card } from '../domain/card.js';
+import { fakeApp, type FakeApp } from './fakes.test.js';
+import { DEFAULT_ISSUE_TEMPLATE, IssueSync, IssueSyncSettings } from './issue-sync.js';
+
+const issue = (number: number, labels: string[] = ['agent-board'], title = `Issue ${String(number)}`) => ({
+  number,
+  title,
+  body: 'Steps to reproduce',
+  url: `https://github.com/owner/repo/issues/${String(number)}`,
+  labels,
+});
+
+function cardFor(app: FakeApp, number: number): Card | undefined {
+  return app.store.list().find((card) => card.issue?.number === number);
+}
+
+function eventsOf(app: FakeApp, number: number): BoardEvent[] {
+  return app.store.events.filter((event) => event.cardId === cardFor(app, number)?.id);
+}
+
+/** Moves the fixed clock on, so the next tick reads the issues again. */
+function later(app: FakeApp, minutes: number): void {
+  app.clock.at = new Date(Date.parse(app.clock.at) + minutes * 60_000).toISOString();
+}
+
+describe(IssueSync.name, () => {
+  it('makes a Backlog card for each issue a writer labelled, with the chain and work its labels pick', async () => {
+    const app = fakeApp();
+    app.issues.issues = [
+      issue(1),
+      issue(2, ['agent-board', 'agent-board:builder', 'agent-board:general']),
+      issue(3, ['agent-board', 'agent-board:nobody']),
+      issue(4),
+    ];
+    for (const n of [1, 2, 3]) app.issues.writers.add(n);
+
+    await app.issueSync.tick();
+
+    expect(cardFor(app, 1)).toMatchObject({
+      column: 'backlog',
+      title: 'Issue 1',
+      goal: 'Steps to reproduce\n\nFrom GitHub issue https://github.com/owner/repo/issues/1',
+      work: { kind: 'repo', repoPath: '/repo' },
+      issue: { number: 1, url: 'https://github.com/owner/repo/issues/1' },
+    });
+    expect(DEFAULT_ISSUE_TEMPLATE).toBe('build');
+    expect(cardFor(app, 1)?.tasks.map((t) => t.agent)).toEqual(['builder', 'reviewer']);
+    expect(cardFor(app, 2)).toMatchObject({ work: { kind: 'general' } });
+    expect(cardFor(app, 2)?.tasks.map((t) => t.agent)).toEqual(['builder']);
+    expect(cardFor(app, 3)).toBeUndefined();
+    expect(cardFor(app, 4)).toBeUndefined();
+    expect(eventsOf(app, 1)[0]).toMatchObject({ actor: { kind: 'server' } });
+
+    const view = app.issueSync.view();
+    expect(view).toMatchObject({ repo: 'owner/repo', lastSyncAt: app.clock.at });
+    expect(view.problems.map((p) => [p.number, p.problem])).toEqual([
+      [3, 'There is no agent named nobody'],
+      [4, expect.stringContaining('write access') as unknown],
+    ]);
+  });
+
+  it('reads issues again only every few minutes, makes one card per issue and asks about a writer once', async () => {
+    const app = fakeApp();
+    app.issues.issues = [issue(1)];
+    app.issues.writers.add(1);
+    await app.issueSync.tick();
+    app.issues.issues = [issue(1, ['agent-board'], 'Renamed')];
+    later(app, 4);
+    await app.issueSync.tick();
+    expect(cardFor(app, 1)?.title).toBe('Issue 1');
+
+    later(app, 1);
+    await Promise.all([app.issueSync.tick(), app.issueSync.tick()]);
+    expect(app.store.list()).toHaveLength(1);
+    expect(cardFor(app, 1)?.title).toBe('Renamed');
+    expect(app.issues.writerChecks).toBe(1);
+  });
+
+  it('lets a card follow its issue only in Backlog, and records once that an issue was closed or unlabelled', async () => {
+    const app = fakeApp();
+    app.issues.issues = [issue(1), issue(2), issue(3), issue(4)];
+    for (const n of [1, 2, 3, 4]) app.issues.writers.add(n);
+    await app.issueSync.tick();
+    const ready = cardFor(app, 1);
+    if (ready) app.store.save({ card: { ...ready, column: 'ready' }, events: [] });
+
+    app.issues.issues = [issue(1, ['agent-board'], 'New title'), issue(4)];
+    app.issues.states.set(2, { open: false, labels: ['agent-board'] });
+    app.issues.states.set(3, { open: true, labels: [] });
+    later(app, 5);
+    await app.issueSync.tick();
+    later(app, 5);
+    await app.issueSync.tick();
+
+    expect(cardFor(app, 1)?.title).toBe('Issue 1');
+    expect(cardFor(app, 2)?.issue?.left).toBe('closed');
+    expect(cardFor(app, 3)?.issue?.left).toBe('unlabelled');
+    const types = (n: number) => eventsOf(app, n).map((e) => e.type);
+    expect(types(2)).toEqual(['card.created', 'card.issue_left']);
+    expect(types(3)).toEqual(['card.created', 'card.issue_left']);
+  });
+
+  it('leaves a card alone when its issue is open and labelled but missing from the list', async () => {
+    const app = fakeApp();
+    app.issues.issues = [issue(1)];
+    app.issues.writers.add(1);
+    await app.issueSync.tick();
+    app.issues.issues = [];
+    later(app, 5);
+    await app.issueSync.tick();
+    expect(cardFor(app, 1)?.issue?.left).toBeUndefined();
+  });
+
+  it('comments once on the issue of an approved card with a pull request, retrying a failed comment', async () => {
+    const app = fakeApp();
+    app.issues.issues = [issue(1)];
+    app.issues.writers.add(1);
+    await app.issueSync.tick();
+    const made = cardFor(app, 1);
+    if (made) app.store.save({ card: { ...made, column: 'done', pullRequestUrl: 'https://pr/9' }, events: [] });
+
+    app.issues.failComments = true;
+    await app.issueSync.tick();
+    expect(app.issueSync.view().problems).toEqual([
+      {
+        number: 1,
+        title: 'Issue 1',
+        url: 'https://github.com/owner/repo/issues/1',
+        problem: 'Could not comment on the issue: gh: network down',
+      },
+    ]);
+
+    app.issues.failComments = false;
+    await app.issueSync.tick();
+    await app.issueSync.tick();
+    expect(app.issues.comments).toEqual([{ issue: 1, body: expect.stringContaining('https://pr/9') as unknown }]);
+    expect(cardFor(app, 1)?.issue?.commentUrl).toBe('https://github.com/owner/repo/issues/1#issuecomment-1');
+    expect(app.issueSync.view().problems).toEqual([]);
+  });
+
+  it('says why issues are not synced: the repo is not on GitHub, or the sync is off', async () => {
+    const app = fakeApp();
+    app.issues.unavailable = 'The board’s repo has no GitHub origin';
+    await app.issueSync.tick();
+    expect(app.issueSync.view()).toEqual({ error: 'The board’s repo has no GitHub origin', problems: [] });
+
+    const off = new IssueSync(app.issues, app.newCards, app.cards, new IssueSyncSettings(0, '/repo'));
+    await off.tick();
+    expect(off.view().error).toContain('off');
+  });
+});

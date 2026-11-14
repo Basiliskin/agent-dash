@@ -6,6 +6,7 @@ import type {
   CardId,
   HandoffNote,
   IsoTimestamp,
+  IssueLink,
   LessonDraft,
   LessonId,
   LessonStatus,
@@ -96,6 +97,8 @@ export interface CardDetailView extends CardSummaryView {
   folder?: string;
   /** The schedule that created the card. */
   schedule?: string;
+  /** The GitHub issue the card was made from. */
+  issue?: IssueLink;
   /** The draft pull request the server opened when the user approved the card. */
   pullRequestUrl?: string;
   tasks: TaskView[];
@@ -200,4 +203,22 @@ export interface ScheduleView {
   lastCardId?: CardId;
   /** Why the schedule cannot run: its file cannot be read, or its last run failed. */
   problem?: string;
+}
+
+/** An issue the sync did not make a card from, or whose comment failed, and why. */
+export interface IssueProblemView {
+  number: number;
+  title: string;
+  url: string;
+  problem: string;
+}
+
+/** How the GitHub Issues sync stands: whether it runs, when it last did, and issues it could not handle. */
+export interface IssueSyncView {
+  /** "owner/name"; absent when issues are not synced. */
+  repo?: string;
+  /** Why issues are not synced, or why the last sync failed. */
+  error?: string;
+  lastSyncAt?: IsoTimestamp;
+  problems: IssueProblemView[];
 }

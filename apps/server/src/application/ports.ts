@@ -195,6 +195,29 @@ export abstract class ScheduleCatalog {
   abstract list(): Promise<ScheduleFile[]>;
 }
 
+/** An open GitHub issue carrying the `agent-board` label. */
+export interface TrackedIssue {
+  readonly number: number;
+  readonly title: string;
+  readonly body: string;
+  readonly url: string;
+  readonly labels: readonly string[];
+}
+
+/** GitHub Issues on the board's repo. The board reads issues and only ever adds a comment. */
+export abstract class IssueTracker {
+  /** Which repo, such as "owner/name"; rejects, saying why, when issues cannot be read (no GitHub origin, or `gh` cannot reach it). */
+  abstract repo(): Promise<string>;
+  /** Every open issue with the `agent-board` label. */
+  abstract labelled(): Promise<TrackedIssue[]>;
+  /** Whether an issue is open, and its labels now. */
+  abstract state(issue: number): Promise<{ open: boolean; labels: string[] }>;
+  /** Whether the account that last added the `agent-board` label has write access to the repo. */
+  abstract labelledByWriter(issue: number): Promise<boolean>;
+  /** Comments on the issue, and returns the comment's link. */
+  abstract comment(issue: number, body: string): Promise<string>;
+}
+
 /** What a one-turn drafting session answered, and what it cost. */
 export interface DraftAnswer {
   readonly text: string;

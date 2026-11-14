@@ -15,6 +15,7 @@ describe('loadConfig', () => {
       cardCostLimitUsd: 5,
       stuckQuietMinutes: 5,
       stuckRepeats: 5,
+      issueSyncMinutes: 5,
       agentsDir: join(config.defaultRepoPath, 'agents'),
       templatesDir: join(config.defaultRepoPath, 'templates'),
       schedulesDir: join(config.defaultRepoPath, 'schedules'),
@@ -41,6 +42,7 @@ describe('loadConfig', () => {
         AGENT_BOARD_CARD_COST_LIMIT_USD: '12.5',
         AGENT_BOARD_STUCK_QUIET_MINUTES: '10',
         AGENT_BOARD_STUCK_REPEATS: '3',
+        AGENT_BOARD_ISSUE_SYNC_MINUTES: '10',
       }),
     ).toEqual({
       port: 4000,
@@ -58,6 +60,7 @@ describe('loadConfig', () => {
       cardCostLimitUsd: 12.5,
       stuckQuietMinutes: 10,
       stuckRepeats: 3,
+      issueSyncMinutes: 10,
     });
   });
 

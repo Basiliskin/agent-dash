@@ -30,6 +30,7 @@ Settings are environment variables. The full list, with defaults, is `loadConfig
 | `AGENT_BOARD_AGENTS_DIR` | `agents/` | Where agents are read from |
 | `AGENT_BOARD_TEMPLATES_DIR` | `templates/` | Where chain templates are read from |
 | `AGENT_BOARD_SCHEDULES_DIR` | `schedules/` | Where schedule files are read from |
+| `AGENT_BOARD_ISSUE_SYNC_MINUTES` | 5 | How often GitHub issues on `AGENT_BOARD_REPO` are read; 0 turns the sync off |
 | `AGENT_BOARD_MAX_RUNNING` | 3 | Cards running at once; the rest wait in Ready |
 | `AGENT_BOARD_USAGE_HOLD` | 0.8 | New starts wait while five-hour plan usage is at or above this |
 | `AGENT_BOARD_CARD_COST_LIMIT_USD` | 5 | The most one card's sessions may cost in all, reruns included |
@@ -69,6 +70,15 @@ A schedule is a file `schedules/<name>.json` (lowercase letters, digits and dash
 - `cron` is five fields (minute hour day month weekday) in the server's local time. `template` or `agent` picks the chain (builder by default); `work` is `"repo"` (the default, on `AGENT_BOARD_REPO`) or `"general"`.
 - Its card goes straight to Ready. While that card is not Done, later runs are skipped, and each skip shows in the card's trace.
 - A new file fires only if its time came within the last 2 minutes, so adding one never makes a card for earlier in the day. To try one, set `cron` to the next minute.
+
+### GitHub issues
+
+When `AGENT_BOARD_REPO` has a GitHub `origin` and `gh` is logged in, the server reads its open issues labelled `agent-board` at start and every `AGENT_BOARD_ISSUE_SYNC_MINUTES`. The Schedules page shows the repo, when it was last read, and each issue that made no card, with why.
+
+- An issue becomes a Backlog card only if the account that added `agent-board` has write access to the repo. Labels the board reads beside it: `agent-board:<template or agent>` picks the chain (`build` by default), `agent-board:general` makes it general work.
+- While its card is in Backlog, the card's title and goal follow the issue. Closing the issue or removing the label is noted in the card's trace; the card stays.
+- After you approve a card with a pull request, the server posts one comment on the issue with the link, within a minute; a failed comment shows on the Schedules page and is tried again each minute. The board never closes or edits issues.
+- Each issue makes one card. To run an issue again, make a card by hand.
 
 ## Test
 

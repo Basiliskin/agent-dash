@@ -24,12 +24,16 @@ import {
   SessionLog,
   TaskRunner,
   ScheduleCatalog,
+  IssueTracker,
   TemplateCatalog,
   Workspaces,
 } from './application/ports.js';
 import { NewCards } from './application/new-cards.js';
 import { GetSchedulesHandler } from './application/schedule-queries.js';
 import { ScheduleRunner } from './application/schedule-runner.js';
+import { GetIssueSyncHandler } from './application/issue-queries.js';
+import { IssueSync, IssueSyncSettings } from './application/issue-sync.js';
+import { GhIssueTracker } from './infrastructure/gh-issue-tracker.js';
 import { FileScheduleCatalog } from './infrastructure/file-schedule-catalog.js';
 import { TaskLauncher } from './application/task-launcher.js';
 import { TaskRecovery } from './application/task-recovery.js';
@@ -135,9 +139,21 @@ const DATABASE = Symbol('DATABASE');
     },
     {
       provide: SchedulerTimer,
-      useFactory: (s: TaskScheduler, r: ScheduleRunner) => new SchedulerTimer(s, r),
-      inject: [TaskScheduler, ScheduleRunner],
+      useFactory: (s: TaskScheduler, r: ScheduleRunner, i: IssueSync) => new SchedulerTimer(s, r, i),
+      inject: [TaskScheduler, ScheduleRunner, IssueSync],
     },
+    {
+      provide: IssueTracker,
+      useFactory: (c: ServerConfig) => new GhIssueTracker(c.ghBin, c.defaultRepoPath),
+      inject: [CONFIG],
+    },
+    {
+      provide: IssueSyncSettings,
+      useFactory: (c: ServerConfig) => new IssueSyncSettings(c.issueSyncMinutes, c.defaultRepoPath),
+      inject: [CONFIG],
+    },
+    IssueSync,
+    GetIssueSyncHandler,
     NewCards,
     ScheduleRunner,
     GetSchedulesHandler,

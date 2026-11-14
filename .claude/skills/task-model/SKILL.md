@@ -17,7 +17,7 @@ Terms are defined in `GLOSSARY.md`; this skill holds the rules between them. Whe
 
 ## Card columns
 
-The user creates a card in Backlog (`card.created`), with its chain already planned. A **schedule** creates its card as the server and moves it to Ready in the same save (`card.created` with `scheduledRun`, then `card.moved_to_ready`, both with the server as actor). While the schedule's newest card is not Done, a due run makes no card: the server records `card.schedule_skipped` on that open card. A run missed while the server was off happens once at the next start, only if it was due within the last 24 hours; a schedule with no card yet fires only for a time due within the last 2 minutes.
+The user creates a card in Backlog (`card.created`), with its chain already planned. A **schedule** creates its card as the server and moves it to Ready in the same save (`card.created` with `scheduledRun`, then `card.moved_to_ready`, both with the server as actor). While the schedule's newest card is not Done, a due run makes no card: the server records `card.schedule_skipped` on that open card. A run missed while the server was off happens once at the next start, only if it was due within the last 24 hours; a schedule with no card yet fires only for a time due within the last 2 minutes. A labelled GitHub **issue** creates its card in Backlog as the server (`card.created` with `issue`); while the card is in Backlog its title and goal follow the issue (`card.issue_changed`), a closed or unlabelled issue is recorded once (`card.issue_left`), and the card is never moved by the issue. After approve, the server comments on the issue once (`card.issue_commented`).
 
 | From | To | Triggered by | When |
 | --- | --- | --- | --- |

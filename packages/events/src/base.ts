@@ -80,3 +80,9 @@ export type TaskFailureReason =
   | { kind: 'no_report' }
   /** The session exited with an error. */
   | { kind: 'session_error'; message: string; exitCode?: number };
+
+/** A GitHub issue on the board's repo, as a card points at it. */
+export interface IssueLink {
+  number: number;
+  url: string;
+}

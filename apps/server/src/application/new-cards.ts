@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { CardWork, NewTask, ScheduledRun } from '@agent-board/events';
+import type { CardWork, IssueLink, NewTask, ScheduledRun } from '@agent-board/events';
 import { createCard, type Change } from '../domain/card.js';
 import { CardAccess } from './card-access.js';
 import { AgentCatalog, TemplateCatalog, WorkFolders } from './ports.js';
@@ -30,7 +30,11 @@ export class NewCards {
     private readonly folders: WorkFolders,
   ) {}
 
-  async change(input: CreateCardInput, scheduledRun?: ScheduledRun): Promise<Change> {
+  /** A schedule run or an issue, when the server rather than the user is making the card. */
+  async change(
+    input: CreateCardInput,
+    origin: { scheduledRun?: ScheduledRun; issue?: IssueLink } = {},
+  ): Promise<Change> {
     const { template, agent, ...card } = input;
     const tasks = await this.tasks(card.title, { template, agent });
     // Refuses an agent that has no folder, before anything is recorded.
@@ -40,12 +44,18 @@ export class NewCards {
         ...card,
         tasks,
         ...(template === undefined ? {} : { template }),
-        ...(scheduledRun === undefined ? {} : { scheduledRun }),
+        ...origin,
       },
       this.cards.context(),
     );
     if (card.work.kind === 'general') await this.folders.create(change.card.id);
     return change;
+  }
+
+  /** A name picked outside the form, as on an issue's label: the template by that name, or else the agent. */
+  async chainFor(name: string): Promise<{ template: string } | { agent: string }> {
+    const templates = await this.templates.list();
+    return templates.some((t) => t.name === name) ? { template: name } : { agent: name };
   }
 
   /** A single agent's task carries the card's title. */

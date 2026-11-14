@@ -13,6 +13,7 @@ import type {
   EventId,
   HandoffNote,
   IsoTimestamp,
+  IssueLink,
   LessonDraft,
   LessonId,
   LessonStatus,
@@ -81,7 +82,10 @@ export interface ScheduledRun {
   dueAt: IsoTimestamp;
 }
 
-/** A new card in Backlog, with its chain's first tasks. The server creates it when a schedule's run is due. */
+/**
+ * A new card in Backlog, with its chain's first tasks. The server creates it when a schedule's run is due or a
+ * labelled GitHub issue appears.
+ */
 export interface CardCreated extends EventBase<'card.created', UserActor | ServerActor> {
   title: string;
   goal: string;
@@ -92,6 +96,8 @@ export interface CardCreated extends EventBase<'card.created', UserActor | Serve
   tasks: PlannedTask[];
   /** The schedule run that created the card; absent for a card the user created. */
   scheduledRun?: ScheduledRun;
+  /** The GitHub issue the card was made from; absent for a card the user or a schedule created. */
+  issue?: IssueLink;
 }
 
 /** Backlog → Ready. The user is ready for the chain to start, or a schedule's card is. */
@@ -104,6 +110,22 @@ export interface CardMovedToReady extends CardTransition<
 
 /** A schedule's run was due while this card, its previous one, was not Done, so no new card was made. */
 export interface CardScheduleSkipped extends EventBase<'card.schedule_skipped', ServerActor>, ScheduledRun {}
+
+/** The issue behind a card in Backlog changed its title or text, so the card's title and goal follow it. */
+export interface CardIssueChanged extends EventBase<'card.issue_changed', ServerActor> {
+  title: string;
+  goal: string;
+}
+
+/** The issue behind the card was closed or lost the `agent-board` label. Recorded once; the card stays where it is. */
+export interface CardIssueLeft extends EventBase<'card.issue_left', ServerActor> {
+  reason: 'closed' | 'unlabelled';
+}
+
+/** The server commented on the card's issue with the pull request, after the user approved the card. */
+export interface CardIssueCommented extends EventBase<'card.issue_commented', ServerActor> {
+  commentUrl: string;
+}
 
 /** Ready → Running. The chain's first task started. */
 export interface CardStarted extends CardTransition<'card.started', 'ready', 'running', ServerActor> {
@@ -170,6 +192,9 @@ export type CardEvent =
   | CardCreated
   | CardMovedToReady
   | CardScheduleSkipped
+  | CardIssueChanged
+  | CardIssueLeft
+  | CardIssueCommented
   | CardStarted
   | CardReviewRequested
   | CardApproved

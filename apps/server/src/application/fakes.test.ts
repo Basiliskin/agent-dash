@@ -28,7 +28,9 @@ import {
   AgentCatalog,
   AgentInstructions,
   ScheduleCatalog,
+  IssueTracker,
   type ScheduleFile,
+  type TrackedIssue,
   WorkFileNotFoundError,
   WorkFolders,
   CardStore,
@@ -48,6 +50,7 @@ import { LessonDrafting } from './lesson-drafting.js';
 import { TaskLauncher } from './task-launcher.js';
 import { NewCards } from './new-cards.js';
 import { ScheduleRunner } from './schedule-runner.js';
+import { IssueSync, IssueSyncSettings } from './issue-sync.js';
 import { SchedulingSettings, TaskScheduler } from './task-scheduler.js';
 import { TaskSession } from './task-session.js';
 import { StuckSettings, TaskWatch } from './task-watch.js';
@@ -262,6 +265,39 @@ export class FakeSchedules extends ScheduleCatalog {
   }
 }
 
+/** GitHub Issues in memory: set `issues`, `states` and `writers`; `comments` records what was posted. */
+export class FakeIssues extends IssueTracker {
+  issues: TrackedIssue[] = [];
+  /** Issues no longer listed, by number: closed, or open with these labels. */
+  readonly states = new Map<number, { open: boolean; labels: string[] }>();
+  /** Issues whose label a writer added. */
+  readonly writers = new Set<number>();
+  readonly comments: { issue: number; body: string }[] = [];
+  /** Makes `repo` fail with this message, as for a repo not on GitHub. */
+  unavailable: string | undefined;
+  failComments = false;
+  writerChecks = 0;
+
+  repo(): Promise<string> {
+    return this.unavailable === undefined ? Promise.resolve('owner/repo') : Promise.reject(new Error(this.unavailable));
+  }
+  labelled(): Promise<TrackedIssue[]> {
+    return Promise.resolve(this.issues);
+  }
+  state(issue: number): Promise<{ open: boolean; labels: string[] }> {
+    return Promise.resolve(this.states.get(issue) ?? { open: true, labels: ['agent-board'] });
+  }
+  labelledByWriter(issue: number): Promise<boolean> {
+    this.writerChecks += 1;
+    return Promise.resolve(this.writers.has(issue));
+  }
+  comment(issue: number, body: string): Promise<string> {
+    if (this.failComments) return Promise.reject(new Error('gh: network down'));
+    this.comments.push({ issue, body });
+    return Promise.resolve(`https://github.com/owner/repo/issues/${String(issue)}#issuecomment-1`);
+  }
+}
+
 export class FakeTemplates extends TemplateCatalog {
   readonly templates: Template[] = [
     {
@@ -306,6 +342,8 @@ export interface FakeApp {
   readonly schedules: FakeSchedules;
   readonly newCards: NewCards;
   readonly scheduleRunner: ScheduleRunner;
+  readonly issues: FakeIssues;
+  readonly issueSync: IssueSync;
 }
 
 export function fakeApp(): FakeApp {
@@ -332,10 +370,12 @@ export function fakeApp(): FakeApp {
   const schedules = new FakeSchedules();
   const newCards = new NewCards(cards, agents, templates, folders);
   const scheduleRunner = new ScheduleRunner(schedules, newCards, cards, scheduler);
+  const issues = new FakeIssues();
+  const issueSync = new IssueSync(issues, newCards, cards, new IssueSyncSettings(5, '/repo'));
   return {
     ...{ store, log, clock, feed, runner, workspaces, publisher, cards, session, launcher },
     ...{ agents, templates, policy, scheduler, watch, drafter, drafting, instructions, folders },
-    ...{ schedules, newCards, scheduleRunner },
+    ...{ schedules, newCards, scheduleRunner, issues, issueSync },
   };
 }
 

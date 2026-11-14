@@ -50,7 +50,9 @@ export class ScheduleRunner {
       const decision = decideRun(schedule.name, parseCron(schedule.cron), this.cards.all(), now);
       if (decision.kind === 'skip') this.cards.save(skipRun(decision.openCard, decision.dueAt, this.cards.context()));
       if (decision.kind === 'run') {
-        const made = await this.newCards.change(schedule.card, { schedule: schedule.name, dueAt: decision.dueAt });
+        const made = await this.newCards.change(schedule.card, {
+          scheduledRun: { schedule: schedule.name, dueAt: decision.dueAt },
+        });
         const ready = moveCardToReady(made.card, this.cards.context(), SERVER);
         // One save: the card is never seen in Backlog, and both events land in one transaction.
         this.cards.save({ card: ready.card, events: [...made.events, ...ready.events] });

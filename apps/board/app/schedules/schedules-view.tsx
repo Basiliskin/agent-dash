@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { useCallback, useState, type ReactElement } from 'react';
-import type { ScheduleView } from '@agent-board/events';
+import type { IssueSyncView, ScheduleView } from '@agent-board/events';
+import { issueSyncLine } from '../../lib/issues';
 import { scheduleRow } from '../../lib/schedules';
 import { serverApi } from '../server-api';
 import { usePolling, useServerError } from '../use-polling';
@@ -10,10 +11,12 @@ import { usePolling, useServerError } from '../use-polling';
 /** The schedule files under `schedules/`, with their next run. The board only reads them. */
 export function SchedulesPage(): ReactElement {
   const [schedules, setSchedules] = useState<ScheduleView[]>();
+  const [issues, setIssues] = useState<IssueSyncView>();
   const { error, fail, clear } = useServerError();
   const refresh = useCallback(() => {
-    serverApi.schedules().then((next) => {
-      setSchedules(next);
+    Promise.all([serverApi.schedules(), serverApi.issues()]).then(([nextSchedules, nextIssues]) => {
+      setSchedules(nextSchedules);
+      setIssues(nextIssues);
       clear();
     }, fail);
   }, [clear, fail]);
@@ -32,7 +35,30 @@ export function SchedulesPage(): ReactElement {
         <p className="hint">No schedule files. Add one under schedules/ to make cards on a timer.</p>
       )}
       {schedules && schedules.length > 0 && <SchedulesTable schedules={schedules} />}
+      {issues && <IssuesSection issues={issues} />}
     </main>
+  );
+}
+
+/** The GitHub Issues sync: where it reads from, and each issue it made no card from or could not comment on. */
+function IssuesSection({ issues }: { issues: IssueSyncView }): ReactElement {
+  return (
+    <section>
+      <h2>GitHub issues</h2>
+      <p className="hint">{issueSyncLine(issues)}</p>
+      {issues.problems.length > 0 && (
+        <ul>
+          {issues.problems.map((p) => (
+            <li key={p.number}>
+              <a href={p.url}>
+                #{p.number} {p.title}
+              </a>
+              : {p.problem}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
