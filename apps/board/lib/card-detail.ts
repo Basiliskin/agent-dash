@@ -96,7 +96,8 @@ export function reviewActions(card: CardDetailView): ReviewActions {
   const lastRun = card.tasks.findLast((t) => t.status === 'done' || t.status === 'failed');
   return {
     canReject: inReview,
-    canApprove: inReview && lastRun?.status === 'done',
+    // At a checkpoint the card is passed or stopped at with a note, not approved.
+    canApprove: inReview && lastRun?.status === 'done' && card.review?.checkpoint === undefined,
     approveLabel: approveLabel(card),
   };
 }
@@ -128,4 +129,32 @@ export function failureText(failure: TaskFailureReason): string {
     case 'session_error':
       return failure.message;
   }
+}
+
+/** What the card page offers at a checkpoint: where to try the work, and what passing it starts. */
+export interface CheckpointChoice {
+  /** The checkpoint task's worktree, or the card's folder for general work. */
+  readonly path: string;
+  /** A command to paste into a terminal to go there. */
+  readonly command: string;
+  /** What the next task starts from once the checkpoint is passed. */
+  readonly next: string;
+  readonly passLabel: string;
+}
+
+export function checkpointChoice(card: CardDetailView): CheckpointChoice | undefined {
+  const wait = card.column === 'needs_review' ? card.review?.checkpoint : undefined;
+  if (wait === undefined) return undefined;
+  const after = card.tasks.findIndex((t) => t.id === wait.taskId) + 1;
+  const agent = card.tasks.slice(after).find((t) => t.status === 'pending')?.agent ?? 'The next task';
+  const next =
+    wait.then === 'fresh'
+      ? `${agent} starts fresh from the default branch, with your note and this work's branch to read.`
+      : `${agent} builds on this work, with your note.`;
+  return {
+    path: wait.worktreePath,
+    command: `cd '${wait.worktreePath.replaceAll("'", `'\\''`)}'`,
+    next,
+    passLabel: card.proposal ? 'Pass & apply plan edits' : 'Pass checkpoint',
+  };
 }

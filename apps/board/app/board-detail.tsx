@@ -6,6 +6,7 @@ import type { CardDetailView, CardTileView } from '@agent-board/events';
 import { ago, cardTone, money, reviewLabel, taskNote } from '../lib/board';
 import { columnLabel } from '../lib/board-columns';
 import { controlActions, lessonLabel, reviewActions } from '../lib/card-detail';
+import { CheckpointDecision } from './checkpoint-decision';
 import { ReviewComment } from './review-comment';
 import { serverApi } from './server-api';
 
@@ -109,6 +110,7 @@ function ReviewActions({ card, act }: { readonly card: CardDetailView; readonly 
   const target = card.rejectsTo ?? 'the agent';
   return (
     <div className="detail-actions">
+      <CheckpointDecision card={card} act={act} />
       <ReviewComment
         placeholder={`Comment for ${target} (needed to send it back)`}
         comment={comment}

@@ -26,7 +26,9 @@ interface ServerApi {
   card(id: string): Promise<CardDetailView>;
   createCard(input: NewCardInput): Promise<CardSummaryView>;
   moveToReady(id: string): Promise<CardSummaryView>;
-  approve(id: string): Promise<CardSummaryView>;
+  /** A note is needed at a checkpoint, where it says what the user decided. */
+  approve(id: string, note?: string): Promise<CardSummaryView>;
+  stopAtCheckpoint(id: string, note: string): Promise<CardSummaryView>;
   pause(id: string): Promise<CardSummaryView>;
   resume(id: string): Promise<CardSummaryView>;
   kill(id: string): Promise<CardSummaryView>;
@@ -65,7 +67,9 @@ export const serverApi: ServerApi = {
   card: (id) => call(`/cards/${id}`),
   createCard: (input) => call('/cards', { method: 'POST', body: JSON.stringify(input) }),
   moveToReady: (id) => call(`/cards/${id}/ready`, { method: 'POST' }),
-  approve: (id) => call(`/cards/${id}/approve`, { method: 'POST' }),
+  approve: (id, note) =>
+    call(`/cards/${id}/approve`, { method: 'POST', ...(note === undefined ? {} : { body: JSON.stringify({ note }) }) }),
+  stopAtCheckpoint: (id, note) => call(`/cards/${id}/stop`, { method: 'POST', body: JSON.stringify({ note }) }),
   pause: (id) => call(`/cards/${id}/pause`, { method: 'POST' }),
   resume: (id) => call(`/cards/${id}/resume`, { method: 'POST' }),
   kill: (id) => call(`/cards/${id}/kill`, { method: 'POST' }),

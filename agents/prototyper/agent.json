@@ -1,0 +1,5 @@
+{
+  "tools": ["Bash", "Read", "Edit", "Write", "Glob", "Grep", "TodoWrite"],
+  "maxTurns": 60,
+  "timeLimitMinutes": 30
+}

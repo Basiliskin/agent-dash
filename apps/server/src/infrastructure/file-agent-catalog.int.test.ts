@@ -84,7 +84,7 @@ describe(FileAgentCatalog.name, () => {
   it('reads the four starter agents committed in this repo', async () => {
     const catalog = new FileAgentCatalog(join(import.meta.dirname, '../../../../agents'));
     const agents = await catalog.list();
-    expect(agents.map((a) => a.name)).toEqual(['builder', 'investigator', 'planner', 'reviewer']);
+    expect(agents.map((a) => a.name)).toEqual(['builder', 'investigator', 'planner', 'prototyper', 'reviewer']);
     const web = agents.filter((a) => a.tools.includes('WebFetch')).map((a) => a.name);
     expect(web).toEqual(['investigator', 'planner']);
   });

@@ -138,11 +138,11 @@ export type CardAction =
 
 /**
  * A card's quick action: Move to Ready in Backlog, Approve when the work can be approved, Kill when it looks stuck.
- * Sending a card back needs a comment, so it lives in the card's panel.
+ * Sending a card back needs a comment, and a checkpoint needs a note, so those live in the card's panel.
  */
 export function cardAction(card: CardTileView): CardAction {
   if (card.column === 'backlog') return { kind: 'ready', label: 'Move to Ready' };
-  const reason = card.review?.reason;
+  const reason = card.review?.checkpoint ? 'checkpoint' : card.review?.reason;
   if (reason === 'chain_finished') return { kind: 'approve', label: 'Approve' };
   if (reason === 'plan_edit') return { kind: 'approve', label: 'Approve plan' };
   if (card.flag === 'looks_stuck') return { kind: 'kill', label: 'Kill' };

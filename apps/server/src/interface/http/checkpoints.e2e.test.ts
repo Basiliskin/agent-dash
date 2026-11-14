@@ -76,8 +76,9 @@ describe('a card with a checkpoint', () => {
     const [prototype, build] = reviewed.tasks;
     expect(prototype?.checkpointPassed).toEqual({ note: 'Go with this layout', recordBranch: prototype?.branch });
     const git = (...args: string[]) => execFileSync('git', args, { cwd: booted.repo, encoding: 'utf8' }).trim();
-    // The build branched from the default branch, so the prototype's commit is not in it.
-    expect(git('rev-list', '--count', `${String(build?.branch)}..${String(prototype?.branch)}`)).toBe('1');
+    // The build branched from the default branch: only its own commit is beyond main, not the prototype's too.
+    expect(git('rev-list', '--count', `main..${String(build?.branch)}`)).toBe('1');
+    expect(git('rev-list', '--count', `main..${String(prototype?.branch)}`)).toBe('1');
   });
 
   it('stops at the checkpoint with a note, cancelling the rest of the chain', async () => {

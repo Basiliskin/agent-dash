@@ -9,6 +9,7 @@ import {
   mergeSessionLines,
   lessonLabel,
   reviewActions,
+  checkpointChoice,
 } from './card-detail';
 
 const line = (id: string, extra: Partial<SessionLineView> = {}): SessionLineView => ({
@@ -166,5 +167,43 @@ describe('failureText', () => {
     expect(failureText({ kind: 'session_error', message: 'boom' })).toBe('boom');
     expect(failureText({ kind: 'resume_failed', message: 'again' })).toBe('again');
     expect(failureText({ kind: 'plan_edit_invalid', message: 'bad edit' })).toBe('bad edit');
+  });
+});
+
+describe('checkpointChoice', () => {
+  const tasks = [
+    { id: 'p', agent: 'prototyper', title: 'P', status: 'done', checkpoint: 'fresh' },
+    { id: 'b', agent: 'builder', title: 'B', status: 'pending' },
+  ] as const;
+  const waiting = (then: 'fresh' | 'continue', path = '/wt/p'): CardDetailView => ({
+    ...card,
+    column: 'needs_review',
+    tasks: [...tasks],
+    review: { reason: 'checkpoint', summary: 's', checkpoint: { taskId: 'p', worktreePath: path, then } },
+  });
+
+  it('says where to try the work, with a command to go there, and what passing starts', () => {
+    expect(checkpointChoice(waiting('fresh'))).toEqual({
+      path: '/wt/p',
+      command: "cd '/wt/p'",
+      next: "builder starts fresh from the default branch, with your note and this work's branch to read.",
+      passLabel: 'Pass checkpoint',
+    });
+    expect(checkpointChoice(waiting('continue'))?.next).toBe('builder builds on this work, with your note.');
+    expect(checkpointChoice(waiting('fresh', "/it's here"))?.command).toBe("cd '/it'\\''s here'");
+  });
+
+  it('applies plan edits on pass, names no agent when none is left, and is nothing away from a checkpoint', () => {
+    const proposal = { taskId: 'p', agent: 'prototyper', edits: [] };
+    expect(checkpointChoice({ ...waiting('fresh'), proposal })?.passLabel).toBe('Pass & apply plan edits');
+    expect(checkpointChoice({ ...waiting('continue'), tasks: [tasks[0]] })?.next).toBe(
+      'The next task builds on this work, with your note.',
+    );
+    expect(checkpointChoice({ ...waiting('fresh'), column: 'running' })).toBeUndefined();
+    expect(checkpointChoice({ ...card, column: 'needs_review' })).toBeUndefined();
+  });
+
+  it('keeps Approve off a card waiting at a checkpoint', () => {
+    expect(reviewActions(waiting('fresh')).canApprove).toBe(false);
   });
 });

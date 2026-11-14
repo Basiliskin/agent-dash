@@ -1,0 +1,8 @@
+{
+  "summary": "Prototype, try it, then build and review: for work whose shape is not clear yet",
+  "tasks": [
+    { "agent": "prototyper", "title": "Prototype it", "checkpoint": true },
+    { "agent": "builder", "title": "Build what was decided" },
+    { "agent": "reviewer", "title": "Review the change" }
+  ]
+}

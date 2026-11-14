@@ -181,3 +181,33 @@ body {
   text-transform: none;
   letter-spacing: 0;
 }
+
+/* A checkpoint: where to try the work, and the note that passes it or stops the card */
+.checkpoint {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 8px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--plan);
+  background: var(--panel);
+  border-radius: 8px;
+}
+
+.checkpoint p {
+  margin: 0;
+}
+
+.checkpoint code {
+  word-break: break-all;
+}
+
+.checkpoint textarea {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.checkpoint .row {
+  display: flex;
+  gap: 8px;
+}

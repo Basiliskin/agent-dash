@@ -18,7 +18,7 @@ describe(BoardController.name, () => {
     const response = await fetch(`${booted.url}/agents`);
     expect(response.status).toBe(200);
     const agents = (await response.json()) as AgentView[];
-    expect(agents.map((a) => a.name)).toEqual(['builder', 'investigator', 'planner', 'reviewer']);
+    expect(agents.map((a) => a.name)).toEqual(['builder', 'investigator', 'planner', 'prototyper', 'reviewer']);
     expect(agents[1]).toMatchObject({ web: true, maxTurns: 40, timeLimitMinutes: 20 });
   });
 
@@ -27,6 +27,7 @@ describe(BoardController.name, () => {
     expect(templates.map((t) => [t.name, t.tasks.map((task) => task.agent)])).toEqual([
       ['build', ['builder', 'reviewer']],
       ['full', ['investigator', 'planner', 'builder', 'reviewer']],
+      ['prototype', ['prototyper', 'builder', 'reviewer']],
     ]);
   });
 

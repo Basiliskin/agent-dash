@@ -133,6 +133,10 @@ describe('cardAction', () => {
     });
     expect(cardAction(tile('x', 'needs_review', { review: review('plan_edit') })).kind).toBe('approve');
     expect(cardAction(tile('x', 'needs_review', { review: review('task_failed') }))).toEqual({ kind: 'none' });
+    // A checkpoint needs a note, even when it also proposed plan edits.
+    const checkpoint = { taskId: 't', worktreePath: '/wt', then: 'fresh' } as const;
+    const atCheckpoint = { ...review('plan_edit'), checkpoint };
+    expect(cardAction(tile('x', 'needs_review', { review: atCheckpoint }))).toEqual({ kind: 'none' });
     expect(cardAction(tile('x', 'running', { flag: 'looks_stuck' }))).toEqual({ kind: 'kill', label: 'Kill' });
     expect(cardAction(tile('x', 'running'))).toEqual({ kind: 'none' });
   });
