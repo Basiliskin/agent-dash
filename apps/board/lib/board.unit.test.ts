@@ -27,11 +27,10 @@ describe('waitingNote', () => {
 });
 
 describe('workMark', () => {
-  it('marks general work and leaves repo work plain; general work cannot move to Ready yet', () => {
+  it('marks general work and leaves repo work plain', () => {
     const general: CardSummaryView = { id: 'a', title: 'A', column: 'backlog', work: 'general', chain: [] };
     expect(workMark(general)).toBe('No repo');
     expect(workMark({ ...general, work: 'repo' })).toBeUndefined();
-    expect(canMoveToReady(general)).toBe(false);
   });
 });
 

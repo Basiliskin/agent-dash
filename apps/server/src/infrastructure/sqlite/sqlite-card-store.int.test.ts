@@ -15,6 +15,7 @@ function context(): EventContext {
 const RULES: ChainRules = {
   isAgent: () => true,
   workspaceFor: () => ({ sessionId: 's', worktreePath: '/w', branch: 'b' }),
+  reportWritten: false,
 };
 
 function newChange() {

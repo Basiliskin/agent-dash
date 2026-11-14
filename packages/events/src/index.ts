@@ -160,8 +160,10 @@ export type CardEvent =
 /** pending → running. Dependencies are done with complete handoff notes and a slot was free. */
 export interface TaskStarted extends TaskTransition<'task.started', 'pending', 'running', ServerActor> {
   sessionId: string;
+  /** Where the task works: its worktree, or for general work the card's folder. */
   worktreePath: string;
-  branch: string;
+  /** The task's branch; absent for general work, which has no git. */
+  branch?: string;
 }
 
 /** running → done, with a complete handoff note. */

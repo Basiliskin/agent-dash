@@ -429,6 +429,32 @@ describe('cardTrace', () => {
     expect(trace[0]).not.toHaveProperty('taskId');
   });
 
+  it('describes a general task starting in the card’s folder, and a missing report', () => {
+    const started = {
+      ...task('b', 'builder'),
+      at: '1',
+      type: 'task.started',
+      actor: server,
+      from: 'pending',
+      to: 'running',
+      sessionId: 's',
+      worktreePath: '/work/c',
+    } as const;
+    const failed = {
+      ...task('b', 'builder'),
+      at: '2',
+      type: 'task.failed',
+      actor: server,
+      from: 'running',
+      to: 'failed',
+      reason: { kind: 'no_report' },
+    } as const;
+    expect(cardTrace(card, [started, failed], []).map((e) => e.text)).toEqual([
+      'Started in the card’s folder',
+      'Failed: no report: REPORT.md is missing or empty',
+    ]);
+  });
+
   it('puts session results among the events by time, with turns, duration and cost', () => {
     const line = (at: string, extra: Partial<SessionLineView>): SessionLineView => ({
       id: at,

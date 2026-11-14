@@ -26,6 +26,8 @@ export interface ChainRules {
   readonly isAgent: (name: string) => boolean;
   /** Where the next task will work. Asked only when the chain moves on to it. */
   readonly workspaceFor: (task: Task) => Workspace;
+  /** For general work: whether the card's folder holds a non-empty REPORT.md. */
+  readonly reportWritten: boolean;
 }
 
 /**
@@ -73,6 +75,9 @@ function settle(card: Card, outcome: TaskOutcome, rules: ChainRules & { ctx: Eve
     nextId: ctx.nextId,
   });
   if (!resolved.ok) return fail({ kind: 'plan_edit_invalid', message: resolved.message });
+  if (endsChain(card, task, resolved.edits.length) && card.work.kind === 'general' && !rules.reportWritten) {
+    return fail({ kind: 'no_report' });
+  }
   return {
     settled: {
       task: { ...task, status: 'done', handoffNote: note.note },
@@ -91,6 +96,11 @@ function settle(card: Card, outcome: TaskOutcome, rules: ChainRules & { ctx: Eve
     },
     edits: resolved.edits.map((edit, i) => ({ edit, reason: String(read.edits[i]?.reason) })),
   };
+}
+
+/** Whether finishing `task` with no plan edits ends the chain: no other task is waiting to run. */
+function endsChain(card: Card, task: Task, edits: number): boolean {
+  return edits === 0 && !card.tasks.some((t) => t.id !== task.id && t.status === 'pending');
 }
 
 function stop(

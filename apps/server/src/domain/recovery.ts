@@ -48,7 +48,7 @@ export function interruptTask(card: Card, ctx: EventContext): Change {
 /** interrupted → running, in the same session. Returns the task to resume with the change. */
 export function resumeTask(card: Card, ctx: EventContext): Change & { task: WorkedTask } {
   const task = card.tasks.find((t) => t.status === 'interrupted');
-  if (!task?.sessionId || !task.worktreePath || !task.branch) {
+  if (!task?.sessionId || !task.worktreePath) {
     throw new DomainError(`Card ${card.id} has no interrupted task to resume`);
   }
   const resumed: WorkedTask = {
@@ -57,7 +57,6 @@ export function resumeTask(card: Card, ctx: EventContext): Change & { task: Work
     resumed: true,
     sessionId: task.sessionId,
     worktreePath: task.worktreePath,
-    branch: task.branch,
   };
   return {
     task: resumed,

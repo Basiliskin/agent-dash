@@ -7,7 +7,7 @@ import type { OnApplicationShutdown } from '@nestjs/common';
 import type { TaskId } from '@agent-board/events';
 import { TaskRunner, type RunListener, type RunSpec } from '../../application/ports.js';
 import type { SessionExit } from '../../domain/task-outcome.js';
-import { agentEnv, sessionArgs, sessionSettings } from './session-settings.js';
+import { agentEnv, sessionArgs, sessionSettings, sessionTools } from './session-settings.js';
 
 export interface ClaudeCliRunnerOptions {
   /** The `claude` executable; tests point this at the fake. */
@@ -61,14 +61,15 @@ export class ClaudeCliRunner extends TaskRunner implements OnApplicationShutdown
   }
 
   private async spawnSession(spec: RunSpec, listener: RunListener): Promise<void> {
-    const { name, tools, maxTurns, model } = spec.profile;
+    const { name, maxTurns, model } = spec.profile;
+    const tools = sessionTools(spec.profile.tools, spec.work);
     const folders = await this.folders();
     const settingsPath = join(this.options.dataDir, 'settings', `${spec.taskId}.json`);
-    const repoPath = await gitCommonRepo(spec.worktreePath);
+    const repo = spec.work === 'repo' ? { repoPath: await gitCommonRepo(spec.worktreePath) } : {};
     await mkdir(dirname(settingsPath), { recursive: true });
     await writeFile(
       settingsPath,
-      JSON.stringify(sessionSettings({ repoPath, worktreePath: spec.worktreePath, tools, ...folders })),
+      JSON.stringify(sessionSettings({ ...repo, worktreePath: spec.worktreePath, tools, ...folders })),
     );
     if (this.stopping) return;
     const args = sessionArgs({ ...spec, settingsPath, tools, maxTurns, ...(model === undefined ? {} : { model }) });

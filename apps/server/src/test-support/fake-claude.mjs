@@ -9,6 +9,7 @@
 //   FAKE_CLAUDE_HANG      "1" keeps running after the last line, until killed
 //   FAKE_CLAUDE_RECORD    a file to write {args, cwd, env} into, so tests can check what the runner passed
 //   FAKE_CLAUDE_COMMIT    "1" makes an empty commit in the working folder, as an agent that did work would
+//   FAKE_CLAUDE_REPORT    text to write to REPORT.md in the working folder, as a general-work agent would
 //   FAKE_CLAUDE_DRAFT_FIXTURE  what a lesson-drafting call (one with --no-session-persistence) prints,
 //                              default "lesson-draft.json"
 import { execFileSync } from 'node:child_process';
@@ -33,6 +34,7 @@ if (args.includes('--no-session-persistence')) {
   process.exit(0);
 }
 
+if (process.env.FAKE_CLAUDE_REPORT !== undefined) writeFileSync('REPORT.md', process.env.FAKE_CLAUDE_REPORT);
 if (process.env.FAKE_CLAUDE_COMMIT === '1') execFileSync('git', ['commit', '-q', '--allow-empty', '-m', 'Fake work']);
 
 const fixture = join(import.meta.dirname, 'fixtures', process.env.FAKE_CLAUDE_FIXTURE ?? 'success.jsonl');

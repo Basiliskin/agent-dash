@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agentEnv, sessionArgs, sessionSettings } from './session-settings.js';
+import { agentEnv, sessionArgs, sessionSettings, sessionTools } from './session-settings.js';
 
 describe('sessionSettings', () => {
   const base = { repoPath: '/r', worktreePath: '/wt', npmCache: '/cache', configHome: '/config' };
@@ -25,6 +25,25 @@ describe('sessionSettings', () => {
   it('leaves a web tool out of the deny list when the agent’s profile allows it', () => {
     const settings = sessionSettings({ ...base, tools: ['Read', 'WebFetch'] }) as { permissions: { deny: string[] } };
     expect(settings.permissions.deny).toEqual(['Bash(git push *)', 'WebSearch']);
+  });
+});
+
+describe('general work', () => {
+  it('lets the session read and write its folder, with no git folder', () => {
+    const settings = sessionSettings({
+      worktreePath: '/work/c',
+      npmCache: '/cache',
+      configHome: '/config',
+      tools: ['Read'],
+    });
+    expect(settings).toMatchObject({
+      sandbox: { filesystem: { allowRead: ['/work/c', '/cache', '/config'], allowWrite: ['/work/c', '/cache'] } },
+    });
+  });
+
+  it('adds Write and Edit to general work’s tools once, and leaves repo work’s tools as they are', () => {
+    expect(sessionTools(['Read', 'Write'], 'general')).toEqual(['Read', 'Write', 'Edit']);
+    expect(sessionTools(['Read'], 'repo')).toEqual(['Read']);
   });
 });
 

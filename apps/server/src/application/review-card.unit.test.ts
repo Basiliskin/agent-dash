@@ -27,6 +27,7 @@ function cardInReview(app: FakeApp, resultText = HANDOFF, tasks: NewTask[] = BUI
 const RULES = {
   isAgent: () => true,
   workspaceFor: () => ({ sessionId: 's2', worktreePath: '/wt/2', branch: 'task/2' }),
+  reportWritten: false,
 };
 
 /** A builder → reviewer card whose reviewer finished too. */
@@ -68,6 +69,25 @@ describe(ApproveCardHandler.name, () => {
     expect(app.workspaces.removed).toEqual([
       { repoPath: '/repo', worktreePath: task?.worktreePath, branch: task?.branch },
     ]);
+  });
+
+  it('approves general work to Done without publishing, keeping its folder', async () => {
+    const app = fakeApp();
+    const { cards, launcher } = app;
+    const created = cards.save(
+      createCard({ title: 'T', goal: 'G', work: { kind: 'general' }, tasks: BUILD.slice(0, 1) }, cards.context()),
+    );
+    const ready = cards.save(moveCardToReady(created, cards.context()));
+    const running = cards.save(startCard(ready, launcher.plan(ready, nextTask(ready)), cards.context()));
+    const done = { kind: 'succeeded', resultText: HANDOFF } as const;
+    const card = cards.save(finishTask(running, done, cards.context(), { ...RULES, reportWritten: true }));
+
+    const view = await approve(app).execute(new ApproveCardCommand(card.id));
+
+    expect(view.column).toBe('done');
+    expect(app.publisher.published).toEqual([]);
+    expect(app.workspaces.removed).toEqual([]);
+    expect(app.store.events.at(-1)).not.toHaveProperty('pullRequestUrl');
   });
 
   it('keeps the card in Needs review and records nothing when publishing fails', async () => {

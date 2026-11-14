@@ -3,6 +3,7 @@
 import type {
   BoardEvent,
   CardId,
+  CardWork,
   IsoTimestamp,
   LiveItem,
   SessionLineSummary,
@@ -89,7 +90,10 @@ export interface RunSpec {
   /** The task's agent: its tools, model and limits shape the session. */
   readonly profile: AgentProfile;
   readonly sessionId: string;
+  /** Where the session runs: the task's worktree, or for general work the card's folder. */
   readonly worktreePath: string;
+  /** General work runs outside git, and may write anywhere in its folder. */
+  readonly work: CardWork['kind'];
   readonly prompt: string;
   /** Continue the existing session (`--resume`) instead of starting it. */
   readonly resume: boolean;
@@ -191,4 +195,6 @@ export abstract class WorkFolders {
   abstract pathFor(cardId: string): string;
   /** Creates the card's folder if it is missing, and returns its path. */
   abstract create(cardId: string): Promise<string>;
+  /** Whether the card's folder holds a REPORT.md with something in it. */
+  abstract hasReport(cardId: string): Promise<boolean>;
 }

@@ -115,11 +115,6 @@ describe('moveCardToReady', () => {
     ]);
   });
 
-  it('keeps general work in Backlog until it can run', () => {
-    const general: Card = { ...newCard(), work: { kind: 'general' } };
-    expect(() => moveCardToReady(general, context())).toThrow('General work cannot run yet');
-  });
-
   it('refuses a card that is not in Backlog', () => {
     expect(() => moveCardToReady(runningCard(), context())).toThrow(DomainError);
     expect(() => moveCardToReady(runningCard(), context())).toThrow('it is in running, not backlog');

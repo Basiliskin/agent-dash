@@ -201,15 +201,39 @@ describe(CardsController.name, () => {
     expect(lastArgs()[1]).toContain('Name the route /hi');
   });
 
-  it('creates general work with its own folder under the data folder, and keeps it in Backlog for now', async () => {
+  it('creates general work with its own folder under the data folder', async () => {
     const response = await send('POST', '/cards', { title: 'Trip plan', goal: 'Plan a trip', work: 'general' });
     const card = (await response.json()) as CardSummaryView;
     expect(card.work).toBe('general');
-    const detail = (await (await send('GET', `/cards/${card.id}`)).json()) as CardDetailView;
+    const detail = await getCard(card.id);
     expect(detail.folder).toBe(join(booted.dataDir, 'work', card.id));
     expect(detail).not.toHaveProperty('repoPath');
     expect(existsSync(detail.folder ?? '')).toBe(true);
-    expect((await send('POST', `/cards/${card.id}/ready`)).status).toBe(409);
+  });
+
+  it('runs general work in its folder, fails it without a report, and approves it without publishing', async () => {
+    const lastArgs = recordClaudeArgs();
+    const response = await send('POST', '/cards', { title: 'Notes', goal: 'Compare note apps', work: 'general' });
+    const card = (await response.json()) as CardSummaryView;
+    await send('POST', `/cards/${card.id}/ready`);
+    const failed = await waitForReview(card.id);
+    expect(failed.tasks[0]).toMatchObject({ status: 'failed', failure: { kind: 'no_report' } });
+    expect(failed.tasks[0]).not.toHaveProperty('branch');
+    const settings = JSON.parse(readFileSync(flagValue(lastArgs(), '--settings') ?? '', 'utf8')) as {
+      sandbox: { filesystem: { allowWrite: string[] } };
+    };
+    expect(settings.sandbox.filesystem.allowWrite).toContain(failed.folder);
+    expect(flagValue(lastArgs(), '--tools')?.split(',')).toEqual(expect.arrayContaining(['Write', 'Edit']));
+
+    vi.stubEnv('FAKE_CLAUDE_REPORT', '# Notes\n\nThree apps compared.\n');
+    await send('POST', `/cards/${card.id}/reject`, { comment: 'Write the report' });
+    const done = await waitFor(card.id, (c) => c.column === 'needs_review' && c.tasks[0]?.status === 'done');
+    expect(readFileSync(join(done.folder ?? '', 'REPORT.md'), 'utf8')).toContain('Three apps compared.');
+    expect((await send('POST', `/cards/${card.id}/approve`)).status).toBe(200);
+    const approved = await getCard(card.id);
+    expect(approved.column).toBe('done');
+    expect(approved).not.toHaveProperty('pullRequestUrl');
+    expect(existsSync(join(approved.folder ?? '', 'REPORT.md'))).toBe(true);
   });
 
   it('answers 400 for a card without a goal', async () => {

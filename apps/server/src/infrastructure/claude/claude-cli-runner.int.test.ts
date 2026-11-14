@@ -32,6 +32,7 @@ async function setup(profile: Partial<AgentProfile> = {}, claudeBin = FAKE_CLAUD
     profile: { ...builder, ...profile },
     sessionId: 'session-1',
     worktreePath,
+    work: 'repo',
     prompt: 'Do it',
     resume,
   };

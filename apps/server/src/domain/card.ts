@@ -102,10 +102,11 @@ export class DomainError extends Error {
 /** How a task's session ended, as far as the domain cares. */
 export type TaskOutcome = { kind: 'succeeded'; resultText: string } | { kind: 'failed'; reason: TaskFailureReason };
 
+/** Where a task works: a worktree on its own branch, or for general work the card's folder, with no branch. */
 export interface Workspace {
   readonly sessionId: string;
   readonly worktreePath: string;
-  readonly branch: string;
+  readonly branch?: string;
 }
 
 export const SERVER = { kind: 'server' } as const;
@@ -149,8 +150,6 @@ export function createCard(input: NewCard, ctx: EventContext): Change {
 
 export function moveCardToReady(card: Card, ctx: EventContext): Change {
   requireColumn(card, 'backlog', 'move to Ready');
-  // Until general work can run (milestone 8, step 2), it waits in Backlog.
-  if (card.work.kind === 'general') throw new DomainError('General work cannot run yet');
   return {
     card: { ...card, column: 'ready', readyAt: ctx.at },
     events: [

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { finishTask } from './chain.js';
-import { RULES, WORKSPACE, context, reviewCard, runningCard } from './fixtures.test.js';
+import { RULES, WORKSPACE, context, reviewCard, runningCard, generalRunningCard } from './fixtures.test.js';
 import { interruptTask, resumeTask } from './recovery.js';
 
 describe('interruptTask', () => {
@@ -46,6 +46,12 @@ describe('resumeTask', () => {
     expect(events).toMatchObject([
       { type: 'task.resumed', from: 'interrupted', to: 'running', sessionId: 'session-1' },
     ]);
+  });
+
+  it('resumes a general task in the card’s folder, with no branch', () => {
+    const { task } = resumeTask(interruptTask(generalRunningCard(), context()).card, context());
+    expect(task).toMatchObject({ status: 'running', worktreePath: '/work/c' });
+    expect(task).not.toHaveProperty('branch');
   });
 
   it('refuses a card without an interrupted task', () => {

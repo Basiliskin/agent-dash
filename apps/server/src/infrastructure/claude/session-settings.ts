@@ -1,7 +1,8 @@
 import { join } from 'node:path';
 
 export interface SessionSettingsInput {
-  readonly repoPath: string;
+  /** The repo whose worktree the task works in; absent for general work, which has no git. */
+  readonly repoPath?: string;
   readonly worktreePath: string;
   readonly npmCache: string;
   /** The agent's own config folder (`XDG_CONFIG_HOME`), so tools never read the user's. */
@@ -11,9 +12,21 @@ export interface SessionSettingsInput {
 
 const WEB_TOOLS = ['WebFetch', 'WebSearch'];
 
-/** The per-task settings file: sandbox and permission rules, as the runner skill describes them. */
+/** The tools every general-work task gets, whatever its agent's profile says, to write in the card's folder. */
+const FOLDER_TOOLS = ['Write', 'Edit'];
+
+/** The agent's tools, plus Write and Edit for general work. */
+export function sessionTools(tools: readonly string[], work: 'repo' | 'general'): string[] {
+  return work === 'general' ? [...new Set([...tools, ...FOLDER_TOOLS])] : [...tools];
+}
+
+/**
+ * The per-task settings file: sandbox and permission rules, as the runner skill describes them. Repo work may
+ * write to the repo's `.git`, for commits from its worktree; general work may write anywhere in its folder.
+ */
 export function sessionSettings(input: SessionSettingsInput): object {
-  const gitDir = join(input.repoPath, '.git');
+  const writable = input.repoPath === undefined ? input.worktreePath : join(input.repoPath, '.git');
+  const readable = input.repoPath === undefined ? [input.worktreePath] : [input.worktreePath, writable];
   return {
     sandbox: {
       enabled: true,
@@ -23,8 +36,8 @@ export function sessionSettings(input: SessionSettingsInput): object {
       network: { allowedDomains: ['registry.npmjs.org'] },
       filesystem: {
         denyRead: ['~/'],
-        allowRead: [input.worktreePath, gitDir, input.npmCache, input.configHome],
-        allowWrite: [gitDir, input.npmCache],
+        allowRead: [...readable, input.npmCache, input.configHome],
+        allowWrite: [writable, input.npmCache],
       },
     },
     permissions: {

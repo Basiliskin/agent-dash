@@ -29,6 +29,6 @@ export class TaskRecovery implements OnApplicationBootstrap {
     const interrupted = this.cards.save(interruptTask(this.cards.load(cardId), this.cards.context()));
     if (interrupted.column !== 'running') return;
     const { task, ...change } = resumeTask(interrupted, this.cards.context());
-    void this.launcher.resume(this.cards.save(change), task, buildResumePrompt());
+    void this.launcher.resume(this.cards.save(change), task, buildResumePrompt(interrupted.work.kind));
   }
 }

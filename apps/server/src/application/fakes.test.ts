@@ -4,6 +4,7 @@ import type { Card, Change, Lesson } from '../domain/card.js';
 import type { PlanUsage } from '../domain/scheduling.js';
 import { CardAccess } from './card-access.js';
 import { CardCost, ChainPolicy } from './chain-policy.js';
+import { WorkPlaces } from './work-places.js';
 import type {
   AgentProfile,
   DraftAnswer,
@@ -178,9 +179,10 @@ export class FakeAgents extends AgentCatalog {
   }
 }
 
-/** General-work folders at `/work/<cardId>`, remembering which were created. */
+/** General-work folders at `/work/<cardId>`, remembering which were created and which hold a report. */
 export class FakeWorkFolders extends WorkFolders {
   readonly created: string[] = [];
+  readonly reports = new Set<string>();
   fail = false;
   pathFor(cardId: string): string {
     return `/work/${cardId}`;
@@ -190,6 +192,10 @@ export class FakeWorkFolders extends WorkFolders {
     if (this.fail) throw new Error('cannot create folder');
     this.created.push(cardId);
     return this.pathFor(cardId);
+  }
+  async hasReport(cardId: string): Promise<boolean> {
+    await Promise.resolve();
+    return this.reports.has(cardId);
   }
 }
 
@@ -278,7 +284,9 @@ export function fakeApp(): FakeApp {
   const cards = new CardAccess(store, clock, new SequentialIds(), feed);
   const agents = new FakeAgents();
   const templates = new FakeTemplates();
-  const policy = new ChainPolicy(agents, workspaces, cards, new CardCost(5, log));
+  const folders = new FakeWorkFolders();
+  const places = new WorkPlaces(workspaces, folders);
+  const policy = new ChainPolicy(agents, places, cards, new CardCost(5, log));
   const session = new TaskSession(cards, log, feed, policy);
   const launcher = new TaskLauncher(policy, agents, runner, session);
   const scheduler = new TaskScheduler(cards, log, launcher, new SchedulingSettings(2, 0.8));
@@ -286,7 +294,6 @@ export function fakeApp(): FakeApp {
   const drafter = new FakeDrafter();
   const drafting = new LessonDrafting(cards, store, agents, drafter);
   const instructions = new FakeInstructions(agents);
-  const folders = new FakeWorkFolders();
   return {
     ...{ store, log, clock, feed, runner, workspaces, publisher, cards, session, launcher },
     ...{ agents, templates, policy, scheduler, watch, drafter, drafting, instructions, folders },

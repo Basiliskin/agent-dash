@@ -1,9 +1,10 @@
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import type { CardId, CardSummaryView } from '@agent-board/events';
 import type { Card } from '../domain/card.js';
-import { repoPathOf, runningTask } from '../domain/card.js';
+import { runningTask } from '../domain/card.js';
 import {
   approveCard,
+  branchOf,
   continueChain,
   pullRequestText,
   rejectCard,
@@ -47,14 +48,20 @@ export class ApproveCardHandler implements ICommandHandler<ApproveCardCommand, C
     return toSummaryView(running);
   }
 
-  /** Publishes first: if the push fails, the card stays in Needs review and nothing is recorded. */
+  /**
+   * Publishes repo work first: if the push fails, the card stays in Needs review and nothing is recorded.
+   * General work has nothing to publish; its folder stays as it is.
+   */
   private async publish(card: Card): Promise<CardSummaryView> {
     const task = taskToApprove(card);
-    const published = await this.publisher.publish({
-      repoPath: repoPathOf(card),
-      branch: task.branch,
-      ...pullRequestText(card),
-    });
+    const published =
+      card.work.kind === 'repo'
+        ? await this.publisher.publish({
+            repoPath: card.work.repoPath,
+            branch: branchOf(task),
+            ...pullRequestText(card),
+          })
+        : {};
     const done = this.cards.save(approveCard(card, published, this.cards.context()));
     await this.chain.removeWorktrees(card);
     return toSummaryView(done);
@@ -89,7 +96,7 @@ export class RejectCardHandler implements ICommandHandler<RejectCardCommand, Car
     const rejection = rejectCard(card, command.comment, ctx, canChangeFiles);
     const change = command.lesson ? withLessonRequest(rejection, target, command.comment, ctx) : rejection;
     const running = this.cards.save(change);
-    void this.launcher.resume(running, target, buildRejectionPrompt(command.comment));
+    void this.launcher.resume(running, target, buildRejectionPrompt(command.comment, card.work.kind));
     for (const lesson of change.lessons ?? []) void this.drafting.draft(lesson);
     return toSummaryView(running);
   }

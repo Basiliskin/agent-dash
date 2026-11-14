@@ -56,7 +56,7 @@ export class TaskScheduler {
     if (ready.column === 'running') {
       // A paused task the user asked to resume: it continues its own session with the time it has left.
       const { task, ...change } = continuePausedTask(ready, this.cards.context());
-      void this.launcher.resume(this.cards.save(change), task, buildResumePrompt());
+      void this.launcher.resume(this.cards.save(change), task, buildResumePrompt(ready.work.kind));
       return;
     }
     const workspace = this.launcher.plan(ready, nextTask(ready));

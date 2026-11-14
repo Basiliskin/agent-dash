@@ -127,7 +127,8 @@ const PLAIN_TASK = {
 } as const;
 
 function describeTaskEvent(event: TaskEvent): string {
-  if (event.type === 'task.started') return `Started on ${event.branch}`;
+  if (event.type === 'task.started')
+    return event.branch === undefined ? 'Started in the card’s folder' : `Started on ${event.branch}`;
   if (event.type === 'task.finished') return `Finished: ${firstLine(event.handoffNote.done)}`;
   if (event.type === 'task.failed') return `Failed: ${failure(event.reason)}`;
   if (event.type === 'task.resumed') {
@@ -165,6 +166,8 @@ function failure(reason: TaskFailureReason): string {
       return 'time limit';
     case 'stopped_by_user':
       return 'stopped by you';
+    case 'no_report':
+      return 'no report: REPORT.md is missing or empty';
     case 'cost_limit':
       return `card cost limit (${usd(reason.costUsd)} of ${usd(reason.limitUsd)})`;
     case 'resume_failed':

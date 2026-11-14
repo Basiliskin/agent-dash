@@ -72,7 +72,7 @@ describe('buildTaskPrompt in a chain', () => {
 
 describe('buildRejectionPrompt', () => {
   it('gives the agent the comment and asks for a new handoff note', () => {
-    const prompt = buildRejectionPrompt('  Use other words. ');
+    const prompt = buildRejectionPrompt('  Use other words. ', 'repo');
     expect(prompt).toContain('rejected it with this comment:\n\nUse other words.\n');
     expect(prompt).toContain('never push');
     expect(prompt).toContain('covers all the work on this task so far');
@@ -82,6 +82,23 @@ describe('buildRejectionPrompt', () => {
 
 describe('buildResumePrompt', () => {
   it('tells the agent to check where it left off', () => {
-    expect(buildResumePrompt()).toMatch(/^You were interrupted\. Check git status[\s\S]*## Risks$/);
+    expect(buildResumePrompt('repo')).toMatch(/^You were interrupted\. Check git status[\s\S]*## Risks$/);
+  });
+});
+
+describe('prompts for general work', () => {
+  const general: Card = { ...card, work: { kind: 'general' } };
+
+  it('works in the card’s folder without git and asks for REPORT.md, overriding the role', () => {
+    const prompt = buildTaskPrompt({ card: general, task, role: 'Run the tests and commit.' });
+    expect(prompt).toContain('# Working without a repo');
+    expect(prompt).toContain('do not commit, do not use git');
+    expect(prompt).toContain('REPORT.md');
+    expect(prompt).not.toContain('on the current branch');
+  });
+
+  it('keeps rejected and interrupted work in the folder, not in git', () => {
+    expect(buildRejectionPrompt('More', 'general')).toContain('updating the files in this folder');
+    expect(buildResumePrompt('general')).toMatch(/^You were interrupted\. Check the files you already wrote/);
   });
 });

@@ -76,5 +76,7 @@ export type TaskFailureReason =
   | { kind: 'cost_limit'; costUsd: number; limitUsd: number }
   /** The user stopped the task for good. */
   | { kind: 'stopped_by_user' }
+  /** General work's chain ended without a non-empty REPORT.md in the card's folder. */
+  | { kind: 'no_report' }
   /** The session exited with an error. */
   | { kind: 'session_error'; message: string; exitCode?: number };

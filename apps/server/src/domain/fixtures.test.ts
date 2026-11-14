@@ -14,6 +14,7 @@ export const RULES: ChainRules = {
     worktreePath: `/wt/${task.id}`,
     branch: `task/${task.id}`,
   }),
+  reportWritten: false,
 };
 
 export const BUILD: readonly NewTask[] = [
@@ -42,6 +43,15 @@ export function backlogCard(tasks: readonly NewTask[] = [{ agent: 'builder', tit
 export function runningCard(tasks?: readonly NewTask[]): Card {
   return startCard(moveCardToReady(backlogCard(tasks), context()).card, WORKSPACE, context()).card;
 }
+
+/** A Running general-work card: its first task works in the card's folder, with no branch. */
+export function generalRunningCard(tasks?: readonly NewTask[]): Card {
+  const card: Card = { ...backlogCard(tasks), work: { kind: 'general' } };
+  return startCard(moveCardToReady(card, context()).card, FOLDER, context()).card;
+}
+
+/** Where a general card's tasks work. */
+export const FOLDER = { sessionId: 'session-1', worktreePath: '/work/c' } as const;
 
 /** The card after its running task finished with `resultText` (a full handoff note by default). */
 export function finished(card: Card, resultText = HANDOFF): Card {

@@ -1,3 +1,4 @@
+import type { CardWork } from '@agent-board/events';
 import type { Card, Task } from './card.js';
 import { PLAN_EDIT_INSTRUCTIONS } from './plan-edits.js';
 
@@ -16,8 +17,8 @@ export function buildTaskPrompt(input: { card: Card; task: Task; role: string })
     card.goal.trim(),
     '',
     ...chain,
-    `You are the ${task.agent} for this card. Work only in the current directory, on the current branch.`,
-    'Your branch starts from the work of the tasks before you. Commit your work to it when done. Never push.',
+    `You are the ${task.agent} for this card.`,
+    ...WORKPLACE[card.work.kind],
     '',
     ...HANDOFF_INSTRUCTIONS,
     ...(card.tasks.length > 1 ? ['', ...PLAN_EDIT_INSTRUCTIONS] : []),
@@ -51,6 +52,37 @@ function chainSection(card: Card, task: Task): string[] {
   return ['# Chain', '', ...lines, '', ...notes];
 }
 
+/** Where and how the task works. General work's lines override any code-specific lines in the agent's role. */
+const WORKPLACE: Record<CardWork['kind'], readonly string[]> = {
+  repo: [
+    'Work only in the current directory, on the current branch.',
+    'Your branch starts from the work of the tasks before you. Commit your work to it when done. Never push.',
+  ],
+  general: [
+    '',
+    '# Working without a repo',
+    '',
+    'This card has no repo and no git: do not commit, do not use git. These rules override anything above',
+    'about code, branches, tests or commits.',
+    'Work only in the current directory, the card’s folder. Any input files are already in it, and the tasks',
+    'before you worked in the same folder, so build on what is there.',
+    'Put the answer for the user in REPORT.md in this folder, in Markdown. Other files you make stay beside it.',
+    'When the last task of the chain ends, REPORT.md must hold the complete answer, or the task fails.',
+  ],
+};
+
+/** How to keep the work after a rejection or an interruption. */
+const KEEP_WORK: Record<CardWork['kind'], { reject: string; resume: string }> = {
+  repo: {
+    reject: 'Address the comment, commit the changes to the current branch, and never push.',
+    resume: 'You were interrupted. Check git status and the files you already wrote, then continue the original task.',
+  },
+  general: {
+    reject: 'Address the comment by updating the files in this folder, REPORT.md above all. Do not use git.',
+    resume: 'You were interrupted. Check the files you already wrote in this folder, then continue the original task.',
+  },
+};
+
 const HANDOFF_INSTRUCTIONS = [
   'End your final message with a handoff note under exactly these four headings, each with real content:',
   '## Done',
@@ -60,13 +92,13 @@ const HANDOFF_INSTRUCTIONS = [
 ];
 
 /** The input a rejected task's session continues with. */
-export function buildRejectionPrompt(comment: string): string {
+export function buildRejectionPrompt(comment: string, work: CardWork['kind']): string {
   return [
     'The user reviewed your work and rejected it with this comment:',
     '',
     comment.trim(),
     '',
-    'Address the comment, commit the changes to the current branch, and never push.',
+    KEEP_WORK[work].reject,
     'Your new handoff note replaces the last one, so it covers all the work on this task so far, not only this change.',
     '',
     ...HANDOFF_INSTRUCTIONS,
@@ -74,10 +106,6 @@ export function buildRejectionPrompt(comment: string): string {
 }
 
 /** The input an interrupted task's session continues with. A cut-off tool call is not run again. */
-export function buildResumePrompt(): string {
-  return [
-    'You were interrupted. Check git status and the files you already wrote, then continue the original task.',
-    '',
-    ...HANDOFF_INSTRUCTIONS,
-  ].join('\n');
+export function buildResumePrompt(work: CardWork['kind']): string {
+  return [KEEP_WORK[work].resume, '', ...HANDOFF_INSTRUCTIONS].join('\n');
 }

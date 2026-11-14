@@ -17,7 +17,7 @@ import {
 import { applyProposal, proposedChain, requireProposal } from './plan.js';
 
 /** A task that ran, with the workspace it ran in. */
-export type WorkedTask = Task & { readonly sessionId: string; readonly worktreePath: string; readonly branch: string };
+export type WorkedTask = Task & { readonly sessionId: string; readonly worktreePath: string };
 
 /** The task the user is reviewing: the last one that ran. */
 export function reviewedTask(card: Card): WorkedTask {
@@ -28,10 +28,14 @@ export function reviewedTask(card: Card): WorkedTask {
 
 /** The task with its workspace, which every task has from the moment it starts. */
 export function workedTask(task: Task): WorkedTask {
-  if (!task.sessionId || !task.worktreePath || !task.branch) {
-    throw new DomainError(`Task ${task.id} has no workspace`);
-  }
-  return { ...task, sessionId: task.sessionId, worktreePath: task.worktreePath, branch: task.branch };
+  if (!task.sessionId || !task.worktreePath) throw new DomainError(`Task ${task.id} has no workspace`);
+  return { ...task, sessionId: task.sessionId, worktreePath: task.worktreePath };
+}
+
+/** The branch a repo task worked on, which approval publishes. */
+export function branchOf(task: Task): string {
+  if (task.branch === undefined) throw new DomainError(`Task ${task.id} has no branch`);
+  return task.branch;
 }
 
 /** The task whose branch approval publishes. Only finished work can be approved; failed work is rejected. */
@@ -161,7 +165,7 @@ export function rejectCard(
 /** The task back at work on the rejection, in its own workspace, without its old note or failure. */
 function reopened(task: WorkedTask): Task {
   const { id, agent, title, sessionId, worktreePath, branch } = task;
-  return { id, agent, title, status: 'running', sessionId, worktreePath, branch };
+  return { id, agent, title, status: 'running', sessionId, worktreePath, ...(branch === undefined ? {} : { branch }) };
 }
 
 /** The task a rejection's comment goes to. */
@@ -170,7 +174,9 @@ export function rejectionTarget(card: Card, canChangeFiles: (agent: string) => b
   const proposer = card.tasks.find((t) => t.id === card.proposal?.taskId);
   if (proposer) return workedTask(proposer);
   if (last.status === 'failed') return last;
-  const editor = [...card.tasks].reverse().find((t) => t.status === 'done' && canChangeFiles(t.agent));
+  // In general work every task may write in the card's folder, so the last task takes the rejection.
+  const writes = (agent: string): boolean => card.work.kind === 'general' || canChangeFiles(agent);
+  const editor = [...card.tasks].reverse().find((t) => t.status === 'done' && writes(t.agent));
   return editor ? workedTask(editor) : last;
 }
 

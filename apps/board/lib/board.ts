@@ -11,9 +11,9 @@ export function groupCardsByColumn(cards: readonly CardSummaryView[]): Record<Ca
   return groups;
 }
 
-/** Only a Backlog card can be moved to Ready by the user. General work waits until it can run (milestone 8, step 2). */
+/** Only a Backlog card can be moved to Ready by the user. */
 export function canMoveToReady(card: CardSummaryView): boolean {
-  return card.column === 'backlog' && card.work === 'repo';
+  return card.column === 'backlog';
 }
 
 /** A mark on the tile for general work, which has no repo. */

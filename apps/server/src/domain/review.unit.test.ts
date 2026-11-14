@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DomainError } from './card.js';
 import type { Card } from './card.js';
+import { finishTask } from './chain.js';
 import {
   BUILD,
   HANDOFF,
@@ -9,11 +10,15 @@ import {
   context,
   finished,
   finishedChain,
+  FOLDER,
+  RULES,
+  generalRunningCard,
   laterContext,
   reviewCard,
   runningCard,
 } from './fixtures.test.js';
 import {
+  branchOf,
   approveCard,
   continueChain,
   pullRequestText,
@@ -289,5 +294,25 @@ describe('asking for a lesson', () => {
       ctx,
     );
     expect(noNote.lessons?.[0]).not.toHaveProperty('handoffNote');
+  });
+});
+
+describe('general work in review', () => {
+  it('sends a rejection to the last task even when its agent cannot change files, keeping it without a branch', () => {
+    const inFolder = { ...RULES, workspaceFor: () => FOLDER, reportWritten: true };
+    const end = (c: Card): Card =>
+      finishTask(c, { kind: 'succeeded', resultText: HANDOFF }, laterContext(), inFolder).card;
+    const card = end(end(generalRunningCard(BUILD)));
+    expect(rejectionTarget(card, () => false).id).toBe(card.tasks[1]?.id);
+    const reopened = rejectCard(card, 'More detail', context(), () => false).card.tasks[1];
+    expect(reopened).toMatchObject({ status: 'running', worktreePath: '/work/c' });
+    expect(reopened).not.toHaveProperty('branch');
+  });
+
+  it('knows a repo task’s branch and refuses a task without one', () => {
+    const repoTask = runningCard().tasks[0];
+    expect(repoTask && branchOf(repoTask)).toBe(WORKSPACE.branch);
+    const folderTask = generalRunningCard().tasks[0];
+    expect(() => folderTask && branchOf(folderTask)).toThrow('has no branch');
   });
 });

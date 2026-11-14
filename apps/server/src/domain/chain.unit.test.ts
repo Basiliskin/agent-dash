@@ -1,7 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import type { Card } from './card.js';
 import { baseBranch, finishTask } from './chain.js';
-import { BUILD, HANDOFF, RULES, backlogCard, context, finished, laterContext, runningCard } from './fixtures.test.js';
+import {
+  BUILD,
+  FOLDER,
+  HANDOFF,
+  RULES,
+  backlogCard,
+  context,
+  finished,
+  generalRunningCard,
+  laterContext,
+  runningCard,
+} from './fixtures.test.js';
 
 const succeeded = (resultText: string) => ({ kind: 'succeeded', resultText }) as const;
 
@@ -129,5 +140,36 @@ describe('baseBranch', () => {
     const [builder, reviewer] = card.tasks;
     expect(reviewer && baseBranch(card, reviewer)).toBe(builder?.branch);
     expect(builder && baseBranch(card, builder)).toBeUndefined();
+  });
+});
+
+describe('finishTask for general work', () => {
+  const inFolder = { ...RULES, workspaceFor: () => FOLDER };
+
+  it('fails the last task when the folder has no report, and finishes it when it has one', () => {
+    const missing = finishTask(generalRunningCard(), succeeded(HANDOFF), laterContext(), inFolder);
+    expect(missing.card.tasks[0]).toMatchObject({ status: 'failed', failure: { kind: 'no_report' } });
+    expect(missing.card.column).toBe('needs_review');
+    const written = finishTask(generalRunningCard(), succeeded(HANDOFF), laterContext(), {
+      ...inFolder,
+      reportWritten: true,
+    });
+    expect(written.card.tasks[0]?.status).toBe('done');
+  });
+
+  it('asks for the report only when the chain ends: not before a later task, nor with plan edits', () => {
+    const { card, events } = finishTask(generalRunningCard(BUILD), succeeded(HANDOFF), laterContext(), inFolder);
+    expect(card.tasks.map((t) => t.status)).toEqual(['done', 'running']);
+    expect(card.tasks[1]).toEqual(expect.objectContaining(FOLDER));
+    expect(card.tasks[1]).not.toHaveProperty('branch');
+    expect(events[1]).not.toHaveProperty('branch');
+    const proposing = finishTask(
+      generalRunningCard([{ agent: 'planner', title: 'Plan' }]),
+      succeeded(`${HANDOFF}\n\n## Plan edits\n- add builder: Build it. Reason: needed`),
+      laterContext(),
+      inFolder,
+    );
+    expect(proposing.card.tasks[0]?.status).toBe('done');
+    expect(proposing.card.proposal?.edits).toHaveLength(1);
   });
 });

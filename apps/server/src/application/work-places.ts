@@ -1,0 +1,56 @@
+import { Injectable } from '@nestjs/common';
+import type { Card, Task, Workspace } from '../domain/card.js';
+import { baseBranch } from '../domain/chain.js';
+import { branchOf, type WorkedTask } from '../domain/review.js';
+import { WorkFolders, Workspaces } from './ports.js';
+
+/**
+ * Where a card's tasks work. Repo work gives each task its own worktree, on a branch from the previous task's
+ * work. General work has one folder per card, shared by every task, with no git.
+ */
+@Injectable()
+export class WorkPlaces {
+  constructor(
+    private readonly workspaces: Workspaces,
+    private readonly folders: WorkFolders,
+  ) {}
+
+  /** Where the task will work, in the given session. Nothing is created until `prepare`. */
+  plan(card: Card, task: Task, sessionId: string): Workspace {
+    if (card.work.kind === 'general') return { sessionId, worktreePath: this.folders.pathFor(card.id) };
+    return { sessionId, ...this.workspaces.plan({ repoPath: card.work.repoPath, taskId: task.id }) };
+  }
+
+  /** Creates the task's worktree, or makes sure the card's folder is there; a rerun works on top of what is in it. */
+  async prepare(card: Card, task: WorkedTask): Promise<void> {
+    if (card.work.kind === 'general') {
+      await this.folders.create(card.id);
+      return;
+    }
+    const base = baseBranch(card, task);
+    await this.workspaces.prepare({
+      repoPath: card.work.repoPath,
+      worktreePath: task.worktreePath,
+      branch: branchOf(task),
+      ...(base === undefined ? {} : { base }),
+    });
+  }
+
+  /**
+   * Removes the worktree of every task that ran. The work stays in the branches, so a worktree that cannot be
+   * removed is only clutter, not an error. A general card's folder always stays.
+   */
+  async removeWorktrees(card: Card): Promise<void> {
+    if (card.work.kind !== 'repo') return;
+    const { repoPath } = card.work;
+    const removals = card.tasks.flatMap((t) =>
+      t.worktreePath && t.branch ? [{ repoPath, worktreePath: t.worktreePath, branch: t.branch }] : [],
+    );
+    await Promise.all(removals.map((spec) => this.workspaces.remove(spec).catch(() => undefined)));
+  }
+
+  /** Whether a general card's folder holds a non-empty REPORT.md. Repo work has no report. */
+  async reportWritten(card: Card): Promise<boolean> {
+    return card.work.kind === 'general' && (await this.folders.hasReport(card.id));
+  }
+}

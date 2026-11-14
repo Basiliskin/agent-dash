@@ -1,10 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { repoPathOf, type Card, type Task, type Workspace } from '../domain/card.js';
-import { baseBranch, type ChainRules } from '../domain/chain.js';
+import type { Card, Task, Workspace } from '../domain/card.js';
+import type { ChainRules } from '../domain/chain.js';
 import { cardSpendUsd, requireCostRoom } from '../domain/cost.js';
 import type { WorkedTask } from '../domain/review.js';
 import { CardAccess } from './card-access.js';
-import { AgentCatalog, SessionLog, Workspaces, type AgentProfile } from './ports.js';
+import { AgentCatalog, SessionLog, type AgentProfile } from './ports.js';
+import { WorkPlaces } from './work-places.js';
 
 /** The tools that write to the worktree. An agent with none of them only reads and reports. */
 const FILE_TOOLS = ['Edit', 'Write', 'MultiEdit', 'NotebookEdit'];
@@ -35,7 +36,7 @@ export class CardCost {
 export class ChainPolicy {
   constructor(
     private readonly agents: AgentCatalog,
-    private readonly workspaces: Workspaces,
+    private readonly places: WorkPlaces,
     private readonly cards: CardAccess,
     private readonly cost: CardCost,
   ) {}
@@ -52,37 +53,28 @@ export class ChainPolicy {
 
   /** Where the task will work, in a new session. Nothing is created until the task is launched. */
   workspace(card: Card, task: Task): Workspace {
-    return { sessionId: this.cards.newId(), ...this.workspaces.plan({ repoPath: repoPathOf(card), taskId: task.id }) };
+    return this.places.plan(card, task, this.cards.newId());
   }
 
-  /** Creates the task's worktree, on a branch that starts from the previous task's work. */
+  /** Creates the task's worktree, or makes sure a general card's folder is there. */
   prepare(card: Card, task: WorkedTask): Promise<void> {
-    const base = baseBranch(card, task);
-    return this.workspaces.prepare({
-      repoPath: repoPathOf(card),
-      worktreePath: task.worktreePath,
-      branch: task.branch,
-      ...(base === undefined ? {} : { base }),
-    });
+    return this.places.prepare(card, task);
   }
 
-  /**
-   * Removes the worktree of every task that ran. The work stays in the branches, so a worktree that
-   * cannot be removed is only clutter, not an error.
-   */
-  async removeWorktrees(card: Card): Promise<void> {
-    if (card.work.kind !== 'repo') return;
-    const { repoPath } = card.work;
-    const removals = card.tasks.flatMap((t) =>
-      t.worktreePath && t.branch ? [{ repoPath, worktreePath: t.worktreePath, branch: t.branch }] : [],
-    );
-    await Promise.all(removals.map((spec) => this.workspaces.remove(spec).catch(() => undefined)));
+  /** Removes the worktree of every task that ran; their branches, and a general card's folder, stay. */
+  removeWorktrees(card: Card): Promise<void> {
+    return this.places.removeWorktrees(card);
   }
 
   /** The rules for ending one of the card's tasks. Agents that cannot be read count as missing. */
   async rules(card: Card): Promise<ChainRules> {
     const names = new Set((await this.profiles()).map((p) => p.name));
-    return { isAgent: (name) => names.has(name), workspaceFor: (task) => this.workspace(card, task) };
+    const reportWritten = await this.places.reportWritten(card);
+    return {
+      isAgent: (name) => names.has(name),
+      workspaceFor: (task) => this.workspace(card, task),
+      reportWritten,
+    };
   }
 
   /** Which agents can change files. */

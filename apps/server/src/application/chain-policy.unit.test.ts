@@ -3,6 +3,7 @@ import { createCard, type Card, type Task } from '../domain/card.js';
 import { workedTask } from '../domain/review.js';
 import { CardCost, ChainPolicy, changesFiles } from './chain-policy.js';
 import { fakeApp, type FakeApp } from './fakes.test.js';
+import { WorkPlaces } from './work-places.js';
 
 function cardWithTwoRuns(app = fakeApp()): { app: FakeApp; card: Card } {
   const tasks = [
@@ -84,6 +85,9 @@ describe('ChainPolicy cost limit', () => {
   it('gives the most one card may spend, from the cost settings', () => {
     const app = fakeApp();
     expect(app.policy.cardCostLimitUsd).toBe(5);
-    expect(new ChainPolicy(app.agents, app.workspaces, app.cards, new CardCost(12, app.log)).cardCostLimitUsd).toBe(12);
+    expect(
+      new ChainPolicy(app.agents, new WorkPlaces(app.workspaces, app.folders), app.cards, new CardCost(12, app.log))
+        .cardCostLimitUsd,
+    ).toBe(12);
   });
 });

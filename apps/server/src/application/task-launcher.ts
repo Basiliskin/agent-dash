@@ -59,7 +59,17 @@ export class TaskLauncher {
     const { prompt, resume } = input;
     const used = ranMs === undefined ? {} : { usedMs: ranMs };
     this.runner.start(
-      { cardId: card.id, taskId: task.id, profile, sessionId, worktreePath, prompt, resume, ...used },
+      {
+        cardId: card.id,
+        taskId: task.id,
+        profile,
+        sessionId,
+        worktreePath,
+        work: card.work.kind,
+        prompt,
+        resume,
+        ...used,
+      },
       this.session.listener(card.id, task.id, profile.maxTurns),
     );
   }
