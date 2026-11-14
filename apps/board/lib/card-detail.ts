@@ -1,4 +1,10 @@
-import type { CardDetailView, LiveItem, SessionLineKind, SessionLineView } from '@agent-board/events';
+import type {
+  CardDetailView,
+  LiveItem,
+  SessionLineKind,
+  SessionLineView,
+  TaskFailureReason,
+} from '@agent-board/events';
 
 /** Adds live session lines to the ones already shown, skipping any the card already has. */
 export function mergeSessionLines(
@@ -104,4 +110,26 @@ export function workPlace(card: CardDetailView): { label: string; path: string }
   if (card.folder !== undefined) return { label: 'Folder', path: card.folder };
   if (card.repoPath !== undefined) return { label: 'Repo', path: card.repoPath };
   return undefined;
+}
+
+/** Why a task failed, in words. */
+export function failureText(failure: TaskFailureReason): string {
+  switch (failure.kind) {
+    case 'turn_limit':
+      return `it reached its turn limit (${String(failure.limit)})`;
+    case 'time_limit':
+      return 'it ran out of time';
+    case 'handoff_note_incomplete':
+      return `its handoff note lacks ${failure.missing.join(', ')}`;
+    case 'cost_limit':
+      return `the card reached its cost limit (${failure.limitUsd.toFixed(2)} USD)`;
+    case 'stopped_by_user':
+      return 'you stopped it';
+    case 'no_report':
+      return 'the chain ended without a report: REPORT.md is missing or empty';
+    case 'resume_failed':
+    case 'plan_edit_invalid':
+    case 'session_error':
+      return failure.message;
+  }
 }

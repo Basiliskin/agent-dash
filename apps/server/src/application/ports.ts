@@ -9,6 +9,8 @@ import type {
   SessionLineSummary,
   SessionLineView,
   TaskId,
+  WorkFileContentView,
+  WorkFileView,
 } from '@agent-board/events';
 import type { Card, Change, Lesson } from '../domain/card.js';
 import type { PlanUsage } from '../domain/scheduling.js';
@@ -197,4 +199,16 @@ export abstract class WorkFolders {
   abstract create(cardId: string): Promise<string>;
   /** Whether the card's folder holds a REPORT.md with something in it. */
   abstract hasReport(cardId: string): Promise<boolean>;
+  /** Every file in the card's folder, by path inside it, in path order. Links are left out. */
+  abstract list(cardId: string): Promise<WorkFileView[]>;
+  /** One file of the card's folder, by its path inside it. Throws `WorkFileNotFoundError` for any other path. */
+  abstract read(cardId: string, path: string): Promise<WorkFileContentView>;
+}
+
+/** The path names no file inside the card's folder. */
+export class WorkFileNotFoundError extends Error {
+  override readonly name = 'WorkFileNotFoundError';
+  constructor(path: string) {
+    super(`No file ${path} in the card's folder`);
+  }
 }

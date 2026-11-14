@@ -63,3 +63,9 @@ function requiredText(value: Record<string, unknown>, key: string): string {
   if (typeof text !== 'string' || text.trim() === '') throw new BadRequestException(`${key} is required`);
   return text.trim();
 }
+
+/** A query parameter that must be a non-empty string. */
+export function requiredQuery(value: unknown, name: string): string {
+  if (typeof value !== 'string' || value === '') throw new BadRequestException(`${name} is required`);
+  return value;
+}

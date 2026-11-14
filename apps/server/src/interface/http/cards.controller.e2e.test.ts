@@ -234,6 +234,18 @@ describe(CardsController.name, () => {
     expect(approved.column).toBe('done');
     expect(approved).not.toHaveProperty('pullRequestUrl');
     expect(existsSync(join(approved.folder ?? '', 'REPORT.md'))).toBe(true);
+
+    const files = (await (await send('GET', `/cards/${card.id}/files`)).json()) as unknown;
+    expect(files).toEqual([{ path: 'REPORT.md', size: 30 }]);
+    const report = await send('GET', `/cards/${card.id}/file?path=REPORT.md`);
+    expect(await report.json()).toMatchObject({
+      path: 'REPORT.md',
+      text: expect.stringContaining('# Notes') as unknown,
+    });
+    expect((await send('GET', `/cards/${card.id}/file?path=..%2Fsecret`)).status).toBe(404);
+    expect((await send('GET', `/cards/${card.id}/file`)).status).toBe(400);
+    const repoCard = await createCard('Repo files');
+    expect((await send('GET', `/cards/${repoCard.id}/files`)).status).toBe(409);
   });
 
   it('answers 400 for a card without a goal', async () => {

@@ -6,13 +6,22 @@ import {
   Inject,
   Param,
   Post,
+  Query,
   Sse,
   UseFilters,
   type MessageEvent,
 } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { Observable } from 'rxjs';
-import type { CardDetailView, CardSummaryView, CardWork, TraceEntryView } from '@agent-board/events';
+import type {
+  CardDetailView,
+  CardSummaryView,
+  CardWork,
+  TraceEntryView,
+  WorkFileContentView,
+  WorkFileView,
+} from '@agent-board/events';
+import { ListCardFilesQuery, ReadCardFileQuery } from '../../application/card-files.js';
 import { GetBoardQuery, GetCardQuery, GetCardTraceQuery } from '../../application/card-queries.js';
 import { KillTaskCommand, PauseTaskCommand, ResumeTaskCommand } from '../../application/control-task.js';
 import { CreateCardCommand } from '../../application/create-card.js';
@@ -20,7 +29,7 @@ import { MoveCardToReadyCommand } from '../../application/move-card-to-ready.js'
 import { ApproveCardCommand, RejectCardCommand } from '../../application/review-card.js';
 import { LiveFeed } from '../../application/ports.js';
 import { BoardErrorFilter } from './board-error.filter.js';
-import { parseCreateCardBody, parseRejectCardBody } from './request-bodies.js';
+import { parseCreateCardBody, parseRejectCardBody, requiredQuery } from './request-bodies.js';
 
 /** The repo a card works on when the request names none. */
 export const DEFAULT_REPO_PATH = Symbol('DEFAULT_REPO_PATH');
@@ -56,6 +65,18 @@ export class CardsController {
   @Get(':id/trace')
   trace(@Param('id') id: string): Promise<TraceEntryView[]> {
     return this.queries.execute(new GetCardTraceQuery(id));
+  }
+
+  /** The files in a general-work card's folder. */
+  @Get(':id/files')
+  files(@Param('id') id: string): Promise<WorkFileView[]> {
+    return this.queries.execute(new ListCardFilesQuery(id));
+  }
+
+  /** One file of a general-work card's folder: `?path=REPORT.md`. */
+  @Get(':id/file')
+  file(@Param('id') id: string, @Query('path') path: unknown): Promise<WorkFileContentView> {
+    return this.queries.execute(new ReadCardFileQuery(id, requiredQuery(path, 'path')));
   }
 
   @Post(':id/ready')

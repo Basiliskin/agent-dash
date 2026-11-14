@@ -6,6 +6,7 @@ import { CardAccess } from './application/card-access.js';
 import { CardCost, ChainPolicy } from './application/chain-policy.js';
 import { WorkPlaces } from './application/work-places.js';
 import { GetBoardHandler, GetCardHandler, GetCardTraceHandler } from './application/card-queries.js';
+import { ListCardFilesHandler, ReadCardFileHandler } from './application/card-files.js';
 import { KillTaskHandler, PauseTaskHandler, ResumeTaskHandler } from './application/control-task.js';
 import { CreateCardHandler } from './application/create-card.js';
 import { MoveCardToReadyHandler } from './application/move-card-to-ready.js';
@@ -142,6 +143,8 @@ const DATABASE = Symbol('DATABASE');
     GetBoardHandler,
     GetCardHandler,
     GetCardTraceHandler,
+    ListCardFilesHandler,
+    ReadCardFileHandler,
     GetTemplatesHandler,
     GetAgentsHandler,
     GetCapacityHandler,

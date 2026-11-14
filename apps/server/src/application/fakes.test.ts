@@ -1,5 +1,14 @@
 // In-memory fakes for every port, shared by the application's unit tests. Not a test suite itself.
-import type { BoardEvent, CardId, LiveItem, SessionLineSummary, SessionLineView, TaskId } from '@agent-board/events';
+import type {
+  BoardEvent,
+  CardId,
+  LiveItem,
+  SessionLineSummary,
+  SessionLineView,
+  TaskId,
+  WorkFileContentView,
+  WorkFileView,
+} from '@agent-board/events';
 import type { Card, Change, Lesson } from '../domain/card.js';
 import type { PlanUsage } from '../domain/scheduling.js';
 import { CardAccess } from './card-access.js';
@@ -18,6 +27,7 @@ import type {
 import {
   AgentCatalog,
   AgentInstructions,
+  WorkFileNotFoundError,
   WorkFolders,
   CardStore,
   Clock,
@@ -183,6 +193,8 @@ export class FakeAgents extends AgentCatalog {
 export class FakeWorkFolders extends WorkFolders {
   readonly created: string[] = [];
   readonly reports = new Set<string>();
+  /** Each card's files, by path inside its folder. */
+  readonly files = new Map<string, Record<string, string>>();
   fail = false;
   pathFor(cardId: string): string {
     return `/work/${cardId}`;
@@ -196,6 +208,15 @@ export class FakeWorkFolders extends WorkFolders {
   async hasReport(cardId: string): Promise<boolean> {
     await Promise.resolve();
     return this.reports.has(cardId);
+  }
+  list(cardId: string): Promise<WorkFileView[]> {
+    const files = Object.entries(this.files.get(cardId) ?? {});
+    return Promise.resolve(files.map(([path, text]) => ({ path, size: text.length })));
+  }
+  read(cardId: string, path: string): Promise<WorkFileContentView> {
+    const text = this.files.get(cardId)?.[path];
+    if (text === undefined) return Promise.reject(new WorkFileNotFoundError(path));
+    return Promise.resolve({ path, size: text.length, text });
   }
 }
 

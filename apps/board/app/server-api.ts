@@ -7,6 +7,8 @@ import type {
   LessonView,
   TemplateView,
   TraceEntryView,
+  WorkFileContentView,
+  WorkFileView,
 } from '@agent-board/events';
 import type { NewCardInput } from '../lib/new-card';
 
@@ -26,6 +28,8 @@ interface ServerApi {
   agents(): Promise<AgentView[]>;
   templates(): Promise<TemplateView[]>;
   trace(id: string): Promise<TraceEntryView[]>;
+  files(id: string): Promise<WorkFileView[]>;
+  file(id: string, path: string): Promise<WorkFileContentView>;
   capacity(): Promise<CapacityView>;
   fleet(): Promise<FleetView>;
   lessons(): Promise<LessonView[]>;
@@ -57,6 +61,8 @@ export const serverApi: ServerApi = {
   agents: () => call('/agents'),
   templates: () => call('/templates'),
   trace: (id) => call(`/cards/${id}/trace`),
+  files: (id) => call(`/cards/${id}/files`),
+  file: (id, path) => call(`/cards/${id}/file?path=${encodeURIComponent(path)}`),
   capacity: () => call('/capacity'),
   fleet: () => call('/fleet'),
   lessons: () => call('/lessons'),

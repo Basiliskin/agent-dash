@@ -1,6 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
-import { parseCreateCardBody, parseRejectCardBody } from './request-bodies.js';
+import { parseCreateCardBody, parseRejectCardBody, requiredQuery } from './request-bodies.js';
 
 describe('parseCreateCardBody', () => {
   it('trims the title and goal and keeps a given repo', () => {
@@ -70,5 +70,14 @@ describe('parseRejectCardBody', () => {
   it('keeps whether a lesson was asked for, and refuses anything but true or false', () => {
     expect(parseRejectCardBody({ comment: 'Fix it', lesson: true })).toEqual({ comment: 'Fix it', lesson: true });
     expect(() => parseRejectCardBody({ comment: 'Fix it', lesson: 'yes' })).toThrow('lesson must be true or false');
+  });
+});
+
+describe('requiredQuery', () => {
+  it('keeps a non-empty string and refuses anything else', () => {
+    expect(requiredQuery('a.md', 'path')).toBe('a.md');
+    for (const value of [undefined, '', ['a', 'b']]) {
+      expect(() => requiredQuery(value, 'path')).toThrow('path is required');
+    }
   });
 });

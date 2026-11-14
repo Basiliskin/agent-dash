@@ -170,3 +170,15 @@ export interface LessonView {
   requestedAt: IsoTimestamp;
   draft?: LessonDraft;
 }
+
+/** A file in a general-work card's folder, by its path inside the folder. */
+export interface WorkFileView {
+  path: string;
+  size: number;
+}
+
+/** One file of a card's folder: its text, or why the board does not show it. */
+export interface WorkFileContentView extends WorkFileView {
+  text?: string;
+  unshown?: 'binary' | 'too_large';
+}

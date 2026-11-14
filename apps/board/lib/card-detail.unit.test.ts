@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CardDetailView, SessionLineView, TaskStatus } from '@agent-board/events';
 import {
+  failureText,
   workPlace,
   applyLiveItem,
   describeLine,
@@ -156,5 +157,23 @@ describe('workPlace', () => {
       sessionLines: [],
     };
     expect(workPlace(bare)).toBeUndefined();
+  });
+});
+
+describe('failureText', () => {
+  it('says in words why each kind of failure happened', () => {
+    expect(failureText({ kind: 'turn_limit', turns: 9, limit: 8 })).toBe('it reached its turn limit (8)');
+    expect(failureText({ kind: 'time_limit', elapsedMs: 2, limitMs: 1 })).toBe('it ran out of time');
+    expect(failureText({ kind: 'handoff_note_incomplete', missing: ['found', 'risks'] })).toBe(
+      'its handoff note lacks found, risks',
+    );
+    expect(failureText({ kind: 'cost_limit', costUsd: 5.5, limitUsd: 5 })).toBe(
+      'the card reached its cost limit (5.00 USD)',
+    );
+    expect(failureText({ kind: 'stopped_by_user' })).toBe('you stopped it');
+    expect(failureText({ kind: 'no_report' })).toBe('the chain ended without a report: REPORT.md is missing or empty');
+    expect(failureText({ kind: 'session_error', message: 'boom' })).toBe('boom');
+    expect(failureText({ kind: 'resume_failed', message: 'again' })).toBe('again');
+    expect(failureText({ kind: 'plan_edit_invalid', message: 'bad edit' })).toBe('bad edit');
   });
 });

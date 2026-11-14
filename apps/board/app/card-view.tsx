@@ -4,11 +4,21 @@ import Link from 'next/link';
 import { useEffect, useState, type ReactElement } from 'react';
 import type { CardDetailView, LiveItem, ProposalView, SessionLineView, TaskView } from '@agent-board/events';
 import { columnLabel } from '../lib/board-columns';
-import { applyLiveItem, controlActions, lessonLabel, reviewActions, visibleLines, workPlace } from '../lib/card-detail';
+import {
+  applyLiveItem,
+  controlActions,
+  failureText,
+  lessonLabel,
+  reviewActions,
+  visibleLines,
+  workPlace,
+} from '../lib/card-detail';
+import { cardVersion } from '../lib/card-files';
 import { ReplayView } from './replay-view';
 import { serverApi } from './server-api';
 import { SessionLine } from './session-line';
 import { TraceView } from './trace-view';
+import { WorkFiles } from './work-files';
 
 /** One card: its goal, its chain of tasks, how it got here, and every step the agents take, live. */
 export function CardView({ id }: { id: string }): ReactElement {
@@ -42,6 +52,7 @@ export function CardView({ id }: { id: string }): ReactElement {
       <p className="column-tag">{columnLabel(card.column)}</p>
       <p className="goal">{card.goal}</p>
       <WorkPlace card={card} />
+      {card.work === 'general' && <WorkFiles id={card.id} version={cardVersion(card)} />}
       {card.pullRequestUrl && (
         <p>
           Pull request: <a href={card.pullRequestUrl}>{card.pullRequestUrl}</a>
@@ -52,7 +63,7 @@ export function CardView({ id }: { id: string }): ReactElement {
       ))}
       <ControlPanel card={card} />
       <ReviewPanel card={card} />
-      <TraceView id={card.id} version={`${card.column}:${card.chain.map((s) => s.status).join(',')}`} />
+      <TraceView id={card.id} version={cardVersion(card)} />
       <ReplayView card={card} />
       <Session lines={card.sessionLines} />
     </main>
@@ -244,7 +255,7 @@ function TaskPanel({ task, position }: { task: TaskView; position: number }): Re
           Branch: <code>{task.branch}</code>
         </p>
       )}
-      {task.failure && <p className="error">Failed: {JSON.stringify(task.failure)}</p>}
+      {task.failure && <p className="error">Failed: {failureText(task.failure)}</p>}
       {task.handoffNote && (
         <dl className="handoff">
           <dt>Done</dt>
