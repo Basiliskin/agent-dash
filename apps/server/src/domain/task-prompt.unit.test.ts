@@ -137,6 +137,9 @@ describe('buildTaskPrompt around a checkpoint', () => {
 
   it('asks the checkpoint task to say how to run its work, since the card stops after it', () => {
     expect(prompt(chainOf('fresh', false), 'p')).toContain('the card stops so the user can try your work');
+    expect(prompt(chainOf('fresh', false), 'p')).toContain(
+      'the form Try it: `<command>`, holding a single shell command',
+    );
     expect(prompt(chainOf('fresh', true), 'b')).not.toContain('the card stops');
   });
 

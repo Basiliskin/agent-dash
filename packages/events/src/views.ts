@@ -86,6 +86,8 @@ export interface CheckpointWaitView {
   worktreePath: string;
   /** What the next task starts from once it is passed. */
   then: CheckpointThen;
+  /** The task's command for trying its work, run from `worktreePath`, when its handoff note gave one. */
+  tryIt?: string;
 }
 
 /**

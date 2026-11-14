@@ -1,4 +1,4 @@
-import type { BoardEvent, CheckpointRecord, CheckpointThen } from '@agent-board/events';
+import type { BoardEvent, CheckpointRecord, CheckpointThen, HandoffNote } from '@agent-board/events';
 import {
   DomainError,
   USER,
@@ -41,6 +41,16 @@ function waiting(card: Card): { task: Task; next: Task } | undefined {
 export function checkpointThen(card: Card, task: Task): CheckpointThen | undefined {
   if (task.checkpoint === undefined) return undefined;
   return card.work.kind === 'general' ? 'continue' : task.checkpoint;
+}
+
+/**
+ * The command a checkpoint task gave for trying its work: the `Try it:` line of its handoff note, run from the root of
+ * its working folder. Nothing when the note has no such line.
+ */
+export function tryItCommand(note: HandoffNote | undefined): string | undefined {
+  const found = /Try it\W*`([^`\n]+)`/i.exec(note?.done ?? '');
+  const command = found?.[1]?.trim() ?? '';
+  return command === '' ? undefined : command;
 }
 
 /** The position of the last checkpoint the user passed, or -1: send-backs never reach it or the tasks before it. */

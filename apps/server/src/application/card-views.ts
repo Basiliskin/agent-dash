@@ -13,7 +13,7 @@ import type {
   TaskView,
 } from '@agent-board/events';
 import type { Card, Proposal, Task } from '../domain/card.js';
-import { atCheckpoint, checkpointThen } from '../domain/checkpoint.js';
+import { atCheckpoint, checkpointThen, tryItCommand } from '../domain/checkpoint.js';
 import { describePlanEdit } from '../domain/plan.js';
 import { describeFailure } from './card-trace.js';
 
@@ -79,7 +79,8 @@ function checkpointWait(card: Card): CheckpointWaitView | undefined {
   const task = atCheckpoint(card);
   const then = task && checkpointThen(card, task);
   if (!task?.worktreePath || then === undefined) return undefined;
-  return { taskId: task.id, worktreePath: task.worktreePath, then };
+  const tryIt = tryItCommand(task.handoffNote);
+  return { taskId: task.id, worktreePath: task.worktreePath, then, ...(tryIt === undefined ? {} : { tryIt }) };
 }
 
 function finishedSummary(card: Card): string {

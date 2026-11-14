@@ -8,6 +8,7 @@ import {
   passCheckpoint,
   stopAtCheckpoint,
   taskAfterCheckpoint,
+  tryItCommand,
   wallIndex,
 } from './checkpoint.js';
 import {
@@ -143,5 +144,20 @@ describe('after a checkpoint', () => {
   it('puts the wall at the last passed checkpoint', () => {
     expect(wallIndex(checkpointCard())).toBe(-1);
     expect(wallIndex(passed())).toBe(0);
+  });
+});
+
+describe('tryItCommand', () => {
+  const note = (done: string) => ({ done, found: '', left: '', risks: '' });
+
+  it('reads the command from the Try it line of the handoff note, however it is marked up', () => {
+    expect(tryItCommand(note('Built a demo.\nTry it: `open demo.html`'))).toBe('open demo.html');
+    expect(tryItCommand(note('- **Try it:** ` npm run demo `'))).toBe('npm run demo');
+  });
+
+  it('is nothing without a note, a Try it line, or a command in it', () => {
+    expect(tryItCommand(undefined)).toBeUndefined();
+    expect(tryItCommand(note('Run `open demo.html`'))).toBeUndefined();
+    expect(tryItCommand(note('Try it: ` `'))).toBeUndefined();
   });
 });

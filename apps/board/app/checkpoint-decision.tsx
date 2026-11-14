@@ -57,19 +57,16 @@ export function CheckpointDecision(props: { readonly card: CardDetailView; reado
 function TryIt({ choice }: { readonly choice: CheckpointChoice }): ReactElement {
   return (
     <>
-      <p>
-        Try the work in <code>{choice.path}</code>{' '}
-        <button
-          type="button"
-          className="link"
-          onClick={() => {
-            void navigator.clipboard.writeText(choice.command);
-          }}
-        >
-          Copy command
-        </button>
-        . The handoff note says how to run it.
-      </p>
+      {choice.runs ? (
+        <p>
+          Try it: <code>{choice.command}</code> <CopyCommand command={choice.command} />
+        </p>
+      ) : (
+        <p>
+          Try the work in <code>{choice.path}</code> <CopyCommand command={choice.command} />. The handoff note says how
+          to run it.
+        </p>
+      )}
       <p className="dim">{choice.next}</p>
     </>
   );
@@ -91,6 +88,20 @@ function Decide(props: DecideProps): ReactElement {
       onClick={props.onClick}
     >
       {props.label}
+    </button>
+  );
+}
+
+function CopyCommand({ command }: { readonly command: string }): ReactElement {
+  return (
+    <button
+      type="button"
+      className="link"
+      onClick={() => {
+        void navigator.clipboard.writeText(command);
+      }}
+    >
+      Copy command
     </button>
   );
 }

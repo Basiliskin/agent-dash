@@ -28,9 +28,31 @@ export function CardHeader({ card }: { card: CardDetailView }): ReactElement {
           {card.costUsd > 0 && <span>{money(card.costUsd)}</span>}
         </p>
       </div>
+      <ReadyButton card={card} />
       <ControlButtons card={card} />
       <ReviewButtons card={card} />
     </header>
+  );
+}
+
+/** Move to Ready, for a card in Backlog: it starts once a slot is free and plan usage allows. */
+function ReadyButton({ card }: { card: CardDetailView }): ReactElement | null {
+  const { busy, error, act } = useServerAction();
+  if (card.column !== 'backlog') return null;
+  return (
+    <div className="card-actions">
+      <button
+        type="button"
+        className="primary"
+        disabled={busy}
+        onClick={() => {
+          act(() => serverApi.moveToReady(card.id));
+        }}
+      >
+        Move to Ready
+      </button>
+      {error && <p className="error">{error}</p>}
+    </div>
   );
 }
 

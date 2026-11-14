@@ -186,11 +186,24 @@ describe('checkpointChoice', () => {
     expect(checkpointChoice(waiting('fresh'))).toEqual({
       path: '/wt/p',
       command: "cd '/wt/p'",
+      runs: false,
       next: "builder starts fresh from the default branch, with your note and this work's branch to read.",
       passLabel: 'Pass checkpoint',
     });
     expect(checkpointChoice(waiting('continue'))?.next).toBe('builder builds on this work, with your note.');
     expect(checkpointChoice(waiting('fresh', "/it's here"))?.command).toBe("cd '/it'\\''s here'");
+  });
+
+  it('goes there and tries the work in one command, when the task said how', () => {
+    const card = waiting('fresh');
+    const review = card.review && {
+      ...card.review,
+      checkpoint: { taskId: 'p', worktreePath: '/wt/p', then: 'fresh' as const, tryIt: 'open d.html' },
+    };
+    expect(checkpointChoice({ ...card, ...(review ? { review } : {}) })).toMatchObject({
+      command: "cd '/wt/p' && open d.html",
+      runs: true,
+    });
   });
 
   it('applies plan edits on pass, names no agent when none is left, and is nothing away from a checkpoint', () => {

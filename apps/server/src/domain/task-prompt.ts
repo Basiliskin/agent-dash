@@ -85,7 +85,11 @@ const WORKPLACE: Record<CardWork['kind'], readonly string[]> = {
 function checkpointLines(card: Card, task: Task): string[] {
   const own = card.tasks.some((t) => t.status === 'pending' && t.id !== task.id) && task.checkpoint !== undefined;
   const stop = own
-    ? ['When you finish, the card stops so the user can try your work. Say in your handoff note how to run it.']
+    ? [
+        'When you finish, the card stops so the user can try your work. End the Done part of your handoff note with ' +
+          'one line of the form Try it: `<command>`, holding a single shell command that, run from the root of your ' +
+          'working folder, starts or opens your work.',
+      ]
     : [];
   if (card.work.kind === 'general') return stop;
   const last = card.tasks

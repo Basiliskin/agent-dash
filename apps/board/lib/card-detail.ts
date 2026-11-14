@@ -135,8 +135,10 @@ export function failureText(failure: TaskFailureReason): string {
 export interface CheckpointChoice {
   /** The checkpoint task's worktree, or the card's folder for general work. */
   readonly path: string;
-  /** A command to paste into a terminal to go there. */
+  /** A command to paste into a terminal: going there, then trying the work when the task said how. */
   readonly command: string;
+  /** Whether the command also starts or opens the work, not only goes to it. */
+  readonly runs: boolean;
   /** What the next task starts from once the checkpoint is passed. */
   readonly next: string;
   readonly passLabel: string;
@@ -153,7 +155,11 @@ export function checkpointChoice(card: CardDetailView): CheckpointChoice | undef
       : `${agent} builds on this work, with your note.`;
   return {
     path: wait.worktreePath,
-    command: `cd '${wait.worktreePath.replaceAll("'", `'\\''`)}'`,
+    command: [
+      `cd '${wait.worktreePath.replaceAll("'", `'\\''`)}'`,
+      ...(wait.tryIt === undefined ? [] : [wait.tryIt]),
+    ].join(' && '),
+    runs: wait.tryIt !== undefined,
     next,
     passLabel: card.proposal ? 'Pass & apply plan edits' : 'Pass checkpoint',
   };

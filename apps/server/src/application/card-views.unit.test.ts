@@ -101,6 +101,15 @@ describe('reviewOf', () => {
       summary: 'Added paging.',
       checkpoint: { taskId: 't2', worktreePath: '/wt', then: 'fresh' },
     });
+    const runnable = { ...checkpoint, handoffNote: { ...finished.handoffNote, done: 'Demo\nTry it: `open d.html`' } };
+    expect(
+      reviewOf({ ...card, tasks: [runnable, pending] }, requested({ kind: 'checkpoint', taskId: 't2' }))?.checkpoint,
+    ).toEqual({
+      taskId: 't2',
+      worktreePath: '/wt',
+      then: 'fresh',
+      tryIt: 'open d.html',
+    });
     const noPlace = { id: 't2', agent: 'builder', title: 'T', status: 'done', checkpoint: 'fresh' } as const;
     const nowhere = { ...card, tasks: [noPlace, pending] };
     expect(reviewOf(nowhere, requested({ kind: 'checkpoint', taskId: 't2' }))?.checkpoint).toBeUndefined();
