@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useState, type ReactElement } from 'react';
+import type { ReactElement } from 'react';
 import type { CapacityView, LessonView, ProjectView } from '@agent-board/events';
 import { capacityLine } from '../lib/capacity';
 import { lessonsToReview, waitsForUser } from '../lib/lessons';
@@ -11,32 +11,6 @@ import { projectFilterChoices } from '../lib/projects';
 import { useShell } from './shell-data';
 import { useAlerts } from './use-alerts';
 
-const SLIM_KEY = 'agent-board:sidebar-slim';
-
-/** Whether the sidebar shows only icons, kept across visits. */
-function useSlim(): [boolean, () => void] {
-  const [slim, setSlim] = useState(false);
-  // Read after mounting: the server render has no localStorage, and both renders must match.
-  useEffect(() => {
-    try {
-      setSlim(localStorage.getItem(SLIM_KEY) === '1');
-    } catch {
-      // Storage blocked: the sidebar opens wide.
-    }
-  }, []);
-  const toggle = () => {
-    const next = !slim;
-    setSlim(next);
-    try {
-      if (next) localStorage.setItem(SLIM_KEY, '1');
-      else localStorage.removeItem(SLIM_KEY);
-    } catch {
-      // Storage blocked: the choice lasts until the tab closes.
-    }
-  };
-  return [slim, toggle];
-}
-
 /**
  * The pages, with a badge on Agents for the agent changes to review, the project the Board shows, how full the board
  * is, and the notifications switch. It shrinks to icons with «.
@@ -44,8 +18,8 @@ function useSlim(): [boolean, () => void] {
 export function Sidebar(): ReactElement {
   const shell = useShell();
   const pathname = usePathname();
-  const [slim, toggleSlim] = useSlim();
-  const alertsButton = useAlerts(shell.cards, shell.lessons);
+  const { slim, toggleSlim } = shell;
+  const alertsButton = useAlerts(shell.cards, shell.lessons, slim);
   return (
     <aside className={`sidebar${slim ? ' slim' : ''}`} aria-label="Pages">
       <div className="sidebar-top">
@@ -65,7 +39,7 @@ export function Sidebar(): ReactElement {
       <PageLinks current={activePage(pathname)} slim={slim} lessons={shell.lessons ?? []} />
       <div className="sidebar-foot">
         {shell.capacity && <Capacity capacity={shell.capacity} slim={slim} />}
-        {!slim && alertsButton}
+        {alertsButton}
       </div>
     </aside>
   );

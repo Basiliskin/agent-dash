@@ -7,6 +7,7 @@ import {
   initialProjectPane,
   keepsProject,
   pickedProject,
+  pickedProjectName,
   projectChoices,
   projectFilterChoices,
   projectLine,
@@ -64,6 +65,17 @@ describe('keepsProject', () => {
 describe('projectFilterChoices', () => {
   it('lists all projects, then active ones and archived ones that still have cards', () => {
     expect(projectFilterChoices(ALL).map((c) => c.label)).toEqual(['All projects', 'shop', 'old (archived)', 'docs']);
+  });
+});
+
+describe('pickedProjectName', () => {
+  it('names the project the board is filtered to, and nothing when it shows all', () => {
+    expect(pickedProjectName([project('shop', { name: 'Shop' })], 'shop')).toBe('Shop');
+    expect(pickedProjectName(ALL, ANY_PROJECT)).toBeUndefined();
+  });
+
+  it('falls back to the id while the projects are not read yet', () => {
+    expect(pickedProjectName([], 'shop')).toBe('shop');
   });
 });
 

@@ -13,7 +13,7 @@ import {
   type CardAction,
   type CardGroup,
 } from '../lib/board';
-import { defaultProjectId, keepsProject, projectNames } from '../lib/projects';
+import { ANY_PROJECT, defaultProjectId, keepsProject, pickedProjectName, projectNames } from '../lib/projects';
 import { BoardDetail } from './board-detail';
 import { BoardTile } from './board-tile';
 import { NewCardForm } from './new-card-form';
@@ -118,6 +118,10 @@ export function BoardView(): ReactElement {
       <BoardHeader
         cards={list.cards}
         list={list}
+        project={data.slim ? pickedProjectName(data.projects, data.project) : undefined}
+        onShowAllProjects={() => {
+          data.setProject(ANY_PROJECT);
+        }}
         onAdd={() => {
           setAdding((open) => !open);
         }}
@@ -195,10 +199,16 @@ function CardList({ groups, names, selectedId, now, loaded, onSelect, onAction }
 interface HeaderProps {
   readonly cards: readonly CardTileView[];
   readonly list: Pick<ReturnType<typeof useBoardList>, 'filter' | 'setFilter' | 'search' | 'setSearch'>;
+  /** The picked project's name, shown while the sidebar is slim and hides its picker. */
+  readonly project: string | undefined;
+  readonly onShowAllProjects: () => void;
   readonly onAdd: () => void;
 }
 
-/** The filters with their counts, search, and a new card. The pages, project and capacity are in the sidebar. */
+/**
+ * The filters with their counts, search, and a new card. The pages, project and capacity are in the sidebar; while
+ * it is slim, a picked project shows here as a chip that × removes.
+ */
 function BoardHeader(props: HeaderProps): ReactElement {
   const counts = filterCounts(props.cards);
   return (
@@ -217,6 +227,19 @@ function BoardHeader(props: HeaderProps): ReactElement {
           </button>
         ))}
       </div>
+      {props.project !== undefined && (
+        <span className="project-chip">
+          Project: <strong title={props.project}>{props.project}</strong>
+          <button
+            type="button"
+            aria-label="Show all projects"
+            title="Show all projects"
+            onClick={props.onShowAllProjects}
+          >
+            ×
+          </button>
+        </span>
+      )}
       <input
         className="search"
         aria-label="Search cards"

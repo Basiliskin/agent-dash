@@ -44,6 +44,12 @@ export function projectFilterChoices(projects: readonly ProjectView[]): ProjectC
   ];
 }
 
+/** The name of the project the board is filtered to, or undefined when it shows all projects. */
+export function pickedProjectName(projects: readonly ProjectView[], filter: string): string | undefined {
+  if (filter === ANY_PROJECT) return undefined;
+  return projects.find((p) => p.id === filter)?.name ?? filter;
+}
+
 /** Each project's name by its id, for tiles. */
 export function projectNames(projects: readonly ProjectView[]): ReadonlyMap<string, string> {
   return new Map(projects.map((p) => [p.id, p.name]));

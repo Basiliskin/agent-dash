@@ -20,6 +20,9 @@ export interface ShellData {
   readonly refresh: () => void;
   readonly project: string;
   readonly setProject: (project: string) => void;
+  /** Whether the sidebar shows only icons. */
+  readonly slim: boolean;
+  readonly toggleSlim: () => void;
 }
 
 const ShellContext = createContext<ShellData | undefined>(undefined);
@@ -31,6 +34,47 @@ export function useShell(): ShellData {
   return data;
 }
 
+const SLIM_KEY = 'agent-board:sidebar-slim';
+
+/** Whether the sidebar shows only icons, kept across visits. */
+function useSlim(): [boolean, () => void] {
+  const [slim, setSlim] = useState(false);
+  // Read after mounting: the server render has no localStorage, and both renders must match.
+  useEffect(() => {
+    try {
+      setSlim(localStorage.getItem(SLIM_KEY) === '1');
+    } catch {
+      // Storage blocked: the sidebar opens wide.
+    }
+  }, []);
+  const toggle = () => {
+    const next = !slim;
+    setSlim(next);
+    try {
+      if (next) localStorage.setItem(SLIM_KEY, '1');
+      else localStorage.removeItem(SLIM_KEY);
+    } catch {
+      // Storage blocked: the choice lasts until the tab closes.
+    }
+  };
+  return [slim, toggle];
+}
+
+/**
+ * The error from the shell's own reads. It is kept apart from the errors of actions, and the next read that works
+ * clears it, so a blip while on another page does not stay on the Board.
+ */
+function usePollError(): { error: string | undefined; failed: (e: unknown) => void; worked: () => void } {
+  const [error, setError] = useState<string>();
+  const failed = useCallback((e: unknown) => {
+    setError(String(e));
+  }, []);
+  const worked = useCallback(() => {
+    setError(undefined);
+  }, []);
+  return { error, failed, worked };
+}
+
 function useShellData(): ShellData {
   const [cards, setCards] = useState<CardTileView[]>();
   const [capacity, setCapacity] = useState<CapacityView>();
@@ -39,20 +83,25 @@ function useShellData(): ShellData {
   const [project, setProject] = useState(ANY_PROJECT);
   const [now, setNow] = useState(() => new Date());
   const { error, fail, clear } = useServerError();
+  const poll = usePollError();
+  const [slim, toggleSlim] = useSlim();
   const pathname = usePathname();
+  const { failed, worked } = poll;
 
   const refresh = useCallback(() => {
     setNow(new Date());
-    serverApi.board().then(setCards, fail);
-    serverApi.capacity().then(setCapacity, fail);
-    serverApi.lessons().then(setLessons, fail);
-  }, [fail]);
+    Promise.all([
+      serverApi.board().then(setCards),
+      serverApi.capacity().then(setCapacity),
+      serverApi.lessons().then(setLessons),
+    ]).then(worked, failed);
+  }, [failed, worked]);
   usePolling(refresh);
 
   // Read again on each page change, so a project made on the Projects page shows on the Board.
   useEffect(() => {
-    serverApi.projects().then(setProjects, fail);
-  }, [fail, pathname]);
+    serverApi.projects().then(setProjects, failed);
+  }, [failed, pathname]);
 
   return {
     cards,
@@ -60,12 +109,14 @@ function useShellData(): ShellData {
     lessons,
     projects,
     now,
-    error,
+    error: error ?? poll.error,
     clearError: clear,
     fail,
     refresh,
     project,
     setProject,
+    slim,
+    toggleSlim,
   };
 }
 
