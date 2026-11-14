@@ -70,4 +70,18 @@ describe(CardAccess.name, () => {
     expect(cards.history(card.id).map((e) => e.type)).toEqual(['card.created']);
     expect(feed.published).toEqual([{ cardId: card.id, item: { type: 'card_changed', column: 'backlog' } }]);
   });
+
+  it('runs one decision on a card at a time, and the next once the first has settled', async () => {
+    const { cards } = fakeApp();
+    let finish: (value: string) => void = () => undefined;
+    const first = cards.decide('c1', () => new Promise<string>((resolve) => (finish = resolve)));
+    await expect(cards.decide('c1', () => Promise.resolve('again'))).rejects.toThrow(
+      'Card c1 is already being decided; wait for it to finish',
+    );
+    expect(await cards.decide('c2', () => Promise.resolve('other'))).toBe('other');
+    finish('done');
+    expect(await first).toBe('done');
+    await expect(cards.decide('c1', () => Promise.reject(new Error('push')))).rejects.toThrow('push');
+    expect(await cards.decide('c1', () => Promise.resolve('later'))).toBe('later');
+  });
 });

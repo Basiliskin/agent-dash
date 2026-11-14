@@ -110,7 +110,7 @@ function ReviewActions({ card, act }: { readonly card: CardDetailView; readonly 
   const target = card.rejectsTo ?? 'the agent';
   return (
     <div className="detail-actions">
-      <CheckpointDecision card={card} act={act} />
+      <CheckpointDecision card={card} />
       <ReviewComment
         placeholder={`Comment for ${target} (needed to send it back)`}
         comment={comment}

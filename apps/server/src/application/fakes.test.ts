@@ -47,6 +47,7 @@ import {
   LessonDrafter,
   LiveFeed,
   Publisher,
+  PushFailedError,
   SessionLog,
   TaskRunner,
   TemplateCatalog,
@@ -183,13 +184,13 @@ export class FakePublisher extends Publisher {
   result: { pullRequestUrl?: string } = { pullRequestUrl: 'https://github.com/o/r/pull/1' };
   fail = false;
   publish(input: PublishInput): Promise<{ pullRequestUrl?: string }> {
-    if (this.fail) return Promise.reject(new Error('push rejected'));
+    if (this.fail) return Promise.reject(new PushFailedError(input.branch, 'push rejected'));
     this.published.push(input);
     return Promise.resolve(this.result);
   }
   readonly kept: { repoPath: string; branch: string }[] = [];
   keep(input: { repoPath: string; branch: string }): Promise<{ recordUrl?: string }> {
-    if (this.fail) return Promise.reject(new Error('push rejected'));
+    if (this.fail) return Promise.reject(new PushFailedError(input.branch, 'push rejected'));
     this.kept.push(input);
     return Promise.resolve({ recordUrl: `https://github.com/o/r/tree/${input.branch}` });
   }

@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { Publisher, type PublishInput } from '../application/ports.js';
+import { Publisher, PushFailedError, type PublishInput } from '../application/ports.js';
 
 const run = promisify(execFile);
 
@@ -8,6 +8,9 @@ const run = promisify(execFile);
  * Publishes an approved card: pushes its branch to `origin` and opens a draft pull request with `gh`.
  * The server does this, never an agent. A repo whose `origin` is not on GitHub is left alone, and so is a branch
  * with no commits beyond the base, or one that no longer exists: there is nothing to review.
+ *
+ * Pushes skip the repo's own pre-push hook (`--no-verify`): it would check the user's checkout, not the branch
+ * being pushed, so it slows every push and can fail it without guarding the agent's work.
  */
 export class GitHubPublisher extends Publisher {
   constructor(private readonly ghBin: string) {
@@ -47,8 +50,31 @@ async function pushed(input: { repoPath: string; branch: string }): Promise<stri
     () => '0',
   );
   if (ahead === '0') return undefined;
-  await git(input.repoPath, ['push', 'origin', `${input.branch}:${input.branch}`]);
+  await git(input.repoPath, ['push', '--no-verify', 'origin', `${input.branch}:${input.branch}`]).catch(
+    (error: unknown) => {
+      throw new PushFailedError(input.branch, lastLines(error));
+    },
+  );
   return base;
+}
+
+/** Terminal colour codes, which hooks and git write around their output. */
+const COLOUR_CODES = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, 'g');
+
+/**
+ * What git said went wrong, such as "! [rejected] … (fetch first) error: failed to push some refs": its "!", "error:"
+ * and "fatal:" lines, or its last lines when it wrote none. Hints and hook output are left out.
+ */
+function lastLines(error: unknown): string {
+  const stderr = (error as { stderr?: unknown }).stderr;
+  const text = typeof stderr === 'string' && stderr.trim() !== '' ? stderr : String(error);
+  const lines = text
+    .replace(COLOUR_CODES, '')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const said = lines.filter((line) => /^(!|error:|fatal:)/.test(line));
+  return (said.length > 0 ? said : lines.slice(-3)).join(' ');
 }
 
 async function git(repoPath: string, args: string[]): Promise<string> {

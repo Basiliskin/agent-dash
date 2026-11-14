@@ -4,6 +4,7 @@ import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { addGitHubLikeOrigin, makeTestRepo } from '../test-support/test-repo.test.js';
+import { PushFailedError } from '../application/ports.js';
 import { GitHubPublisher } from './github-publisher.js';
 
 const FAKE_GH = join(import.meta.dirname, '../test-support/fake-gh.mjs');
@@ -111,6 +112,33 @@ describe(GitHubPublisher.name, () => {
       'task/t1',
     );
     expect(readFileSync(log, 'utf8')).not.toContain('pr');
+  });
+
+  it('skips the repo’s pre-push hook, which would check the user’s checkout rather than the branch', async () => {
+    const repo = repoWithBranch();
+    addGitHubLikeOrigin(repo);
+    const hook = join(repo, '.git', 'hooks', 'pre-push');
+    writeFileSync(hook, '#!/bin/sh\necho checking >&2\nexit 1\n');
+    chmodSync(hook, 0o755);
+    expect(await new GitHubPublisher(FAKE_GH).publish(input(repo))).toHaveProperty('pullRequestUrl');
+  });
+
+  it('fails with only git’s last lines when the push is refused', async () => {
+    const repo = repoWithBranch();
+    const remote = addGitHubLikeOrigin(repo);
+    const other = repoWithBranch();
+    execFileSync(
+      'git',
+      ['-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '--allow-empty', '-m', 'x'],
+      {
+        cwd: other,
+      },
+    );
+    execFileSync('git', ['push', '-q', remote, 'main:task/t1'], { cwd: other });
+    const failure = new GitHubPublisher(FAKE_GH).keep({ repoPath: repo, branch: 'task/t1' });
+    await expect(failure).rejects.toThrow(PushFailedError);
+    await expect(failure).rejects.toThrow(/^Could not push task\/t1: .*rejected.*error: failed to push some refs/);
+    expect(await failure.catch((e: unknown) => String(e))).not.toContain('hint:');
   });
 
   it('keeps nothing on GitHub for a repo off GitHub, or a branch with no commits', async () => {

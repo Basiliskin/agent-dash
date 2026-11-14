@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { BoardEvent, CardId } from '@agent-board/events';
-import type { Card, Change, EventContext, Lesson } from '../domain/card.js';
+import { DomainError, type Card, type Change, type EventContext, type Lesson } from '../domain/card.js';
 import { CardStore, Clock, IdGenerator, LiveFeed } from './ports.js';
 
 /** No card has this id. */
@@ -22,6 +22,9 @@ export class LessonNotFoundError extends Error {
 /** Loads cards, stamps changes with time and ids, saves them and tells live viewers. */
 @Injectable()
 export class CardAccess {
+  /** Cards whose review decision is still under way, such as a slow push. */
+  private readonly deciding = new Set<CardId>();
+
   constructor(
     private readonly store: CardStore,
     private readonly clock: Clock,
@@ -49,6 +52,20 @@ export class CardAccess {
   /** Every card, in the order they were created. */
   all(): Card[] {
     return this.store.list();
+  }
+
+  /**
+   * Runs one review decision on the card at a time: a second approve, stop or reject while the first still pushes
+   * is refused, rather than racing it.
+   */
+  async decide<T>(id: CardId, decision: () => Promise<T>): Promise<T> {
+    if (this.deciding.has(id)) throw new DomainError(`Card ${id} is already being decided; wait for it to finish`);
+    this.deciding.add(id);
+    try {
+      return await decision();
+    } finally {
+      this.deciding.delete(id);
+    }
   }
 
   context(): EventContext {

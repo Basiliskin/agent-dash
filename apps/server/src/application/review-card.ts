@@ -51,7 +51,11 @@ export class ApproveCardHandler implements ICommandHandler<ApproveCardCommand, C
     private readonly chain: ChainPolicy,
   ) {}
 
-  async execute(command: ApproveCardCommand): Promise<CardSummaryView> {
+  execute(command: ApproveCardCommand): Promise<CardSummaryView> {
+    return this.cards.decide(command.cardId, () => this.approve(command));
+  }
+
+  private async approve(command: ApproveCardCommand): Promise<CardSummaryView> {
     const card = await Promise.resolve(command.cardId).then((id) => this.cards.load(id));
     if (atCheckpoint(card)) return this.pass(card, checkpointNote(command.note));
     const next = taskToContinueWith(card);
@@ -117,7 +121,11 @@ export class StopAtCheckpointHandler implements ICommandHandler<StopAtCheckpoint
     private readonly chain: ChainPolicy,
   ) {}
 
-  async execute(command: StopAtCheckpointCommand): Promise<CardSummaryView> {
+  execute(command: StopAtCheckpointCommand): Promise<CardSummaryView> {
+    return this.cards.decide(command.cardId, () => this.stop(command));
+  }
+
+  private async stop(command: StopAtCheckpointCommand): Promise<CardSummaryView> {
     const card = this.cards.load(command.cardId);
     const note = checkpointNote(command.note);
     if (!atCheckpoint(card)) throw new DomainError(`Card ${card.id} does not wait at a checkpoint`);
@@ -147,7 +155,11 @@ export class RejectCardHandler implements ICommandHandler<RejectCardCommand, Car
     private readonly drafting: LessonDrafting,
   ) {}
 
-  async execute(command: RejectCardCommand): Promise<CardSummaryView> {
+  execute(command: RejectCardCommand): Promise<CardSummaryView> {
+    return this.cards.decide(command.cardId, () => this.reject(command));
+  }
+
+  private async reject(command: RejectCardCommand): Promise<CardSummaryView> {
     const canChangeFiles = await this.chain.canChangeFiles();
     const card = this.cards.load(command.cardId);
     this.chain.requireCostRoom(card.id);

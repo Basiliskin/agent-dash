@@ -102,6 +102,14 @@ export interface PublishInput {
   readonly body: string;
 }
 
+/** Git refused to push a branch; the message keeps only git's last lines, not the output of any hook. */
+export class PushFailedError extends Error {
+  override readonly name = 'PushFailedError';
+  constructor(branch: string, reason: string) {
+    super(`Could not push ${branch}: ${reason}`);
+  }
+}
+
 export abstract class Publisher {
   /** Pushes the branch and opens a draft pull request, when the repo is on GitHub. */
   abstract publish(input: PublishInput): Promise<{ pullRequestUrl?: string }>;
