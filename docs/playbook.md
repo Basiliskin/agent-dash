@@ -79,6 +79,7 @@ Integration and e2e tests never call the real CLIs. They use `apps/server/src/te
 | Every raw line a session printed | `session_lines.raw` in the same database |
 | Lessons, with their draft | `GET /lessons`, or `lessons` in the same database |
 | A task's working copy | `<repo>-worktrees/<taskId>`, on branch `task/<taskId>` |
+| A general-work card's folder, with its `REPORT.md` | `.agent-board/work/<cardId>`, shown on the card page; drop input files there while the card waits in Backlog |
 | The sandbox and permission rules a task ran with | `.agent-board/settings/<taskId>.json` |
 | Claude Code's own record of the session | `~/.claude/projects/<worktree path, every / made ->/<sessionId>.jsonl` |
 | Sessions running now | `ps -eo pid,etime,command \| grep "claude -p"` |
@@ -100,6 +101,7 @@ The task's `failure` says which way it failed:
 | `time_limit` | The server stopped it at the agent's `timeLimitMinutes`. The clock starts when the session starts, after setup | The last session entries: what it was doing |
 | `handoff_note_incomplete` | Its final message lacked a heading of the handoff note | The last `result` entry |
 | `resume_failed` | It was interrupted twice by server restarts | Why the server restarted |
+| `no_report` | A general-work chain ended without `REPORT.md`, or with an empty one, in the card's folder | The folder: the answer may sit in another file. Reject to have the last task write it |
 | `plan_edit_invalid` | Its "Plan edits" section could not be read, or named a task that already started, an unknown agent or a missing position | The message, and the end of the last `result` entry |
 
 For a chain, `GET /cards/<id>/trace` shows which task ran when, with its turns, time and cost, including reruns after a rejection. A rerun starts its branch afresh from the task before it.
@@ -112,7 +114,7 @@ Check `npm run status`. "Running 3 of 3" means it waits for a slot. "New starts 
 
 ### Cleaning up
 
-Approving a card removes its worktree and keeps its branch. Worktrees and branches of cards that were never approved stay. Before removing one, check it holds no work:
+Approving a card removes its worktree and keeps its branch. The board never removes a general-work card's folder: delete `.agent-board/work/<cardId>` yourself when you no longer need it. Worktrees and branches of cards that were never approved stay. Before removing one, check it holds no work:
 
 ```sh
 git rev-list --count main..task/<taskId>    # 0 means nothing would be lost

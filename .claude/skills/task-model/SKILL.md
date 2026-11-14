@@ -9,9 +9,10 @@ Terms are defined in `GLOSSARY.md`; this skill holds the rules between them. Whe
 
 ## Shape
 
-- A **card** belongs to one repo and holds one **chain**.
+- A **card** is repo work, on one repo, or general work, in a folder of its own, and holds one **chain**.
 - A **chain** is the card's tasks in order; each runs after the one before it is `done`. A new card takes its chain from a **template** (a file under `templates/`) or is a single agent's task.
 - Each task gets its own worktree and branch, branched from the branch of the last `done` task before it. The pull request comes from the last task's branch.
+- General work has no worktrees or branches: every task works in the card's folder, on top of what earlier tasks left there. Its answer is the report, `REPORT.md` in that folder.
 - A **task** runs one agent in its own worktree on its own branch, under one Claude Code session ID. It ends with a **handoff note** in four parts: done, found, left, risks.
 
 ## Card columns
@@ -25,9 +26,9 @@ The user creates a card in Backlog (`card.created`), with its chain already plan
 | Running | Running | Server | A task finishes and the next `pending` task starts (`task.started`) |
 | Running | Needs review | Server | The last task finishes (`chain_finished`); a task fails (`task_failed`); a task proposes plan edits (`plan_edit`) |
 | Running | Needs review | User kills | The running or paused task fails (`task.killed`, `stopped_by_user`), reason `task_failed` |
-| Needs review | Done | User approves | The last task that ran is `done` and no `pending` task would run next. A proposal is applied first. A branch with no commits beyond the base is not published. Otherwise, on GitHub repos the server pushes the branch and opens a draft pull request against the default branch, then removes the worktree; the branch stays. It never merges: the user merges on GitHub. If the push fails, the card stays in Needs review |
+| Needs review | Done | User approves | The last task that ran is `done` and no `pending` task would run next. A proposal is applied first. A branch with no commits beyond the base is not published. Otherwise, on GitHub repos the server pushes the branch and opens a draft pull request against the default branch, then removes the worktree; the branch stays. It never merges: the user merges on GitHub. If the push fails, the card stays in Needs review. General work publishes nothing, and its folder stays |
 | Needs review | Running | User approves plan edits | The proposal is applied (`task.cancelled` for each cancelled or split task), `card.chain_continued`, and the first `pending` task starts |
-| Needs review | Running | User rejects | A comment is required. Any proposal is dropped. The target task goes back to `running` (`task.reopened`) and its own session continues with `--resume`, the comment as input; every `done` or `failed` task after it goes back to `pending` (`task.requeued`) and runs again, from a fresh branch, once the target is done. The target is the task that proposed the edits, else a failed last task, else the last `done` task whose agent can change files (Edit, Write, MultiEdit or NotebookEdit), else the last task |
+| Needs review | Running | User rejects | A comment is required. Any proposal is dropped. The target task goes back to `running` (`task.reopened`) and its own session continues with `--resume`, the comment as input; every `done` or `failed` task after it goes back to `pending` (`task.requeued`) and runs again, from a fresh branch, once the target is done. The target is the task that proposed the edits, else a failed last task, else the last `done` task whose agent can change files (Edit, Write, MultiEdit or NotebookEdit; every agent can in general work), else the last task |
 
 The user moves cards only from Backlog to Ready; every other move comes from a review decision or from the server.
 
@@ -42,7 +43,7 @@ The user moves cards only from Backlog to Ready; every other move comes from a r
 - `paused`: the user paused a `running` task (`task.paused`). Its session is stopped at once and it gives up its slot; the card stays in Running. Its `ranMs` keeps the time it ran, so the time limit counts only running time. Resume (`task.resume_requested`) queues it ahead of Ready cards, oldest request first; when a slot is free the server continues its own session with `--resume` (`task.resumed` from `paused`). A paused task survives restarts. Only one task per card is ever `running` or `paused`.
 - Kill (`task.killed`) stops a `running` or `paused` task: it becomes `failed` (`stopped_by_user`) and the card goes to Needs review, where a reject restarts it.
 - `cancelled` and reordering apply only to `pending` tasks.
-- A task becomes `failed` when its session ends with the card over its cost limit (`cost_limit`; a reject is then refused, since any rerun would fail too), when it hits its turn or time limit, its session ends with an error, its handoff note is missing a part, or its plan edits cannot be read or applied (`plan_edit_invalid`). A failed task sends the card to Needs review (reason `task_failed`), even with tasks left.
+- A task becomes `failed` when its session ends with the card over its cost limit (`cost_limit`; a reject is then refused, since any rerun would fail too), when it hits its turn or time limit, its session ends with an error, its handoff note is missing a part, or its plan edits cannot be read or applied (`plan_edit_invalid`). In general work, the last task also fails when the chain would end with `REPORT.md` missing or empty (`no_report`). A failed task sends the card to Needs review (reason `task_failed`), even with tasks left.
 
 ## Plan edits
 

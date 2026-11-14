@@ -12,6 +12,18 @@ export interface SessionSettingsInput {
 
 const WEB_TOOLS = ['WebFetch', 'WebSearch'];
 
+/** Tools that write files. They run outside the sandbox, so their permission is limited to the task's own folder. */
+const FILE_TOOLS = ['Edit', 'Write', 'MultiEdit', 'NotebookEdit'];
+
+/**
+ * The permission rules for the agent's tools. A file tool is allowed only under the task's worktree or folder
+ * (`Edit(//<path>/**)` covers every file tool); anywhere else, `dontAsk` denies it.
+ */
+function allowRules(tools: readonly string[], worktreePath: string): string[] {
+  const writes = tools.some((tool) => FILE_TOOLS.includes(tool));
+  return [...tools.filter((tool) => !FILE_TOOLS.includes(tool)), ...(writes ? [`Edit(/${worktreePath}/**)`] : [])];
+}
+
 /** The tools every general-work task gets, whatever its agent's profile says, to write in the card's folder. */
 const FOLDER_TOOLS = ['Write', 'Edit'];
 
@@ -41,7 +53,7 @@ export function sessionSettings(input: SessionSettingsInput): object {
       },
     },
     permissions: {
-      allow: [...input.tools],
+      allow: allowRules(input.tools, input.worktreePath),
       deny: ['Bash(git push *)', ...WEB_TOOLS.filter((tool) => !input.tools.includes(tool))],
     },
   };

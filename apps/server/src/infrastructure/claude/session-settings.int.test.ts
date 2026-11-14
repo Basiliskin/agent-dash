@@ -22,6 +22,13 @@ describe('sessionSettings', () => {
     });
   });
 
+  it('allows the file tools only under the task’s own worktree', () => {
+    const settings = sessionSettings({ ...base, tools: ['Read', 'Write', 'Edit'] }) as {
+      permissions: { allow: string[] };
+    };
+    expect(settings.permissions.allow).toEqual(['Read', 'Edit(//wt/**)']);
+  });
+
   it('leaves a web tool out of the deny list when the agent’s profile allows it', () => {
     const settings = sessionSettings({ ...base, tools: ['Read', 'WebFetch'] }) as { permissions: { deny: string[] } };
     expect(settings.permissions.deny).toEqual(['Bash(git push *)', 'WebSearch']);

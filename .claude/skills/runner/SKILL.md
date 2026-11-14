@@ -1,6 +1,6 @@
 ---
 name: runner
-description: How the Agent Board starts, isolates, limits, resumes and kills headless Claude Code sessions — one per task, each in its own git worktree. Use when writing or changing anything that spawns `claude`, builds its flags or settings, creates or removes worktrees, or stops a task.
+description: How the Agent Board starts, isolates, limits, resumes and kills headless Claude Code sessions — one per task, each in its own git worktree, or in the card's folder for general work. Use when writing or changing anything that spawns `claude`, builds its flags or settings, creates or removes worktrees, or stops a task.
 ---
 
 # Runner
@@ -15,6 +15,7 @@ Every rule here was verified by the spike on 2026-11-13 (see "Spike results" in 
 
 - One worktree per task, outside the repo, on branch `task/<taskId>`, created from the card's base branch.
 - The task's agent works only in that worktree. On a successful finish the branch stays for review. The worktree is removed only after the card is Done or the task is cancelled.
+- **General work** has no repo, worktree or branch. Every task of the card runs with `cwd` = the card's folder, `<dataDir>/work/<cardId>`, created with the card and never removed. The prompt gets a "Working without a repo" section, and the reject and resume prompts point at the folder instead of git.
 
 ## Spawn
 
@@ -52,13 +53,13 @@ Environment, set by the runner and never inherited from the agent's choices:
     }
   },
   "permissions": {
-    "allow": ["<agent profile tools>"],
+    "allow": ["<agent profile tools, except file tools>", "Edit(//<worktree>/**)"],
     "deny": ["Bash(git push *)", "<WebFetch and WebSearch unless the profile allows them>"]
   }
 }
 ```
 
-`<repo>/.git` must be writable, or `git commit` fails from a worktree. Agents whose profile allows the web get `WebFetch` and `WebSearch` in `allow` and `--tools`. Their Bash network stays limited to the registry.
+The sandbox covers Bash only; Read, Write and Edit run outside it. So the profile's file tools (Edit, Write, MultiEdit, NotebookEdit) become one `Edit(//<worktree>/**)` rule, which covers them all, and `dontAsk` denies a write anywhere else. A bare `"Write"` in `allow` let the Write tool write anywhere the user can (trial, 2026-11-14). For general work, `allowRead` and `allowWrite` hold the card's folder instead of the worktree and `<repo>/.git`, and `Write` and `Edit` join `allow` and `--tools` whatever the profile says. `<repo>/.git` must be writable, or `git commit` fails from a worktree. Agents whose profile allows the web get `WebFetch` and `WebSearch` in `allow` and `--tools`. Their Bash network stays limited to the registry.
 
 ## Stop, resume, restart
 
