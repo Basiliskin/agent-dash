@@ -53,7 +53,7 @@ To try a change against real `claude` without touching the real board or the com
 
 ### Lessons
 
-A rejection with "Also suggest a change to <agent>'s instructions" ticked drafts a lesson in a few seconds (see the `runner` skill). It waits on the Agents page, and the top bar says "N agent changes to review".
+A rejection with "Also suggest a change to <agent>'s instructions" ticked drafts a lesson in a few seconds (see the `runner` skill). It waits on the Agents page, and the sidebar shows a count on Agents ("N agent changes to review" on hover).
 
 - **Accept** writes `<AGENT_BOARD_AGENTS_DIR>/<agent>/role.md`. Nothing commits it: review `git diff agents/` and commit it yourself, or revert it. Tasks already running keep the instructions they started with; every task started after reads the new file.
 - Accept is refused when `role.md` changed since the draft, for example after a hand edit or another accepted lesson. Use **Draft again**.

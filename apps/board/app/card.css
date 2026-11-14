@@ -2,7 +2,7 @@
 .card-page {
   display: flex;
   flex-direction: column;
-  height: 100vh;
+  height: 100%;
 }
 
 .card-page h2 {
@@ -416,7 +416,7 @@
 @media (max-width: 720px) {
   .card-page {
     height: auto;
-    min-height: 100vh;
+    min-height: 100%;
   }
 
   .card-split {

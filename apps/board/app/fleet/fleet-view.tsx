@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useCallback, useState, type ReactElement } from 'react';
 import type { FleetView } from '@agent-board/events';
 import { initialTask, usageLine } from '../../lib/fleet';
@@ -32,9 +31,6 @@ export function FleetPage(): ReactElement {
   return (
     <main className="ui fleet-page">
       <header className="fleet-head">
-        <Link className="fleet-back" href="/" aria-label="Board">
-          ←
-        </Link>
         <h1>Fleet</h1>
         {fleet && <UsageBar fleet={fleet} />}
       </header>

@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useCallback, useEffect, useState, type ReactElement } from 'react';
 import type { AgentView, LessonView } from '@agent-board/events';
 import { LESSONS, inboxLessons, initialPane, recordLine, recordShares, waitingCount } from '../../lib/agents-page';
@@ -25,9 +24,6 @@ export function AgentsView(): ReactElement {
   return (
     <main className="ui agents-page">
       <header className="agents-head">
-        <Link className="agents-back" href="/" aria-label="Board">
-          ←
-        </Link>
         <h1>Agents</h1>
         <span className="dim">
           {agents.length} agents · {waiting === 0 ? 'nothing waits for you' : `${String(waiting)} waiting for you`}

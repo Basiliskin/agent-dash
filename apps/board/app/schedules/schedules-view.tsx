@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useCallback, useState, type ReactElement } from 'react';
 import { KINDS, pickedSource, sources, span, type Source } from '../../lib/schedules';
 import { SERVER_URL, serverApi } from '../server-api';
@@ -33,9 +32,6 @@ export function SchedulesPage(): ReactElement {
   return (
     <main className="ui schedules-page">
       <header className="schedules-head">
-        <Link className="schedules-back" href="/" aria-label="Board">
-          ←
-        </Link>
         <h1>Schedules</h1>
         <small className="dim">What makes cards without you: schedules, webhooks and GitHub issues</small>
         {trouble > 0 && <span className="chip tone-bad">{trouble} need a look</span>}

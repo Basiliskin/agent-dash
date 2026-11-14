@@ -1,8 +1,8 @@
-/* The Board page: a header of filters, the card list grouped by column, and the selected card beside it. */
+/* The Board page: a bar of filters, the card list grouped by column, and the selected card beside it. */
 .board-page {
   display: flex;
   flex-direction: column;
-  height: 100vh;
+  height: 100%;
 }
 
 .board-page .error {
@@ -45,30 +45,6 @@
 .board-header .search {
   width: 200px;
   margin-left: auto;
-}
-
-/* Which project the board shows. */
-.board-header .project-filter {
-  max-width: 200px;
-}
-
-.board-header .top-links {
-  display: flex;
-  gap: 12px;
-}
-
-.board-header .top-links a {
-  color: var(--dim);
-  text-decoration: none;
-}
-
-.board-header .top-links a:hover {
-  color: var(--ink);
-}
-
-.board-header .to-review {
-  color: var(--plan);
-  font-weight: 600;
 }
 
 /* The new-card form: title, goal, chain and where it works, in a row. */
@@ -400,7 +376,7 @@
 @media (max-width: 860px) {
   .board-page {
     height: auto;
-    min-height: 100vh;
+    min-height: 100%;
   }
 
   .board-split {
