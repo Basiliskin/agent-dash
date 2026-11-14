@@ -39,7 +39,7 @@ interface ServerApi {
   capacity(): Promise<CapacityView>;
   fleet(): Promise<FleetView>;
   schedules(): Promise<ScheduleView[]>;
-  issues(): Promise<IssueSyncView>;
+  issues(): Promise<IssueSyncView[]>;
   webhooks(): Promise<WebhookView[]>;
   lessons(): Promise<LessonView[]>;
   lessonAction(id: string, action: 'accept' | 'discard' | 'redraft'): Promise<LessonView>;

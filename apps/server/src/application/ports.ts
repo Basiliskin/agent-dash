@@ -248,17 +248,29 @@ export interface TrackedIssue {
 }
 
 /** GitHub Issues on the board's repo. The board reads issues and only ever adds a comment. */
+/** The folder's repo has no GitHub `origin`, so it has no issues to sync. */
+export class NotOnGitHubError extends Error {
+  constructor(folder: string) {
+    super(`${folder} has no GitHub origin`);
+    this.name = 'NotOnGitHubError';
+  }
+}
+
+/** GitHub Issues on the repo in a project's folder; every call names the folder. */
 export abstract class IssueTracker {
-  /** Which repo, such as "owner/name"; rejects, saying why, when issues cannot be read (no GitHub origin, or `gh` cannot reach it). */
-  abstract repo(): Promise<string>;
+  /**
+   * Which repo, such as "owner/name". Rejects with NotOnGitHubError when its origin is not on GitHub, and with the
+   * reason when `gh` cannot reach it.
+   */
+  abstract repo(folder: string): Promise<string>;
   /** Every open issue with the `agent-board` label. */
-  abstract labelled(): Promise<TrackedIssue[]>;
+  abstract labelled(folder: string): Promise<TrackedIssue[]>;
   /** Whether an issue is open, and its labels now. */
-  abstract state(issue: number): Promise<{ open: boolean; labels: string[] }>;
+  abstract state(folder: string, issue: number): Promise<{ open: boolean; labels: string[] }>;
   /** Whether the account that last added the `agent-board` label has write access to the repo. */
-  abstract labelledByWriter(issue: number): Promise<boolean>;
+  abstract labelledByWriter(folder: string, issue: number): Promise<boolean>;
   /** Comments on the issue, and returns the comment's link. */
-  abstract comment(issue: number, body: string): Promise<string>;
+  abstract comment(folder: string, issue: number, body: string): Promise<string>;
 }
 
 /** What a one-turn drafting session answered, and what it cost. */

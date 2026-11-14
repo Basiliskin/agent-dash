@@ -64,7 +64,7 @@ const issues: IssueSyncView = { everyMinutes: 5, problems: [], cards: [] };
 
 describe('sources', () => {
   it('lists schedules, webhooks and the issue sync, saying when each makes a card', () => {
-    const [nightly, hook, sync] = sources([schedule], [webhook], issues, 'http://s');
+    const [nightly, hook, sync] = sources([schedule], [webhook], [issues], 'http://s');
     expect(nightly).toEqual({
       kind: 'schedule',
       key: 'schedule:nightly',
@@ -85,7 +85,7 @@ describe('sources', () => {
   it('shows the cron itself when it cannot say it in words, and marks a file it cannot read', () => {
     const odd = { ...schedule, cron: '0 9 * 1 *' };
     const broken = { ...schedule, name: 'broken', cron: '', title: '', problem: 'needs "cron"' };
-    const [first, second] = sources([odd, broken], [], issues, 'http://s');
+    const [first, second] = sources([odd, broken], [], [issues], 'http://s');
     expect(first).toMatchObject({
       name: 'broken',
       when: 'Cannot read',
@@ -100,16 +100,19 @@ describe('sources', () => {
     const unset: WebhookView = { name: 'unset', title: '', work: 'repo', cards: [], problem: 'secret not set' };
     const failing: IssueSyncView = {
       ...issues,
+      project: 'shop',
       repo: 'o/r',
       lastSyncAt: local(16, 9, 5),
       error: 'no GitHub origin',
       problems: [{ number: 4, title: 'Dark mode', url: 'u4', problem: 'comment failed' }],
     };
-    const all = sources([schedule], [webhook, unset], failing, 'http://s');
-    expect(all.map((s) => s.key)).toEqual(['webhook:unset', 'issues', 'schedule:nightly', 'webhook:build-failed']);
+    const all = sources([schedule], [webhook, unset], [failing], 'http://s');
+    expect(all.map((s) => s.key)).toEqual(['webhook:unset', 'issues:shop', 'schedule:nightly', 'webhook:build-failed']);
     expect(all[0]).toMatchObject({ when: 'Refuses calls' });
     expect(all[0]?.detail).toBeUndefined();
     expect(all[1]).toMatchObject({
+      name: 'shop',
+      makes: 'a card for each new issue labelled agent-board, builder, project shop',
       when: 'Every 5 minutes',
       problems: [{ text: 'no GitHub origin' }, { text: '#4 Dark mode: comment failed', url: 'u4' }],
       detail: 'Issues labelled agent-board on o/r, last read Mon 16 Nov, 09:05',
@@ -117,12 +120,12 @@ describe('sources', () => {
   });
 
   it('says Off for an issue sync that is turned off, which is not a problem', () => {
-    const [sync] = sources([], [], { ...issues, everyMinutes: 0, error: 'Issue sync is off' }, 'http://s');
+    const [sync] = sources([], [], [{ ...issues, everyMinutes: 0, error: 'Issue sync is off' }], 'http://s');
     expect(sync).toMatchObject({ when: 'Off', problems: [] });
   });
 
   it('opens on the first, or the one picked while it is still there', () => {
-    const all = sources([schedule], [webhook], issues, 'http://s');
+    const all = sources([schedule], [webhook], [issues], 'http://s');
     expect(pickedSource(all, undefined)?.key).toBe('schedule:nightly');
     expect(pickedSource(all, 'issues')?.key).toBe('issues');
     expect(pickedSource(all, 'gone')?.key).toBe('schedule:nightly');

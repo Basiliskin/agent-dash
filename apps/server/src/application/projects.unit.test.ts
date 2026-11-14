@@ -132,6 +132,29 @@ describe('Projects', () => {
       expect(app.store.events.filter((e) => e.type === 'card.project_assigned')).toHaveLength(2);
     });
 
+    it('puts an older general card from an issue in the start repo’s project, and leaves other general cards out', () => {
+      const app = fakeApp();
+      const general = (issue: boolean) => {
+        const change = createCard(
+          {
+            title: 'T',
+            goal: 'G',
+            work: { kind: 'general' },
+            ...(issue ? { issue: { number: 1, url: 'https://github.com/o/r/issues/1' } } : {}),
+            tasks: [{ agent: 'builder', title: 'T' }],
+          },
+          app.cards.context(),
+        );
+        app.store.save(change);
+        return change.card.id;
+      };
+      const fromIssue = general(true);
+      const plain = general(false);
+      app.projects.ensureProjects('/start');
+      expect(app.store.cards.get(fromIssue)?.projectId).toBe(app.projectStore.list()[0]?.id);
+      expect(app.store.cards.get(plain)?.projectId).toBeUndefined();
+    });
+
     it(`runs when the server starts, for the ${StartRepo.name} it was started with`, () => {
       const app = fakeApp();
       app.projects.onModuleInit();

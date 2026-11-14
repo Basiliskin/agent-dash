@@ -1,4 +1,4 @@
-// An issue a writer labelled `agent-board` on the board's GitHub repo becomes a Backlog card at start, and the board
+// An issue a writer labelled `agent-board` on a project's GitHub repo becomes a Backlog card in that project at start, and the board
 // shows how the sync stands. The fake `gh` answers as GitHub would, after its `--jq`.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { mkdtempSync, writeFileSync } from 'node:fs';
@@ -43,8 +43,8 @@ async function get<T>(path: string): Promise<T> {
 
 async function synced(): Promise<IssueSyncView> {
   for (let i = 0; i < 200; i += 1) {
-    const view = await get<IssueSyncView>('/issues');
-    if (view.lastSyncAt !== undefined) return view;
+    const [view] = await get<IssueSyncView[]>('/issues');
+    if (view?.lastSyncAt !== undefined) return view;
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
   throw new Error('the issues were never synced');
@@ -53,7 +53,7 @@ async function synced(): Promise<IssueSyncView> {
 describe('GitHub issues', () => {
   it('makes a Backlog card only for the issue a writer labelled, and lists the one it skipped', async () => {
     const view = await synced();
-    expect(view).toMatchObject({ repo: 'owner/repo' });
+    expect(view).toMatchObject({ project: 'repo', repo: 'owner/repo' });
     expect(view.problems).toEqual([
       { number: 6, title: 'From a stranger', url: url(6), problem: expect.stringContaining('write access') as unknown },
     ]);
@@ -61,7 +61,8 @@ describe('GitHub issues', () => {
     const cards = await get<CardSummaryView[]>('/cards');
     expect(cards.map((c) => [c.title, c.column])).toEqual([['Fix login', 'backlog']]);
     const card = await get<CardDetailView>(`/cards/${cards[0]?.id ?? ''}`);
-    expect(card).toMatchObject({ issue: { number: 5, url: url(5) }, work: 'repo' });
+    expect(card).toMatchObject({ issue: { number: 5, url: url(5) }, work: 'repo', projectId: cards[0]?.projectId });
+    expect(cards[0]?.projectId).toBeDefined();
     expect(card.goal).toBe(`Safari drops the click\n\nFrom GitHub issue ${url(5)}`);
     expect(card.chain.map((t) => t.agent)).toEqual(['builder', 'reviewer']);
     const trace = await get<{ text: string }[]>(`/cards/${card.id}/trace`);

@@ -46,6 +46,7 @@ import { GetSchedulesHandler } from './application/schedule-queries.js';
 import { ScheduleRunner } from './application/schedule-runner.js';
 import { GetIssueSyncHandler } from './application/issue-queries.js';
 import { IssueSync, IssueSyncSettings } from './application/issue-sync.js';
+import { IssueSources } from './application/project-issues.js';
 import { GhIssueTracker } from './infrastructure/gh-issue-tracker.js';
 import { CallWebhookHandler, GetWebhooksHandler } from './application/webhook-calls.js';
 import { FileWebhookCatalog } from './infrastructure/file-webhook-catalog.js';
@@ -168,15 +169,16 @@ const DATABASE = Symbol('DATABASE');
     },
     {
       provide: IssueTracker,
-      useFactory: (c: ServerConfig) => new GhIssueTracker(c.ghBin, c.defaultRepoPath),
+      useFactory: (c: ServerConfig) => new GhIssueTracker(c.ghBin),
       inject: [CONFIG],
     },
     {
       provide: IssueSyncSettings,
-      useFactory: (c: ServerConfig) => new IssueSyncSettings(c.issueSyncMinutes, c.defaultRepoPath),
+      useFactory: (c: ServerConfig) => new IssueSyncSettings(c.issueSyncMinutes),
       inject: [CONFIG],
     },
     IssueSync,
+    IssueSources,
     GetIssueSyncHandler,
     {
       provide: WebhookCatalog,

@@ -33,9 +33,9 @@ export class BoardController {
     return this.queries.execute(new GetSchedulesQuery());
   }
 
-  /** How the GitHub Issues sync stands, and the issues it made no card from. */
+  /** How the GitHub Issues sync stands for each project on GitHub, and the issues it made no card from. */
   @Get('issues')
-  issues(): Promise<IssueSyncView> {
+  issues(): Promise<IssueSyncView[]> {
     return this.queries.execute(new GetIssueSyncQuery());
   }
 

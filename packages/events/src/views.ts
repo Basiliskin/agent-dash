@@ -328,6 +328,8 @@ export interface IssueProblemView {
 
 /** How the GitHub Issues sync stands: whether it runs, when it last did, and issues it could not handle. */
 export interface IssueSyncView {
+  /** The project whose repo is read; absent on the one line that says nothing is synced. */
+  project?: string;
   /** "owner/name"; absent when issues are not synced. */
   repo?: string;
   /** Why issues are not synced, or why the last sync failed. */

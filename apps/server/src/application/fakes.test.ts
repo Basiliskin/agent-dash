@@ -32,6 +32,7 @@ import {
   AgentInstructions,
   ScheduleCatalog,
   IssueTracker,
+  NotOnGitHubError,
   WebhookCatalog,
   type ScheduleFile,
   type TrackedIssue,
@@ -58,6 +59,7 @@ import { TaskBriefs, TaskLauncher } from './task-launcher.js';
 import { ChainPicker, NewCards } from './new-cards.js';
 import { ScheduleRunner } from './schedule-runner.js';
 import { IssueSync, IssueSyncSettings } from './issue-sync.js';
+import { IssueSources } from './project-issues.js';
 import { SchedulingSettings, TaskScheduler } from './task-scheduler.js';
 import { TaskSession } from './task-session.js';
 import { StuckSettings, TaskWatch } from './task-watch.js';
@@ -315,28 +317,34 @@ export class FakeIssues extends IssueTracker {
   readonly states = new Map<number, { open: boolean; labels: string[] }>();
   /** Issues whose label a writer added. */
   readonly writers = new Set<number>();
-  readonly comments: { issue: number; body: string }[] = [];
-  /** Makes `repo` fail with this message, as for a repo not on GitHub. */
+  readonly comments: { folder: string; issue: number; body: string }[] = [];
+  /** Issues on other folders' repos, by folder; `issues` are on every folder not listed here. */
+  readonly byFolder = new Map<string, TrackedIssue[]>();
+  /** Folders whose repo has no GitHub origin. */
+  readonly offGitHub = new Set<string>();
+  /** Makes `repo` fail with this message, as when `gh` cannot reach GitHub. */
   unavailable: string | undefined;
   failComments = false;
   writerChecks = 0;
 
-  repo(): Promise<string> {
-    return this.unavailable === undefined ? Promise.resolve('owner/repo') : Promise.reject(new Error(this.unavailable));
+  repo(folder: string): Promise<string> {
+    if (this.offGitHub.has(folder)) return Promise.reject(new NotOnGitHubError(folder));
+    if (this.unavailable !== undefined) return Promise.reject(new Error(this.unavailable));
+    return Promise.resolve(folder === '/repo' ? 'owner/repo' : `owner${folder}`);
   }
-  labelled(): Promise<TrackedIssue[]> {
-    return Promise.resolve(this.issues);
+  labelled(folder: string): Promise<TrackedIssue[]> {
+    return Promise.resolve(this.byFolder.get(folder) ?? this.issues);
   }
-  state(issue: number): Promise<{ open: boolean; labels: string[] }> {
+  state(_folder: string, issue: number): Promise<{ open: boolean; labels: string[] }> {
     return Promise.resolve(this.states.get(issue) ?? { open: true, labels: ['agent-board'] });
   }
-  labelledByWriter(issue: number): Promise<boolean> {
+  labelledByWriter(_folder: string, issue: number): Promise<boolean> {
     this.writerChecks += 1;
     return Promise.resolve(this.writers.has(issue));
   }
-  comment(issue: number, body: string): Promise<string> {
+  comment(folder: string, issue: number, body: string): Promise<string> {
     if (this.failComments) return Promise.reject(new Error('gh: network down'));
-    this.comments.push({ issue, body });
+    this.comments.push({ folder, issue, body });
     return Promise.resolve(`https://github.com/owner/repo/issues/${String(issue)}#issuecomment-1`);
   }
 }
@@ -420,7 +428,7 @@ export function fakeApp(): FakeApp {
   const newCards = new NewCards(cards, new ChainPicker(agents, templates), folders, projects);
   const scheduleRunner = new ScheduleRunner(schedules, newCards, cards, scheduler);
   const issues = new FakeIssues();
-  const issueSync = new IssueSync(issues, newCards, cards, new IssueSyncSettings(5, '/repo'));
+  const issueSync = new IssueSync(new IssueSources(issues, newCards, cards), projectStore, new IssueSyncSettings(5));
   return {
     ...{ store, log, clock, feed, runner, workspaces, publisher, cards, session, launcher },
     ...{ agents, templates, policy, scheduler, watch, drafter, drafting, instructions, folders },

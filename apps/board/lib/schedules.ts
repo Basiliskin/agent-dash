@@ -102,10 +102,10 @@ function issueSource(view: IssueSyncView): Source {
   const issues = view.problems.map((p) => ({ text: `#${String(p.number)} ${p.title}: ${p.problem}`, url: p.url }));
   return {
     kind: 'issues',
-    key: 'issues',
-    name: 'GitHub issues',
+    key: view.project === undefined ? 'issues' : `issues:${view.project}`,
+    name: view.project ?? 'GitHub issues',
     when: view.everyMinutes > 0 ? `Every ${String(view.everyMinutes)} minutes` : 'Off',
-    makes: 'a card for each new issue labelled agent-board, builder, this repo',
+    makes: `a card for each new issue labelled agent-board, builder, ${view.project === undefined ? 'this repo' : `project ${view.project}`}`,
     nextRuns: [],
     // Turned off is a setting, not a problem: the page says Off.
     problems: [...problemsOf(view.everyMinutes > 0 ? view.error : undefined), ...issues],
@@ -120,17 +120,20 @@ export function issueSyncLine(view: IssueSyncView): string {
   return `Issues labelled agent-board on ${view.repo}, last read ${formatRunTime(view.lastSyncAt)}`;
 }
 
-/** Everything that makes cards without the user, by kind, those with a problem first within each kind. */
+/**
+ * Everything that makes cards without the user, by kind, those with a problem first within each kind. The issue sync
+ * is one source per project on GitHub.
+ */
 export function sources(
   schedules: readonly ScheduleView[],
   webhooks: readonly WebhookView[],
-  issues: IssueSyncView,
+  issues: readonly IssueSyncView[],
   serverUrl: string,
 ): Source[] {
   const all = [
     ...schedules.map(scheduleSource),
     ...webhooks.map((w) => webhookSource(w, serverUrl)),
-    issueSource(issues),
+    ...issues.map(issueSource),
   ];
   const fine = (s: Source) => Number(s.problems.length === 0);
   return all.sort((a, b) => fine(a) - fine(b));

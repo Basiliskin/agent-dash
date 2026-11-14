@@ -107,14 +107,16 @@ export class Projects implements OnModuleInit {
 
   /**
    * At start: a board with no projects gets one for the repo it was started with, and every repo card made before
-   * projects joins the project for its folder, which is made when missing.
+   * projects joins the project for its folder, which is made when missing. A general card made from an issue before
+   * projects came from the start repo's issues, so it joins that repo's project; other general cards stay outside.
    */
   ensureProjects(startRepo: string): void {
     if (this.store.list().length === 0) this.make(startRepo);
     for (const card of this.cards.all()) {
-      if (card.projectId !== undefined || card.work.kind !== 'repo') continue;
-      const { repoPath } = card.work;
-      const project = this.store.list().find((p) => p.folder === repoPath) ?? this.make(repoPath);
+      if (card.projectId !== undefined) continue;
+      const folder = card.work.kind === 'repo' ? card.work.repoPath : card.issue ? startRepo : undefined;
+      if (folder === undefined) continue;
+      const project = this.store.list().find((p) => p.folder === folder) ?? this.make(folder);
       this.cards.save(assignProject(card, project.id, this.cards.context()));
     }
   }

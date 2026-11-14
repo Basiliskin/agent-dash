@@ -31,7 +31,7 @@ Settings are environment variables. The full list, with defaults, is `loadConfig
 | `AGENT_BOARD_TEMPLATES_DIR` | `templates/` | Where chain templates are read from |
 | `AGENT_BOARD_SCHEDULES_DIR` | `schedules/` | Where schedule files are read from |
 | `AGENT_BOARD_WEBHOOKS_DIR` | `webhooks/` | Where webhook files are read from |
-| `AGENT_BOARD_ISSUE_SYNC_MINUTES` | 5 | How often GitHub issues on `AGENT_BOARD_REPO` are read; 0 turns the sync off |
+| `AGENT_BOARD_ISSUE_SYNC_MINUTES` | 5 | How often GitHub issues on each project's repo are read; 0 turns the sync off |
 | `AGENT_BOARD_MAX_RUNNING` | 3 | Cards running at once; the rest wait in Ready |
 | `AGENT_BOARD_USAGE_HOLD` | 0.8 | New starts wait while five-hour plan usage is at or above this |
 | `AGENT_BOARD_CARD_COST_LIMIT_USD` | 5 | The most one card's sessions may cost in all, reruns included |
@@ -92,7 +92,7 @@ curl -X POST -H "x-agent-board-secret: $BUILD_HOOK_SECRET" -H 'content-type: app
 
 ### GitHub issues
 
-When `AGENT_BOARD_REPO` has a GitHub `origin` and `gh` is logged in, the server reads its open issues labelled `agent-board` at start and every `AGENT_BOARD_ISSUE_SYNC_MINUTES`. The Schedules page shows the repo, when it was last read, and each issue that made no card, with why.
+For every active project whose folder has a GitHub `origin`, while `gh` is logged in, the server reads the repo's open issues labelled `agent-board` at start and every `AGENT_BOARD_ISSUE_SYNC_MINUTES`; each card goes to that project. The Schedules page lists one GitHub issues entry per such project, with its repo, when it was last read, and each issue that made no card, with why. Projects not on GitHub are left out.
 
 - An issue becomes a Backlog card only if the account that added `agent-board` has write access to the repo. Labels the board reads beside it: `agent-board:<template or agent>` picks the chain (`build` by default), `agent-board:general` makes it general work.
 - While its card is in Backlog, the card's title and goal follow the issue. Closing the issue or removing the label is noted in the card's trace; the card stays.

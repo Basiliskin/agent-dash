@@ -3,13 +3,18 @@ import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { addGitHubLikeOrigin, makeTestRepo } from '../test-support/test-repo.test.js';
+import { NotOnGitHubError } from '../application/ports.js';
 import { GhIssueTracker } from './gh-issue-tracker.js';
 
 const FAKE_GH = join(import.meta.dirname, '../test-support/fake-gh.mjs');
 chmodSync(FAKE_GH, 0o755);
 
 /** A repo with a GitHub-like origin, and a fake `gh` that gives these answers (after its `--jq`) and logs each call. */
-function tracker(answers: Record<string, string | null>): { issues: GhIssueTracker; calls: () => string[][] } {
+function tracker(answers: Record<string, string | null>): {
+  issues: GhIssueTracker;
+  repo: string;
+  calls: () => string[][];
+} {
   const repo = makeTestRepo();
   addGitHubLikeOrigin(repo);
   const dir = mkdtempSync(join(tmpdir(), 'gh-issues-'));
@@ -22,7 +27,7 @@ function tracker(answers: Record<string, string | null>): { issues: GhIssueTrack
       .split('\n')
       .filter(Boolean)
       .map((line) => JSON.parse(line) as string[]);
-  return { issues: new GhIssueTracker(FAKE_GH, repo), calls };
+  return { issues: new GhIssueTracker(FAKE_GH), repo, calls };
 }
 
 const REPO_VIEW = 'repo view --json nameWithOwner';
@@ -44,11 +49,11 @@ describe(GhIssueTracker.name, () => {
       },
       { number: 6, title: 'No text', body: null, url: 'https://github.com/owner/repo/issues/6', labels: [] },
     ];
-    const { issues: gh, calls } = tracker({ [REPO_VIEW]: 'owner/repo', 'issue list': JSON.stringify(issues) });
+    const { issues: gh, repo, calls } = tracker({ [REPO_VIEW]: 'owner/repo', 'issue list': JSON.stringify(issues) });
 
-    expect(await gh.repo()).toBe('owner/repo');
-    expect(await gh.repo()).toBe('owner/repo');
-    expect(await gh.labelled()).toEqual([
+    expect(await gh.repo(repo)).toBe('owner/repo');
+    expect(await gh.repo(repo)).toBe('owner/repo');
+    expect(await gh.labelled(repo)).toEqual([
       {
         number: 5,
         title: 'Fix login',
@@ -76,12 +81,16 @@ describe(GhIssueTracker.name, () => {
   });
 
   it('reads whether an issue is open and its labels, and comments on it', async () => {
-    const { issues: gh, calls } = tracker({
+    const {
+      issues: gh,
+      repo,
+      calls,
+    } = tracker({
       'issue view 5': JSON.stringify({ state: 'CLOSED', labels: [{ name: 'bug' }] }),
       'issue comment 5': 'https://github.com/owner/repo/issues/5#issuecomment-9',
     });
-    expect(await gh.state(5)).toEqual({ open: false, labels: ['bug'] });
-    expect(await gh.comment(5, 'Pull request: https://pr/1')).toBe(
+    expect(await gh.state(repo, 5)).toEqual({ open: false, labels: ['bug'] });
+    expect(await gh.comment(repo, 5, 'Pull request: https://pr/1')).toBe(
       'https://github.com/owner/repo/issues/5#issuecomment-9',
     );
     expect(calls()[1]).toEqual(['issue', 'comment', '5', '--body', 'Pull request: https://pr/1']);
@@ -93,14 +102,19 @@ describe(GhIssueTracker.name, () => {
       [EVENTS]: labeller,
       [`api repos/owner/repo/collaborators/${labeller.split('\n').at(-1) ?? ''}/permission`]: permission,
     });
-    expect(await tracker(answers('stranger\nmaintainer', 'write')).issues.labelledByWriter(5)).toBe(true);
-    expect(await tracker(answers('stranger', 'read')).issues.labelledByWriter(5)).toBe(false);
-    expect(await tracker(answers('stranger', null)).issues.labelledByWriter(5)).toBe(false);
-    expect(await tracker({ [REPO_VIEW]: 'owner/repo', [EVENTS]: '' }).issues.labelledByWriter(5)).toBe(false);
+    const byWriter = (given: Record<string, string | null>) => {
+      const { issues, repo } = tracker(given);
+      return issues.labelledByWriter(repo, 5);
+    };
+    expect(await byWriter(answers('stranger\nmaintainer', 'write'))).toBe(true);
+    expect(await byWriter(answers('stranger', 'read'))).toBe(false);
+    expect(await byWriter(answers('stranger', null))).toBe(false);
+    expect(await byWriter({ [REPO_VIEW]: 'owner/repo', [EVENTS]: '' })).toBe(false);
   });
 
   it('says why issues cannot be read: no GitHub origin, or gh cannot reach the repo', async () => {
-    await expect(new GhIssueTracker(FAKE_GH, makeTestRepo()).repo()).rejects.toThrow('has no GitHub origin');
-    await expect(tracker({ [REPO_VIEW]: null }).issues.repo()).rejects.toThrow('gh cannot read the repo');
+    await expect(new GhIssueTracker(FAKE_GH).repo(makeTestRepo())).rejects.toBeInstanceOf(NotOnGitHubError);
+    const unreachable = tracker({ [REPO_VIEW]: null });
+    await expect(unreachable.issues.repo(unreachable.repo)).rejects.toThrow('gh cannot read the repo');
   });
 });
