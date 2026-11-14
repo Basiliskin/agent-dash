@@ -2,7 +2,7 @@ import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module.js';
 import { CONFIG } from './board.module.js';
-import type { ServerConfig } from './infrastructure/config.js';
+import { LOOPBACK, type ServerConfig } from './infrastructure/config.js';
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule);
@@ -10,7 +10,8 @@ async function bootstrap(): Promise<void> {
   app.enableCors({ origin: config.boardOrigin });
   // Stops running sessions on Ctrl-C, so they are resumed at the next start instead of left orphaned.
   app.enableShutdownHooks();
-  await app.listen(config.port);
+  // Only this machine can reach the server: it runs agents and pushes branches, and has no login.
+  await app.listen(config.port, LOOPBACK);
 }
 
 void bootstrap();

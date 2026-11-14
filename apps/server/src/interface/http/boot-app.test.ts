@@ -35,8 +35,9 @@ export async function bootApp(fakeEnv: Record<string, string> = {}): Promise<Boo
     ...fakeEnv,
   });
   const app = await NestFactory.create(AppModule, { logger: false });
-  await app.listen(0);
-  const url = (await app.getUrl()).replace('[::1]', 'localhost');
+  // On loopback only, as main.ts listens.
+  await app.listen(0, '127.0.0.1');
+  const url = await app.getUrl();
   return {
     app,
     url,

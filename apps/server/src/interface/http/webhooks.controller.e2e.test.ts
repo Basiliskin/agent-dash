@@ -39,6 +39,10 @@ async function get<T>(path: string): Promise<T> {
 }
 
 describe(WebhooksController.name, () => {
+  it('is served only on this machine’s loopback address', () => {
+    expect(new URL(booted.url).hostname).toBe('127.0.0.1');
+  });
+
   it('makes the card in Ready with the caller’s text, runs it, and skips a call while it is open', async () => {
     const made = await call('build-failed', 's3cret', { text: 'tsc: 3 errors' });
     expect(made.status).toBe(202);

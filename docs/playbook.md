@@ -17,7 +17,7 @@ The server keeps everything in `.agent-board/` (git-ignored): `board.db`, per-ta
 npm run dev
 ```
 
-This builds the server, then runs it and the board together: the board at <http://localhost:4310>, the server at <http://localhost:4311>. Ctrl-C stops both; running sessions are stopped and resumed at the next start.
+This builds the server, then runs it and the board together: the board at <http://localhost:4310>, the server at <http://localhost:4311>. The server listens only on 127.0.0.1, so other machines cannot reach it. Ctrl-C stops both; running sessions are stopped and resumed at the next start.
 
 When those ports are taken, pick others: `PORT=4401 BOARD_PORT=4400 npm run dev`.
 

@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { loadConfig } from './config.js';
+import { LOOPBACK, loadConfig } from './config.js';
 
 describe('loadConfig', () => {
+  it('keeps the server on this machine', () => {
+    expect(LOOPBACK).toBe('127.0.0.1');
+  });
+
   it('defaults to this repo, its agents folder and a data folder inside it', () => {
     const config = loadConfig({});
     expect(existsSync(join(config.defaultRepoPath, 'CLAUDE.md'))).toBe(true);

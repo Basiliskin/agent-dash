@@ -31,6 +31,9 @@ export interface ServerConfig {
 }
 
 /** This repo's root, from both `src/infrastructure` and `dist/infrastructure`. */
+/** The address the server listens on: this machine only, never the network. */
+export const LOOPBACK = '127.0.0.1';
+
 const REPO_ROOT = resolve(import.meta.dirname, '../../../..');
 
 export function loadConfig(env: Record<string, string | undefined>): ServerConfig {
