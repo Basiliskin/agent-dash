@@ -204,6 +204,44 @@
   padding-left: 20px;
 }
 
+/* General work: the report and the folder's files */
+.work-files .report {
+  padding: 0 16px;
+  overflow-x: auto;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.work-files .report table {
+  border-collapse: collapse;
+}
+
+.work-files .report th,
+.work-files .report td {
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+}
+
+.work-files .report code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--quiet-bg);
+}
+
+.work-files ul {
+  padding-left: 18px;
+}
+
+.file-text {
+  max-height: 480px;
+  overflow: auto;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--quiet-bg);
+  white-space: pre-wrap;
+}
+
 /* Trace */
 .trace {
   width: 100%;

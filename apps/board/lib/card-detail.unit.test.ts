@@ -85,8 +85,12 @@ describe('reviewActions', () => {
     expect(reviewActions(inReview('done', 'cancelled'))).toEqual({
       canReject: true,
       canApprove: true,
-      approveLabel: 'Approve',
+      approveLabel: 'Approve & open PR',
     });
+  });
+
+  it('says only Approve for general work, which opens no pull request', () => {
+    expect(reviewActions({ ...inReview('done'), work: 'general' }).approveLabel).toBe('Approve');
   });
 
   it('offers to approve plan edits while later tasks wait', () => {

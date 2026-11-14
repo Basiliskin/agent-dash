@@ -45,7 +45,9 @@ export function NewCardForm({ agents, templates, onCreate }: NewCardFormProps): 
       />
       <ChoiceSelect label="Chain" value={choice} onChange={setChoice} options={chainChoices(templates, agents)} />
       <ChoiceSelect label="Work" value={work} onChange={setWork} options={WORK_CHOICES} />
-      <button type="submit">Add to Backlog</button>
+      <button type="submit" className="primary">
+        Add to Backlog
+      </button>
     </form>
   );
 }

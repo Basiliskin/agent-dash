@@ -85,13 +85,19 @@ export function lessonLabel(card: CardDetailView): string | undefined {
   return card.rejectsTo === undefined ? undefined : `Also suggest a change to ${card.rejectsTo}'s instructions`;
 }
 
+/** Approving applies a proposal, or publishes: a repo card's branch becomes a draft pull request. */
+function approveLabel(card: Pick<CardDetailView, 'proposal' | 'work'>): string {
+  if (card.proposal) return 'Approve plan edits';
+  return card.work === 'repo' ? 'Approve & open PR' : 'Approve';
+}
+
 export function reviewActions(card: CardDetailView): ReviewActions {
   const inReview = card.column === 'needs_review';
   const lastRun = card.tasks.findLast((t) => t.status === 'done' || t.status === 'failed');
   return {
     canReject: inReview,
     canApprove: inReview && lastRun?.status === 'done',
-    approveLabel: card.proposal ? 'Approve plan edits' : 'Approve',
+    approveLabel: approveLabel(card),
   };
 }
 

@@ -126,7 +126,7 @@ function ReviewActions({ card, act }: { readonly card: CardDetailView; readonly 
               act(() => serverApi.approve(card.id));
             }}
           >
-            {card.proposal ? approveLabel : 'Approve & open PR'}
+            {approveLabel}
           </button>
         )}
         <button
