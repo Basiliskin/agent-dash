@@ -45,7 +45,7 @@ Environment, set by the runner and never inherited from the agent's choices:
   "sandbox": {
     "enabled": true, "failIfUnavailable": true,
     "allowUnsandboxedCommands": false, "autoAllowBashIfSandboxed": true,
-    "network": { "allowedDomains": ["registry.npmjs.org"] },
+    "network": { "allowedDomains": ["registry.npmjs.org"], "allowLocalBinding": true },
     "filesystem": {
       "denyRead": ["~/"],
       "allowRead": ["<worktree>", "<repo>/.git", "<npm cache>"],
@@ -59,7 +59,7 @@ Environment, set by the runner and never inherited from the agent's choices:
 }
 ```
 
-The sandbox covers Bash only; Read, Write and Edit run outside it. So the profile's file tools (Edit, Write, MultiEdit, NotebookEdit) become one `Edit(//<worktree>/**)` rule, which covers them all, and `dontAsk` denies a write anywhere else. Likewise Read, Glob and Grep become one `Read(//<folder>/**)` rule for each `allowRead` folder, so they read no more than Bash may. A bare `"Write"` or `"Read"` in `allow` let those tools reach anywhere the user can. Trials on 2026-11-14 showed reads and writes outside denied, and Glob, Grep, Read, Write and Edit working inside, for general and repo work. For general work, `allowRead` and `allowWrite` hold the card's folder instead of the worktree and `<repo>/.git`, and `Write` and `Edit` join `allow` and `--tools` whatever the profile says. `<repo>/.git` must be writable, or `git commit` fails from a worktree. Agents whose profile allows the web get `WebFetch` and `WebSearch` in `allow` and `--tools`. Their Bash network stays limited to the registry.
+The sandbox covers Bash only; Read, Write and Edit run outside it. So the profile's file tools (Edit, Write, MultiEdit, NotebookEdit) become one `Edit(//<worktree>/**)` rule, which covers them all, and `dontAsk` denies a write anywhere else. Likewise Read, Glob and Grep become one `Read(//<folder>/**)` rule for each `allowRead` folder, so they read no more than Bash may. A bare `"Write"` or `"Read"` in `allow` let those tools reach anywhere the user can. Trials on 2026-11-14 showed reads and writes outside denied, and Glob, Grep, Read, Write and Edit working inside, for general and repo work. For general work, `allowRead` and `allowWrite` hold the card's folder instead of the worktree and `<repo>/.git`, and `Write` and `Edit` join `allow` and `--tools` whatever the profile says. `<repo>/.git` must be writable, or `git commit` fails from a worktree. Agents whose profile allows the web get `WebFetch` and `WebSearch` in `allow` and `--tools`. Their Bash network stays limited to the registry. `allowLocalBinding` lets a task's tests start a server on 127.0.0.1; without it `listen` fails with `EPERM` (checked with real `claude` on 2026-11-14, after a trial card stopped on it).
 
 ## Stop, resume, restart
 

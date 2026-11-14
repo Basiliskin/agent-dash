@@ -54,7 +54,7 @@ export function sessionSettings(input: SessionSettingsInput): object {
       failIfUnavailable: true,
       allowUnsandboxedCommands: false,
       autoAllowBashIfSandboxed: true,
-      network: { allowedDomains: ['registry.npmjs.org'] },
+      network: { allowedDomains: ['registry.npmjs.org'], allowLocalBinding: true },
       filesystem: {
         denyRead: ['~/'],
         allowRead: readable,

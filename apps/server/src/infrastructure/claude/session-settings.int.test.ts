@@ -11,7 +11,7 @@ describe('sessionSettings', () => {
         failIfUnavailable: true,
         allowUnsandboxedCommands: false,
         autoAllowBashIfSandboxed: true,
-        network: { allowedDomains: ['registry.npmjs.org'] },
+        network: { allowedDomains: ['registry.npmjs.org'], allowLocalBinding: true },
         filesystem: {
           denyRead: ['~/'],
           allowRead: ['/wt', '/r/.git', '/cache', '/config'],
