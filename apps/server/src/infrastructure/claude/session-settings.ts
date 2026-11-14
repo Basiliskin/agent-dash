@@ -15,13 +15,21 @@ const WEB_TOOLS = ['WebFetch', 'WebSearch'];
 /** Tools that write files. They run outside the sandbox, so their permission is limited to the task's own folder. */
 const FILE_TOOLS = ['Edit', 'Write', 'MultiEdit', 'NotebookEdit'];
 
+/** Tools that read files, also outside the sandbox, so limited to the folders the sandbox lets Bash read. */
+const READ_TOOLS = ['Read', 'Glob', 'Grep'];
+
 /**
  * The permission rules for the agent's tools. A file tool is allowed only under the task's worktree or folder
- * (`Edit(//<path>/**)` covers every file tool); anywhere else, `dontAsk` denies it.
+ * (`Edit(//<path>/**)` covers every file tool), and a read tool only under the folders it may read
+ * (`Read(//<path>/**)` covers Read, Glob and Grep); anywhere else, `dontAsk` denies it.
  */
-function allowRules(tools: readonly string[], worktreePath: string): string[] {
-  const writes = tools.some((tool) => FILE_TOOLS.includes(tool));
-  return [...tools.filter((tool) => !FILE_TOOLS.includes(tool)), ...(writes ? [`Edit(/${worktreePath}/**)`] : [])];
+function allowRules(tools: readonly string[], worktreePath: string, readable: readonly string[]): string[] {
+  const has = (group: string[]) => tools.some((tool) => group.includes(tool));
+  return [
+    ...tools.filter((tool) => !FILE_TOOLS.includes(tool) && !READ_TOOLS.includes(tool)),
+    ...(has(FILE_TOOLS) ? [`Edit(/${worktreePath}/**)`] : []),
+    ...(has(READ_TOOLS) ? readable.map((path) => `Read(/${path}/**)`) : []),
+  ];
 }
 
 /** The tools every general-work task gets, whatever its agent's profile says, to write in the card's folder. */
@@ -38,7 +46,8 @@ export function sessionTools(tools: readonly string[], work: 'repo' | 'general')
  */
 export function sessionSettings(input: SessionSettingsInput): object {
   const writable = input.repoPath === undefined ? input.worktreePath : join(input.repoPath, '.git');
-  const readable = input.repoPath === undefined ? [input.worktreePath] : [input.worktreePath, writable];
+  const ownFolders = input.repoPath === undefined ? [input.worktreePath] : [input.worktreePath, writable];
+  const readable = [...ownFolders, input.npmCache, input.configHome];
   return {
     sandbox: {
       enabled: true,
@@ -48,12 +57,12 @@ export function sessionSettings(input: SessionSettingsInput): object {
       network: { allowedDomains: ['registry.npmjs.org'] },
       filesystem: {
         denyRead: ['~/'],
-        allowRead: [...readable, input.npmCache, input.configHome],
+        allowRead: readable,
         allowWrite: [writable, input.npmCache],
       },
     },
     permissions: {
-      allow: allowRules(input.tools, input.worktreePath),
+      allow: allowRules(input.tools, input.worktreePath, readable),
       deny: ['Bash(git push *)', ...WEB_TOOLS.filter((tool) => !input.tools.includes(tool))],
     },
   };

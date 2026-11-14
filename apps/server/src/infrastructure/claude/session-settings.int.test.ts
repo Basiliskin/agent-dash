@@ -18,15 +18,25 @@ describe('sessionSettings', () => {
           allowWrite: ['/r/.git', '/cache'],
         },
       },
-      permissions: { allow: ['Bash', 'Read'], deny: ['Bash(git push *)', 'WebFetch', 'WebSearch'] },
+      permissions: {
+        allow: ['Bash', 'Read(//wt/**)', 'Read(//r/.git/**)', 'Read(//cache/**)', 'Read(//config/**)'],
+        deny: ['Bash(git push *)', 'WebFetch', 'WebSearch'],
+      },
     });
   });
 
-  it('allows the file tools only under the task’s own worktree', () => {
-    const settings = sessionSettings({ ...base, tools: ['Read', 'Write', 'Edit'] }) as {
+  it('allows the file tools only under the task’s own worktree, and the read tools only where Bash may read', () => {
+    const settings = sessionSettings({ ...base, tools: ['Bash', 'Glob', 'Write', 'Edit'] }) as {
       permissions: { allow: string[] };
     };
-    expect(settings.permissions.allow).toEqual(['Read', 'Edit(//wt/**)']);
+    expect(settings.permissions.allow).toEqual([
+      'Bash',
+      'Edit(//wt/**)',
+      'Read(//wt/**)',
+      'Read(//r/.git/**)',
+      'Read(//cache/**)',
+      'Read(//config/**)',
+    ]);
   });
 
   it('leaves a web tool out of the deny list when the agent’s profile allows it', () => {

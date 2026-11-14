@@ -53,13 +53,13 @@ Environment, set by the runner and never inherited from the agent's choices:
     }
   },
   "permissions": {
-    "allow": ["<agent profile tools, except file tools>", "Edit(//<worktree>/**)"],
+    "allow": ["<agent profile tools, except file and read tools>", "Edit(//<worktree>/**)", "Read(//<each allowRead folder>/**)"],
     "deny": ["Bash(git push *)", "<WebFetch and WebSearch unless the profile allows them>"]
   }
 }
 ```
 
-The sandbox covers Bash only; Read, Write and Edit run outside it. So the profile's file tools (Edit, Write, MultiEdit, NotebookEdit) become one `Edit(//<worktree>/**)` rule, which covers them all, and `dontAsk` denies a write anywhere else. A bare `"Write"` in `allow` let the Write tool write anywhere the user can (trial, 2026-11-14). For general work, `allowRead` and `allowWrite` hold the card's folder instead of the worktree and `<repo>/.git`, and `Write` and `Edit` join `allow` and `--tools` whatever the profile says. `<repo>/.git` must be writable, or `git commit` fails from a worktree. Agents whose profile allows the web get `WebFetch` and `WebSearch` in `allow` and `--tools`. Their Bash network stays limited to the registry.
+The sandbox covers Bash only; Read, Write and Edit run outside it. So the profile's file tools (Edit, Write, MultiEdit, NotebookEdit) become one `Edit(//<worktree>/**)` rule, which covers them all, and `dontAsk` denies a write anywhere else. Likewise Read, Glob and Grep become one `Read(//<folder>/**)` rule for each `allowRead` folder, so they read no more than Bash may. A bare `"Write"` or `"Read"` in `allow` let those tools reach anywhere the user can. Trials on 2026-11-14 showed reads and writes outside denied, and Glob, Grep, Read, Write and Edit working inside, for general and repo work. For general work, `allowRead` and `allowWrite` hold the card's folder instead of the worktree and `<repo>/.git`, and `Write` and `Edit` join `allow` and `--tools` whatever the profile says. `<repo>/.git` must be writable, or `git commit` fails from a worktree. Agents whose profile allows the web get `WebFetch` and `WebSearch` in `allow` and `--tools`. Their Bash network stays limited to the registry.
 
 ## Stop, resume, restart
 
