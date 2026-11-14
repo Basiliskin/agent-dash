@@ -103,9 +103,6 @@ export class InMemorySessionLog extends SessionLog {
   resultsForCard(cardId: CardId): SessionLineView[] {
     return this.listForCard(cardId).filter((l) => l.kind === 'result');
   }
-  lastToolCall(taskId: TaskId): SessionLineSummary | undefined {
-    return this.lines.filter((l) => l.taskId === taskId && l.kind === 'tool_call').at(-1);
-  }
   usage: PlanUsage | undefined;
   latestUsage(): PlanUsage | undefined {
     return this.usage;

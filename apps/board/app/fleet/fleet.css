@@ -1,0 +1,283 @@
+/* The Fleet page: plan usage on top, the tasks in lanes, and the picked task's live session beside them. */
+.fleet-page {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+.fleet-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  padding: 12px 20px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+
+.fleet-head h1 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.fleet-back {
+  font-size: 18px;
+  text-decoration: none;
+  color: var(--dim) !important;
+}
+
+.fleet-page .error {
+  margin: 4px 20px;
+  color: var(--bad);
+}
+
+.fleet-page small.bad,
+.fleet-page .bad {
+  color: var(--bad);
+}
+
+.fleet-page small.warn {
+  color: var(--warn);
+}
+
+/* Plan usage */
+.fleet-usage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.fleet-usage-track {
+  position: relative;
+  width: 220px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--line);
+}
+
+.fleet-usage-track span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+}
+
+.fleet-usage-track span.ok {
+  background: var(--ok);
+}
+
+.fleet-usage-track span.bad {
+  background: var(--bad);
+}
+
+.fleet-usage-track i {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  background: var(--ink);
+  opacity: 0.6;
+}
+
+/* Lanes */
+.fleet-split {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr);
+}
+
+.fleet-lanes {
+  padding: 0 12px 40px;
+  overflow-y: auto;
+  border-right: 1px solid var(--line);
+}
+
+.fleet-lane h2 {
+  margin: 18px 0 8px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--dim);
+}
+
+.fleet-page .fleet-pick {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  width: 100%;
+  margin-bottom: 4px;
+  text-align: left;
+  background: transparent;
+  border-color: transparent;
+}
+
+.fleet-page .fleet-pick:hover {
+  background: var(--panel);
+}
+
+.fleet-page .fleet-pick.on {
+  background: var(--panel);
+  border-color: var(--line);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.fleet-page .fleet-pick.warn {
+  box-shadow: inset 3px 0 0 var(--warn);
+}
+
+.fleet-page .fleet-pick.bad {
+  box-shadow: inset 3px 0 0 var(--bad);
+}
+
+.fleet-pick small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fleet-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 7px;
+  border-radius: 50%;
+  vertical-align: middle;
+  background: var(--info);
+}
+
+.fleet-dot.running {
+  animation: fleet-pulse 1.6s infinite;
+}
+
+.fleet-dot.paused {
+  background: var(--warn);
+}
+
+@keyframes fleet-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.fleet-free,
+.fleet-queued {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 4px;
+  padding: 8px 12px;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  font-size: 13px;
+  color: var(--dim);
+}
+
+.fleet-page .fleet-queued {
+  border-style: solid;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+/* The picked task */
+.fleet-pane {
+  overflow-y: auto;
+  padding: 18px 28px 60px;
+}
+
+.fleet-pane > * {
+  max-width: 1000px;
+}
+
+.fleet-task-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.fleet-task-head h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.fleet-task-head h2 a {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.fleet-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0;
+}
+
+.fleet-meters {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 8px 0 16px;
+}
+
+.fleet-meter {
+  display: grid;
+  grid-template-columns: 70px 1fr 120px;
+  align-items: center;
+  gap: 10px;
+}
+
+.fleet-meter-track {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.fleet-meter-track span {
+  display: block;
+  height: 100%;
+}
+
+.fleet-meter-track .ok {
+  background: var(--ok);
+}
+
+.fleet-meter-track .warn {
+  background: var(--warn);
+}
+
+.fleet-meter-track .bad {
+  background: var(--bad);
+}
+
+.fleet-page .session-filters button {
+  border-radius: 999px;
+}
+
+.fleet-page .session-filters button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--bg);
+  border-color: var(--ink);
+}
+
+@media (max-width: 720px) {
+  .fleet-page {
+    height: auto;
+    min-height: 100vh;
+  }
+
+  .fleet-split {
+    grid-template-columns: 1fr;
+  }
+
+  .fleet-lanes {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .fleet-pane {
+    padding: 16px;
+  }
+}

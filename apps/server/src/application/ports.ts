@@ -45,8 +45,6 @@ export abstract class SessionLog {
   abstract latestUsage(): PlanUsage | undefined;
   /** The card's `result` entries, one per finished session, with the task they belong to: what its sessions cost. */
   abstract resultsForCard(cardId: CardId): SessionLineView[];
-  /** The task's latest tool call, if it made one. */
-  abstract lastToolCall(taskId: TaskId): SessionLineSummary | undefined;
 }
 
 export abstract class Clock {

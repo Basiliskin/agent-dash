@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createCard } from '../domain/card.js';
+import { createCard, moveCardToReady } from '../domain/card.js';
+import { CardCost } from './chain-policy.js';
 import {
   GetAgentsHandler,
   GetAgentsQuery,
@@ -11,7 +12,7 @@ import {
   GetTemplatesQuery,
   toAgentView,
 } from './board-queries.js';
-import { fakeApp } from './fakes.test.js';
+import { fakeApp, settle } from './fakes.test.js';
 
 describe(GetAgentsHandler.name, () => {
   it('lists every agent as the board shows it', async () => {
@@ -59,18 +60,46 @@ describe(GetCapacityHandler.name, () => {
   it('answers with the scheduler’s capacity', async () => {
     const { scheduler } = fakeApp();
     expect(new GetCapacityQuery()).toBeInstanceOf(GetCapacityQuery);
-    expect(await new GetCapacityHandler(scheduler).execute()).toEqual({ running: 0, limit: 2, heldForUsage: false });
+    expect(await new GetCapacityHandler(scheduler).execute()).toEqual({
+      running: 0,
+      limit: 2,
+      usageHold: 0.8,
+      heldForUsage: false,
+    });
   });
 });
 
 describe(GetFleetHandler.name, () => {
-  it('answers with the capacity and every running or paused task', async () => {
-    const { scheduler, watch } = fakeApp();
+  it('answers with the capacity, the queue, the cost limit and no tasks on an empty board', async () => {
+    const { scheduler, watch, agents } = fakeApp();
     expect(new GetFleetQuery()).toBeInstanceOf(GetFleetQuery);
-    expect(await new GetFleetHandler(watch, scheduler).execute()).toEqual({
-      capacity: { running: 0, limit: 2, heldForUsage: false },
+    expect(await new GetFleetHandler(watch, scheduler, agents, new CardCost(5, fakeApp().log)).execute()).toEqual({
+      capacity: { running: 0, limit: 2, usageHold: 0.8, heldForUsage: false },
       tasks: [],
+      queue: [],
+      cardCostLimitUsd: 5,
     });
+  });
+
+  it('gives each task its agent’s limits, and lists Ready cards waiting for a slot', async () => {
+    const app = fakeApp();
+    const start = (title: string, agent: string) => {
+      const tasks = [{ agent, title: 'T' }];
+      const card = app.cards.save(
+        createCard({ title, goal: 'G', work: { kind: 'repo', repoPath: '/r' }, tasks }, app.cards.context()),
+      );
+      app.cards.save(moveCardToReady(card, app.cards.context()));
+    };
+    start('A', 'builder');
+    start('B', 'reviewer');
+    start('C', 'investigator');
+    app.scheduler.fill();
+    await settle();
+    app.agents.names.splice(app.agents.names.indexOf('reviewer'), 1);
+    const fleet = await new GetFleetHandler(app.watch, app.scheduler, app.agents, new CardCost(5, app.log)).execute();
+    expect(fleet.tasks[0]).toMatchObject({ agent: 'builder', timeLimitMinutes: 20, maxTurns: 40 });
+    expect(fleet.tasks[1]).not.toHaveProperty('maxTurns');
+    expect(fleet.queue).toMatchObject([{ cardTitle: 'C', agent: 'investigator', waitsFor: 'slot' }]);
   });
 });
 

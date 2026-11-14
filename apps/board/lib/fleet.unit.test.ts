@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import type { FleetTaskView } from '@agent-board/events';
-import { duration, fleetActions, fleetRow, flagLabel } from './fleet';
+import type { CapacityView, FleetTaskView } from '@agent-board/events';
+import {
+  byUrgency,
+  duration,
+  fleetActions,
+  flagLabel,
+  initialTask,
+  meters,
+  queueNote,
+  statusText,
+  troubles,
+  usageLine,
+} from './fleet';
 
 const task: FleetTaskView = {
   cardId: 'c',
@@ -12,6 +23,11 @@ const task: FleetTaskView = {
   turns: 12,
   cardCostUsd: 0.5,
   quietMs: 8_000,
+  taskTitle: 'Build',
+  step: 1,
+  steps: 2,
+  timeLimitMinutes: 20,
+  maxTurns: 40,
 };
 
 describe('duration', () => {
@@ -25,27 +41,87 @@ describe('duration', () => {
   });
 });
 
-describe('fleetRow', () => {
-  it('describes a running task', () => {
-    expect(fleetRow(task)).toEqual({
-      status: 'Running',
-      runTime: '4m 05s',
-      turns: '12',
-      cost: '$0.50',
-      lastEvent: '8s ago',
-    });
+describe('troubles', () => {
+  it('finds nothing wrong with a task well inside its limits', () => {
+    expect(troubles(task, 5)).toEqual([]);
   });
 
-  it('says why a task looks stuck', () => {
-    expect(fleetRow({ ...task, stuck: 'quiet' }).stuck).toBe('Looks stuck: no events for a while');
-    expect(fleetRow({ ...task, stuck: 'looping' }).stuck).toBe('Looks stuck: the same tool call again and again');
+  it('says why a task looks stuck, and which limits are close', () => {
+    const near = { ...task, stuck: 'looping' as const, runMs: 17 * 60_000, turns: 36, cardCostUsd: 4.31 };
+    expect(troubles(near, 5)).toEqual([
+      { kind: 'looping', text: 'Same tool call again and again', tone: 'bad' },
+      { kind: 'time', text: '3m 00s left of its time', tone: 'warn' },
+      { kind: 'turns', text: '4 turns left', tone: 'warn' },
+      { kind: 'cost', text: 'Card at $4.31 of $5.00', tone: 'warn' },
+    ]);
+    expect(troubles({ ...task, stuck: 'quiet', quietMs: 420_000 }, 5)[0]?.text).toBe('Quiet for 7m 00s');
   });
 
-  it('describes a paused task, and one waiting to resume', () => {
-    expect(fleetRow({ ...task, status: 'paused' })).toMatchObject({ status: 'Paused', lastEvent: '–' });
-    expect(fleetRow({ ...task, status: 'paused', resumeRequested: true }).status).toBe(
-      'Paused, resumes when a slot is free',
+  it('skips the time and turn checks when the agent’s limits are unknown', () => {
+    const unknown: FleetTaskView = { ...task };
+    delete unknown.timeLimitMinutes;
+    delete unknown.maxTurns;
+    expect(troubles({ ...unknown, runMs: 1e9, turns: 1e6 }, 5)).toEqual([]);
+  });
+});
+
+describe('order and opening task', () => {
+  it('puts tasks that need a look first, then running, then paused', () => {
+    const paused = { ...task, taskId: 'p', status: 'paused' as const };
+    const stuck = { ...task, taskId: 's', stuck: 'quiet' as const };
+    expect(byUrgency([paused, task, stuck], 5).map((t) => t.taskId)).toEqual(['s', 't', 'p']);
+    expect(initialTask([paused, task], 5)).toBe('t');
+    expect(initialTask([], 5)).toBeUndefined();
+  });
+});
+
+describe('statusText', () => {
+  it('says running, paused, or paused and waiting for a slot', () => {
+    expect(statusText(task)).toBe('Running');
+    expect(statusText({ status: 'paused' })).toBe('Paused');
+    expect(statusText({ status: 'paused', resumeRequested: true })).toBe('Paused · resumes when a slot frees');
+  });
+});
+
+describe('meters', () => {
+  it('measures time, turns and card cost against their limits', () => {
+    expect(meters({ ...task, runMs: 20 * 60_000, turns: 32 }, 5)).toEqual([
+      { label: 'Time', percent: 100, text: '20m 00s / 20m', tone: 'bad' },
+      { label: 'Turns', percent: 80, text: '32 / 40', tone: 'warn' },
+      { label: 'Card cost', percent: 10, text: '$0.50 / $5.00', tone: 'ok' },
+    ]);
+  });
+
+  it('shows only the card cost when the agent’s limits are unknown', () => {
+    const unknown: FleetTaskView = { ...task };
+    delete unknown.timeLimitMinutes;
+    delete unknown.maxTurns;
+    expect(meters(unknown, 5).map((m) => m.label)).toEqual(['Card cost']);
+  });
+});
+
+describe('usageLine and queueNote', () => {
+  const now = new Date('2026-11-14T10:00:00.000Z');
+  const capacity: CapacityView = { running: 1, limit: 3, usageHold: 0.8, heldForUsage: false };
+
+  it('says the plan usage, whether it holds new starts, and when it resets', () => {
+    expect(usageLine(capacity, now)).toEqual({ text: 'Plan usage not reported yet', held: false });
+    expect(usageLine({ ...capacity, fiveHourUtilization: 0.31 }, now).text).toBe('Plan usage 31%');
+    const held = {
+      ...capacity,
+      fiveHourUtilization: 0.84,
+      heldForUsage: true,
+      fiveHourResetsAt: '2026-11-14T11:12:00.000Z',
+    };
+    expect(usageLine(held, now)).toEqual({ text: 'Plan usage 84% · new starts wait · resets in 1h 12m', held: true });
+  });
+
+  it('says who a queued card starts with, how long it waited, and what for', () => {
+    const queued = { cardId: 'c', cardTitle: 'C', agent: 'investigator', readyAt: '2026-11-14T09:51:00.000Z' };
+    expect(queueNote({ ...queued, waitsFor: 'usage' }, now)).toBe(
+      'investigator · waiting 9m 00s · held for plan usage',
     );
+    expect(queueNote({ ...queued, waitsFor: 'slot' }, now)).toBe('investigator · waiting 9m 00s · waits for a slot');
   });
 });
 

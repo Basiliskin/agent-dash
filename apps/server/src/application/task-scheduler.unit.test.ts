@@ -25,7 +25,7 @@ describe(TaskScheduler.name, () => {
 
     expect(ids.map((id) => app.store.get(id)?.column)).toEqual(['running', 'running', 'ready']);
     expect(app.runner.started).toHaveLength(2);
-    expect(app.scheduler.capacity()).toEqual({ running: 2, limit: 2, heldForUsage: false });
+    expect(app.scheduler.capacity()).toEqual({ running: 2, limit: 2, usageHold: 0.8, heldForUsage: false });
   });
 
   it('starts the next waiting card when a task settles', async () => {
@@ -44,12 +44,20 @@ describe(TaskScheduler.name, () => {
   it('holds new starts while plan usage is too high', () => {
     const app = fakeApp();
     const id = waiting(app, 'A');
-    app.log.usage = { fiveHourUtilization: 0.9 };
+    app.log.usage = { fiveHourUtilization: 0.9, fiveHourResetsAt: '2099-01-01T00:00:00.000Z' };
 
     app.scheduler.fill();
 
     expect(app.store.get(id)?.column).toBe('ready');
-    expect(app.scheduler.capacity()).toEqual({ running: 0, limit: 2, fiveHourUtilization: 0.9, heldForUsage: true });
+    expect(app.scheduler.capacity()).toEqual({
+      running: 0,
+      limit: 2,
+      fiveHourUtilization: 0.9,
+      fiveHourResetsAt: '2099-01-01T00:00:00.000Z',
+      usageHold: 0.8,
+      heldForUsage: true,
+    });
+    expect(app.scheduler.queue()).toMatchObject([{ cardId: id, waitsFor: 'usage' }]);
   });
 
   it('takes its limits from the settings', () => {

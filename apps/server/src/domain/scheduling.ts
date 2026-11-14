@@ -1,5 +1,5 @@
-import type { IsoTimestamp } from '@agent-board/events';
-import type { Card } from './card.js';
+import type { IsoTimestamp, QueuedCardView } from '@agent-board/events';
+import { nextTask, type Card } from './card.js';
 import { resumeQueue } from './control.js';
 
 /** The latest plan usage a session reported. */
@@ -47,4 +47,15 @@ export function readyQueue(cards: readonly Card[]): Card[] {
   return cards
     .filter((card) => card.column === 'ready')
     .sort((a, b) => (a.readyAt ?? '').localeCompare(b.readyAt ?? ''));
+}
+
+/** The Ready cards in the order they start, each with its first agent and what it waits for. */
+export function queuedCards(cards: readonly Card[], held: boolean): QueuedCardView[] {
+  return readyQueue(cards).map((card) => ({
+    cardId: card.id,
+    cardTitle: card.title,
+    agent: nextTask(card).agent,
+    readyAt: card.readyAt ?? '',
+    waitsFor: held ? 'usage' : 'slot',
+  }));
 }

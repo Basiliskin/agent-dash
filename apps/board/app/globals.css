@@ -54,36 +54,9 @@ body {
   color: #444;
 }
 
-.badge.looks_stuck,
-.stuck-badge {
+.badge.looks_stuck {
   background: #fde8c8;
   color: #8a4b00;
-}
-
-.stuck-badge {
-  display: block;
-  width: fit-content;
-}
-
-.fleet table {
-  border-collapse: collapse;
-  width: 100%;
-}
-
-.fleet th,
-.fleet td {
-  text-align: left;
-  padding: 0.4rem 0.6rem;
-  border-bottom: 1px solid #ddd;
-  vertical-align: top;
-}
-
-.fleet-actions {
-  white-space: nowrap;
-}
-
-.fleet-actions button + button {
-  margin-left: 0.4rem;
 }
 
 .link-button {

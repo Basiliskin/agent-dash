@@ -51,6 +51,11 @@ describe(TaskWatch.name, () => {
       turns: 1,
       cardCostUsd: 0.25,
       quietMs: 60_000,
+      taskTitle: 'Build',
+      step: 1,
+      steps: 1,
+      now: 'ls',
+      said: 'Looking',
     });
     expect(app.watch.fleet()).toHaveLength(2);
     expect(app.watch.glance(app.cards.load(id))).toEqual({ runMs: 180_000, now: 'ls' });

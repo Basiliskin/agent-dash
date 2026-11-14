@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import type { CapacityView, CardId } from '@agent-board/events';
+import type { CapacityView, CardId, QueuedCardView } from '@agent-board/events';
 import { nextTask, runningTask, startCard } from '../domain/card.js';
 import { continuePausedTask } from '../domain/control.js';
 import { workedTask } from '../domain/review.js';
-import { cardsToStart, heldForUsage, runningCount, type SchedulingLimits } from '../domain/scheduling.js';
+import { cardsToStart, heldForUsage, queuedCards, runningCount, type SchedulingLimits } from '../domain/scheduling.js';
 import { CardAccess } from './card-access.js';
 import { buildResumePrompt } from '../domain/task-prompt.js';
 import { SessionLog } from './ports.js';
@@ -43,12 +43,20 @@ export class TaskScheduler {
 
   capacity(): CapacityView {
     const usage = this.log.latestUsage();
+    const resetsAt = usage?.fiveHourResetsAt;
     return {
       running: runningCount(this.cards.all()),
       limit: this.settings.maxRunning,
       ...(usage ? { fiveHourUtilization: usage.fiveHourUtilization } : {}),
+      ...(resetsAt === undefined ? {} : { fiveHourResetsAt: resetsAt }),
+      usageHold: this.settings.usageHold,
       heldForUsage: heldForUsage(usage, this.settings, this.cards.context().at),
     };
+  }
+
+  /** The Ready cards in the order they start, and what each waits for. */
+  queue(): QueuedCardView[] {
+    return queuedCards(this.cards.all(), this.capacity().heldForUsage);
   }
 
   private start(cardId: CardId): void {

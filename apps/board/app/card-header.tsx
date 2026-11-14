@@ -44,7 +44,8 @@ function Origin({ card }: { card: CardDetailView }): ReactElement | null {
 }
 
 /** Pause, resume or kill the card's task while it runs. Pausing frees its slot; killing sends the card to review. */
-function ControlButtons({ card }: { card: CardDetailView }): ReactElement | null {
+/** Pause, Resume and Kill for the card's running or paused task, with a note while it waits to resume. */
+export function ControlButtons({ card }: { card: CardDetailView }): ReactElement | null {
   const { busy, error, act } = useServerAction();
   const { canPause, canResume, canKill, note } = controlActions(card);
   if (!canKill) return null;

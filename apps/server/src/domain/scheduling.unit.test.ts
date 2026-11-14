@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Card, Task } from './card.js';
-import { cardsToStart, heldForUsage, readyQueue, runningCount } from './scheduling.js';
+import { cardsToStart, heldForUsage, queuedCards, readyQueue, runningCount } from './scheduling.js';
 
 const NOW = '2026-11-13T12:00:00.000Z';
 const limits = { maxRunning: 2, usageHold: 0.8 };
@@ -80,5 +80,33 @@ describe('cardsToStart with paused tasks', () => {
       'second',
       'ready',
     ]);
+  });
+});
+
+describe('queuedCards', () => {
+  const ready = (id: string, readyAt?: string): Card => ({
+    ...card(id, 'ready', readyAt),
+    tasks: [{ id: `${id}-t`, agent: 'investigator', title: 'T', status: 'pending' }],
+  });
+
+  it('lists the Ready cards in start order with their first agent and what they wait for', () => {
+    const cards = [ready('late', '2026-11-13T11:00:00.000Z'), ready('early', '2026-11-13T10:00:00.000Z')];
+    expect(queuedCards(cards, false)).toEqual([
+      {
+        cardId: 'early',
+        cardTitle: 'early',
+        agent: 'investigator',
+        readyAt: '2026-11-13T10:00:00.000Z',
+        waitsFor: 'slot',
+      },
+      {
+        cardId: 'late',
+        cardTitle: 'late',
+        agent: 'investigator',
+        readyAt: '2026-11-13T11:00:00.000Z',
+        waitsFor: 'slot',
+      },
+    ]);
+    expect(queuedCards([ready('x')], true)).toMatchObject([{ readyAt: '', waitsFor: 'usage' }]);
   });
 });

@@ -23,6 +23,13 @@ export function turnCount(lines: readonly SessionLineView[]): number {
   return new Set(turns.map((l) => l.id.split('.')[0])).size;
 }
 
+/** What the task did and said last: the text of its latest tool call and of its latest message, when it has them. */
+export function latestActivity(lines: readonly SessionLineView[]): { now?: string; said?: string } {
+  const now = lines.filter((l) => l.kind === 'tool_call').at(-1)?.text;
+  const said = lines.filter((l) => l.kind === 'assistant_text').at(-1)?.text;
+  return { ...(now === undefined ? {} : { now }), ...(said === undefined ? {} : { said }) };
+}
+
 /** Why a running task looks stuck, from its session lines and how long it has been quiet; undefined if it does not. */
 export function stuckReason(
   lines: readonly SessionLineView[],

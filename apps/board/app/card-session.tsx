@@ -6,8 +6,15 @@ import { SESSION_FILTERS, filterSession, sessionCounts, type SessionFilter } fro
 import { SessionLine } from './session-line';
 
 /** A task's session, live: what the agent said by default, or its tools, its errors, or every line; searchable. */
-export function CardSession({ lines }: { lines: readonly SessionLineView[] }): ReactElement {
-  const [filter, setFilter] = useState<SessionFilter>('messages');
+export function CardSession({
+  lines,
+  start = 'messages',
+}: {
+  lines: readonly SessionLineView[];
+  /** The filter it opens on. */
+  start?: SessionFilter;
+}): ReactElement {
+  const [filter, setFilter] = useState<SessionFilter>(start);
   const [search, setSearch] = useState('');
   const counts = sessionCounts(lines);
   const shown = filterSession(lines, filter, search);

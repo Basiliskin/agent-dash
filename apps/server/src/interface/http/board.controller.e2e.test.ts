@@ -36,6 +36,6 @@ describe(BoardController.name, () => {
 
   it('says how many cards run and how many may', async () => {
     const response = await fetch(`${booted.url}/capacity`);
-    expect(await response.json()).toEqual({ running: 0, limit: 3, heldForUsage: false });
+    expect(await response.json()).toEqual({ running: 0, limit: 3, usageHold: 0.8, heldForUsage: false });
   });
 });

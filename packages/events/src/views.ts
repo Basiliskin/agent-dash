@@ -96,12 +96,35 @@ export interface FleetTaskView {
   /** How long ago the task's last session line arrived, or its current run began if later. */
   quietMs: number;
   stuck?: StuckReason;
+  taskTitle: string;
+  /** Which task of the card's chain this is, counting from 1, and how many tasks the chain has. */
+  step: number;
+  steps: number;
+  /** The task's latest tool call, such as "Edit src/app.ts". */
+  now?: string;
+  /** What the agent said last. */
+  said?: string;
+  /** The agent's limits; absent when its folder is gone. */
+  timeLimitMinutes?: number;
+  maxTurns?: number;
 }
 
-/** Every running and paused task, and how full the board is. */
+/** A Ready card waiting to start, and what it waits for: a free slot, or plan usage to drop. */
+export interface QueuedCardView {
+  cardId: CardId;
+  cardTitle: string;
+  /** The agent of the task that starts first. */
+  agent: AgentName;
+  readyAt: IsoTimestamp;
+  waitsFor: 'slot' | 'usage';
+}
+
+/** Every running and paused task, the Ready cards in the order they start, and how full the board is. */
 export interface FleetView {
   capacity: CapacityView;
   tasks: FleetTaskView[];
+  queue: QueuedCardView[];
+  cardCostLimitUsd: number;
 }
 
 export interface TaskView {
@@ -230,6 +253,10 @@ export interface CapacityView {
   running: number;
   limit: number;
   fiveHourUtilization?: number;
+  /** When the five-hour usage window resets. */
+  fiveHourResetsAt?: IsoTimestamp;
+  /** The usage share, 0 to 1, at which new starts wait. */
+  usageHold: number;
   /** New tasks wait in Ready until plan usage drops or the window resets. */
   heldForUsage: boolean;
 }

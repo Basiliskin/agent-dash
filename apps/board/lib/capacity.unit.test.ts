@@ -3,11 +3,11 @@ import { agentLimits, capacityLine } from './capacity';
 
 describe('capacityLine', () => {
   it('says how many cards run out of how many may', () => {
-    expect(capacityLine({ running: 1, limit: 3, heldForUsage: false })).toBe('Running 1 of 3');
+    expect(capacityLine({ running: 1, limit: 3, usageHold: 0.8, heldForUsage: false })).toBe('Running 1 of 3');
   });
 
   it('adds plan usage when it is known, and says when new starts wait for it', () => {
-    expect(capacityLine({ running: 2, limit: 3, fiveHourUtilization: 0.834, heldForUsage: true })).toBe(
+    expect(capacityLine({ running: 2, limit: 3, fiveHourUtilization: 0.834, usageHold: 0.8, heldForUsage: true })).toBe(
       'Running 2 of 3 · plan usage 83% · new starts wait until plan usage resets',
     );
   });

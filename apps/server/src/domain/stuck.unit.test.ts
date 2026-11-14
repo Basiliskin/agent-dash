@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SessionLineView } from '@agent-board/events';
-import { quietMs, stuckReason, turnCount } from './stuck.js';
+import { latestActivity, quietMs, stuckReason, turnCount } from './stuck.js';
 
 const NOW = '2026-11-13T10:10:00.000Z';
 const limits = { quietMs: 300_000, repeats: 3 };
@@ -50,5 +50,22 @@ describe('stuckReason', () => {
     expect(stuckReason([call('1.0'), call('2.0')], 0, limits)).toBeUndefined();
     expect(stuckReason([call('1.0'), call('2.0', 'pwd'), call('3.0')], 0, limits)).toBeUndefined();
     expect(stuckReason([call('1.0'), call('2.0', 'ls', 'Read'), call('3.0')], 0, limits)).toBeUndefined();
+  });
+});
+
+describe('latestActivity', () => {
+  it('gives the latest tool call and the latest message', () => {
+    expect(
+      latestActivity([
+        line('1', { text: 'first' }),
+        call('2', 'ls'),
+        line('3', { text: 'last' }),
+        call('4', 'npm test'),
+      ]),
+    ).toEqual({
+      now: 'npm test',
+      said: 'last',
+    });
+    expect(latestActivity([])).toEqual({});
   });
 });

@@ -1,6 +1,7 @@
 import { QueryHandler, type IQueryHandler } from '@nestjs/cqrs';
 import type { AgentRunView, AgentView, CapacityView, FleetView, TemplateView } from '@agent-board/events';
 import { agentRecord, agentRuns } from './agent-record.js';
+import { CardCost } from './chain-policy.js';
 import { AgentCatalog, CardStore, SessionLog, TemplateCatalog, type AgentProfile } from './ports.js';
 import { TaskScheduler } from './task-scheduler.js';
 import { TaskWatch } from './task-watch.js';
@@ -66,10 +67,22 @@ export class GetFleetHandler implements IQueryHandler<GetFleetQuery, FleetView> 
   constructor(
     private readonly watch: TaskWatch,
     private readonly scheduler: TaskScheduler,
+    private readonly agents: AgentCatalog,
+    private readonly cost: CardCost,
   ) {}
 
-  execute(): Promise<FleetView> {
-    return Promise.resolve({ capacity: this.scheduler.capacity(), tasks: this.watch.fleet() });
+  async execute(): Promise<FleetView> {
+    const profiles = await this.agents.list();
+    const tasks = this.watch.fleet().map((task) => {
+      const profile = profiles.find((p) => p.name === task.agent);
+      return profile ? { ...task, timeLimitMinutes: profile.timeLimitMinutes, maxTurns: profile.maxTurns } : task;
+    });
+    return {
+      capacity: this.scheduler.capacity(),
+      tasks,
+      queue: this.scheduler.queue(),
+      cardCostLimitUsd: this.cost.limitUsd,
+    };
   }
 }
 

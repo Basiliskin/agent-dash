@@ -44,18 +44,6 @@ export class SqliteSessionLog extends SessionLog {
       .filter((line) => line.kind === 'result');
   }
 
-  lastToolCall(taskId: TaskId): SessionLineSummary | undefined {
-    const rows = this.db
-      .prepare(
-        `SELECT summaries FROM session_lines WHERE task_id = ? AND summaries LIKE '%"kind":"tool_call"%' ORDER BY seq DESC LIMIT 1`,
-      )
-      .all(taskId);
-    return rows
-      .flatMap(parseSummaries)
-      .filter((summary) => summary.kind === 'tool_call')
-      .at(-1);
-  }
-
   latestUsage(): PlanUsage | undefined {
     const rows = this.db
       .prepare(
