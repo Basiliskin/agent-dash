@@ -199,4 +199,4 @@ All five checks passed. Three sessions ran in parallel in separate worktrees, an
 ## Still open
 
 - [x] For general work, what counts as done when there is no diff and no tests? The chain ends with a non-empty `REPORT.md` and the user approves (step 8).
-- [ ] Stuck-detection thresholds and default turn and time limits. (After M1, from real runs.)
+- [x] Stuck-detection thresholds and default turn and time limits. Kept as they are after two trials with real `claude` on 2026-11-14: 15 tasks on a toy repo and on a copy of this one, each changing one or two files. The most any task used was 2.2 minutes (limits 15–45), 20 turns (limits 30–80), a 28-second quiet gap (stuck after 5 minutes) and no repeated tool call (stuck after 5). Starting a task took at most 9 seconds. The limits leave room for bigger cards and still stop a runaway; look again after a couple of weeks of real use, from the Fleet page's meters. The trial also found that the sandbox refused `listen` on 127.0.0.1, so tasks now get `allowLocalBinding`.
