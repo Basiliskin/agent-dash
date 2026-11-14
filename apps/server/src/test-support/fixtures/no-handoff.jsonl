@@ -1,0 +1,2 @@
+{"type":"system","subtype":"init","cwd":"/wt","session_id":"{{SESSION_ID}}","tools":["Bash","Read","Edit","Write"],"model":"claude-opus-5-5","permissionMode":"dontAsk"}
+{"type":"result","subtype":"success","session_id":"{{SESSION_ID}}","is_error":false,"result":"Added the route.\n\n## Done\nAdded GET /hello.","total_cost_usd":0.01,"num_turns":1}

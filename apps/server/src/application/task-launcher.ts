@@ -39,6 +39,9 @@ export class TaskLauncher {
     session.onTaskStarted((card, task) => {
       void this.launch(card, task);
     });
+    session.onFixRequested((card, task, prompt) => {
+      void this.resume(card, task, prompt);
+    });
   }
 
   /** Where the task will work, in a new session. Nothing is created until `launch`. */

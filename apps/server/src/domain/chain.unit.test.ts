@@ -3,6 +3,7 @@ import type { Card } from './card.js';
 import { baseBranch, finishTask } from './chain.js';
 import {
   BUILD,
+  asked,
   FOLDER,
   HANDOFF,
   RULES,
@@ -38,8 +39,26 @@ describe('finishTask', () => {
     ]);
   });
 
-  it('fails the task when the handoff note is incomplete', () => {
+  it('asks the agent once a run to fix a final message it can fix, keeping the task running', () => {
     const { card, events } = finishTask(runningCard(), succeeded('## Done\nx'), laterContext(), RULES);
+    expect(card.column).toBe('running');
+    expect(card.tasks[0]).toMatchObject({ status: 'running', fixAsked: true });
+    expect(card.tasks[0]).not.toHaveProperty('failure');
+    expect(events).toMatchObject([
+      {
+        type: 'task.fix_requested',
+        from: 'running',
+        to: 'running',
+        sessionId: card.tasks[0]?.sessionId,
+        reason: { kind: 'handoff_note_incomplete', missing: ['found', 'left', 'risks'] },
+      },
+    ]);
+    const timedOut = { kind: 'failed', reason: { kind: 'time_limit', elapsedMs: 2, limitMs: 1 } } as const;
+    expect(finishTask(runningCard(), timedOut, laterContext(), RULES).card.tasks[0]?.status).toBe('failed');
+  });
+
+  it('fails the task when the handoff note is incomplete', () => {
+    const { card, events } = finishTask(asked(runningCard()), succeeded('## Done\nx'), laterContext(), RULES);
     expect(card.tasks[0]).toMatchObject({
       status: 'failed',
       failure: { kind: 'handoff_note_incomplete', missing: ['found', 'left', 'risks'] },
@@ -94,7 +113,7 @@ describe('finishTask', () => {
 
   it('fails the task when its plan edits cannot be read or cannot apply', () => {
     const unreadable = finishTask(
-      runningCard(BUILD),
+      asked(runningCard(BUILD)),
       succeeded(`${HANDOFF}\n## Plan edits\n- shuffle all`),
       context(),
       RULES,
@@ -104,7 +123,7 @@ describe('finishTask', () => {
       message: 'Cannot read the plan edit "shuffle all"',
     });
     const started = finishTask(
-      runningCard(BUILD),
+      asked(runningCard(BUILD)),
       succeeded(`${HANDOFF}\n## Plan edits\n- cancel 1. Reason: x`),
       context(),
       RULES,
@@ -147,7 +166,7 @@ describe('finishTask for general work', () => {
   const inFolder = { ...RULES, workspaceFor: () => FOLDER };
 
   it('fails the last task when the folder has no report, and finishes it when it has one', () => {
-    const missing = finishTask(generalRunningCard(), succeeded(HANDOFF), laterContext(), inFolder);
+    const missing = finishTask(asked(generalRunningCard()), succeeded(HANDOFF), laterContext(), inFolder);
     expect(missing.card.tasks[0]).toMatchObject({ status: 'failed', failure: { kind: 'no_report' } });
     expect(missing.card.column).toBe('needs_review');
     const written = finishTask(generalRunningCard(), succeeded(HANDOFF), laterContext(), {

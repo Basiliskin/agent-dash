@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common';
 import type { CardId, TaskId } from '@agent-board/events';
 import type { Card, TaskOutcome } from '../domain/card.js';
 import { finishTask } from '../domain/chain.js';
+import { agentCanFix } from '../domain/fix.js';
+import { buildFixPrompt } from '../domain/task-prompt.js';
 import { cardSpendUsd, withinCostLimit } from '../domain/cost.js';
 import { workedTask, type WorkedTask } from '../domain/review.js';
 import { summarizeSessionLine } from '../domain/session-line.js';
@@ -18,6 +20,7 @@ import { LiveFeed, SessionLog, type RunListener } from './ports.js';
 export class TaskSession {
   private readonly settledListeners: (() => void)[] = [];
   private readonly startedListeners: ((card: Card, task: WorkedTask) => void)[] = [];
+  private readonly fixListeners: ((card: Card, task: WorkedTask, prompt: string) => void)[] = [];
 
   constructor(
     private readonly cards: CardAccess,
@@ -41,6 +44,11 @@ export class TaskSession {
   /** Calls `listener` when ending a task started the chain's next one. */
   onTaskStarted(listener: (card: Card, task: WorkedTask) => void): void {
     this.startedListeners.push(listener);
+  }
+
+  /** Calls `listener` when a task's agent is asked to fix its final message, with the input its session continues with. */
+  onFixRequested(listener: (card: Card, task: WorkedTask, prompt: string) => void): void {
+    this.fixListeners.push(listener);
   }
 
   /** Calls `listener` after each task finishes or fails. */
@@ -78,8 +86,14 @@ export class TaskSession {
   private async end(cardId: CardId, outcome: TaskOutcome): Promise<void> {
     const rules = await this.policy.rules(this.cards.load(cardId));
     // Loaded again after the wait, so the change applies to the card as it is now.
-    const card = this.cards.save(finishTask(this.cards.load(cardId), outcome, this.cards.context(), rules));
+    const change = finishTask(this.cards.load(cardId), outcome, this.cards.context(), rules);
+    const card = this.cards.save(change);
     const next = card.tasks.find((t) => t.status === 'running');
+    const fix = change.events.find((e) => e.type === 'task.fix_requested');
+    if (fix && next && agentCanFix(fix.reason)) {
+      for (const listener of this.fixListeners) listener(card, workedTask(next), buildFixPrompt(fix.reason));
+      return;
+    }
     if (next) for (const listener of this.startedListeners) listener(card, workedTask(next));
     for (const listener of this.settledListeners) listener();
   }

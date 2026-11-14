@@ -1,3 +1,4 @@
+import { fixableTask } from '../domain/fix.js';
 import type {
   BoardEvent,
   CardDetailView,
@@ -72,6 +73,7 @@ export function reviewOf(card: Card, history: readonly BoardEvent[], rejectsTo?:
     summary,
     ...(rejectsTo === undefined ? {} : { rejectsTo }),
     ...(checkpoint === undefined ? {} : { checkpoint }),
+    ...(fixableTask(card) === undefined ? {} : { fixable: true as const }),
   };
 }
 

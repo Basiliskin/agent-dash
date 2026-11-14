@@ -8,6 +8,7 @@ import {
   controlActions,
   mergeSessionLines,
   lessonLabel,
+  fixLabel,
   reviewActions,
   checkpointChoice,
 } from './card-detail';
@@ -71,6 +72,16 @@ describe('lessonLabel', () => {
       "Also suggest a change to builder's instructions",
     );
     expect(lessonLabel(card)).toBeUndefined();
+  });
+});
+
+describe('fixLabel', () => {
+  it('asks the agent a send-back goes to, only when the card stopped for a failure it can fix', () => {
+    const review = { reason: 'task_failed', summary: 'reviewer failed', fixable: true } as const;
+    expect(fixLabel({ ...card, column: 'needs_review', review, rejectsTo: 'reviewer' })).toBe('Ask reviewer to fix it');
+    expect(fixLabel({ ...card, column: 'needs_review', review })).toBe('Ask the agent to fix it');
+    expect(fixLabel({ ...card, review: { reason: 'task_failed', summary: 'x' } })).toBeUndefined();
+    expect(fixLabel(card)).toBeUndefined();
   });
 });
 

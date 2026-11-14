@@ -21,7 +21,8 @@ import {
   taskToContinueWith,
   workedTask,
 } from '../domain/review.js';
-import { buildRejectionPrompt } from '../domain/task-prompt.js';
+import { askAgentToFix } from '../domain/fix.js';
+import { buildFixPrompt, buildRejectionPrompt } from '../domain/task-prompt.js';
 import { CardAccess } from './card-access.js';
 import { ChainPolicy } from './chain-policy.js';
 import { toSummaryView } from './card-views.js';
@@ -170,6 +171,37 @@ export class RejectCardHandler implements ICommandHandler<RejectCardCommand, Car
     const running = this.cards.save(change);
     void this.launcher.resume(running, target, buildRejectionPrompt(command.comment, card.work.kind));
     for (const lesson of change.lessons ?? []) void this.drafting.draft(lesson);
+    return toSummaryView(running);
+  }
+}
+
+/**
+ * The user asks a failed task's agent to fix what it left out, such as plan edits the board could not read. It is
+ * a send-back whose comment the board writes from the failure.
+ */
+export class AskAgentToFixCommand {
+  constructor(readonly cardId: CardId) {}
+}
+
+@CommandHandler(AskAgentToFixCommand)
+export class AskAgentToFixHandler implements ICommandHandler<AskAgentToFixCommand, CardSummaryView> {
+  constructor(
+    private readonly cards: CardAccess,
+    private readonly launcher: TaskLauncher,
+    private readonly chain: ChainPolicy,
+  ) {}
+
+  execute(command: AskAgentToFixCommand): Promise<CardSummaryView> {
+    return this.cards.decide(command.cardId, () => this.ask(command.cardId));
+  }
+
+  private async ask(cardId: CardId): Promise<CardSummaryView> {
+    const canChangeFiles = await this.chain.canChangeFiles();
+    const card = this.cards.load(cardId);
+    this.chain.requireCostRoom(card.id);
+    const { change, failure } = askAgentToFix(card, this.cards.context(), canChangeFiles);
+    const running = this.cards.save(change);
+    void this.launcher.resume(running, workedTask(runningTask(running)), buildFixPrompt(failure));
     return toSummaryView(running);
   }
 }

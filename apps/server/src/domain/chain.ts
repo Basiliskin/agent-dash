@@ -17,6 +17,7 @@ import {
   type Workspace,
 } from './card.js';
 import { checkpointThen } from './checkpoint.js';
+import { requestFix } from './fix.js';
 import { parseHandoffNote } from './handoff-note.js';
 import { readPlanEdits } from './plan-edits.js';
 import { resolvePlanEdits } from './plan.js';
@@ -32,7 +33,8 @@ export interface ChainRules {
 }
 
 /**
- * Ends the card's running task. A failed task stops the card for review. A finished task with plan edits
+ * Ends the card's running task. A failed task stops the card for review, unless its agent can fix the failure and
+ * has not been asked to yet in this run: then the task keeps running and the server asks it to. A finished task with plan edits
  * stops it too, with the edits as a proposal, and so does a finished checkpoint. Otherwise the next pending task
  * starts, or, at the end of the chain, the card goes to Needs review.
  */
@@ -44,6 +46,8 @@ export function finishTask(card: Card, outcome: TaskOutcome, ctx: EventContext, 
   const tasks = replaceTask(card.tasks, settled.task);
   const events = [settled.event(card.id, ctx)];
   if (settled.task.status === 'failed') {
+    const fix = settled.task.failure && requestFix(card, task, settled.task.failure, ctx);
+    if (fix) return { card: { ...card, tasks: replaceTask(card.tasks, fix.task) }, events: [fix.event] };
     return stop({ ...card, tasks }, events, failureReason(settled.task), ctx);
   }
   if (ending.edits.length > 0) return propose({ card: { ...card, tasks }, events }, settled.task, ending.edits, ctx);

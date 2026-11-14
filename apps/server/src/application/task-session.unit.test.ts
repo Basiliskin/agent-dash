@@ -132,11 +132,20 @@ describe('TaskSession in a chain', () => {
     expect(started).toEqual(['reviewer']);
   });
 
-  it('fails a task whose plan edits name an agent that cannot be read', async () => {
-    const { session, card, taskId, store, agents } = chainApp();
+  it('asks the agent to fix plan edits the board cannot read, in its own session, then fails it the second time', async () => {
+    const { session, card, taskId, store, agents, runner } = chainApp();
     agents.failList = true;
+    const settled: string[] = [];
+    session.onTaskSettled(() => settled.push('settled'));
     session.record(card.id, taskId, result(`${HANDOFF}\n## Plan edits\n- add builder: More. Reason: x`));
     await session.finish(card.id, taskId, { code: 0 }, 40);
+    expect(store.get(card.id)?.tasks[0]).toMatchObject({ status: 'running', fixAsked: true });
+    expect(settled).toEqual([]);
+    await settle();
+    expect(runner.started.at(-1)?.spec).toMatchObject({ taskId, sessionId: 's', resume: true });
+    expect(runner.started.at(-1)?.spec.prompt).toContain('The board could not read your plan edits');
+    await session.finish(card.id, taskId, { code: 0 }, 40);
+    expect(settled).toEqual(['settled']);
     expect(store.get(card.id)?.tasks[0]?.failure).toEqual({
       kind: 'plan_edit_invalid',
       message: 'There is no agent "builder"',

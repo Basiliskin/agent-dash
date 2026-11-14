@@ -189,6 +189,7 @@ function describeTaskEvent(event: Exclude<TaskEvent, CheckpointEvent>): string {
     return event.branch === undefined ? 'Started in the card’s folder' : `Started on ${event.branch}`;
   if (event.type === 'task.finished') return `Finished: ${firstLine(event.handoffNote.done)}`;
   if (event.type === 'task.failed') return `Failed: ${describeFailure(event.reason)}`;
+  if (event.type === 'task.fix_requested') return `Asked to fix its final message: ${describeFailure(event.reason)}`;
   if (event.type === 'task.cancelled' && event.stopEventId !== undefined) {
     return 'Cancelled: the card stopped at the checkpoint';
   }

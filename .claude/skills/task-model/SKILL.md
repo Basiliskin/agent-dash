@@ -48,6 +48,8 @@ The user moves cards only from Backlog to Ready, and a schedule or webhook only 
 - Kill (`task.killed`) stops a `running` or `paused` task: it becomes `failed` (`stopped_by_user`) and the card goes to Needs review, where a reject restarts it.
 - `cancelled` and reordering apply only to `pending` tasks.
 - A task becomes `failed` when its session ends with the card over its cost limit (`cost_limit`; a reject is then refused, since any rerun would fail too), when it hits its turn or time limit, its session ends with an error, its handoff note is missing a part, or its plan edits cannot be read or applied (`plan_edit_invalid`). In general work, the last task also fails when the chain would end with `REPORT.md` missing or empty (`no_report`). A failed task sends the card to Needs review (reason `task_failed`), even with tasks left.
+- A failure the agent can fix by itself (handoff note missing a part, `plan_edit_invalid`, `no_report`) first gets one automatic try per run: the task stays `running` (`task.fix_requested`) and its own session continues with `--resume`, told what to fix. A second such failure in the same run fails the task. A send-back starts a new run, with its own try.
+- When a card waits in Needs review on such a failure, the user can ask the failed task's agent to fix it without writing a comment: a send-back to that task whose comment the server writes.
 
 ## Plan edits
 

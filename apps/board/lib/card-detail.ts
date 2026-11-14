@@ -102,6 +102,12 @@ export function reviewActions(card: CardDetailView): ReviewActions {
   };
 }
 
+/** The button that asks a failed task's agent to fix what it left out, when the card stopped for that. */
+export function fixLabel(card: CardDetailView): string | undefined {
+  if (card.review?.fixable !== true) return undefined;
+  return `Ask ${card.rejectsTo ?? 'the agent'} to fix it`;
+}
+
 /** Where the card works: its repo, or for general work its own folder, where input files can be dropped. */
 export function workPlace(card: CardDetailView): { label: string; path: string } | undefined {
   if (card.folder !== undefined) return { label: 'Folder', path: card.folder };

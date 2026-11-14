@@ -1,6 +1,7 @@
 import type { CardWork, ProjectFields } from '@agent-board/events';
 import type { Card, Task } from './card.js';
 import { checkpointThen } from './checkpoint.js';
+import { whatToFix, type FixableFailure } from './fix.js';
 import { PLAN_EDIT_INSTRUCTIONS } from './plan-edits.js';
 
 /**
@@ -145,6 +146,19 @@ export function buildRejectionPrompt(comment: string, work: CardWork['kind']): s
     '',
     ...HANDOFF_INSTRUCTIONS,
   ].join('\n');
+}
+
+/**
+ * The input a task's session continues with when its agent has to fix its final message. Its work stands; only
+ * the message, or for general work REPORT.md, is written again.
+ */
+export function buildFixPrompt(reason: FixableFailure): string {
+  const redo =
+    reason.kind === 'no_report'
+      ? 'Write REPORT.md in this folder from the work you already did, then end with your handoff note again.'
+      : 'Your work stands; do not redo it. Write your whole final message again.';
+  const planEdits = reason.kind === 'plan_edit_invalid' ? ['', ...PLAN_EDIT_INSTRUCTIONS] : [];
+  return [whatToFix(reason), redo, ...planEdits, '', ...HANDOFF_INSTRUCTIONS].join('\n');
 }
 
 /** The input an interrupted task's session continues with. A cut-off tool call is not run again. */

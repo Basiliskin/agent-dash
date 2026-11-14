@@ -8,6 +8,7 @@ import { columnLabel } from '../lib/board-columns';
 import { controlActions, lessonLabel, reviewActions } from '../lib/card-detail';
 import { originText } from '../lib/card-page';
 import { ReviewComment } from './review-comment';
+import { FixButton } from './fix-button';
 import { serverApi } from './server-api';
 import { useServerAction } from './use-server-action';
 
@@ -102,6 +103,7 @@ function ReviewButtons({ card }: { card: CardDetailView }): ReactElement | null 
   if (!canReject) return null;
   return (
     <div className="card-actions">
+      <FixButton card={card} />
       <button
         type="button"
         aria-expanded={sendingBack}

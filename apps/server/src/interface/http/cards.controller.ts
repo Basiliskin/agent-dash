@@ -26,7 +26,12 @@ import { GetBoardQuery, GetCardQuery, GetCardTraceQuery } from '../../applicatio
 import { KillTaskCommand, PauseTaskCommand, ResumeTaskCommand } from '../../application/control-task.js';
 import { CreateCardCommand } from '../../application/create-card.js';
 import { MoveCardToReadyCommand } from '../../application/move-card-to-ready.js';
-import { ApproveCardCommand, RejectCardCommand, StopAtCheckpointCommand } from '../../application/review-card.js';
+import {
+  ApproveCardCommand,
+  AskAgentToFixCommand,
+  RejectCardCommand,
+  StopAtCheckpointCommand,
+} from '../../application/review-card.js';
 import { LiveFeed } from '../../application/ports.js';
 import { BoardErrorFilter } from './board-error.filter.js';
 import { parseCreateCardBody, parseNoteBody, parseRejectCardBody, requiredQuery } from './request-bodies.js';
@@ -109,6 +114,13 @@ export class CardsController {
   reject(@Param('id') id: string, @Body() body: unknown): Promise<CardSummaryView> {
     const { comment, lesson } = parseRejectCardBody(body);
     return this.commands.execute(new RejectCardCommand(id, comment, lesson));
+  }
+
+  /** Sends a failed task back to its agent to fix what it left out, with no comment to write. */
+  @Post(':id/fix')
+  @HttpCode(200)
+  fix(@Param('id') id: string): Promise<CardSummaryView> {
+    return this.commands.execute(new AskAgentToFixCommand(id));
   }
 
   /** Stops the running task's session to continue it later; its slot goes to a waiting card meanwhile. */

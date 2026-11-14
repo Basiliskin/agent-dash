@@ -345,6 +345,19 @@ const EVENTS: [BoardEvent, string][] = [
   ],
   [
     {
+      ...task('b', 'builder'),
+      at: '19',
+      type: 'task.fix_requested',
+      actor: server,
+      from: 'running',
+      to: 'running',
+      sessionId: 's',
+      reason: { kind: 'plan_edit_invalid', message: 'The chain has no task 4' },
+    },
+    'Asked to fix its final message: The chain has no task 4',
+  ],
+  [
+    {
       ...base,
       at: '20',
       type: 'card.review_requested',

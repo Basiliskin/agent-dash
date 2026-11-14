@@ -6,6 +6,8 @@ import { fakeApp, settle, type FakeApp } from './fakes.test.js';
 import {
   ApproveCardCommand,
   ApproveCardHandler,
+  AskAgentToFixCommand,
+  AskAgentToFixHandler,
   keepCheckpoint,
   RejectCardCommand,
   RejectCardHandler,
@@ -305,5 +307,29 @@ describe('keepCheckpoint', () => {
     expect(await keepCheckpoint(app.publisher, { ...card, work: { kind: 'general' } })).toEqual({});
     expect(await keepCheckpoint(app.publisher, chainInReview(app))).toEqual({});
     expect(app.publisher.kept).toEqual([]);
+  });
+});
+
+describe(AskAgentToFixHandler.name, () => {
+  it('sends a failed task back to its agent with what to fix, continuing its own session', async () => {
+    const app = fakeApp();
+    const asked = cardInReview(app, 'no note');
+    expect(asked.column).toBe('running');
+    const failed = app.cards.save(
+      finishTask(asked, { kind: 'succeeded', resultText: 'no note' }, app.cards.context(), RULES),
+    );
+    expect(failed.column).toBe('needs_review');
+    const handler = new AskAgentToFixHandler(app.cards, app.launcher, app.policy);
+    expect((await handler.execute(new AskAgentToFixCommand(failed.id))).column).toBe('running');
+    await settle();
+    const spec = app.runner.started.at(-1)?.spec;
+    expect(spec).toMatchObject({ sessionId: 'session-1', resume: true });
+    expect(spec?.prompt).toContain('Your handoff note lacks done, found, left, risks.');
+  });
+
+  it('refuses a card whose agent has nothing to fix', async () => {
+    const app = fakeApp();
+    const handler = new AskAgentToFixHandler(app.cards, app.launcher, app.policy);
+    await expect(handler.execute(new AskAgentToFixCommand(cardInReview(app).id))).rejects.toThrow(DomainError);
   });
 });

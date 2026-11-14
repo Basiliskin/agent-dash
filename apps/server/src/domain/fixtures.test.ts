@@ -70,9 +70,17 @@ export function finished(card: Card, resultText = HANDOFF): Card {
   return finishTask(card, { kind: 'succeeded', resultText }, laterContext(), RULES).card;
 }
 
-/** A card in Needs review after its task finished with `resultText` (a full handoff note by default). */
+/**
+ * A card in Needs review after its task finished with `resultText` (a full handoff note by default). Its agent was
+ * already asked to fix its message once, so a message it cannot fix fails the task.
+ */
 export function reviewCard(resultText = HANDOFF): Card {
-  return finished(runningCard(), resultText);
+  return finished(asked(runningCard()), resultText);
+}
+
+/** The card with its running task's agent already asked to fix its final message in this run. */
+export function asked(card: Card): Card {
+  return { ...card, tasks: card.tasks.map((t) => (t.status === 'running' ? { ...t, fixAsked: true } : t)) };
 }
 
 /** A builder → reviewer card whose chain ran to the end and stopped for review. */

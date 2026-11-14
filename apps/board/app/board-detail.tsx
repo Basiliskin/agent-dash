@@ -7,6 +7,7 @@ import { ago, cardTone, money, reviewLabel, taskNote } from '../lib/board';
 import { columnLabel } from '../lib/board-columns';
 import { controlActions, lessonLabel, reviewActions } from '../lib/card-detail';
 import { CheckpointDecision } from './checkpoint-decision';
+import { FixButton } from './fix-button';
 import { ReviewComment } from './review-comment';
 import { serverApi } from './server-api';
 
@@ -120,6 +121,7 @@ function ReviewActions({ card, act }: { readonly card: CardDetailView; readonly 
         onLesson={setLesson}
       />
       <div className="row">
+        <FixButton card={card} />
         {canApprove && (
           <button
             type="button"

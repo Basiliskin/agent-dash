@@ -305,6 +305,15 @@ export interface TaskFailed extends TaskTransition<'task.failed', 'running' | 'i
 }
 
 /**
+ * running → running. The task's final message failed in a way its agent can fix, such as plan edits the board
+ * could not read; the server sends the reason back into the same session instead of failing the task. Once per run.
+ */
+export interface TaskFixRequested extends TaskTransition<'task.fix_requested', 'running', 'running', ServerActor> {
+  sessionId: string;
+  reason: TaskFailureReason;
+}
+
+/**
  * done or failed → running. The user rejected the card; the task's agent continues
  * in the same session, with the comment as its input.
  */
@@ -339,6 +348,7 @@ export type TaskEvent =
   | TaskResumeRequested
   | TaskKilled
   | TaskReopened
+  | TaskFixRequested
   | TaskRequeued
   | TaskFailed
   | TaskCancelled;

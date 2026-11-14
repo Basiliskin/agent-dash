@@ -4,6 +4,7 @@ import type { Card } from './card.js';
 import { finishTask } from './chain.js';
 import {
   BUILD,
+  asked,
   HANDOFF,
   PROTOTYPE,
   checkpointCard,
@@ -159,7 +160,7 @@ describe('rejectCard in a chain', () => {
   });
 
   it('returns to a failed task, and to the task that proposed plan edits, dropping them', () => {
-    const failedReviewer = finished(finished(runningCard(BUILD)), 'no note');
+    const failedReviewer = finished(asked(finished(runningCard(BUILD))), 'no note');
     expect(rejectionTarget(failedReviewer, canChangeFiles).id).toBe(failedReviewer.tasks[1]?.id);
     const proposing = proposingCard('- cancel 2. Reason: x');
     const { card } = rejectCard(proposing, 'Keep the review', context(), () => false);

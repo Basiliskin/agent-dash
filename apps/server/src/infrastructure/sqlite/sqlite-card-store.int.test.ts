@@ -53,6 +53,18 @@ describe(SqliteCardStore.name, () => {
     ]);
   });
 
+  it('keeps whether the board already asked a task’s agent to fix its final message', () => {
+    const store = new SqliteCardStore(openDatabase(':memory:'));
+    const change = newChange();
+    store.save(change);
+    const { card } = change;
+    const [task] = card.tasks;
+    if (!task) throw new Error('no task');
+    expect(store.get(card.id)?.tasks[0]).not.toHaveProperty('fixAsked');
+    store.save({ card: { ...card, tasks: [{ ...task, fixAsked: true }] }, events: [] });
+    expect(store.get(card.id)?.tasks[0]?.fixAsked).toBe(true);
+  });
+
   it('keeps whether a card is repo work or general work', () => {
     const store = new SqliteCardStore(openDatabase(':memory:'));
     const repo = newChange();
@@ -170,7 +182,9 @@ describe(SqliteCardStore.name, () => {
     store.save(ready);
     const running = startCard(ready.card, { sessionId: 's', worktreePath: '/wt', branch: 'task/x' }, context());
     store.save(running);
-    const finished = finishTask(running.card, { kind: 'succeeded', resultText: 'no note' }, context(), RULES);
+    const fixing = finishTask(running.card, { kind: 'succeeded', resultText: 'no note' }, context(), RULES);
+    store.save(fixing);
+    const finished = finishTask(fixing.card, { kind: 'succeeded', resultText: 'no note' }, context(), RULES);
     store.save(finished);
 
     const stored = store.get(created.card.id);
@@ -211,6 +225,7 @@ describe(SqliteCardStore.name, () => {
       'card.moved_to_ready',
       'card.started',
       'task.started',
+      'task.fix_requested',
       'task.failed',
       'card.review_requested',
     ]);

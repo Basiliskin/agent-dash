@@ -78,6 +78,10 @@ describe('reviewOf', () => {
       summary: 'The chain finished.',
     });
     expect(reviewOf(card, requested({ kind: 'task_failed', taskId: 't2' }))?.summary).toBe('builder failed: x');
+    const unreadable = { ...done, failure: { kind: 'plan_edit_invalid', message: 'no task 4' } } as const;
+    const fixable = reviewOf({ ...card, tasks: [unreadable] }, requested({ kind: 'task_failed', taskId: 't2' }));
+    expect(fixable?.fixable).toBe(true);
+    expect(reviewOf(card, requested({ kind: 'task_failed', taskId: 't2' }))).not.toHaveProperty('fixable');
     expect(reviewOf(card, requested({ kind: 'resume_failed', taskId: 'nope' }))?.summary).toBe('A task failed.');
   });
 

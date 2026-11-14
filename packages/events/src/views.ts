@@ -77,6 +77,8 @@ export interface CardReviewView {
   rejectsTo?: AgentName;
   /** The card waits at a checkpoint: approving needs a note, and Stop here ends the card. */
   checkpoint?: CheckpointWaitView;
+  /** A task failed in a way its agent can fix, so the user can ask it to without writing a comment. */
+  fixable?: true;
 }
 
 /** A checkpoint the card waits at: whose work to try and where it is. */

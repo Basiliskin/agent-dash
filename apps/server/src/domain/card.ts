@@ -34,6 +34,8 @@ export interface Task {
   readonly branch?: string;
   readonly handoffNote?: HandoffNote;
   readonly failure?: TaskFailureReason;
+  /** True once the server asked the agent to fix its final message in this run. It asks only once a run. */
+  readonly fixAsked?: boolean;
   /** True once the task was resumed after an interruption. It gets only one resume. */
   readonly resumed?: boolean;
   /** How long the task ran before it was last paused. Its time limit counts only running time. */

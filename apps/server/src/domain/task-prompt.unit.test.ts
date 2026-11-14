@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Card } from './card.js';
-import { buildRejectionPrompt, buildResumePrompt, buildTaskPrompt } from './task-prompt.js';
+import { buildFixPrompt, buildRejectionPrompt, buildResumePrompt, buildTaskPrompt } from './task-prompt.js';
 
 const task = { id: 't1', agent: 'builder', title: 'Add route', status: 'pending' } as const;
 const card: Card = {
@@ -89,6 +89,18 @@ describe('buildRejectionPrompt', () => {
     expect(prompt).toContain('never push');
     expect(prompt).toContain('covers all the work on this task so far');
     expect(prompt.endsWith('## Risks')).toBe(true);
+  });
+});
+
+describe('buildFixPrompt', () => {
+  it('says what to fix and asks for the final message again, with the plan edit rules when those failed', () => {
+    const prompt = buildFixPrompt({ kind: 'plan_edit_invalid', message: 'The chain has no task 4' });
+    expect(prompt.startsWith('The board could not read your plan edits')).toBe(true);
+    expect(prompt).toContain('do not redo it');
+    expect(prompt).toContain('## Plan edits');
+    expect(prompt.endsWith('## Risks')).toBe(true);
+    expect(buildFixPrompt({ kind: 'handoff_note_incomplete', missing: ['risks'] })).not.toContain('Plan edits');
+    expect(buildFixPrompt({ kind: 'no_report' })).toContain('Write REPORT.md in this folder');
   });
 });
 
