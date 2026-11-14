@@ -17,6 +17,7 @@ import type {
 import {
   AgentCatalog,
   AgentInstructions,
+  WorkFolders,
   CardStore,
   Clock,
   IdGenerator,
@@ -177,6 +178,21 @@ export class FakeAgents extends AgentCatalog {
   }
 }
 
+/** General-work folders at `/work/<cardId>`, remembering which were created. */
+export class FakeWorkFolders extends WorkFolders {
+  readonly created: string[] = [];
+  fail = false;
+  pathFor(cardId: string): string {
+    return `/work/${cardId}`;
+  }
+  async create(cardId: string): Promise<string> {
+    await Promise.resolve();
+    if (this.fail) throw new Error('cannot create folder');
+    this.created.push(cardId);
+    return this.pathFor(cardId);
+  }
+}
+
 /** Each agent's role.md in memory, as FakeAgents describes it until written. */
 export class FakeInstructions extends AgentInstructions {
   readonly roles = new Map<string, string>();
@@ -248,6 +264,7 @@ export interface FakeApp {
   readonly drafter: FakeDrafter;
   readonly drafting: LessonDrafting;
   readonly instructions: FakeInstructions;
+  readonly folders: FakeWorkFolders;
 }
 
 export function fakeApp(): FakeApp {
@@ -269,9 +286,10 @@ export function fakeApp(): FakeApp {
   const drafter = new FakeDrafter();
   const drafting = new LessonDrafting(cards, store, agents, drafter);
   const instructions = new FakeInstructions(agents);
+  const folders = new FakeWorkFolders();
   return {
     ...{ store, log, clock, feed, runner, workspaces, publisher, cards, session, launcher },
-    ...{ agents, templates, policy, scheduler, watch, drafter, drafting, instructions },
+    ...{ agents, templates, policy, scheduler, watch, drafter, drafting, instructions, folders },
   };
 }
 

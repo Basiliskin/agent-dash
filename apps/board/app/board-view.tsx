@@ -3,12 +3,12 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useState, type ReactElement } from 'react';
 import type { AgentView, CapacityView, CardSummaryView, LessonView, TemplateView } from '@agent-board/events';
-import { canMoveToReady, chainLine, groupCardsByColumn, waitingNote } from '../lib/board';
+import { canMoveToReady, chainLine, groupCardsByColumn, waitingNote, workMark } from '../lib/board';
 import { BOARD_COLUMNS } from '../lib/board-columns';
 import { capacityLine } from '../lib/capacity';
 import { flagLabel } from '../lib/fleet';
 import { lessonsToReview } from '../lib/lessons';
-import { chainChoices, newCardInput, type NewCardInput } from '../lib/new-card';
+import { WORK_CHOICES, chainChoices, newCardInput, type NewCardInput } from '../lib/new-card';
 import { serverApi } from './server-api';
 import { useAlerts } from './use-alerts';
 import { usePolling, useServerError } from './use-polling';
@@ -98,6 +98,7 @@ function Column({ label, cards, onReady }: ColumnProps): ReactElement {
         <article key={card.id} className="card">
           <Link href={`/cards/${card.id}`}>{card.title}</Link>
           <span className="card-agent">{chainLine(card.chain)}</span>
+          {workMark(card) && <span className="badge general">{workMark(card)}</span>}
           {waitingNote(card) && <span className="waiting">{waitingNote(card)}</span>}
           {flagLabel(card.flag) && <span className={`badge ${card.flag ?? ''}`}>{flagLabel(card.flag)}</span>}
           {canMoveToReady(card) && (
@@ -126,12 +127,13 @@ function NewCardForm({ agents, templates, onCreate }: NewCardFormProps): ReactEl
   const [title, setTitle] = useState('');
   const [goal, setGoal] = useState('');
   const [choice, setChoice] = useState('agent:builder');
+  const [work, setWork] = useState<string>('repo');
   return (
     <form
       className="new-card"
       onSubmit={(event) => {
         event.preventDefault();
-        onCreate(newCardInput(title, goal, choice));
+        onCreate(newCardInput(title, goal, choice, work === 'general'));
         setTitle('');
         setGoal('');
       }}
@@ -154,20 +156,34 @@ function NewCardForm({ agents, templates, onCreate }: NewCardFormProps): ReactEl
         }}
         required
       />
-      <select
-        aria-label="Chain"
-        value={choice}
-        onChange={(e) => {
-          setChoice(e.target.value);
-        }}
-      >
-        {chainChoices(templates, agents).map((c) => (
-          <option key={c.value} value={c.value} title={c.hint}>
-            {c.label}
-          </option>
-        ))}
-      </select>
+      <ChoiceSelect label="Chain" value={choice} onChange={setChoice} options={chainChoices(templates, agents)} />
+      <ChoiceSelect label="Work" value={work} onChange={setWork} options={WORK_CHOICES} />
       <button type="submit">Add to Backlog</button>
     </form>
+  );
+}
+
+interface ChoiceSelectProps {
+  readonly label: string;
+  readonly value: string;
+  readonly onChange: (value: string) => void;
+  readonly options: readonly { readonly value: string; readonly label: string; readonly hint?: string }[];
+}
+
+function ChoiceSelect({ label, value, onChange, options }: ChoiceSelectProps): ReactElement {
+  return (
+    <select
+      aria-label={label}
+      value={value}
+      onChange={(e) => {
+        onChange(e.target.value);
+      }}
+    >
+      {options.map((o) => (
+        <option key={o.value} value={o.value} title={o.hint}>
+          {o.label}
+        </option>
+      ))}
+    </select>
   );
 }

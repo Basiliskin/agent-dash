@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CardDetailView, SessionLineView, TaskStatus } from '@agent-board/events';
 import {
+  workPlace,
   applyLiveItem,
   describeLine,
   isBackgroundLine,
@@ -23,6 +24,7 @@ const line = (id: string, extra: Partial<SessionLineView> = {}): SessionLineView
 const card: CardDetailView = {
   id: 'c',
   title: 'T',
+  work: 'repo',
   column: 'running',
   chain: [],
   goal: 'G',
@@ -136,5 +138,23 @@ describe('controlActions', () => {
       note: 'Resumes when a slot is free',
     });
     expect(controlActions({ ...running('running'), column: 'needs_review' })).toMatchObject({ canKill: false });
+  });
+});
+
+describe('workPlace', () => {
+  it('shows a general card’s folder, else the repo, else nothing', () => {
+    expect(workPlace({ ...card, folder: '/data/work/c' })).toEqual({ label: 'Folder', path: '/data/work/c' });
+    expect(workPlace({ ...card, repoPath: '/r' })).toEqual({ label: 'Repo', path: '/r' });
+    const bare: CardDetailView = {
+      id: 'c',
+      title: 'T',
+      column: 'running',
+      work: 'repo',
+      chain: [],
+      goal: 'G',
+      tasks: [],
+      sessionLines: [],
+    };
+    expect(workPlace(bare)).toBeUndefined();
   });
 });

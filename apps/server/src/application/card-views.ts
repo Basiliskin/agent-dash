@@ -7,6 +7,7 @@ export function toSummaryView(card: Card): CardSummaryView {
     id: card.id,
     title: card.title,
     column: card.column,
+    work: card.work.kind,
     chain: card.tasks.map((t) => ({
       taskId: t.id,
       agent: t.agent,
@@ -16,11 +17,18 @@ export function toSummaryView(card: Card): CardSummaryView {
   };
 }
 
-export function toDetailView(card: Card, sessionLines: SessionLineView[], rejectsTo?: string): CardDetailView {
+/** `folder` is the card's own folder, for general work. */
+export function toDetailView(
+  card: Card,
+  sessionLines: SessionLineView[],
+  extra: { rejectsTo?: string; folder?: string } = {},
+): CardDetailView {
+  const { rejectsTo, folder } = extra;
   return {
     ...toSummaryView(card),
     goal: card.goal,
-    repoPath: card.repoPath,
+    ...(card.work.kind === 'repo' ? { repoPath: card.work.repoPath } : {}),
+    ...(folder === undefined ? {} : { folder }),
     ...(card.pullRequestUrl === undefined ? {} : { pullRequestUrl: card.pullRequestUrl }),
     tasks: card.tasks.map(toTaskView),
     ...(card.proposal ? { proposal: toProposalView(card, card.proposal) } : {}),

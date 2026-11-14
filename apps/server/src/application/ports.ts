@@ -185,3 +185,10 @@ export abstract class AgentInstructions {
   abstract read(agent: string): Promise<string>;
   abstract write(agent: string, role: string): Promise<void>;
 }
+
+/** The folders general-work cards work in: one per card, kept after the card is done. */
+export abstract class WorkFolders {
+  abstract pathFor(cardId: string): string;
+  /** Creates the card's folder if it is missing, and returns its path. */
+  abstract create(cardId: string): Promise<string>;
+}

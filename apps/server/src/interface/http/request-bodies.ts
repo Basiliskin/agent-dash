@@ -4,13 +4,15 @@ export interface CreateCardBody {
   readonly title: string;
   readonly goal: string;
   readonly repoPath?: string;
+  /** "general" for general work, which has no repo; repo work otherwise. */
+  readonly work?: 'repo' | 'general';
   readonly agent?: string;
   readonly template?: string;
 }
 
 /**
- * Checks the body of `POST /cards`: a title and a goal, and optionally the repo to work on and either
- * a chain template or a single agent.
+ * Checks the body of `POST /cards`: a title and a goal, and optionally repo or general work, the repo to work on
+ * and either a chain template or a single agent.
  */
 export function parseCreateCardBody(body: unknown): CreateCardBody {
   const value = asObject(body);
@@ -18,12 +20,22 @@ export function parseCreateCardBody(body: unknown): CreateCardBody {
   if (pick.agent !== undefined && pick.template !== undefined) {
     throw new BadRequestException('Pick a template or an agent, not both');
   }
+  const work = workOf(value);
+  const repo = optionalText(value, 'repoPath');
+  if (work === 'general' && repo.repoPath !== undefined) throw new BadRequestException('General work has no repo');
   return {
     title: requiredText(value, 'title'),
     goal: requiredText(value, 'goal'),
-    ...optionalText(value, 'repoPath'),
+    ...(work === undefined ? {} : { work }),
+    ...repo,
     ...pick,
   };
+}
+
+function workOf(value: Record<string, unknown>): 'repo' | 'general' | undefined {
+  const work = value['work'];
+  if (work === undefined || work === 'repo' || work === 'general') return work;
+  throw new BadRequestException('work must be "repo" or "general"');
 }
 
 /** Checks the body of `POST /cards/:id/reject`: the comment for the agent, and whether to ask for a lesson. */

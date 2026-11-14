@@ -7,7 +7,7 @@ const card: Card = {
   id: 'c',
   title: 'T',
   goal: 'G',
-  repoPath: '/r',
+  work: { kind: 'repo', repoPath: '/r' },
   column: 'done',
   tasks: [
     { id: 'b', agent: 'builder', title: 'Build', status: 'done' },

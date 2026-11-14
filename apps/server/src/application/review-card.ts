@@ -1,7 +1,7 @@
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import type { CardId, CardSummaryView } from '@agent-board/events';
 import type { Card } from '../domain/card.js';
-import { runningTask } from '../domain/card.js';
+import { repoPathOf, runningTask } from '../domain/card.js';
 import {
   approveCard,
   continueChain,
@@ -51,7 +51,7 @@ export class ApproveCardHandler implements ICommandHandler<ApproveCardCommand, C
   private async publish(card: Card): Promise<CardSummaryView> {
     const task = taskToApprove(card);
     const published = await this.publisher.publish({
-      repoPath: card.repoPath,
+      repoPath: repoPathOf(card),
       branch: task.branch,
       ...pullRequestText(card),
     });

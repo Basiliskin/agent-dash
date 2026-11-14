@@ -19,12 +19,25 @@ const RULES: ChainRules = {
 
 function newChange() {
   return createCard(
-    { title: 'T', goal: 'G', repoPath: '/r', tasks: [{ agent: 'builder', title: 'Build' }] },
+    { title: 'T', goal: 'G', work: { kind: 'repo', repoPath: '/r' }, tasks: [{ agent: 'builder', title: 'Build' }] },
     context(),
   );
 }
 
 describe(SqliteCardStore.name, () => {
+  it('keeps whether a card is repo work or general work', () => {
+    const store = new SqliteCardStore(openDatabase(':memory:'));
+    const repo = newChange();
+    const general = createCard(
+      { title: 'G', goal: 'G', work: { kind: 'general' }, tasks: [{ agent: 'planner', title: 'Plan' }] },
+      context(),
+    );
+    store.save(repo);
+    store.save(general);
+    expect(store.get(repo.card.id)?.work).toEqual({ kind: 'repo', repoPath: '/r' });
+    expect(store.get(general.card.id)?.work).toEqual({ kind: 'general' });
+  });
+
   it('keeps a card’s proposal until it is dropped, and returns a card’s events in order', () => {
     const store = new SqliteCardStore(openDatabase(':memory:'));
     const created = newChange();

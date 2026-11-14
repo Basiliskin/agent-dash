@@ -9,7 +9,10 @@ function cardWithTwoRuns(app = fakeApp()): { app: FakeApp; card: Card } {
     { agent: 'builder', title: 'Build' },
     { agent: 'reviewer', title: 'Review' },
   ];
-  const card = createCard({ title: 'T', goal: 'G', repoPath: '/repo', tasks }, app.cards.context()).card;
+  const card = createCard(
+    { title: 'T', goal: 'G', work: { kind: 'repo', repoPath: '/repo' }, tasks },
+    app.cards.context(),
+  ).card;
   const ran = card.tasks.map((t, i): Task => ({
     ...t,
     ...app.policy.workspace(card, t),
@@ -32,7 +35,12 @@ describe(ChainPolicy.name, () => {
     await app.policy.prepare(card, workedTask(second));
     await app.policy.prepare(card, workedTask(first));
     expect(app.workspaces.prepared).toEqual([
-      { repoPath: '/repo', worktreePath: second.worktreePath, branch: second.branch, base: first.branch },
+      {
+        repoPath: '/repo',
+        worktreePath: second.worktreePath,
+        branch: second.branch,
+        base: first.branch,
+      },
       { repoPath: '/repo', worktreePath: first.worktreePath, branch: first.branch },
     ]);
   });
@@ -46,6 +54,12 @@ describe(ChainPolicy.name, () => {
     expect(app.workspaces.removed).toHaveLength(2);
     app.workspaces.failRemove = true;
     await expect(app.policy.removeWorktrees(card)).resolves.toBeUndefined();
+  });
+
+  it('removes nothing for general work, which has no worktrees', async () => {
+    const { app, card } = cardWithTwoRuns();
+    await app.policy.removeWorktrees({ ...card, work: { kind: 'general' } });
+    expect(app.workspaces.removed).toEqual([]);
   });
 
   it('knows which agents exist and which can change files, treating unreadable agents as none', async () => {

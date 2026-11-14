@@ -22,13 +22,25 @@ export function chainChoices(templates: readonly TemplateView[], agents: readonl
 export interface NewCardInput {
   readonly title: string;
   readonly goal: string;
+  /** General work has no repo; repo work is the default. */
+  readonly work?: 'general';
   readonly template?: string;
   readonly agent?: string;
 }
 
-/** The request for a new card from the form's fields; the choice names either a template or an agent. */
-export function newCardInput(title: string, goal: string, choice: string): NewCardInput {
-  if (choice.startsWith('template:')) return { title, goal, template: choice.slice('template:'.length) };
-  if (choice.startsWith('agent:')) return { title, goal, agent: choice.slice('agent:'.length) };
-  return { title, goal };
+/**
+ * The request for a new card from the form's fields: the choice names either a template or an agent, and
+ * `general` asks for general work, with no repo.
+ */
+export function newCardInput(title: string, goal: string, choice: string, general = false): NewCardInput {
+  const base = { title, goal, ...(general ? { work: 'general' as const } : {}) };
+  if (choice.startsWith('template:')) return { ...base, template: choice.slice('template:'.length) };
+  if (choice.startsWith('agent:')) return { ...base, agent: choice.slice('agent:'.length) };
+  return base;
 }
+
+/** The form's choice between the two kinds of work. */
+export const WORK_CHOICES = [
+  { value: 'repo', label: 'This repo' },
+  { value: 'general', label: 'No repo: files and a report' },
+] as const;

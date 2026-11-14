@@ -12,6 +12,7 @@ import { ApproveCardHandler, RejectCardHandler } from './application/review-card
 import {
   AgentCatalog,
   AgentInstructions,
+  WorkFolders,
   CardStore,
   Clock,
   IdGenerator,
@@ -43,6 +44,7 @@ import { ClaudeLessonDrafter } from './infrastructure/claude/claude-lesson-draft
 import { loadConfig, type ServerConfig } from './infrastructure/config.js';
 import { FileAgentCatalog } from './infrastructure/file-agent-catalog.js';
 import { FileAgentInstructions } from './infrastructure/file-agent-instructions.js';
+import { DataDirWorkFolders } from './infrastructure/data-dir-work-folders.js';
 import { FileTemplateCatalog } from './infrastructure/file-template-catalog.js';
 import { GitWorkspaces } from './infrastructure/git-workspaces.js';
 import { GitHubPublisher } from './infrastructure/github-publisher.js';
@@ -78,6 +80,11 @@ const DATABASE = Symbol('DATABASE');
     },
     { provide: Publisher, useFactory: (c: ServerConfig) => new GitHubPublisher(c.ghBin), inject: [CONFIG] },
     { provide: AgentCatalog, useFactory: (c: ServerConfig) => new FileAgentCatalog(c.agentsDir), inject: [CONFIG] },
+    {
+      provide: WorkFolders,
+      useFactory: (c: ServerConfig) => new DataDirWorkFolders(join(c.dataDir, 'work')),
+      inject: [CONFIG],
+    },
     {
       provide: AgentInstructions,
       useFactory: (c: ServerConfig) => new FileAgentInstructions(c.agentsDir),

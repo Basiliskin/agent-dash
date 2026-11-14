@@ -8,7 +8,15 @@ const limits = { maxRunning: 2, usageHold: 0.8 };
 function card(id: string, column: Card['column'], readyAt?: string): Card {
   const tasks: Task[] =
     column === 'running' ? [{ id: `${id}-t`, agent: 'builder', title: 'T', status: 'running' }] : [];
-  return { id, title: id, goal: 'G', repoPath: '/r', column, tasks, ...(readyAt ? { readyAt } : {}) };
+  return {
+    id,
+    title: id,
+    goal: 'G',
+    work: { kind: 'repo', repoPath: '/r' },
+    column,
+    tasks,
+    ...(readyAt ? { readyAt } : {}),
+  };
 }
 
 /** A Running card whose task is paused, waiting to resume when `requestedAt` is given. */

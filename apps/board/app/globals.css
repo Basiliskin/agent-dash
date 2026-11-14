@@ -320,3 +320,8 @@ body {
   background: #fee2e2;
   text-decoration: line-through;
 }
+
+.badge.general {
+  background: #eef2ff;
+  color: #3730a3;
+}

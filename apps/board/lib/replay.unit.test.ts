@@ -16,6 +16,7 @@ describe('replayableTasks', () => {
     const card: CardDetailView = {
       id: 'c',
       title: 'T',
+      work: 'repo',
       column: 'needs_review',
       chain: [],
       goal: 'G',

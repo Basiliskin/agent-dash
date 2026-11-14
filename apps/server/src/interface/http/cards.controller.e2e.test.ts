@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { CardDetailView, CardSummaryView, LiveItem } from '@agent-board/events';
@@ -199,6 +199,17 @@ describe(CardsController.name, () => {
     expect(detail.tasks[0]?.status).toBe('done');
     expect(flagValue(lastArgs(), '--resume')).toBe(sessionId);
     expect(lastArgs()[1]).toContain('Name the route /hi');
+  });
+
+  it('creates general work with its own folder under the data folder, and keeps it in Backlog for now', async () => {
+    const response = await send('POST', '/cards', { title: 'Trip plan', goal: 'Plan a trip', work: 'general' });
+    const card = (await response.json()) as CardSummaryView;
+    expect(card.work).toBe('general');
+    const detail = (await (await send('GET', `/cards/${card.id}`)).json()) as CardDetailView;
+    expect(detail.folder).toBe(join(booted.dataDir, 'work', card.id));
+    expect(detail).not.toHaveProperty('repoPath');
+    expect(existsSync(detail.folder ?? '')).toBe(true);
+    expect((await send('POST', `/cards/${card.id}/ready`)).status).toBe(409);
   });
 
   it('answers 400 for a card without a goal', async () => {

@@ -12,7 +12,7 @@ import {
 } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { Observable } from 'rxjs';
-import type { CardDetailView, CardSummaryView, TraceEntryView } from '@agent-board/events';
+import type { CardDetailView, CardSummaryView, CardWork, TraceEntryView } from '@agent-board/events';
 import { GetBoardQuery, GetCardQuery, GetCardTraceQuery } from '../../application/card-queries.js';
 import { KillTaskCommand, PauseTaskCommand, ResumeTaskCommand } from '../../application/control-task.js';
 import { CreateCardCommand } from '../../application/create-card.js';
@@ -42,8 +42,10 @@ export class CardsController {
 
   @Post()
   create(@Body() body: unknown): Promise<CardSummaryView> {
-    const { repoPath, ...rest } = parseCreateCardBody(body);
-    return this.commands.execute(new CreateCardCommand({ ...rest, repoPath: repoPath ?? this.defaultRepoPath }));
+    const { repoPath, work, ...rest } = parseCreateCardBody(body);
+    const cardWork: CardWork =
+      work === 'general' ? { kind: 'general' } : { kind: 'repo', repoPath: repoPath ?? this.defaultRepoPath };
+    return this.commands.execute(new CreateCardCommand({ ...rest, work: cardWork }));
   }
 
   @Get(':id')

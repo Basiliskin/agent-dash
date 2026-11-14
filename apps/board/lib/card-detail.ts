@@ -98,3 +98,10 @@ export function reviewActions(card: CardDetailView): ReviewActions {
     approveLabel: card.proposal ? 'Approve plan edits' : 'Approve',
   };
 }
+
+/** Where the card works: its repo, or for general work its own folder, where input files can be dropped. */
+export function workPlace(card: CardDetailView): { label: string; path: string } | undefined {
+  if (card.folder !== undefined) return { label: 'Folder', path: card.folder };
+  if (card.repoPath !== undefined) return { label: 'Repo', path: card.repoPath };
+  return undefined;
+}

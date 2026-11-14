@@ -12,7 +12,7 @@ function runningApp() {
   const { cards } = app;
   const created = cards.save(
     createCard(
-      { title: 'T', goal: 'G', repoPath: '/r', tasks: [{ agent: 'builder', title: 'Build' }] },
+      { title: 'T', goal: 'G', work: { kind: 'repo', repoPath: '/r' }, tasks: [{ agent: 'builder', title: 'Build' }] },
       cards.context(),
     ),
   );
@@ -111,7 +111,9 @@ describe('TaskSession in a chain', () => {
       { agent: 'builder', title: 'Build' },
       { agent: 'reviewer', title: 'Review' },
     ];
-    const created = cards.save(createCard({ title: 'T', goal: 'G', repoPath: '/r', tasks }, cards.context()));
+    const created = cards.save(
+      createCard({ title: 'T', goal: 'G', work: { kind: 'repo', repoPath: '/r' }, tasks }, cards.context()),
+    );
     const ready = cards.save(moveCardToReady(created, cards.context()));
     const card = cards.save(
       startCard(ready, { sessionId: 's', worktreePath: '/wt', branch: 'task/x' }, cards.context()),

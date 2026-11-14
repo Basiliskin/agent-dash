@@ -14,7 +14,9 @@ const BUILD: NewTask[] = [
 
 function cardInReview(app: FakeApp, resultText = HANDOFF, tasks: NewTask[] = BUILD.slice(0, 1)): Card {
   const { cards, launcher } = app;
-  const created = cards.save(createCard({ title: 'T', goal: 'G', repoPath: '/repo', tasks }, cards.context()));
+  const created = cards.save(
+    createCard({ title: 'T', goal: 'G', work: { kind: 'repo', repoPath: '/repo' }, tasks }, cards.context()),
+  );
   const ready = cards.save(moveCardToReady(created, cards.context()));
   const running = cards.save(
     startCard(ready, { ...launcher.plan(ready, nextTask(ready)), sessionId: 'session-1' }, cards.context()),
@@ -51,7 +53,12 @@ describe(ApproveCardHandler.name, () => {
 
     expect(view.column).toBe('done');
     expect(app.publisher.published).toEqual([
-      { repoPath: '/repo', branch: task?.branch, title: 'T', body: expect.stringContaining('## Done\n\nA') as unknown },
+      {
+        repoPath: '/repo',
+        branch: task?.branch,
+        title: 'T',
+        body: expect.stringContaining('## Done\n\nA') as unknown,
+      },
     ]);
     expect(app.store.get(card.id)?.pullRequestUrl).toBe('https://github.com/o/r/pull/1');
     expect(app.store.events.at(-1)).toMatchObject({

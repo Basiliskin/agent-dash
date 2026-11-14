@@ -7,7 +7,7 @@ const card: Card = {
   id: 'c1',
   title: 'Add route',
   goal: '  Add GET /health.  ',
-  repoPath: '/r',
+  work: { kind: 'repo', repoPath: '/r' },
   column: 'ready',
   tasks: [task],
 };

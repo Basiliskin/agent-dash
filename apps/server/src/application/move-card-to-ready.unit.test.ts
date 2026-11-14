@@ -7,7 +7,12 @@ function setup() {
   const app = fakeApp();
   const card = app.cards.save(
     createCard(
-      { title: 'Add route', goal: 'Add GET /x', repoPath: '/repo', tasks: [{ agent: 'builder', title: 'Build' }] },
+      {
+        title: 'Add route',
+        goal: 'Add GET /x',
+        work: { kind: 'repo', repoPath: '/repo' },
+        tasks: [{ agent: 'builder', title: 'Build' }],
+      },
       app.cards.context(),
     ),
   );
@@ -51,7 +56,12 @@ describe(MoveCardToReadyHandler.name, () => {
     for (const title of ['A', 'B']) {
       const other = cards.save(
         createCard(
-          { title, goal: 'G', repoPath: '/repo', tasks: [{ agent: 'builder', title: 'Build' }] },
+          {
+            title,
+            goal: 'G',
+            work: { kind: 'repo', repoPath: '/repo' },
+            tasks: [{ agent: 'builder', title: 'Build' }],
+          },
           cards.context(),
         ),
       );

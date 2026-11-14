@@ -3,6 +3,7 @@ import type {
   BoardEvent,
   CardColumn,
   CardId,
+  CardWork,
   EventId,
   HandoffNote,
   IsoTimestamp,
@@ -39,7 +40,7 @@ export interface Card {
   readonly id: CardId;
   readonly title: string;
   readonly goal: string;
-  readonly repoPath: string;
+  readonly work: CardWork;
   readonly column: CardColumn;
   readonly tasks: readonly Task[];
   /** The draft pull request opened when the card was approved. */
@@ -113,7 +114,7 @@ export const USER = { kind: 'user' } as const;
 export interface NewCard {
   readonly title: string;
   readonly goal: string;
-  readonly repoPath: string;
+  readonly work: CardWork;
   /** The chain, in the order its tasks run. */
   readonly tasks: readonly NewTask[];
   /** The template the tasks came from, if any. */
@@ -126,7 +127,7 @@ export function createCard(input: NewCard, ctx: EventContext): Change {
     id: ctx.nextId(),
     title: input.title,
     goal: input.goal,
-    repoPath: input.repoPath,
+    work: input.work,
     column: 'backlog',
     tasks: input.tasks.map((t) => ({ id: ctx.nextId(), agent: t.agent, title: t.title, status: 'pending' })),
   };
@@ -139,7 +140,7 @@ export function createCard(input: NewCard, ctx: EventContext): Change {
     actor: USER,
     title: card.title,
     goal: card.goal,
-    repoPath: card.repoPath,
+    ...(card.work.kind === 'repo' ? { repoPath: card.work.repoPath } : {}),
     ...(input.template === undefined ? {} : { template: input.template }),
     tasks,
   };
@@ -148,6 +149,8 @@ export function createCard(input: NewCard, ctx: EventContext): Change {
 
 export function moveCardToReady(card: Card, ctx: EventContext): Change {
   requireColumn(card, 'backlog', 'move to Ready');
+  // Until general work can run (milestone 8, step 2), it waits in Backlog.
+  if (card.work.kind === 'general') throw new DomainError('General work cannot run yet');
   return {
     card: { ...card, column: 'ready', readyAt: ctx.at },
     events: [
@@ -274,4 +277,10 @@ export function requireColumn(card: Card, column: CardColumn, action: string): v
 
 export function replaceTask(tasks: readonly Task[], next: Task): readonly Task[] {
   return tasks.map((t) => (t.id === next.id ? next : t));
+}
+
+/** The repository a card works on. Only repo work has one; general work never reaches git. */
+export function repoPathOf(card: Card): string {
+  if (card.work.kind === 'repo') return card.work.repoPath;
+  throw new DomainError(`Card ${card.id} is general work and has no repo`);
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chainChoices, newCardInput } from './new-card';
+import { chainChoices, newCardInput, WORK_CHOICES } from './new-card';
 
 describe('chainChoices', () => {
   it('offers each template as its chain, then each agent alone', () => {
@@ -26,5 +26,16 @@ describe('newCardInput', () => {
     expect(newCardInput('T', 'G', 'template:full')).toEqual({ title: 'T', goal: 'G', template: 'full' });
     expect(newCardInput('T', 'G', 'agent:builder')).toEqual({ title: 'T', goal: 'G', agent: 'builder' });
     expect(newCardInput('T', 'G', '')).toEqual({ title: 'T', goal: 'G' });
+  });
+
+  it('asks for general work when chosen, and offers both kinds of work', () => {
+    expect(newCardInput('T', 'G', 'agent:planner', true)).toEqual({
+      title: 'T',
+      goal: 'G',
+      work: 'general',
+      agent: 'planner',
+    });
+    expect(newCardInput('T', 'G', '', true)).toEqual({ title: 'T', goal: 'G', work: 'general' });
+    expect(WORK_CHOICES.map((w) => w.label)).toEqual(['This repo', 'No repo: files and a report']);
   });
 });

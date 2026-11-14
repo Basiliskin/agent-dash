@@ -8,7 +8,12 @@ function running(app: FakeApp): Card {
   const { cards, launcher } = app;
   const created = cards.save(
     createCard(
-      { title: 'T', goal: 'G', repoPath: '/repo', tasks: [{ agent: 'builder', title: 'Build' }] },
+      {
+        title: 'T',
+        goal: 'G',
+        work: { kind: 'repo', repoPath: '/repo' },
+        tasks: [{ agent: 'builder', title: 'Build' }],
+      },
       cards.context(),
     ),
   );
@@ -28,7 +33,12 @@ describe(TaskRecovery.name, () => {
     const card = running(app);
     const backlog = app.cards.save(
       createCard(
-        { title: 'B', goal: 'G', repoPath: '/r', tasks: [{ agent: 'builder', title: 'Build' }] },
+        {
+          title: 'B',
+          goal: 'G',
+          work: { kind: 'repo', repoPath: '/r' },
+          tasks: [{ agent: 'builder', title: 'Build' }],
+        },
         app.cards.context(),
       ),
     );

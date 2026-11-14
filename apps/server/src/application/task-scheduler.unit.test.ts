@@ -7,7 +7,10 @@ import { SchedulingSettings, TaskScheduler } from './task-scheduler.js';
 function waiting(app: FakeApp, title: string): string {
   const { cards } = app;
   const card = cards.save(
-    createCard({ title, goal: 'G', repoPath: '/repo', tasks: [{ agent: 'builder', title: 'Build' }] }, cards.context()),
+    createCard(
+      { title, goal: 'G', work: { kind: 'repo', repoPath: '/repo' }, tasks: [{ agent: 'builder', title: 'Build' }] },
+      cards.context(),
+    ),
   );
   return cards.save(moveCardToReady(card, cards.context())).id;
 }

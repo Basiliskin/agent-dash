@@ -18,7 +18,7 @@ const card: Card = {
   id: 'c1',
   title: 'T',
   goal: 'G',
-  repoPath: '/r',
+  work: { kind: 'repo', repoPath: '/r' },
   column: 'needs_review',
   tasks: [pending, done],
 };
@@ -29,6 +29,7 @@ describe('toSummaryView', () => {
       id: 'c1',
       title: 'T',
       column: 'needs_review',
+      work: 'repo',
       chain: [
         { taskId: 't1', agent: 'builder', status: 'pending' },
         { taskId: 't2', agent: 'builder', status: 'failed', failure: 'session_error' },
@@ -44,6 +45,7 @@ describe('toDetailView', () => {
       id: 'c1',
       title: 'T',
       column: 'needs_review',
+      work: 'repo',
       chain: [
         { taskId: 't1', agent: 'builder', status: 'pending' },
         { taskId: 't2', agent: 'builder', status: 'failed', failure: 'session_error' },

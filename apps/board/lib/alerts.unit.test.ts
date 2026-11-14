@@ -6,6 +6,7 @@ const card = (column: CardSummaryView['column'], chain: ChainStepView[] = [], ex
   id: 'c',
   title: 'Add route',
   column,
+  work: 'repo',
   chain,
   ...extra,
 });

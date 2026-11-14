@@ -8,7 +8,9 @@ import { StuckSettings, TaskWatch } from './task-watch.js';
 /** A card whose builder task the scheduler started at 10:00. */
 async function running(app: FakeApp, title = 'A'): Promise<string> {
   const tasks = [{ agent: 'builder', title: 'Build' }];
-  const card = app.cards.save(createCard({ title, goal: 'G', repoPath: '/r', tasks }, app.cards.context()));
+  const card = app.cards.save(
+    createCard({ title, goal: 'G', work: { kind: 'repo', repoPath: '/r' }, tasks }, app.cards.context()),
+  );
   app.cards.save(moveCardToReady(card, app.cards.context()));
   app.scheduler.fill();
   await settle();
@@ -29,7 +31,7 @@ describe(TaskWatch.name, () => {
     await running(app, 'Waiting'); // starts too: the fake allows two
     app.cards.save(
       createCard(
-        { title: 'Idle', goal: 'G', repoPath: '/r', tasks: [{ agent: 'builder', title: 'B' }] },
+        { title: 'Idle', goal: 'G', work: { kind: 'repo', repoPath: '/r' }, tasks: [{ agent: 'builder', title: 'B' }] },
         app.cards.context(),
       ),
     );

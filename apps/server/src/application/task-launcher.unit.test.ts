@@ -8,7 +8,12 @@ function runningCard(app: FakeApp): Card {
   const { cards, launcher } = app;
   const created = cards.save(
     createCard(
-      { title: 'T', goal: 'Do it', repoPath: '/repo', tasks: [{ agent: 'builder', title: 'Build' }] },
+      {
+        title: 'T',
+        goal: 'Do it',
+        work: { kind: 'repo', repoPath: '/repo' },
+        tasks: [{ agent: 'builder', title: 'Build' }],
+      },
       cards.context(),
     ),
   );
@@ -22,7 +27,12 @@ describe(TaskLauncher.name, () => {
   it('plans the worktree and branch for a task without creating anything', () => {
     const app = fakeApp();
     const card = createCard(
-      { title: 'T', goal: 'G', repoPath: '/repo', tasks: [{ agent: 'builder', title: 'Build' }] },
+      {
+        title: 'T',
+        goal: 'G',
+        work: { kind: 'repo', repoPath: '/repo' },
+        tasks: [{ agent: 'builder', title: 'Build' }],
+      },
       app.cards.context(),
     ).card;
     const task = nextTask(card);

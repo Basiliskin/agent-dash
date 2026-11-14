@@ -15,7 +15,9 @@ import { fakeApp, settle, type FakeApp } from './fakes.test.js';
 async function started(app: FakeApp, ...titles: string[]): Promise<string[]> {
   const ids = titles.map((title) => {
     const tasks = [{ agent: 'builder', title: 'Build' }];
-    const card = app.cards.save(createCard({ title, goal: 'G', repoPath: '/repo', tasks }, app.cards.context()));
+    const card = app.cards.save(
+      createCard({ title, goal: 'G', work: { kind: 'repo', repoPath: '/repo' }, tasks }, app.cards.context()),
+    );
     return app.cards.save(moveCardToReady(card, app.cards.context())).id;
   });
   app.scheduler.fill();
@@ -60,7 +62,9 @@ describe(PauseTaskHandler.name, () => {
   it('pauses a task whose worktree is still being set up, so its session never starts', async () => {
     const app = fakeApp();
     const tasks = [{ agent: 'builder', title: 'Build' }];
-    const card = app.cards.save(createCard({ title: 'A', goal: 'G', repoPath: '/repo', tasks }, app.cards.context()));
+    const card = app.cards.save(
+      createCard({ title: 'A', goal: 'G', work: { kind: 'repo', repoPath: '/repo' }, tasks }, app.cards.context()),
+    );
     app.cards.save(moveCardToReady(card, app.cards.context()));
     app.scheduler.fill();
     await handlers(app).pause.execute(new PauseTaskCommand(card.id));

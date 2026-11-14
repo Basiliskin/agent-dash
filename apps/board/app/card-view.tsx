@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState, type ReactElement } from 'react';
 import type { CardDetailView, LiveItem, ProposalView, SessionLineView, TaskView } from '@agent-board/events';
 import { columnLabel } from '../lib/board-columns';
-import { applyLiveItem, controlActions, lessonLabel, reviewActions, visibleLines } from '../lib/card-detail';
+import { applyLiveItem, controlActions, lessonLabel, reviewActions, visibleLines, workPlace } from '../lib/card-detail';
 import { ReplayView } from './replay-view';
 import { serverApi } from './server-api';
 import { SessionLine } from './session-line';
@@ -41,6 +41,7 @@ export function CardView({ id }: { id: string }): ReactElement {
       <h1>{card.title}</h1>
       <p className="column-tag">{columnLabel(card.column)}</p>
       <p className="goal">{card.goal}</p>
+      <WorkPlace card={card} />
       {card.pullRequestUrl && (
         <p>
           Pull request: <a href={card.pullRequestUrl}>{card.pullRequestUrl}</a>
@@ -257,5 +258,16 @@ function TaskPanel({ task, position }: { task: TaskView; position: number }): Re
         </dl>
       )}
     </section>
+  );
+}
+
+function WorkPlace({ card }: { card: CardDetailView }): ReactElement | null {
+  const place = workPlace(card);
+  if (!place) return null;
+  return (
+    <p className="hint">
+      {place.label}: <code>{place.path}</code>
+      {card.folder !== undefined && card.column === 'backlog' && ' (drop input files here before it runs)'}
+    </p>
   );
 }

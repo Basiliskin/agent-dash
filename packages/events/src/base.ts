@@ -45,6 +45,12 @@ export type AgentName = string;
 /** ISO 8601 timestamp, e.g. "2026-11-13T09:30:00.000Z". */
 export type IsoTimestamp = string;
 
+/**
+ * What a card works on. Repo work changes a git repository; general work has no repo and works in a folder of its
+ * own under the server's data folder.
+ */
+export type CardWork = { kind: 'repo'; repoPath: string } | { kind: 'general' };
+
 /** Who caused an event. The user moves cards only from Backlog to Ready and through reviews. */
 export type Actor = { kind: 'user' } | { kind: 'server' } | { kind: 'agent'; agent: AgentName; taskId: TaskId };
 

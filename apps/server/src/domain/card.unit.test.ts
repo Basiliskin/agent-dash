@@ -12,6 +12,7 @@ import {
   moveCardToReady,
   nextTask,
   replaceTask,
+  repoPathOf,
   requireColumn,
   reviewRequested,
   runningTask,
@@ -30,7 +31,7 @@ function newCard(): Card {
     {
       title: 'Add health route',
       goal: 'Add GET /health',
-      repoPath: '/repo',
+      work: { kind: 'repo', repoPath: '/repo' },
       tasks: [{ agent: 'builder', title: 'Add health route' }],
     },
     context(),
@@ -48,7 +49,7 @@ describe('createCard', () => {
       {
         title: 'Add health route',
         goal: 'Add GET /health',
-        repoPath: '/repo',
+        work: { kind: 'repo', repoPath: '/repo' },
         tasks: [{ agent: 'builder', title: 'Add health route' }],
       },
       context(),
@@ -57,7 +58,7 @@ describe('createCard', () => {
       id: 'id-1',
       title: 'Add health route',
       goal: 'Add GET /health',
-      repoPath: '/repo',
+      work: { kind: 'repo', repoPath: '/repo' },
       column: 'backlog',
       tasks: [{ id: 'id-2', agent: 'builder', title: 'Add health route', status: 'pending' }],
     });
@@ -81,7 +82,7 @@ describe('createCard', () => {
       {
         title: 'T',
         goal: 'G',
-        repoPath: '/repo',
+        work: { kind: 'repo', repoPath: '/repo' },
         template: 'build',
         tasks: [
           { agent: 'builder', title: 'Build' },
@@ -98,9 +99,9 @@ describe('createCard', () => {
   });
 
   it('refuses a card without tasks', () => {
-    expect(() => createCard({ title: 'T', goal: 'G', repoPath: '/r', tasks: [] }, context())).toThrow(
-      'at least one task',
-    );
+    expect(() =>
+      createCard({ title: 'T', goal: 'G', work: { kind: 'repo', repoPath: '/r' }, tasks: [] }, context()),
+    ).toThrow('at least one task');
   });
 });
 
@@ -114,9 +115,33 @@ describe('moveCardToReady', () => {
     ]);
   });
 
+  it('keeps general work in Backlog until it can run', () => {
+    const general: Card = { ...newCard(), work: { kind: 'general' } };
+    expect(() => moveCardToReady(general, context())).toThrow('General work cannot run yet');
+  });
+
   it('refuses a card that is not in Backlog', () => {
     expect(() => moveCardToReady(runningCard(), context())).toThrow(DomainError);
     expect(() => moveCardToReady(runningCard(), context())).toThrow('it is in running, not backlog');
+  });
+});
+
+describe('createCard for general work', () => {
+  it('records no repo on the card or its event', () => {
+    const { card, events } = createCard(
+      { title: 'T', goal: 'G', work: { kind: 'general' }, tasks: [{ agent: 'planner', title: 'Plan' }] },
+      context(),
+    );
+    expect(card.work).toEqual({ kind: 'general' });
+    expect(events[0]).not.toHaveProperty('repoPath');
+  });
+});
+
+describe('repoPathOf', () => {
+  it('gives repo work its repository and refuses general work', () => {
+    expect(repoPathOf(newCard())).toBe('/repo');
+    const general: Card = { ...newCard(), id: 'c1', work: { kind: 'general' } };
+    expect(() => repoPathOf(general)).toThrow('Card c1 is general work and has no repo');
   });
 });
 

@@ -79,8 +79,8 @@ export interface PlannedTask {
 export interface CardCreated extends EventBase<'card.created', UserActor> {
   title: string;
   goal: string;
-  /** Absolute path of the git repository the card's tasks work on. */
-  repoPath: string;
+  /** Absolute path of the git repository the card's tasks work on; absent for general work. */
+  repoPath?: string;
   /** The chain template the tasks came from; absent for a card with one chosen agent. */
   template?: string;
   tasks: PlannedTask[];

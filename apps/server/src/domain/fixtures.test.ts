@@ -33,7 +33,10 @@ export function laterContext(): EventContext {
 }
 
 export function backlogCard(tasks: readonly NewTask[] = [{ agent: 'builder', title: 'Add route' }]): Card {
-  return createCard({ title: 'Add route', goal: 'Add GET /hello', repoPath: '/repo', tasks }, context()).card;
+  return createCard(
+    { title: 'Add route', goal: 'Add GET /hello', work: { kind: 'repo', repoPath: '/repo' }, tasks },
+    context(),
+  ).card;
 }
 
 export function runningCard(tasks?: readonly NewTask[]): Card {

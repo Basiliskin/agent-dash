@@ -2,6 +2,7 @@
 import type {
   AgentName,
   CardColumn,
+  CardWork,
   CardId,
   HandoffNote,
   IsoTimestamp,
@@ -27,6 +28,8 @@ export interface CardSummaryView {
   id: CardId;
   title: string;
   column: CardColumn;
+  /** Repo work or general work. */
+  work: CardWork['kind'];
   chain: ChainStepView[];
   /** A badge for the tile: the card's task is paused, or looks stuck. */
   flag?: CardFlag;
@@ -87,7 +90,10 @@ export interface SessionLineView extends SessionLineSummary {
 
 export interface CardDetailView extends CardSummaryView {
   goal: string;
-  repoPath: string;
+  /** The git repository, for repo work. */
+  repoPath?: string;
+  /** The card's own folder, for general work: where its files go and where input files can be dropped. */
+  folder?: string;
   /** The draft pull request the server opened when the user approved the card. */
   pullRequestUrl?: string;
   tasks: TaskView[];

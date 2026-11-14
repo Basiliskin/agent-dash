@@ -8,7 +8,12 @@ describe(CardAccess.name, () => {
     const { cards } = fakeApp();
     const saved = cards.save(
       createCard(
-        { title: 't', goal: 'g', repoPath: '/r', tasks: [{ agent: 'builder', title: 'Build' }] },
+        {
+          title: 't',
+          goal: 'g',
+          work: { kind: 'repo', repoPath: '/r' },
+          tasks: [{ agent: 'builder', title: 'Build' }],
+        },
         cards.context(),
       ),
     );
@@ -20,7 +25,10 @@ describe(CardAccess.name, () => {
   it('finds a lesson by id and refuses an unknown one', () => {
     const { cards } = fakeApp();
     const card = cards.save(
-      createCard({ title: 't', goal: 'g', repoPath: '/r', tasks: [{ agent: 'builder', title: 'B' }] }, cards.context()),
+      createCard(
+        { title: 't', goal: 'g', work: { kind: 'repo', repoPath: '/r' }, tasks: [{ agent: 'builder', title: 'B' }] },
+        cards.context(),
+      ),
     );
     const lesson = {
       id: 'l1',
@@ -48,7 +56,12 @@ describe(CardAccess.name, () => {
     const { cards, store, feed } = fakeApp();
     const card = cards.save(
       createCard(
-        { title: 't', goal: 'g', repoPath: '/r', tasks: [{ agent: 'builder', title: 'Build' }] },
+        {
+          title: 't',
+          goal: 'g',
+          work: { kind: 'repo', repoPath: '/r' },
+          tasks: [{ agent: 'builder', title: 'Build' }],
+        },
         cards.context(),
       ),
     );

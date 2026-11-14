@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { Card, Task, Workspace } from '../domain/card.js';
+import { repoPathOf, type Card, type Task, type Workspace } from '../domain/card.js';
 import { baseBranch, type ChainRules } from '../domain/chain.js';
 import { cardSpendUsd, requireCostRoom } from '../domain/cost.js';
 import type { WorkedTask } from '../domain/review.js';
@@ -52,14 +52,14 @@ export class ChainPolicy {
 
   /** Where the task will work, in a new session. Nothing is created until the task is launched. */
   workspace(card: Card, task: Task): Workspace {
-    return { sessionId: this.cards.newId(), ...this.workspaces.plan({ repoPath: card.repoPath, taskId: task.id }) };
+    return { sessionId: this.cards.newId(), ...this.workspaces.plan({ repoPath: repoPathOf(card), taskId: task.id }) };
   }
 
   /** Creates the task's worktree, on a branch that starts from the previous task's work. */
   prepare(card: Card, task: WorkedTask): Promise<void> {
     const base = baseBranch(card, task);
     return this.workspaces.prepare({
-      repoPath: card.repoPath,
+      repoPath: repoPathOf(card),
       worktreePath: task.worktreePath,
       branch: task.branch,
       ...(base === undefined ? {} : { base }),
@@ -71,8 +71,10 @@ export class ChainPolicy {
    * cannot be removed is only clutter, not an error.
    */
   async removeWorktrees(card: Card): Promise<void> {
+    if (card.work.kind !== 'repo') return;
+    const { repoPath } = card.work;
     const removals = card.tasks.flatMap((t) =>
-      t.worktreePath && t.branch ? [{ repoPath: card.repoPath, worktreePath: t.worktreePath, branch: t.branch }] : [],
+      t.worktreePath && t.branch ? [{ repoPath, worktreePath: t.worktreePath, branch: t.branch }] : [],
     );
     await Promise.all(removals.map((spec) => this.workspaces.remove(spec).catch(() => undefined)));
   }

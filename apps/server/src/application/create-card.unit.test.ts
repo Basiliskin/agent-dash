@@ -3,10 +3,10 @@ import { CreateCardCommand, CreateCardHandler, DEFAULT_AGENT } from './create-ca
 import { fakeApp } from './fakes.test.js';
 import { UnknownAgentError, UnknownTemplateError } from './ports.js';
 
-const input = { title: 'Add route', goal: 'Add GET /x', repoPath: '/repo' };
+const input = { title: 'Add route', goal: 'Add GET /x', work: { kind: 'repo', repoPath: '/repo' } } as const;
 
 function handler(app = fakeApp()): { app: ReturnType<typeof fakeApp>; create: CreateCardHandler } {
-  return { app, create: new CreateCardHandler(app.cards, app.agents, app.templates) };
+  return { app, create: new CreateCardHandler(app.cards, app.agents, app.templates, app.folders) };
 }
 
 describe(CreateCardHandler.name, () => {
@@ -45,6 +45,25 @@ describe(CreateCardHandler.name, () => {
     app.templates.templates.push({ name: 'bad', summary: 's', tasks: [{ agent: 'ghost', title: 'x' }] });
     await expect(create.execute(new CreateCardCommand({ ...input, template: 'bad' }))).rejects.toThrow(
       UnknownAgentError,
+    );
+    expect(app.store.events).toEqual([]);
+  });
+
+  it('creates a general-work card’s folder before saving it, and makes no folder for repo work', async () => {
+    const { app, create } = handler();
+    await create.execute(new CreateCardCommand(input));
+    expect(app.folders.created).toEqual([]);
+    const view = await create.execute(new CreateCardCommand({ ...input, work: { kind: 'general' } }));
+    expect(view.work).toBe('general');
+    expect(app.folders.created).toEqual([view.id]);
+    expect(app.store.events.at(-1)).not.toHaveProperty('repoPath');
+  });
+
+  it('saves nothing when the folder cannot be created', async () => {
+    const { app, create } = handler();
+    app.folders.fail = true;
+    await expect(create.execute(new CreateCardCommand({ ...input, work: { kind: 'general' } }))).rejects.toThrow(
+      'cannot create folder',
     );
     expect(app.store.events).toEqual([]);
   });

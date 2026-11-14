@@ -13,7 +13,7 @@ function card(edits: readonly PlanEdit[] = []): Card {
     id: 'c',
     title: 'Card',
     goal: 'g',
-    repoPath: '/r',
+    work: { kind: 'repo', repoPath: '/r' },
     column: 'needs_review',
     tasks: [
       task('a', 'done'),

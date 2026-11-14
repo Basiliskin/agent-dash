@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { CardSummaryView, TaskStatus } from '@agent-board/events';
-import { canMoveToReady, chainLine, groupCardsByColumn, waitingNote } from './board';
+import { canMoveToReady, chainLine, groupCardsByColumn, waitingNote, workMark } from './board';
 
 describe('groupCardsByColumn', () => {
   it('puts each card in its column, keeping order, with every column present', () => {
-    const a: CardSummaryView = { id: 'a', title: 'A', column: 'backlog', chain: [] };
-    const b: CardSummaryView = { id: 'b', title: 'B', column: 'running', chain: [] };
-    const c: CardSummaryView = { id: 'c', title: 'C', column: 'backlog', chain: [] };
+    const a: CardSummaryView = { id: 'a', title: 'A', column: 'backlog', work: 'repo', chain: [] };
+    const b: CardSummaryView = { id: 'b', title: 'B', column: 'running', work: 'repo', chain: [] };
+    const c: CardSummaryView = { id: 'c', title: 'C', column: 'backlog', work: 'repo', chain: [] };
     expect(groupCardsByColumn([a, b, c])).toEqual({
       backlog: [a, c],
       ready: [],
@@ -19,15 +19,26 @@ describe('groupCardsByColumn', () => {
 
 describe('waitingNote', () => {
   it('tells a card in Ready that it waits for a slot, and says nothing for other columns', () => {
-    expect(waitingNote({ id: 'a', title: 'A', column: 'ready', chain: [] })).toBe('Waiting for a free slot');
-    expect(waitingNote({ id: 'a', title: 'A', column: 'running', chain: [] })).toBeUndefined();
+    expect(waitingNote({ id: 'a', title: 'A', column: 'ready', work: 'repo', chain: [] })).toBe(
+      'Waiting for a free slot',
+    );
+    expect(waitingNote({ id: 'a', title: 'A', column: 'running', work: 'repo', chain: [] })).toBeUndefined();
+  });
+});
+
+describe('workMark', () => {
+  it('marks general work and leaves repo work plain; general work cannot move to Ready yet', () => {
+    const general: CardSummaryView = { id: 'a', title: 'A', column: 'backlog', work: 'general', chain: [] };
+    expect(workMark(general)).toBe('No repo');
+    expect(workMark({ ...general, work: 'repo' })).toBeUndefined();
+    expect(canMoveToReady(general)).toBe(false);
   });
 });
 
 describe('canMoveToReady', () => {
   it('allows only Backlog cards', () => {
-    expect(canMoveToReady({ id: 'a', title: 'A', column: 'backlog', chain: [] })).toBe(true);
-    expect(canMoveToReady({ id: 'a', title: 'A', column: 'running', chain: [] })).toBe(false);
+    expect(canMoveToReady({ id: 'a', title: 'A', column: 'backlog', work: 'repo', chain: [] })).toBe(true);
+    expect(canMoveToReady({ id: 'a', title: 'A', column: 'running', work: 'repo', chain: [] })).toBe(false);
   });
 });
 

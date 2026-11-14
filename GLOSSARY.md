@@ -54,7 +54,7 @@ _Avoid_: Learning, feedback, agent diff
 
 **Handoff note**:
 What every task ends with, in four parts: Done, Found, Left and Risks. The next task in a chain cannot start until all four are present.
-_Avoid_: Summary, report, final message
+_Avoid_: Summary, final message
 
 **Review**:
 The user's approve-or-reject decision on a finished card, or on a plan edit.
@@ -81,5 +81,9 @@ A card whose tasks change a git repository and produce a diff.
 _Avoid_: Code task, dev task
 
 **General work**:
-A card whose tasks produce files or a report instead of a diff.
+A card with no repo: its tasks work in a folder of their own and produce files or a report instead of a diff. Chosen when the card is created.
 _Avoid_: Scratch task, non-code task
+
+**Report**:
+The full answer a general-work card gives back, shown on the card for review. Unlike the handoff note, it is the work itself, not a note about it.
+_Avoid_: Summary, result, output

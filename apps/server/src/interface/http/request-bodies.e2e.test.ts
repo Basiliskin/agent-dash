@@ -30,6 +30,23 @@ describe('parseCreateCardBody', () => {
     });
   });
 
+  it('keeps repo or general work, and refuses general work with a repo or an unknown kind', () => {
+    expect(parseCreateCardBody({ title: 'T', goal: 'G', work: 'general' })).toEqual({
+      title: 'T',
+      goal: 'G',
+      work: 'general',
+    });
+    expect(parseCreateCardBody({ title: 'T', goal: 'G', work: 'repo', repoPath: '/r' })).toMatchObject({
+      work: 'repo',
+    });
+    expect(() => parseCreateCardBody({ title: 'T', goal: 'G', work: 'general', repoPath: '/r' })).toThrow(
+      'General work has no repo',
+    );
+    expect(() => parseCreateCardBody({ title: 'T', goal: 'G', work: 'web' })).toThrow(
+      'work must be "repo" or "general"',
+    );
+  });
+
   it('leaves the repo out when it is missing or empty', () => {
     expect(parseCreateCardBody({ title: 'T', goal: 'G' })).toEqual({ title: 'T', goal: 'G' });
     expect(parseCreateCardBody({ title: 'T', goal: 'G', repoPath: '' })).toEqual({ title: 'T', goal: 'G' });
