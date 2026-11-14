@@ -1,0 +1,780 @@
+<!doctype html>
+<!--
+  PROTOTYPE — throwaway. Not production code, not wired to the server.
+  Question: how should the board's top menu be laid out so it stops being one crowded, wrapping row?
+  Open this file in a browser. Switch versions with the buttons at the top (or keys 1–5).
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>PROTOTYPE · Menu layouts</title>
+    <style>
+      :root {
+        --bg: #f6f6f8;
+        --panel: #ffffff;
+        --ink: #18181b;
+        --dim: #6b6b76;
+        --line: #e4e4e7;
+        --accent: #4f46e5;
+        --accent-ink: #fff;
+        --plan: #7c3aed;
+        --plan-bg: #ede9fe;
+        --warn: #b45309;
+        --warn-bg: #fef3c7;
+        --bad: #dc2626;
+        --bad-bg: #fee2e2;
+        --ok: #15803d;
+        --ok-bg: #dcfce7;
+        --quiet-bg: #f0f0f3;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0f0f12;
+          --panel: #18181d;
+          --ink: #ececf1;
+          --dim: #9a9aa6;
+          --line: #2a2a32;
+          --accent: #818cf8;
+          --accent-ink: #0f0f12;
+          --plan: #a78bfa;
+          --plan-bg: #2a1f45;
+          --warn: #fbbf24;
+          --warn-bg: #3a2a0c;
+          --bad: #f87171;
+          --bad-bg: #3a1616;
+          --ok: #4ade80;
+          --ok-bg: #12301f;
+          --quiet-bg: #23232a;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #888;
+        color: var(--ink);
+        font:
+          14px/1.45 ui-sans-serif,
+          system-ui,
+          -apple-system,
+          'Segoe UI',
+          sans-serif;
+      }
+      button,
+      select,
+      input {
+        font: inherit;
+        color: var(--ink);
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 7px;
+        padding: 5px 11px;
+      }
+      button {
+        cursor: pointer;
+      }
+      button.primary {
+        background: var(--accent);
+        color: var(--accent-ink);
+        border-color: var(--accent);
+      }
+      a {
+        color: inherit;
+      }
+      .dim {
+        color: var(--dim);
+      }
+
+      /* ---------- Prototype controls (not part of any version) ---------- */
+      .proto-bar {
+        position: sticky;
+        top: 0;
+        z-index: 50;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 14px;
+        align-items: center;
+        padding: 8px 14px;
+        background: #222;
+        color: #eee;
+        font-size: 13px;
+      }
+      .proto-bar button,
+      .proto-bar select {
+        background: #333;
+        color: #eee;
+        border-color: #555;
+        padding: 3px 9px;
+      }
+      .proto-bar button[aria-pressed='true'] {
+        background: #fde047;
+        color: #111;
+        border-color: #fde047;
+      }
+      .proto-bar label {
+        display: flex;
+        gap: 4px;
+        align-items: center;
+      }
+      .proto-note {
+        padding: 8px 14px;
+        background: #fffbe6;
+        color: #333;
+        font-size: 13px;
+        border-bottom: 1px solid #e5d98a;
+      }
+      .frame {
+        margin: 16px auto;
+        background: var(--bg);
+        min-height: 560px;
+        box-shadow: 0 2px 16px rgba(0, 0, 0, 0.3);
+        overflow: hidden;
+        transition: width 0.15s;
+      }
+
+      /* ---------- Shared bits ---------- */
+      .brand {
+        font-weight: 700;
+        white-space: nowrap;
+      }
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .chips button {
+        border-radius: 999px;
+      }
+      .chips button[aria-pressed='true'] {
+        background: var(--ink);
+        color: var(--bg);
+        border-color: var(--ink);
+      }
+      .chips span,
+      .seg span {
+        opacity: 0.6;
+        margin-left: 3px;
+      }
+      .seg {
+        display: inline-flex;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        overflow: hidden;
+        background: var(--panel);
+      }
+      .seg button {
+        border: 0;
+        border-radius: 0;
+        border-right: 1px solid var(--line);
+        background: none;
+      }
+      .seg button:last-child {
+        border-right: 0;
+      }
+      .seg button[aria-pressed='true'] {
+        background: var(--quiet-bg);
+        font-weight: 600;
+      }
+      .tabs {
+        display: flex;
+        gap: 2px;
+        align-self: stretch;
+      }
+      .tabs a {
+        display: flex;
+        align-items: center;
+        padding: 0 12px;
+        text-decoration: none;
+        color: var(--dim);
+        border-bottom: 2px solid transparent;
+        white-space: nowrap;
+      }
+      .tabs a:hover {
+        color: var(--ink);
+      }
+      .tabs a.on {
+        color: var(--ink);
+        border-bottom-color: var(--accent);
+        font-weight: 600;
+      }
+      .badge {
+        display: inline-block;
+        min-width: 18px;
+        padding: 0 5px;
+        margin-left: 5px;
+        border-radius: 999px;
+        background: var(--plan-bg);
+        color: var(--plan);
+        font-size: 11px;
+        font-weight: 700;
+        text-align: center;
+        line-height: 18px;
+      }
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 3px 10px;
+        border-radius: 999px;
+        background: var(--quiet-bg);
+        font-size: 13px;
+        white-space: nowrap;
+        border: 1px solid transparent;
+      }
+      .pill.warn {
+        background: var(--warn-bg);
+        color: var(--warn);
+      }
+      .meter {
+        width: 40px;
+        height: 5px;
+        border-radius: 3px;
+        background: var(--line);
+        overflow: hidden;
+      }
+      .meter i {
+        display: block;
+        height: 100%;
+        background: currentColor;
+      }
+      .icon-btn {
+        border: 0;
+        background: none;
+        padding: 4px 7px;
+        color: var(--dim);
+        position: relative;
+      }
+      .icon-btn:hover {
+        color: var(--ink);
+        background: var(--quiet-bg);
+      }
+      .dot {
+        position: absolute;
+        top: 2px;
+        right: 2px;
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--plan);
+      }
+      .popover {
+        position: absolute;
+        top: calc(100% + 6px);
+        right: 0;
+        z-index: 20;
+        min-width: 240px;
+        padding: 10px 12px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        box-shadow: 0 6px 24px rgba(0, 0, 0, 0.15);
+        font-size: 13px;
+      }
+      .popover a,
+      .popover button.item {
+        display: block;
+        width: 100%;
+        text-align: left;
+        border: 0;
+        background: none;
+        padding: 6px 4px;
+        text-decoration: none;
+        border-radius: 5px;
+      }
+      .popover a:hover,
+      .popover button.item:hover {
+        background: var(--quiet-bg);
+      }
+      .popover hr {
+        border: 0;
+        border-top: 1px solid var(--line);
+        margin: 6px 0;
+      }
+      .rel {
+        position: relative;
+      }
+      .grow {
+        flex: 1;
+      }
+      .search {
+        width: 200px;
+      }
+      .link-button {
+        border: 0;
+        background: none;
+        padding: 0;
+        color: var(--dim);
+        font-size: 13px;
+      }
+      .to-review {
+        color: var(--plan);
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      .bar {
+        display: flex;
+        align-items: center;
+        gap: 10px 16px;
+        padding: 12px 20px;
+        background: var(--panel);
+        border-bottom: 1px solid var(--line);
+      }
+      .bar.wrap {
+        flex-wrap: wrap;
+      }
+      .bar.app {
+        padding: 0 16px;
+        height: 48px;
+        gap: 14px;
+      }
+      .bar.tools {
+        padding: 8px 20px;
+        background: var(--bg);
+        flex-wrap: wrap;
+      }
+      .crumb {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .crumb select {
+        border: 0;
+        background: var(--quiet-bg);
+        font-weight: 600;
+      }
+      .crumb .sep {
+        color: var(--dim);
+      }
+
+      /* ---------- Fake page body ---------- */
+      .body {
+        display: flex;
+        gap: 16px;
+        padding: 16px 20px;
+      }
+      .list {
+        flex: 0 0 360px;
+        max-width: 100%;
+      }
+      .list h2 {
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--dim);
+        margin: 10px 0 6px;
+      }
+      .tile {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        padding: 9px 12px;
+        margin-bottom: 6px;
+      }
+      .tile.sel {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 1px var(--accent);
+      }
+      .tile small {
+        color: var(--dim);
+      }
+      .detail {
+        flex: 1;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        padding: 16px;
+        min-height: 300px;
+      }
+      .sub-head {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 20px;
+        border-bottom: 1px solid var(--line);
+        background: var(--panel);
+      }
+      .sub-head h1 {
+        margin: 0;
+        font-size: 18px;
+      }
+      .back {
+        font-size: 18px;
+        text-decoration: none;
+        color: var(--dim);
+      }
+
+      /* Sidebar version */
+      .shell {
+        display: flex;
+        min-height: 560px;
+      }
+      .side {
+        flex: 0 0 210px;
+        background: var(--panel);
+        border-right: 1px solid var(--line);
+        padding: 14px 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      .side.slim {
+        flex-basis: 56px;
+        align-items: center;
+      }
+      .side .brand {
+        padding: 0 8px 10px;
+      }
+      .side a.nav {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 8px;
+        border-radius: 7px;
+        text-decoration: none;
+        color: var(--dim);
+      }
+      .side a.nav:hover {
+        background: var(--quiet-bg);
+        color: var(--ink);
+      }
+      .side a.nav.on {
+        background: var(--quiet-bg);
+        color: var(--ink);
+        font-weight: 600;
+      }
+      .side .label {
+        font-size: 11px;
+        text-transform: uppercase;
+        color: var(--dim);
+        letter-spacing: 0.04em;
+        padding: 10px 8px 4px;
+      }
+      .side select {
+        width: 100%;
+      }
+      .side .foot {
+        margin-top: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding: 8px;
+        font-size: 13px;
+      }
+      .main {
+        flex: 1;
+        min-width: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="proto-bar">
+      <strong>PROTOTYPE · Menu</strong>
+      <span>Version:</span>
+      <span id="versions"></span>
+      <label
+        >Page
+        <select id="page">
+          <option value="board">Board</option>
+          <option value="agents">Agents</option>
+          <option value="card">A card</option>
+        </select></label
+      >
+      <label
+        >Width
+        <select id="width">
+          <option value="1440">1440 (desktop)</option>
+          <option value="1100" selected>1100 (laptop)</option>
+          <option value="820">820 (half screen)</option>
+        </select></label
+      >
+      <label><input type="checkbox" id="lessons" checked /> agent changes waiting</label>
+      <label><input type="checkbox" id="held" /> held for plan usage</label>
+      <label><input type="checkbox" id="longProject" /> long project name</label>
+    </div>
+    <div class="proto-note" id="note"></div>
+    <div class="frame" id="frame"></div>
+
+    <script>
+      // ---------- In-memory state ----------
+      const S = {
+        version: 'today',
+        page: 'board',
+        width: 1100,
+        lessons: 2,
+        held: false,
+        longProject: false,
+        filter: 'needs_you',
+        project: 'any',
+        search: '',
+        open: null, // which popover is open
+        notifications: true,
+        sideSlim: false,
+      };
+      const FILTERS = [
+        ['needs_you', 'Needs you', 3],
+        ['running', 'Running', 2],
+        ['queued', 'Queued', 5],
+        ['done', 'Done', 14],
+        ['all', 'All', 24],
+      ];
+      const PAGES = [
+        ['board', 'Board'],
+        ['projects', 'Projects'],
+        ['fleet', 'Fleet'],
+        ['agents', 'Agents'],
+        ['schedules', 'Schedules'],
+      ];
+      const projects = () => [
+        ['any', 'All projects'],
+        ['p1', S.longProject ? 'agent-dash-monorepo-experimental' : 'agent-dash'],
+        ['p2', 'website'],
+      ];
+      const capacityLine = () =>
+        'Running 2 of 3 · plan usage 64%' + (S.held ? ' · new starts wait until plan usage resets' : '');
+
+      const VERSIONS = {
+        today: {
+          name: '1 · Today',
+          note: 'What the board has now: one row that wraps. Every page link, status, filter and action competes for the same line; other pages have only a ← back arrow and no menu.',
+        },
+        two: {
+          name: '2 · Two rows',
+          note: 'Top row is the app: brand, page tabs (same on every page), status, + New card. Second row is only about the list: project, filters, search. Lessons waiting become a badge on Agents; notifications move into the ⋯ menu.',
+        },
+        crumb: {
+          name: '3 · One slim bar',
+          note: 'One 48px bar. Project is a breadcrumb next to the brand, filters become a segmented control, capacity is a pill (click for detail), notifications and rarely used pages live in ⋯. Search opens on / or the 🔍 button.',
+        },
+        side: {
+          name: '4 · Sidebar',
+          note: 'Pages, project and status move to a left sidebar (collapsible with «). The top of the board keeps only filters, search and + New card. Most room for many pages later; costs horizontal space.',
+        },
+        cmd: {
+          name: '5 · Minimal + menu',
+          note: 'Bare minimum on screen: brand, project, Needs-you count, + New card, and a ☰ menu holding every page, capacity and settings. Filters sit above the list as small chips. Cleanest, but pages are one click further away.',
+        },
+      };
+
+      // ---------- Small render helpers ----------
+      const esc = (s) =>
+        String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+      const projectSelect = (cls = '') =>
+        `<select class="${cls}" data-act="project">${projects()
+          .map(([v, l]) => `<option value="${v}" ${v === S.project ? 'selected' : ''}>${esc(l)}</option>`)
+          .join('')}</select>`;
+      const chips = () =>
+        `<div class="chips">${FILTERS.map(
+          ([id, l, n]) =>
+            `<button data-act="filter" data-v="${id}" aria-pressed="${S.filter === id}">${l} <span>${n}</span></button>`,
+        ).join('')}</div>`;
+      const seg = () =>
+        `<div class="seg">${FILTERS.map(
+          ([id, l, n]) =>
+            `<button data-act="filter" data-v="${id}" aria-pressed="${S.filter === id}">${l}<span>${n}</span></button>`,
+        ).join('')}</div>`;
+      const search = (cls = 'search') =>
+        `<input class="${cls}" placeholder="Search cards…" data-act="search" value="${esc(S.search)}" />`;
+      const newCard = (label = '+ New card') => `<button class="primary" data-act="new">${label}</button>`;
+      const tabs = () =>
+        `<nav class="tabs">${PAGES.map(
+          ([id, l]) =>
+            `<a href="#" data-act="go" data-v="${id}" class="${currentTab() === id ? 'on' : ''}">${l}${
+              id === 'agents' && S.lessons
+                ? `<span class="badge" title="${S.lessons} agent changes to review">${S.lessons}</span>`
+                : ''
+            }</a>`,
+        ).join('')}</nav>`;
+      const currentTab = () => (S.page === 'card' ? 'board' : S.page);
+      const capPill = () =>
+        `<span class="rel"><button class="pill ${S.held ? 'warn' : ''}" data-act="toggle" data-v="cap" title="${esc(capacityLine())}">
+          ${S.held ? '⏸ ' : ''}2/3 running <span class="meter"><i style="width:64%"></i></span> 64%</button>${
+            S.open === 'cap'
+              ? `<div class="popover"><b>Capacity</b><br>${esc(capacityLine()).replace(/ · /g, '<br>')}</div>`
+              : ''
+          }</span>`;
+      const notifItem = () =>
+        `<button class="item" data-act="notif">🔔 Notifications: ${S.notifications ? 'on' : 'off'}</button>`;
+      const moreMenu = (items) =>
+        `<span class="rel"><button class="icon-btn" data-act="toggle" data-v="more" title="More">⋯</button>${
+          S.open === 'more' ? `<div class="popover">${items}</div>` : ''
+        }</span>`;
+
+      // ---------- Fake page bodies ----------
+      function boardBody(listTop = '') {
+        return `<div class="body"><div class="list">${listTop}
+          <h2>Needs review 3</h2>
+          <div class="tile sel"><b>Menu</b><br><small>${esc(projects()[1][1])} · prototyper · checkpoint</small></div>
+          <div class="tile"><b>Sync GitHub labels</b><br><small>website · reviewer done</small></div>
+          <div class="tile"><b>Fix SSE reconnect</b><br><small>agent-dash · killed</small></div>
+          <h2>Running 2</h2>
+          <div class="tile"><b>Schedules page polish</b><br><small>builder · 12 min</small></div>
+          </div><div class="detail"><h3 style="margin-top:0">Menu</h3><p class="dim">Selected card detail…</p></div></div>`;
+      }
+      function agentsBody() {
+        return `<div class="body"><div class="list"><div class="tile sel">Lessons to review (${S.lessons})</div><div class="tile">builder</div><div class="tile">prototyper</div><div class="tile">reviewer</div></div><div class="detail"><p class="dim">Agent pane…</p></div></div>`;
+      }
+      function cardBody() {
+        return `<div class="sub-head"><a class="back" href="#" data-act="go" data-v="board">←</a><div><h1>Menu</h1><small class="dim">Needs review · prototyper · $0.42</small></div><span class="grow"></span><button>Send back…</button><button class="primary">Approve</button></div><div class="body"><div class="detail"><p class="dim">Tasks, session, files…</p></div></div>`;
+      }
+      const pageTitle = () =>
+        ({ agents: 'Agents', projects: 'Projects', fleet: 'Fleet', schedules: 'Schedules' })[S.page];
+      function otherBody() {
+        if (S.page === 'card') return cardBody();
+        return S.page === 'agents'
+          ? agentsBody()
+          : `<div class="body"><div class="detail"><p class="dim">${pageTitle()} page…</p></div></div>`;
+      }
+
+      // ---------- Versions ----------
+      const R = {
+        today() {
+          if (S.page !== 'board') {
+            if (S.page === 'card') return cardBody();
+            return `<header class="sub-head"><a class="back" href="#" data-act="go" data-v="board">←</a><h1>${pageTitle()}</h1><span class="dim">4 agents · ${S.lessons ? S.lessons + ' waiting for you' : 'nothing waits for you'}</span></header>${otherBody()}`;
+          }
+          return `<header class="bar wrap">
+            <strong class="brand">Agent Board</strong>${projectSelect()}${chips()}
+            <input class="search" style="margin-left:auto" placeholder="Search cards…" />
+            <span class="dim">${esc(capacityLine())}</span>
+            ${S.lessons ? `<a href="#" class="to-review" data-act="go" data-v="agents">${S.lessons} agent changes to review</a>` : ''}
+            <button class="link-button" data-act="notif">Notifications ${S.notifications ? 'on' : 'off'}</button>
+            <nav style="display:flex;gap:12px"><a class="dim" href="#" data-act="go" data-v="projects">Projects</a><a class="dim" href="#" data-act="go" data-v="fleet">Fleet</a><a class="dim" href="#" data-act="go" data-v="agents">Agents</a><a class="dim" href="#" data-act="go" data-v="schedules">Schedules</a></nav>
+            ${newCard()}
+          </header>${boardBody()}`;
+        },
+        two() {
+          const app = `<header class="bar app"><strong class="brand">Agent Board</strong>${tabs()}<span class="grow"></span>${capPill()}${moreMenu(notifItem())}${newCard()}</header>`;
+          if (S.page !== 'board') return app + otherBody();
+          return `${app}<div class="bar tools">${projectSelect()}${chips()}<span class="grow"></span>${search()}</div>${boardBody()}`;
+        },
+        crumb() {
+          const narrow = S.width < 1000;
+          const searchBit =
+            S.open === 'search'
+              ? `<input class="search" autofocus placeholder="Search cards…" data-act="search" value="${esc(S.search)}" />`
+              : `<button class="icon-btn" data-act="toggle" data-v="search" title="Search (/)">🔍</button>`;
+          const visiblePages = narrow ? PAGES.slice(0, 2) : PAGES;
+          const hiddenPages = narrow ? PAGES.slice(2) : [];
+          const t = `<nav class="tabs">${visiblePages
+            .map(
+              ([id, l]) =>
+                `<a href="#" data-act="go" data-v="${id}" class="${currentTab() === id ? 'on' : ''}">${l}${id === 'agents' && S.lessons ? `<span class="badge">${S.lessons}</span>` : ''}</a>`,
+            )
+            .join('')}</nav>`;
+          const more = moreMenu(
+            hiddenPages
+              .map(
+                ([id, l]) =>
+                  `<a href="#" data-act="go" data-v="${id}">${l}${id === 'agents' && S.lessons ? `<span class="badge">${S.lessons}</span>` : ''}</a>`,
+              )
+              .join('') +
+              (hiddenPages.length ? '<hr>' : '') +
+              notifItem(),
+          );
+          const bar = `<header class="bar app"><span class="crumb"><strong class="brand">Agent Board</strong><span class="sep">/</span>${projectSelect()}</span>${t}<span class="grow"></span>${S.page === 'board' ? seg() + searchBit : ''}${capPill()}${more}${newCard(narrow ? '+' : '+ New card')}</header>`;
+          return bar + (S.page === 'board' ? boardBody() : otherBody());
+        },
+        side() {
+          const slim = S.sideSlim;
+          const nav = PAGES.map(
+            ([id, l]) =>
+              `<a href="#" class="nav ${currentTab() === id ? 'on' : ''}" data-act="go" data-v="${id}" title="${l}">${{ board: '▦', projects: '📁', fleet: '⚙', agents: '🤖', schedules: '⏱' }[id]}${slim ? '' : ' ' + l}${id === 'agents' && S.lessons ? `<span class="badge">${S.lessons}</span>` : ''}</a>`,
+          ).join('');
+          const side = `<aside class="side ${slim ? 'slim' : ''}"><div style="display:flex;align-items:center;justify-content:space-between;width:100%"><strong class="brand">${slim ? 'AB' : 'Agent Board'}</strong><button class="icon-btn" data-act="slim">${slim ? '»' : '«'}</button></div>
+            ${slim ? '' : `<div class="label">Project</div>${projectSelect()}<div class="label">Pages</div>`}${nav}
+            <div class="foot">${slim ? '' : `<span class="pill ${S.held ? 'warn' : ''}" style="white-space:normal">${esc(capacityLine())}</span><button class="link-button" style="text-align:left" data-act="notif">🔔 Notifications ${S.notifications ? 'on' : 'off'}</button>`}</div></aside>`;
+          const top =
+            S.page === 'board'
+              ? `<div class="bar">${chips()}<span class="grow"></span>${search()}${newCard()}</div>${boardBody()}`
+              : otherBody();
+          return `<div class="shell">${side}<div class="main">${top}</div></div>`;
+        },
+        cmd() {
+          const needs = FILTERS[0][2];
+          const menu =
+            S.open === 'menu'
+              ? `<div class="popover" style="left:0;right:auto">${PAGES.map(([id, l]) => `<a href="#" data-act="go" data-v="${id}">${l}${id === 'agents' && S.lessons ? `<span class="badge">${S.lessons}</span>` : ''}</a>`).join('')}<hr><div class="dim" style="padding:4px">${esc(capacityLine())}</div>${notifItem()}</div>`
+              : '';
+          const bar = `<header class="bar app"><span class="rel"><button class="icon-btn" data-act="toggle" data-v="menu" title="Menu">☰${S.lessons ? '<span class="dot"></span>' : ''}</button>${menu}</span>
+            <strong class="brand">${S.page === 'board' ? 'Agent Board' : pageTitle() || 'Agent Board'}</strong>${S.page === 'board' ? projectSelect('crumb-select') : ''}
+            <span class="grow"></span>
+            <button class="pill" data-act="filter" data-v="needs_you" style="${needs ? 'background:var(--plan-bg);color:var(--plan);font-weight:600' : ''}">${needs} need you</button>
+            ${S.held ? '<span class="pill warn" title="' + esc(capacityLine()) + '">⏸ held</span>' : ''}
+            ${newCard('+ New')}</header>`;
+          if (S.page !== 'board') return bar + otherBody();
+          return (
+            bar + boardBody(`<div style="display:flex;flex-direction:column;gap:6px">${search('')}${chips()}</div>`)
+          );
+        },
+      };
+
+      // ---------- Render + events ----------
+      function render() {
+        document.getElementById('versions').innerHTML = Object.entries(VERSIONS)
+          .map(([k, v]) => `<button data-ver="${k}" aria-pressed="${S.version === k}">${v.name}</button>`)
+          .join(' ');
+        document.getElementById('note').textContent = VERSIONS[S.version].note;
+        const frame = document.getElementById('frame');
+        frame.style.width = S.width + 'px';
+        frame.innerHTML = R[S.version]();
+        document.getElementById('page').value = ['board', 'agents', 'card'].includes(S.page) ? S.page : 'board';
+      }
+      document.addEventListener('click', (e) => {
+        const ver = e.target.closest('[data-ver]');
+        if (ver) {
+          S.version = ver.dataset.ver;
+          S.open = null;
+          return render();
+        }
+        const el = e.target.closest('[data-act]');
+        if (!el) {
+          if (S.open && !e.target.closest('.popover')) {
+            S.open = null;
+            render();
+          }
+          return;
+        }
+        const { act, v } = el.dataset;
+        if (act === 'filter') S.filter = v;
+        else if (act === 'go') {
+          e.preventDefault();
+          S.page = v;
+          S.open = null;
+        } else if (act === 'toggle') S.open = S.open === v ? null : v;
+        else if (act === 'notif') S.notifications = !S.notifications;
+        else if (act === 'slim') S.sideSlim = !S.sideSlim;
+        else if (act === 'new') alert('Would open the New card form');
+        else return;
+        render();
+      });
+      document.addEventListener('change', (e) => {
+        if (e.target.dataset.act === 'project') S.project = e.target.value;
+        else if (e.target.id === 'page') S.page = e.target.value;
+        else if (e.target.id === 'width') S.width = +e.target.value;
+        else if (e.target.id === 'lessons') S.lessons = e.target.checked ? 2 : 0;
+        else if (e.target.id === 'held') S.held = e.target.checked;
+        else if (e.target.id === 'longProject') S.longProject = e.target.checked;
+        render();
+      });
+      document.addEventListener('input', (e) => {
+        if (e.target.dataset.act === 'search') S.search = e.target.value;
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.target.closest('input, select, textarea')) return;
+        const keys = Object.keys(VERSIONS);
+        if (e.key >= '1' && e.key <= String(keys.length)) {
+          S.version = keys[+e.key - 1];
+          S.open = null;
+          render();
+        } else if (e.key === '/' && S.version === 'crumb') {
+          e.preventDefault();
+          S.open = 'search';
+          render();
+          document.querySelector('.frame .search')?.focus();
+        }
+      });
+      render();
+    </script>
+  </body>
+</html>
