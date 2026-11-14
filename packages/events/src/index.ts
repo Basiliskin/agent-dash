@@ -82,9 +82,15 @@ export interface ScheduledRun {
   dueAt: IsoTimestamp;
 }
 
+/** Which call of a webhook made a card: the webhook's name and when it was called. */
+export interface WebhookCall {
+  webhook: string;
+  calledAt: IsoTimestamp;
+}
+
 /**
- * A new card in Backlog, with its chain's first tasks. The server creates it when a schedule's run is due or a
- * labelled GitHub issue appears.
+ * A new card in Backlog, with its chain's first tasks. The server creates it when a schedule's run is due, a
+ * labelled GitHub issue appears or a webhook is called.
  */
 export interface CardCreated extends EventBase<'card.created', UserActor | ServerActor> {
   title: string;
@@ -98,9 +104,11 @@ export interface CardCreated extends EventBase<'card.created', UserActor | Serve
   scheduledRun?: ScheduledRun;
   /** The GitHub issue the card was made from; absent for a card the user or a schedule created. */
   issue?: IssueLink;
+  /** The webhook call that created the card. */
+  webhookCall?: WebhookCall;
 }
 
-/** Backlog → Ready. The user is ready for the chain to start, or a schedule's card is. */
+/** Backlog → Ready. The user is ready for the chain to start, or a schedule's or webhook's card is. */
 export interface CardMovedToReady extends CardTransition<
   'card.moved_to_ready',
   'backlog',
@@ -110,6 +118,9 @@ export interface CardMovedToReady extends CardTransition<
 
 /** A schedule's run was due while this card, its previous one, was not Done, so no new card was made. */
 export interface CardScheduleSkipped extends EventBase<'card.schedule_skipped', ServerActor>, ScheduledRun {}
+
+/** A webhook was called while this card, its previous one, was not Done, so no new card was made. */
+export interface CardWebhookSkipped extends EventBase<'card.webhook_skipped', ServerActor>, WebhookCall {}
 
 /** The issue behind a card in Backlog changed its title or text, so the card's title and goal follow it. */
 export interface CardIssueChanged extends EventBase<'card.issue_changed', ServerActor> {
@@ -192,6 +203,7 @@ export type CardEvent =
   | CardCreated
   | CardMovedToReady
   | CardScheduleSkipped
+  | CardWebhookSkipped
   | CardIssueChanged
   | CardIssueLeft
   | CardIssueCommented

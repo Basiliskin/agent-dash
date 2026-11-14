@@ -83,8 +83,8 @@ export class SqliteCardStore extends CardStore {
     this.db
       .prepare(
         `INSERT INTO cards (id, title, goal, work, repo_path, column_id, pull_request_url, ready_at, proposal, schedule,
-           issue, created_seq)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COUNT(*) FROM cards))
+           issue, webhook, created_seq)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COUNT(*) FROM cards))
          ON CONFLICT(id) DO UPDATE SET title = excluded.title, goal = excluded.goal, column_id = excluded.column_id,
            pull_request_url = excluded.pull_request_url, ready_at = excluded.ready_at, proposal = excluded.proposal,
            schedule = excluded.schedule, issue = excluded.issue`,
@@ -101,6 +101,7 @@ export class SqliteCardStore extends CardStore {
         card.proposal ? JSON.stringify(card.proposal) : null,
         card.schedule ? JSON.stringify(card.schedule) : null,
         card.issue ? JSON.stringify(card.issue) : null,
+        card.webhook ? JSON.stringify(card.webhook) : null,
       );
   }
 
@@ -147,6 +148,7 @@ export class SqliteCardStore extends CardStore {
       ...optionalJson<Proposal>('proposal', row['proposal']),
       ...optionalJson<CardSchedule>('schedule', row['schedule']),
       ...optionalJson<CardIssue>('issue', row['issue']),
+      ...optionalJson<NonNullable<Card['webhook']>>('webhook', row['webhook']),
       tasks,
     };
   }

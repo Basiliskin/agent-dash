@@ -431,6 +431,23 @@ const EVENTS: [BoardEvent, string][] = [
     { ...base, at: '31', type: 'card.issue_commented', actor: server, commentUrl: 'https://gh/12#c' },
     'Commented on the issue with the pull request: https://gh/12#c',
   ],
+  [
+    {
+      ...base,
+      at: '32',
+      type: 'card.created',
+      actor: server,
+      title: 'T',
+      goal: 'G',
+      tasks: [{ taskId: 'b', agent: 'builder', title: 'x' }],
+      webhookCall: { webhook: 'build-failed', calledAt: 'C1' },
+    },
+    'Created by webhook build-failed with builder',
+  ],
+  [
+    { ...base, at: '33', type: 'card.webhook_skipped', actor: server, webhook: 'build-failed', calledAt: 'C2' },
+    'Skipped a call to webhook build-failed at C2: this card is not Done yet',
+  ],
 ];
 
 describe('cardTrace', () => {

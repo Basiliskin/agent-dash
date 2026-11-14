@@ -1,4 +1,4 @@
-import type { ScheduleView } from '@agent-board/events';
+import type { ScheduleView, WebhookView } from '@agent-board/events';
 
 /** Three-letter names, read by index: weekday 0 is Sunday, month 0 is January. */
 const WEEKDAYS = 'SunMonTueWedThuFriSat';
@@ -30,13 +30,24 @@ function pad(n: number): string {
   return String(n).padStart(2, '0');
 }
 
-export function scheduleRow(view: ScheduleView): ScheduleRow {
+/** What each run or call makes: the card's title, its chain and where it works; nothing for an unreadable file. */
+export function makesText(view: Pick<ScheduleView, 'title' | 'template' | 'agent' | 'work'>): string {
   const chain = view.template ? `template ${view.template}` : (view.agent ?? 'builder');
   const where = view.work === 'general' ? 'no repo' : 'this repo';
+  return view.title === '' ? '' : `“${view.title}”, ${chain}, ${where}`;
+}
+
+/** How a program on this machine calls the webhook, at the server's address, for the Schedules page. */
+export function webhookCall(view: WebhookView, serverUrl: string): string {
+  const secret = view.secretEnv ? '$' + view.secretEnv : '<secret>';
+  return `curl -X POST -H "x-agent-board-secret: ${secret}" ${serverUrl}/webhooks/${view.name}`;
+}
+
+export function scheduleRow(view: ScheduleView): ScheduleRow {
   return {
     name: view.name,
     cron: view.cron,
-    makes: view.title === '' ? '' : `“${view.title}”, ${chain}, ${where}`,
+    makes: makesText(view),
     next: view.nextRunAt ? formatRunTime(view.nextRunAt) : 'Never',
     ...(view.lastCardId ? { lastCardId: view.lastCardId } : {}),
     ...(view.problem ? { problem: view.problem } : {}),

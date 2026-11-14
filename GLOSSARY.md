@@ -92,6 +92,10 @@ _Avoid_: Summary, result, output
 A standing order to create the same card at set times and move it to Ready. A run is skipped while the schedule's previous card is not Done.
 _Avoid_: Cron job, recurring task, timer
 
+**Webhook**:
+A named way for a program on the user's machine to ask for a card, by calling the board with a secret. Each call makes the webhook's card and moves it to Ready, or is skipped while its previous card is not Done.
+_Avoid_: Hook (Claude Code hooks are something else), trigger, endpoint
+
 **Issue card**:
 A card made from a GitHub issue on the board's repo that carries the `agent-board` label. The issue stays the user's; the board only reads it and, on approve, comments once with the pull request.
 _Avoid_: Ticket, imported issue

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatRunTime, scheduleRow } from './schedules';
+import { formatRunTime, makesText, scheduleRow, webhookCall } from './schedules';
 
 // Local times, so the tests read the same in every time zone. November 16, 2026 is a Monday.
 const local = (day: number, hour: number, minute: number): string =>
@@ -9,6 +9,17 @@ describe('formatRunTime', () => {
   it('shows the weekday, date, month and time in the viewer’s clock', () => {
     expect(formatRunTime(local(16, 9, 5))).toBe('Mon 16 Nov, 09:05');
     expect(formatRunTime(local(22, 18, 30))).toBe('Sun 22 Nov, 18:30');
+  });
+});
+
+describe('webhooks', () => {
+  it('says what a call makes and how a program calls it, naming the secret’s variable', () => {
+    const view = { name: 'build-failed', title: 'Build failed', work: 'general', agent: 'investigator' } as const;
+    expect(makesText(view)).toBe('“Build failed”, investigator, no repo');
+    expect(webhookCall({ ...view, secretEnv: 'BUILD_HOOK_SECRET' }, 'http://localhost:4311')).toBe(
+      'curl -X POST -H "x-agent-board-secret: $BUILD_HOOK_SECRET" http://localhost:4311/webhooks/build-failed',
+    );
+    expect(webhookCall(view, 'http://s')).toContain('<secret>');
   });
 });
 

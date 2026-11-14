@@ -17,12 +17,12 @@ Terms are defined in `GLOSSARY.md`; this skill holds the rules between them. Whe
 
 ## Card columns
 
-The user creates a card in Backlog (`card.created`), with its chain already planned. A **schedule** creates its card as the server and moves it to Ready in the same save (`card.created` with `scheduledRun`, then `card.moved_to_ready`, both with the server as actor). While the schedule's newest card is not Done, a due run makes no card: the server records `card.schedule_skipped` on that open card. A run missed while the server was off happens once at the next start, only if it was due within the last 24 hours; a schedule with no card yet fires only for a time due within the last 2 minutes. A labelled GitHub **issue** creates its card in Backlog as the server (`card.created` with `issue`); while the card is in Backlog its title and goal follow the issue (`card.issue_changed`), a closed or unlabelled issue is recorded once (`card.issue_left`), and the card is never moved by the issue. After approve, the server comments on the issue once (`card.issue_commented`).
+The user creates a card in Backlog (`card.created`), with its chain already planned. A **schedule** creates its card as the server and moves it to Ready in the same save (`card.created` with `scheduledRun`, then `card.moved_to_ready`, both with the server as actor). While the schedule's newest card is not Done, a due run makes no card: the server records `card.schedule_skipped` on that open card. A run missed while the server was off happens once at the next start, only if it was due within the last 24 hours; a schedule with no card yet fires only for a time due within the last 2 minutes. A labelled GitHub **issue** creates its card in Backlog as the server (`card.created` with `issue`); while the card is in Backlog its title and goal follow the issue (`card.issue_changed`), a closed or unlabelled issue is recorded once (`card.issue_left`), and the card is never moved by the issue. After approve, the server comments on the issue once (`card.issue_commented`). A **webhook** call works like a schedule run: its card is created by the server with `webhookCall` and moved to Ready in the same save, and while the webhook's newest card is not Done a call makes no card and records `card.webhook_skipped` on the open one.
 
 | From | To | Triggered by | When |
 | --- | --- | --- | --- |
 | Backlog | Ready | User | Any time |
-| (new) | Ready | Server | A schedule is due and its previous card is Done, or it has none |
+| (new) | Ready | Server | A schedule is due, or a webhook is called, and its previous card is Done, or it has none |
 | Ready | Running | Server | A slot is free and plan usage allows it; the chain's first task starts |
 | Running | Running | Server | A task finishes and the next `pending` task starts (`task.started`) |
 | Running | Needs review | Server | The last task finishes (`chain_finished`); a task fails (`task_failed`); a task proposes plan edits (`plan_edit`) |
@@ -31,7 +31,7 @@ The user creates a card in Backlog (`card.created`), with its chain already plan
 | Needs review | Running | User approves plan edits | The proposal is applied (`task.cancelled` for each cancelled or split task), `card.chain_continued`, and the first `pending` task starts |
 | Needs review | Running | User rejects | A comment is required. Any proposal is dropped. The target task goes back to `running` (`task.reopened`) and its own session continues with `--resume`, the comment as input; every `done` or `failed` task after it goes back to `pending` (`task.requeued`) and runs again, from a fresh branch, once the target is done. The target is the task that proposed the edits, else a failed last task, else the last `done` task whose agent can change files (Edit, Write, MultiEdit or NotebookEdit; every agent can in general work), else the last task |
 
-The user moves cards only from Backlog to Ready, and a schedule only puts its own new card there; every other move comes from a review decision or from the server.
+The user moves cards only from Backlog to Ready, and a schedule or webhook only puts its own new card there; every other move comes from a review decision or from the server.
 
 ## Task statuses
 

@@ -31,6 +31,7 @@ export function toDetailView(
     ...(folder === undefined ? {} : { folder }),
     ...(card.schedule ? { schedule: card.schedule.name } : {}),
     ...(card.issue ? { issue: { number: card.issue.number, url: card.issue.url } } : {}),
+    ...(card.webhook ? { webhook: card.webhook.name } : {}),
     ...(card.pullRequestUrl === undefined ? {} : { pullRequestUrl: card.pullRequestUrl }),
     tasks: card.tasks.map(toTaskView),
     ...(card.proposal ? { proposal: toProposalView(card, card.proposal) } : {}),

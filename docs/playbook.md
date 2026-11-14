@@ -30,6 +30,7 @@ Settings are environment variables. The full list, with defaults, is `loadConfig
 | `AGENT_BOARD_AGENTS_DIR` | `agents/` | Where agents are read from |
 | `AGENT_BOARD_TEMPLATES_DIR` | `templates/` | Where chain templates are read from |
 | `AGENT_BOARD_SCHEDULES_DIR` | `schedules/` | Where schedule files are read from |
+| `AGENT_BOARD_WEBHOOKS_DIR` | `webhooks/` | Where webhook files are read from |
 | `AGENT_BOARD_ISSUE_SYNC_MINUTES` | 5 | How often GitHub issues on `AGENT_BOARD_REPO` are read; 0 turns the sync off |
 | `AGENT_BOARD_MAX_RUNNING` | 3 | Cards running at once; the rest wait in Ready |
 | `AGENT_BOARD_USAGE_HOLD` | 0.8 | New starts wait while five-hour plan usage is at or above this |
@@ -70,6 +71,24 @@ A schedule is a file `schedules/<name>.json` (lowercase letters, digits and dash
 - `cron` is five fields (minute hour day month weekday) in the server's local time. `template` or `agent` picks the chain (builder by default); `work` is `"repo"` (the default, on `AGENT_BOARD_REPO`) or `"general"`.
 - Its card goes straight to Ready. While that card is not Done, later runs are skipped, and each skip shows in the card's trace.
 - A new file fires only if its time came within the last 2 minutes, so adding one never makes a card for earlier in the day. To try one, set `cron` to the next minute.
+
+### Webhooks
+
+A webhook is a file `webhooks/<name>.json`, shaped like a schedule file without `cron`, plus `secretEnv`: the server environment variable that holds its secret. The folder is `webhooks/` because `.claude/hooks/` is Claude Code's. The Schedules page lists each webhook with the call to make, its last card and any problem; secrets are never shown.
+
+```json
+{ "secretEnv": "BUILD_HOOK_SECRET", "title": "Build failed", "goal": "Find why the build failed and fix it", "template": "build" }
+```
+
+```sh
+curl -X POST -H "x-agent-board-secret: $BUILD_HOOK_SECRET" -H 'content-type: application/json' \
+  -d '{"text":"tsc: 3 errors in src/app.ts"}' http://localhost:4311/webhooks/build-failed
+```
+
+- Only calls from this machine are taken (403 otherwise). A wrong or missing secret is 401, an unknown name 404, and a webhook whose file or secret has a problem 422; the reason shows on the Schedules page, not in the answer.
+- `text` is optional, up to 20,000 characters, and is added to the goal. The answer is 202 with `{"outcome":"made"|"skipped","cardId"}`.
+- The card goes straight to Ready. While it is not Done, later calls are skipped, and each skip shows in its trace.
+- Files are read on every call, so a new or changed file needs no restart; a new secret variable does.
 
 ### GitHub issues
 

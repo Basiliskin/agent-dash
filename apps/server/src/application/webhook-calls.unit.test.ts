@@ -1,0 +1,99 @@
+import { describe, expect, it } from 'vitest';
+import { fakeApp, FakeWebhooks, type FakeApp } from './fakes.test.js';
+import {
+  CallWebhookCommand,
+  CallWebhookHandler,
+  GetWebhooksHandler,
+  GetWebhooksQuery,
+  UnknownWebhookError,
+  WebhookRefusedError,
+} from './webhook-calls.js';
+
+const card = { title: 'Build failed', goal: 'Find why', work: { kind: 'general' }, agent: 'investigator' } as const;
+
+function setup(): { app: FakeApp; webhooks: FakeWebhooks; handler: CallWebhookHandler } {
+  const app = fakeApp();
+  const webhooks = new FakeWebhooks();
+  webhooks.files = [
+    { name: 'broken', problem: 'webhooks/broken.json: its secret X is not set' },
+    { name: 'build-failed', webhook: { name: 'build-failed', secretEnv: 'BUILD_HOOK_SECRET', secret: 's3cret', card } },
+    {
+      name: 'nightly',
+      webhook: {
+        name: 'nightly',
+        secretEnv: 'N',
+        secret: 'n',
+        card: { title: card.title, goal: card.goal, work: card.work, template: 'build' },
+      },
+    },
+  ];
+  return { app, webhooks, handler: new CallWebhookHandler(webhooks, app.newCards, app.cards, app.scheduler) };
+}
+
+describe(CallWebhookHandler.name, () => {
+  it('makes the webhook’s card straight in Ready, with the caller’s text in its goal, and starts it', async () => {
+    const { app, handler } = setup();
+    const result = await handler.execute(new CallWebhookCommand('build-failed', 's3cret', 'error: tsc failed'));
+    const made = app.store.get(result.cardId);
+    expect(result.outcome).toBe('made');
+    expect(made).toMatchObject({
+      column: 'running',
+      goal: 'Find why\n\nThe caller sent:\n\nerror: tsc failed',
+      webhook: { name: 'build-failed', calledAt: app.clock.at },
+    });
+    expect(
+      app.store.events
+        .filter((e) => e.cardId === result.cardId)
+        .map((e) => e.type)
+        .slice(0, 2),
+    ).toEqual(['card.created', 'card.moved_to_ready']);
+  });
+
+  it('records a call that comes while the previous card is not Done, and makes one card for calls at once', async () => {
+    const { app, handler } = setup();
+    const [first, second] = await Promise.all([
+      handler.execute(new CallWebhookCommand('build-failed', 's3cret', '')),
+      handler.execute(new CallWebhookCommand('build-failed', 's3cret', '')),
+    ]);
+    expect(second).toEqual({ outcome: 'skipped', cardId: first.cardId });
+    expect(app.store.list()).toHaveLength(1);
+    expect(app.store.events.at(-1)).toMatchObject({ type: 'card.webhook_skipped', webhook: 'build-failed' });
+  });
+
+  it('refuses an unknown webhook, a wrong secret and a broken file, and keeps taking calls after', async () => {
+    const { app, handler } = setup();
+    await expect(handler.execute(new CallWebhookCommand('nope', 's3cret', ''))).rejects.toBeInstanceOf(
+      UnknownWebhookError,
+    );
+    await expect(handler.execute(new CallWebhookCommand('build-failed', 'guess', ''))).rejects.toMatchObject({
+      reason: 'secret',
+    });
+    const broken = handler.execute(new CallWebhookCommand('broken', 'x', ''));
+    await expect(broken).rejects.toBeInstanceOf(WebhookRefusedError);
+    await expect(broken).rejects.not.toThrow('X is not set');
+    expect(app.store.list()).toEqual([]);
+    expect((await handler.execute(new CallWebhookCommand('nightly', 'n', ''))).outcome).toBe('made');
+  });
+});
+
+describe(GetWebhooksHandler.name, () => {
+  it('lists each webhook with what its cards get, its newest card and any problem, never the secret', async () => {
+    const { app, webhooks, handler } = setup();
+    const { cardId } = await handler.execute(new CallWebhookCommand('build-failed', 's3cret', ''));
+    expect(new GetWebhooksQuery()).toBeInstanceOf(GetWebhooksQuery);
+    const views = await new GetWebhooksHandler(webhooks, app.cards).execute();
+    expect(views).toEqual([
+      { name: 'broken', title: '', work: 'repo', problem: 'webhooks/broken.json: its secret X is not set' },
+      {
+        name: 'build-failed',
+        title: 'Build failed',
+        work: 'general',
+        agent: 'investigator',
+        secretEnv: 'BUILD_HOOK_SECRET',
+        lastCardId: cardId,
+      },
+      { name: 'nightly', title: 'Build failed', work: 'general', template: 'build', secretEnv: 'N' },
+    ]);
+    expect(JSON.stringify(views)).not.toContain('s3cret');
+  });
+});

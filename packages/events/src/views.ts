@@ -99,6 +99,8 @@ export interface CardDetailView extends CardSummaryView {
   schedule?: string;
   /** The GitHub issue the card was made from. */
   issue?: IssueLink;
+  /** The webhook whose call created the card. */
+  webhook?: string;
   /** The draft pull request the server opened when the user approved the card. */
   pullRequestUrl?: string;
   tasks: TaskView[];
@@ -221,4 +223,19 @@ export interface IssueSyncView {
   error?: string;
   lastSyncAt?: IsoTimestamp;
   problems: IssueProblemView[];
+}
+
+/** A webhook as the board lists it: what its cards get, and anything stopping it. The secret is never shown. */
+export interface WebhookView {
+  name: string;
+  title: string;
+  work: CardWork['kind'];
+  template?: string;
+  agent?: string;
+  /** The server environment variable holding its secret. */
+  secretEnv?: string;
+  /** The newest card a call made. */
+  lastCardId?: CardId;
+  /** Why the webhook refuses calls: its file cannot be read, or its secret is not set. */
+  problem?: string;
 }

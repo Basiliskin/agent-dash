@@ -25,6 +25,7 @@ import {
   TaskRunner,
   ScheduleCatalog,
   IssueTracker,
+  WebhookCatalog,
   TemplateCatalog,
   Workspaces,
 } from './application/ports.js';
@@ -34,6 +35,9 @@ import { ScheduleRunner } from './application/schedule-runner.js';
 import { GetIssueSyncHandler } from './application/issue-queries.js';
 import { IssueSync, IssueSyncSettings } from './application/issue-sync.js';
 import { GhIssueTracker } from './infrastructure/gh-issue-tracker.js';
+import { CallWebhookHandler, GetWebhooksHandler } from './application/webhook-calls.js';
+import { FileWebhookCatalog } from './infrastructure/file-webhook-catalog.js';
+import { WebhooksController } from './interface/http/webhooks.controller.js';
 import { FileScheduleCatalog } from './infrastructure/file-schedule-catalog.js';
 import { TaskLauncher } from './application/task-launcher.js';
 import { TaskRecovery } from './application/task-recovery.js';
@@ -74,7 +78,7 @@ const DATABASE = Symbol('DATABASE');
 /** Wires the board's ports to their adapters. Configuration comes from the environment at boot. */
 @Module({
   imports: [CqrsModule],
-  controllers: [CardsController, BoardController, LessonsController],
+  controllers: [CardsController, BoardController, LessonsController, WebhooksController],
   providers: [
     { provide: CONFIG, useFactory: (): ServerConfig => loadConfig(process.env) },
     { provide: DATABASE, useFactory: (c: ServerConfig) => openDatabase(c.databasePath), inject: [CONFIG] },
@@ -154,6 +158,13 @@ const DATABASE = Symbol('DATABASE');
     },
     IssueSync,
     GetIssueSyncHandler,
+    {
+      provide: WebhookCatalog,
+      useFactory: (c: ServerConfig) => new FileWebhookCatalog(c.webhooksDir, c.defaultRepoPath, process.env),
+      inject: [CONFIG],
+    },
+    CallWebhookHandler,
+    GetWebhooksHandler,
     NewCards,
     ScheduleRunner,
     GetSchedulesHandler,

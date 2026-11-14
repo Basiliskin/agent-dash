@@ -29,8 +29,10 @@ import {
   AgentInstructions,
   ScheduleCatalog,
   IssueTracker,
+  WebhookCatalog,
   type ScheduleFile,
   type TrackedIssue,
+  type WebhookFile,
   WorkFileNotFoundError,
   WorkFolders,
   CardStore,
@@ -261,6 +263,13 @@ export class FakeDrafter extends LessonDrafter {
 export class FakeSchedules extends ScheduleCatalog {
   files: ScheduleFile[] = [];
   list(): Promise<ScheduleFile[]> {
+    return Promise.resolve(this.files);
+  }
+}
+
+export class FakeWebhooks extends WebhookCatalog {
+  files: WebhookFile[] = [];
+  list(): Promise<WebhookFile[]> {
     return Promise.resolve(this.files);
   }
 }

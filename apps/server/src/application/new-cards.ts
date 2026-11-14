@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import type { CardWork, IssueLink, NewTask, ScheduledRun } from '@agent-board/events';
-import { createCard, type Change } from '../domain/card.js';
+import type { CardWork, IssueLink, NewTask, ScheduledRun, WebhookCall } from '@agent-board/events';
+import { createCard, moveCardToReady, SERVER, type Change } from '../domain/card.js';
 import { CardAccess } from './card-access.js';
 import { AgentCatalog, TemplateCatalog, WorkFolders } from './ports.js';
 
@@ -17,6 +17,13 @@ export interface CreateCardInput {
   readonly agent?: string;
 }
 
+/** What made a card, when the server rather than the user made it. */
+export interface CardOrigin {
+  readonly scheduledRun?: ScheduledRun;
+  readonly issue?: IssueLink;
+  readonly webhookCall?: WebhookCall;
+}
+
 /**
  * Makes a new card's change, not yet saved: a template's chain of tasks, or one task for the chosen agent. General
  * work gets its folder first, so a card that is saved can count on having it.
@@ -30,11 +37,8 @@ export class NewCards {
     private readonly folders: WorkFolders,
   ) {}
 
-  /** A schedule run or an issue, when the server rather than the user is making the card. */
-  async change(
-    input: CreateCardInput,
-    origin: { scheduledRun?: ScheduledRun; issue?: IssueLink } = {},
-  ): Promise<Change> {
+  /** A schedule run, an issue or a webhook call, when the server rather than the user is making the card. */
+  async change(input: CreateCardInput, origin: CardOrigin = {}): Promise<Change> {
     const { template, agent, ...card } = input;
     const tasks = await this.tasks(card.title, { template, agent });
     // Refuses an agent that has no folder, before anything is recorded.
@@ -50,6 +54,16 @@ export class NewCards {
     );
     if (card.work.kind === 'general') await this.folders.create(change.card.id);
     return change;
+  }
+
+  /**
+   * A card the server makes and moves straight to Ready, as one change: it is never seen in Backlog, and both
+   * events land in one transaction.
+   */
+  async readyChange(input: CreateCardInput, origin: CardOrigin): Promise<Change> {
+    const made = await this.change(input, origin);
+    const ready = moveCardToReady(made.card, this.cards.context(), SERVER);
+    return { card: ready.card, events: [...made.events, ...ready.events] };
   }
 
   /** A name picked outside the form, as on an issue's label: the template by that name, or else the agent. */

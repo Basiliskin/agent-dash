@@ -177,13 +177,16 @@ export interface Schedule {
   readonly name: string;
   /** Five-field cron time, in the server's time zone. */
   readonly cron: string;
-  readonly card: {
-    readonly title: string;
-    readonly goal: string;
-    readonly work: CardWork;
-    readonly template?: string;
-    readonly agent?: string;
-  };
+  readonly card: CardSpec;
+}
+
+/** What a card made by a schedule or a webhook takes, from its file. */
+export interface CardSpec {
+  readonly title: string;
+  readonly goal: string;
+  readonly work: CardWork;
+  readonly template?: string;
+  readonly agent?: string;
 }
 
 /** One file under `schedules/`: the schedule it holds, or why it cannot be read. */
@@ -193,6 +196,24 @@ export type ScheduleFile =
 export abstract class ScheduleCatalog {
   /** Every schedule file, by name. */
   abstract list(): Promise<ScheduleFile[]>;
+}
+
+/** A webhook: the card each call makes, and the secret a caller must send. */
+export interface Webhook {
+  readonly name: string;
+  /** The environment variable that holds the secret. */
+  readonly secretEnv: string;
+  readonly secret: string;
+  readonly card: CardSpec;
+}
+
+/** One file under `webhooks/`: the webhook it holds, or why it cannot be used. */
+export type WebhookFile =
+  { readonly name: string; readonly webhook: Webhook } | { readonly name: string; readonly problem: string };
+
+export abstract class WebhookCatalog {
+  /** Every webhook file, by name. */
+  abstract list(): Promise<WebhookFile[]>;
 }
 
 /** An open GitHub issue carrying the `agent-board` label. */

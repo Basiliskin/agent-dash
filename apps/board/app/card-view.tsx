@@ -53,6 +53,7 @@ export function CardView({ id }: { id: string }): ReactElement {
       <p className="goal">{card.goal}</p>
       <ScheduleMark schedule={card.schedule} />
       <IssueMark card={card} />
+      {card.webhook !== undefined && <p className="hint">Made by webhook {card.webhook}</p>}
       <WorkPlace card={card} />
       {card.work === 'general' && <WorkFiles id={card.id} version={cardVersion(card)} />}
       {card.pullRequestUrl && (

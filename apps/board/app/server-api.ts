@@ -7,6 +7,7 @@ import type {
   IssueSyncView,
   LessonView,
   ScheduleView,
+  WebhookView,
   TemplateView,
   TraceEntryView,
   WorkFileContentView,
@@ -15,7 +16,7 @@ import type {
 import type { NewCardInput } from '../lib/new-card';
 
 /** The NestJS server. The board holds no rules: it only calls these endpoints. */
-const SERVER_URL = process.env['NEXT_PUBLIC_SERVER_URL'] ?? 'http://localhost:4311';
+export const SERVER_URL = process.env['NEXT_PUBLIC_SERVER_URL'] ?? 'http://localhost:4311';
 
 interface ServerApi {
   board(): Promise<CardSummaryView[]>;
@@ -36,6 +37,7 @@ interface ServerApi {
   fleet(): Promise<FleetView>;
   schedules(): Promise<ScheduleView[]>;
   issues(): Promise<IssueSyncView>;
+  webhooks(): Promise<WebhookView[]>;
   lessons(): Promise<LessonView[]>;
   lessonAction(id: string, action: 'accept' | 'discard' | 'redraft'): Promise<LessonView>;
   liveUrl(id: string): string;
@@ -71,6 +73,7 @@ export const serverApi: ServerApi = {
   fleet: () => call('/fleet'),
   schedules: () => call('/schedules'),
   issues: () => call('/issues'),
+  webhooks: () => call('/webhooks'),
   lessons: () => call('/lessons'),
   lessonAction: (id, action) => call(`/lessons/${id}/${action}`, { method: 'POST' }),
   liveUrl: (id) => `${SERVER_URL}/cards/${id}/live`,

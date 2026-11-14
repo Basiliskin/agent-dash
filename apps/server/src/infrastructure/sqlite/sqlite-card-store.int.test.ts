@@ -52,6 +52,17 @@ describe(SqliteCardStore.name, () => {
     expect(store.get(made.card.id)?.issue).toEqual({ ...issue, left: 'closed', commentUrl: 'https://c/1' });
   });
 
+  it('keeps which webhook call made a card', () => {
+    const store = new SqliteCardStore(openDatabase(':memory:'));
+    const webhookCall = { webhook: 'build-failed', calledAt: '2026-11-14T09:00:00.000Z' };
+    const made = createCard(
+      { title: 'W', goal: 'G', work: { kind: 'general' }, tasks: [{ agent: 'planner', title: 'P' }], webhookCall },
+      context(),
+    );
+    store.save(made);
+    expect(store.get(made.card.id)?.webhook).toEqual({ name: 'build-failed', calledAt: '2026-11-14T09:00:00.000Z' });
+  });
+
   it('keeps which schedule run made a card, and the run it skipped', () => {
     const store = new SqliteCardStore(openDatabase(':memory:'));
     const scheduledRun = { schedule: 'weekly', dueAt: '2026-11-16T09:00:00.000Z' };

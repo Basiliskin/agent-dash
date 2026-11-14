@@ -19,6 +19,7 @@ describe('loadConfig', () => {
       agentsDir: join(config.defaultRepoPath, 'agents'),
       templatesDir: join(config.defaultRepoPath, 'templates'),
       schedulesDir: join(config.defaultRepoPath, 'schedules'),
+      webhooksDir: join(config.defaultRepoPath, 'webhooks'),
       dataDir: join(config.defaultRepoPath, '.agent-board'),
       databasePath: join(config.defaultRepoPath, '.agent-board', 'board.db'),
     });
@@ -34,6 +35,7 @@ describe('loadConfig', () => {
         AGENT_BOARD_AGENTS_DIR: '/a',
         AGENT_BOARD_TEMPLATES_DIR: '/t',
         AGENT_BOARD_SCHEDULES_DIR: '/s',
+        AGENT_BOARD_WEBHOOKS_DIR: '/w',
         CLAUDE_BIN: '/fake',
         GH_BIN: '/fake-gh',
         AGENT_BOARD_REPO: '/repo',
@@ -52,6 +54,7 @@ describe('loadConfig', () => {
       agentsDir: '/a',
       templatesDir: '/t',
       schedulesDir: '/s',
+      webhooksDir: '/w',
       claudeBin: '/fake',
       ghBin: '/fake-gh',
       defaultRepoPath: '/repo',

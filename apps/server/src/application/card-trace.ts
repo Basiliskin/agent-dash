@@ -93,14 +93,24 @@ function describeLessonEvent(event: LessonEvent): string {
 /** Card events that record something the server noticed, without moving the card. */
 type NoteEvent = Extract<
   CardEvent,
-  { type: 'card.schedule_skipped' | 'card.issue_changed' | 'card.issue_left' | 'card.issue_commented' }
+  {
+    type:
+      | 'card.schedule_skipped'
+      | 'card.webhook_skipped'
+      | 'card.issue_changed'
+      | 'card.issue_left'
+      | 'card.issue_commented';
+  }
 >;
 
 function isNoteEvent(event: CardEvent): event is NoteEvent {
-  return event.type === 'card.schedule_skipped' || event.type.startsWith('card.issue_');
+  return event.type.endsWith('_skipped') || event.type.startsWith('card.issue_');
 }
 
 function describeNoteEvent(event: NoteEvent): string {
+  if (event.type === 'card.webhook_skipped') {
+    return `Skipped a call to webhook ${event.webhook} at ${event.calledAt}: this card is not Done yet`;
+  }
   if (event.type === 'card.schedule_skipped') {
     return `Skipped the ${event.schedule} run due ${event.dueAt}: this card is not Done yet`;
   }
@@ -134,12 +144,15 @@ const PLAIN = { 'card.moved_to_ready': 'Moved to Ready', 'card.started': 'Starte
 
 function created(event: Extract<BoardEvent, { type: 'card.created' }>): string {
   const from = event.template === undefined ? '' : `template ${event.template}: `;
-  const by = event.scheduledRun
-    ? ` by schedule ${event.scheduledRun.schedule}`
-    : event.issue
-      ? ` from issue #${String(event.issue.number)}`
-      : '';
-  return `Created${by} with ${from}${event.tasks.map((t) => t.agent).join(' → ')}`;
+  return `Created${madeBy(event)} with ${from}${event.tasks.map((t) => t.agent).join(' → ')}`;
+}
+
+/** Who made the card, when the server did. */
+function madeBy(event: Extract<BoardEvent, { type: 'card.created' }>): string {
+  if (event.scheduledRun) return ` by schedule ${event.scheduledRun.schedule}`;
+  if (event.issue) return ` from issue #${String(event.issue.number)}`;
+  if (event.webhookCall) return ` by webhook ${event.webhookCall.webhook}`;
+  return '';
 }
 
 /** Task events whose text says it all. */

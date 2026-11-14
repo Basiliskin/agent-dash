@@ -15,6 +15,7 @@ import type {
   ReviewRequestReason,
   ScheduledRun,
   IssueLink,
+  WebhookCall,
   TaskFailureReason,
   TaskId,
   TaskStatus,
@@ -55,6 +56,8 @@ export interface Card {
   readonly schedule?: CardSchedule;
   /** The GitHub issue the card was made from, for an issue card. */
   readonly issue?: CardIssue;
+  /** The webhook whose call made the card, and when. */
+  readonly webhook?: { readonly name: string; readonly calledAt: IsoTimestamp };
 }
 
 /** The issue behind an issue card: whether it has left (closed or unlabelled), and the comment made on approve. */
@@ -143,6 +146,8 @@ export interface NewCard {
   readonly scheduledRun?: ScheduledRun;
   /** The GitHub issue creating the card; the server creates it then too. */
   readonly issue?: IssueLink;
+  /** The webhook call creating the card; the server creates it then too. */
+  readonly webhookCall?: WebhookCall;
 }
 
 export function createCard(input: NewCard, ctx: EventContext): Change {
@@ -175,11 +180,11 @@ export function createCard(input: NewCard, ctx: EventContext): Change {
 
 /** What a schedule run or an issue adds to a new card and its event; a card the user creates has neither. */
 function origin(input: NewCard): {
-  card: Pick<Card, 'schedule' | 'issue'>;
-  event: { scheduledRun?: ScheduledRun; issue?: IssueLink };
+  card: Pick<Card, 'schedule' | 'issue' | 'webhook'>;
+  event: { scheduledRun?: ScheduledRun; issue?: IssueLink; webhookCall?: WebhookCall };
   actor: typeof SERVER | typeof USER;
 } {
-  const { scheduledRun, issue } = input;
+  const { scheduledRun, issue, webhookCall } = input;
   if (scheduledRun) {
     return {
       card: { schedule: { name: scheduledRun.schedule, dueAt: scheduledRun.dueAt } },
@@ -188,10 +193,17 @@ function origin(input: NewCard): {
     };
   }
   if (issue) return { card: { issue: { number: issue.number, url: issue.url } }, event: { issue }, actor: SERVER };
+  if (webhookCall) {
+    return {
+      card: { webhook: { name: webhookCall.webhook, calledAt: webhookCall.calledAt } },
+      event: { webhookCall },
+      actor: SERVER,
+    };
+  }
   return { card: {}, event: {}, actor: USER };
 }
 
-/** The user moves a card to Ready, or the server moves a scheduled card there as soon as it is made. */
+/** The user moves a card to Ready, or the server moves a schedule's or webhook's card there as soon as it is made. */
 export function moveCardToReady(card: Card, ctx: EventContext, actor: typeof USER | typeof SERVER = USER): Change {
   requireColumn(card, 'backlog', 'move to Ready');
   return {
