@@ -14,6 +14,8 @@ The append-only log is the record of what happened. If an agent or the user did 
 | **Domain events** | A server command changing a card, task or chain | `packages/events/src/index.ts` (`BoardEvent`) | `card.started`, `task.failed`, `chain.plan_edited` |
 | **Session events** | One line of a task session's stream-json output | Stored raw; a few fields are pulled out for querying | tool call, tool result, assistant text, `rate_limit_event`, `result` |
 
+Lesson events (`lesson.requested`, `lesson.drafted`, `lesson.draft_failed`, `lesson.accepted`, `lesson.discarded`, `lesson.redraft_requested`) are domain events too. They are filed under the card the lesson came from, so they appear in its trace; `lesson.accepted` carries the whole `role.md` before and after.
+
 Domain events change state, and are written in the same transaction as that state change. Session events never change state directly. When one matters (a `result` line ends the task, a `permission_denied` repeats), the runner reports it and the server issues a command that writes a domain event.
 
 ## Storing session events

@@ -48,6 +48,15 @@ To try a change against real `claude` without touching the real board or the com
 4. To see the usage hold, restart with `AGENT_BOARD_USAGE_HOLD` just below the current usage. Cards in Ready then stay there.
 5. Clean up afterwards (below). A throwaway database still holds its Ready cards, so they start the next time that data folder is used.
 
+### Lessons
+
+A rejection with "Also suggest a change to <agent>'s instructions" ticked drafts a lesson in a few seconds (see the `runner` skill). It waits on the Agents page, and the top bar says "N agent changes to review".
+
+- **Accept** writes `<AGENT_BOARD_AGENTS_DIR>/<agent>/role.md`. Nothing commits it: review `git diff agents/` and commit it yourself, or revert it. Tasks already running keep the instructions they started with; every task started after reads the new file.
+- Accept is refused when `role.md` changed since the draft, for example after a hand edit or another accepted lesson. Use **Draft again**.
+- To try lessons with real `claude`, point `AGENT_BOARD_AGENTS_DIR` at a copy of `agents/` (as in the trial run above), so accepting never touches the committed agents.
+- A draft that failed shows why on the lesson: usually the timeout (2 minutes) or an answer without the expected tags. Draft it again.
+
 ## Test
 
 | Command | What it runs | When |
@@ -68,6 +77,7 @@ Integration and e2e tests never call the real CLIs. They use `apps/server/src/te
 | Card, tasks, failure, handoff note, session entries | `GET /cards/:id`, or the card page on the board |
 | Every state change, in order | `domain_events` in `.agent-board/board.db` |
 | Every raw line a session printed | `session_lines.raw` in the same database |
+| Lessons, with their draft | `GET /lessons`, or `lessons` in the same database |
 | A task's working copy | `<repo>-worktrees/<taskId>`, on branch `task/<taskId>` |
 | The sandbox and permission rules a task ran with | `.agent-board/settings/<taskId>.json` |
 | Claude Code's own record of the session | `~/.claude/projects/<worktree path, every / made ->/<sessionId>.jsonl` |
