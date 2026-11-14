@@ -2,6 +2,7 @@ import { CommandHandler, QueryHandler, type ICommandHandler, type IQueryHandler 
 import type { CardId, WebhookView } from '@agent-board/events';
 import { openWebhookCard, sameSecret, skipWebhookCall, webhookGoal } from '../domain/webhook-calls.js';
 import { CardAccess } from './card-access.js';
+import { madeCards } from './made-cards.js';
 import { NewCards } from './new-cards.js';
 import { WebhookCatalog, type Webhook, type WebhookFile } from './ports.js';
 import { TaskScheduler } from './task-scheduler.js';
@@ -105,9 +106,9 @@ export class GetWebhooksHandler implements IQueryHandler<GetWebhooksQuery, Webho
   async execute(): Promise<WebhookView[]> {
     const cards = this.cards.all();
     return (await this.catalog.list()).map((file) => {
-      if ('problem' in file) return { name: file.name, title: '', work: 'repo', problem: file.problem };
+      if ('problem' in file) return { name: file.name, title: '', work: 'repo', cards: [], problem: file.problem };
       const { name, secretEnv, card } = file.webhook;
-      const last = cards.filter((c) => c.webhook?.name === name).at(-1);
+      const made = cards.filter((c) => c.webhook?.name === name);
       return {
         name,
         title: card.title,
@@ -115,7 +116,7 @@ export class GetWebhooksHandler implements IQueryHandler<GetWebhooksQuery, Webho
         ...(card.template === undefined ? {} : { template: card.template }),
         ...(card.agent === undefined ? {} : { agent: card.agent }),
         secretEnv,
-        ...(last ? { lastCardId: last.id } : {}),
+        cards: madeCards(made, (id) => this.cards.history(id)),
       };
     });
   }

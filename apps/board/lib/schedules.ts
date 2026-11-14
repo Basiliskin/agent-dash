@@ -1,19 +1,9 @@
-import type { ScheduleView, WebhookView } from '@agent-board/events';
+import type { IssueSyncView, MadeCardView, ScheduleView, WebhookView } from '@agent-board/events';
+import { cronWords } from './cron-words';
 
 /** Three-letter names, read by index: weekday 0 is Sunday, month 0 is January. */
 const WEEKDAYS = 'SunMonTueWedThuFriSat';
 const MONTHS = 'JanFebMarAprMayJunJulAugSepOctNovDec';
-
-/** One schedule as the Schedules page shows it. */
-export interface ScheduleRow {
-  readonly name: string;
-  readonly cron: string;
-  /** What each run makes: the card's title, its chain and where it works. */
-  readonly makes: string;
-  readonly next: string;
-  readonly lastCardId?: string;
-  readonly problem?: string;
-}
 
 /** A time in the viewer's own clock, like "Mon 16 Nov, 09:00". */
 export function formatRunTime(iso: string): string {
@@ -43,13 +33,163 @@ export function webhookCall(view: WebhookView, serverUrl: string): string {
   return `curl -X POST -H "x-agent-board-secret: ${secret}" ${serverUrl}/webhooks/${view.name}`;
 }
 
-export function scheduleRow(view: ScheduleView): ScheduleRow {
+/** Something that makes cards without the user, as the Schedules page lists it. */
+export interface Source {
+  readonly kind: 'schedule' | 'webhook' | 'issues';
+  /** Unique on the page: the kind and the name. */
+  readonly key: string;
+  readonly name: string;
+  /** When it makes a card, in words. */
+  readonly when: string;
+  /** The cron time, for a schedule. */
+  readonly cron?: string;
+  /** What each card it makes gets; empty for a file the server cannot read. */
+  readonly makes: string;
+  readonly nextRuns: readonly string[];
+  /** What stops it, or went wrong; the issue sync can have several. */
+  readonly problems: readonly SourceProblem[];
+  readonly cards: readonly MadeCardView[];
+  /** How a program calls a webhook; for the issue sync, where it reads issues from. */
+  readonly detail?: string;
+}
+
+interface SourceProblem {
+  readonly text: string;
+  readonly url?: string;
+}
+
+export const KINDS: readonly { kind: Source['kind']; title: string }[] = [
+  { kind: 'schedule', title: 'Schedules' },
+  { kind: 'webhook', title: 'Webhooks' },
+  { kind: 'issues', title: 'GitHub issues' },
+];
+
+const problemsOf = (problem: string | undefined): SourceProblem[] => (problem === undefined ? [] : [{ text: problem }]);
+
+function scheduleSource(view: ScheduleView): Source {
   return {
+    kind: 'schedule',
+    key: `schedule:${view.name}`,
     name: view.name,
-    cron: view.cron,
+    when: view.cron === '' ? 'Cannot read' : (cronWords(view.cron) ?? view.cron),
+    ...(view.cron === '' ? {} : { cron: view.cron }),
     makes: makesText(view),
-    next: view.nextRunAt ? formatRunTime(view.nextRunAt) : 'Never',
-    ...(view.lastCardId ? { lastCardId: view.lastCardId } : {}),
-    ...(view.problem ? { problem: view.problem } : {}),
+    nextRuns: view.nextRuns,
+    problems: problemsOf(view.problem),
+    cards: view.cards,
   };
+}
+
+function webhookSource(view: WebhookView, serverUrl: string): Source {
+  return {
+    kind: 'webhook',
+    key: `webhook:${view.name}`,
+    name: view.name,
+    when: view.problem === undefined ? 'When a program calls it' : 'Refuses calls',
+    makes: makesText(view),
+    nextRuns: [],
+    problems: problemsOf(view.problem),
+    cards: view.cards,
+    ...(view.problem === undefined ? { detail: webhookCall(view, serverUrl) } : {}),
+  };
+}
+
+function issueSource(view: IssueSyncView): Source {
+  const issues = view.problems.map((p) => ({ text: `#${String(p.number)} ${p.title}: ${p.problem}`, url: p.url }));
+  return {
+    kind: 'issues',
+    key: 'issues',
+    name: 'GitHub issues',
+    when: view.everyMinutes > 0 ? `Every ${String(view.everyMinutes)} minutes` : 'Off',
+    makes: 'a card for each new issue labelled agent-board, builder, this repo',
+    nextRuns: [],
+    // Turned off is a setting, not a problem: the page says Off.
+    problems: [...problemsOf(view.everyMinutes > 0 ? view.error : undefined), ...issues],
+    cards: view.cards,
+    ...(view.repo === undefined ? {} : { detail: issueSyncLine(view) }),
+  };
+}
+
+/** One line on where the issue sync reads from and when it last did. */
+export function issueSyncLine(view: IssueSyncView): string {
+  if (view.repo === undefined || view.lastSyncAt === undefined) return 'Not synced yet';
+  return `Issues labelled agent-board on ${view.repo}, last read ${formatRunTime(view.lastSyncAt)}`;
+}
+
+/** Everything that makes cards without the user, by kind, those with a problem first within each kind. */
+export function sources(
+  schedules: readonly ScheduleView[],
+  webhooks: readonly WebhookView[],
+  issues: IssueSyncView,
+  serverUrl: string,
+): Source[] {
+  const all = [
+    ...schedules.map(scheduleSource),
+    ...webhooks.map((w) => webhookSource(w, serverUrl)),
+    issueSource(issues),
+  ];
+  const fine = (s: Source) => Number(s.problems.length === 0);
+  return all.sort((a, b) => fine(a) - fine(b));
+}
+
+/** The source the page opens on, or the one picked while it still exists. */
+export function pickedSource(all: readonly Source[], picked: string | undefined): Source | undefined {
+  return all.find((s) => s.key === picked) ?? all[0];
+}
+
+/** How a card a source made went, for its dot and label. */
+export type Outcome = 'waiting' | 'running' | 'review' | 'failed' | 'done';
+
+export const OUTCOME_LABEL: Record<Outcome, string> = {
+  waiting: 'Waiting',
+  running: 'Running',
+  review: 'Needs review',
+  failed: 'Failed',
+  done: 'Done',
+};
+
+export function outcome(card: Pick<MadeCardView, 'column' | 'failed'>): Outcome {
+  if (card.failed) return 'failed';
+  if (card.column === 'needs_review') return 'review';
+  if (card.column === 'running' || card.column === 'done') return card.column;
+  return 'waiting';
+}
+
+/** A time from now in a few characters: "12m", "5h", "3d". */
+export function span(ms: number): string {
+  const minutes = Math.max(1, Math.round(Math.abs(ms) / 60_000));
+  if (minutes < 60) return `${String(minutes)}m`;
+  const hours = Math.round(minutes / 60);
+  return hours < 48 ? `${String(hours)}h` : `${String(Math.round(hours / 24))}d`;
+}
+
+/** The timeline's days: two before today and a week after. */
+export interface Timeline {
+  readonly start: number;
+  readonly end: number;
+  readonly days: readonly { readonly label: string; readonly percent: number }[];
+}
+
+export function timeline(now: Date): Timeline {
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const start = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 2).getTime();
+  const end = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 8).getTime();
+  const days = Array.from({ length: 10 }, (_, i) => {
+    const day = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 2 + i);
+    return {
+      label: `${short(WEEKDAYS, day.getDay())} ${String(day.getDate())}`,
+      percent: share(day.getTime(), start, end),
+    };
+  });
+  return { start, end, days };
+}
+
+function share(at: number, start: number, end: number): number {
+  return ((at - start) / (end - start)) * 100;
+}
+
+/** Where a time sits on the timeline, from 0 to 100; undefined when it falls outside it. */
+export function place(iso: string, line: Pick<Timeline, 'start' | 'end'>): number | undefined {
+  const at = Date.parse(iso);
+  return at >= line.start && at <= line.end ? share(at, line.start, line.end) : undefined;
 }

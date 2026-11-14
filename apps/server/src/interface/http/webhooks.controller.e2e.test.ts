@@ -62,7 +62,7 @@ describe(WebhooksController.name, () => {
     expect(trace.map((e) => e.text)).toContainEqual(expect.stringMatching(/^Skipped a call to webhook build-failed/));
 
     const list = await get<WebhookView[]>('/webhooks');
-    expect(list.map((w) => [w.name, w.lastCardId ?? w.problem])).toEqual([
+    expect(list.map((w) => [w.name, w.cards[0]?.cardId ?? w.problem])).toEqual([
       ['build-failed', cardId],
       ['unset', "webhooks/unset.json: its secret E2E_UNSET_SECRET is not set in the server's environment"],
     ]);

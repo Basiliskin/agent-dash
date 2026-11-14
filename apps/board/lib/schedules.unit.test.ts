@@ -1,5 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { formatRunTime, makesText, scheduleRow, webhookCall } from './schedules';
+import type { IssueSyncView, MadeCardView, ScheduleView, WebhookView } from '@agent-board/events';
+import {
+  KINDS,
+  OUTCOME_LABEL,
+  formatRunTime,
+  issueSyncLine,
+  makesText,
+  outcome,
+  pickedSource,
+  place,
+  sources,
+  span,
+  timeline,
+  webhookCall,
+} from './schedules';
 
 // Local times, so the tests read the same in every time zone. November 16, 2026 is a Monday.
 const local = (day: number, hour: number, minute: number): string =>
@@ -14,39 +28,145 @@ describe('formatRunTime', () => {
 
 describe('webhooks', () => {
   it('says what a call makes and how a program calls it, naming the secret’s variable', () => {
-    const view = { name: 'build-failed', title: 'Build failed', work: 'general', agent: 'investigator' } as const;
+    const view: WebhookView = {
+      name: 'build-failed',
+      title: 'Build failed',
+      work: 'general',
+      agent: 'investigator',
+      cards: [],
+    };
     expect(makesText(view)).toBe('“Build failed”, investigator, no repo');
     expect(webhookCall({ ...view, secretEnv: 'BUILD_HOOK_SECRET' }, 'http://localhost:4311')).toBe(
       'curl -X POST -H "x-agent-board-secret: $BUILD_HOOK_SECRET" http://localhost:4311/webhooks/build-failed',
     );
     expect(webhookCall(view, 'http://s')).toContain('<secret>');
+    expect(makesText({ title: 'Tidy', work: 'repo' })).toBe('“Tidy”, builder, this repo');
+    expect(makesText({ title: 'Tidy', work: 'repo', template: 'build' })).toBe('“Tidy”, template build, this repo');
   });
 });
 
-describe('scheduleRow', () => {
-  const base = { name: 'weekly', cron: '0 9 * * 1', title: 'Check deps', work: 'repo' } as const;
+const made: MadeCardView = { cardId: 'c1', title: 'Check deps', at: local(15, 2, 0), column: 'done', failed: false };
+const schedule: ScheduleView = {
+  name: 'nightly',
+  cron: '0 2 * * *',
+  title: 'Check deps',
+  work: 'repo',
+  agent: 'investigator',
+  nextRuns: [local(17, 2, 0)],
+  cards: [made],
+};
+const webhook: WebhookView = { name: 'build-failed', title: 'Build failed', work: 'repo', secretEnv: 'S', cards: [] };
+const issues: IssueSyncView = { everyMinutes: 5, problems: [], cards: [] };
 
-  it('says what each run makes and when the next one is', () => {
-    expect(scheduleRow({ ...base, template: 'build', nextRunAt: local(16, 9, 0), lastCardId: 'c1' })).toEqual({
-      name: 'weekly',
-      cron: '0 9 * * 1',
-      makes: '“Check deps”, template build, this repo',
-      next: 'Mon 16 Nov, 09:00',
-      lastCardId: 'c1',
+describe('sources', () => {
+  it('lists schedules, webhooks and the issue sync, saying when each makes a card', () => {
+    const [nightly, hook, sync] = sources([schedule], [webhook], issues, 'http://s');
+    expect(nightly).toEqual({
+      kind: 'schedule',
+      key: 'schedule:nightly',
+      name: 'nightly',
+      when: 'Every day at 02:00',
+      cron: '0 2 * * *',
+      makes: '“Check deps”, investigator, this repo',
+      nextRuns: [local(17, 2, 0)],
+      problems: [],
+      cards: [made],
     });
-    expect(scheduleRow({ ...base, work: 'general', agent: 'investigator' }).makes).toBe(
-      '“Check deps”, investigator, no repo',
-    );
-    expect(scheduleRow(base)).toMatchObject({ makes: '“Check deps”, builder, this repo', next: 'Never' });
+    expect(hook).toMatchObject({ key: 'webhook:build-failed', when: 'When a program calls it', nextRuns: [] });
+    expect(hook?.detail).toContain('http://s/webhooks/build-failed');
+    expect(sync).toMatchObject({ key: 'issues', name: 'GitHub issues', when: 'Every 5 minutes', problems: [] });
+    expect(sync?.detail).toBeUndefined();
   });
 
-  it('shows why a schedule cannot run, and nothing it would make when its file is unreadable', () => {
-    expect(scheduleRow({ name: 'broken', cron: '', title: '', work: 'repo', problem: 'needs "cron"' })).toEqual({
+  it('shows the cron itself when it cannot say it in words, and marks a file it cannot read', () => {
+    const odd = { ...schedule, cron: '0 9 * 1 *' };
+    const broken = { ...schedule, name: 'broken', cron: '', title: '', problem: 'needs "cron"' };
+    const [first, second] = sources([odd, broken], [], issues, 'http://s');
+    expect(first).toMatchObject({
       name: 'broken',
-      cron: '',
+      when: 'Cannot read',
       makes: '',
-      next: 'Never',
-      problem: 'needs "cron"',
+      problems: [{ text: 'needs "cron"' }],
     });
+    expect(first?.cron).toBeUndefined();
+    expect(second?.when).toBe('0 9 * 1 *');
+  });
+
+  it('puts those with a problem first, and lists each of the issue sync’s', () => {
+    const unset: WebhookView = { name: 'unset', title: '', work: 'repo', cards: [], problem: 'secret not set' };
+    const failing: IssueSyncView = {
+      ...issues,
+      repo: 'o/r',
+      lastSyncAt: local(16, 9, 5),
+      error: 'no GitHub origin',
+      problems: [{ number: 4, title: 'Dark mode', url: 'u4', problem: 'comment failed' }],
+    };
+    const all = sources([schedule], [webhook, unset], failing, 'http://s');
+    expect(all.map((s) => s.key)).toEqual(['webhook:unset', 'issues', 'schedule:nightly', 'webhook:build-failed']);
+    expect(all[0]).toMatchObject({ when: 'Refuses calls' });
+    expect(all[0]?.detail).toBeUndefined();
+    expect(all[1]).toMatchObject({
+      when: 'Every 5 minutes',
+      problems: [{ text: 'no GitHub origin' }, { text: '#4 Dark mode: comment failed', url: 'u4' }],
+      detail: 'Issues labelled agent-board on o/r, last read Mon 16 Nov, 09:05',
+    });
+  });
+
+  it('says Off for an issue sync that is turned off, which is not a problem', () => {
+    const [sync] = sources([], [], { ...issues, everyMinutes: 0, error: 'Issue sync is off' }, 'http://s');
+    expect(sync).toMatchObject({ when: 'Off', problems: [] });
+  });
+
+  it('opens on the first, or the one picked while it is still there', () => {
+    const all = sources([schedule], [webhook], issues, 'http://s');
+    expect(pickedSource(all, undefined)?.key).toBe('schedule:nightly');
+    expect(pickedSource(all, 'issues')?.key).toBe('issues');
+    expect(pickedSource(all, 'gone')?.key).toBe('schedule:nightly');
+    expect(KINDS.map((k) => k.kind)).toEqual(['schedule', 'webhook', 'issues']);
+  });
+});
+
+describe('issueSyncLine', () => {
+  it('says which repo was read and when, or that it has not run yet', () => {
+    expect(issueSyncLine({ ...issues, repo: 'o/r' })).toBe('Not synced yet');
+    expect(issueSyncLine(issues)).toBe('Not synced yet');
+  });
+});
+
+describe('outcome', () => {
+  it('says how a card went: failed, in review, running, done, or still waiting to start', () => {
+    expect(outcome({ column: 'needs_review', failed: true })).toBe('failed');
+    expect(outcome({ column: 'needs_review', failed: false })).toBe('review');
+    expect(outcome({ column: 'running', failed: false })).toBe('running');
+    expect(outcome({ column: 'done', failed: false })).toBe('done');
+    expect(outcome({ column: 'ready', failed: false })).toBe('waiting');
+    expect(OUTCOME_LABEL.review).toBe('Needs review');
+  });
+});
+
+describe('span', () => {
+  it('says a time from now in minutes, hours or days', () => {
+    expect(span(10_000)).toBe('1m');
+    expect(span(-25 * 60_000)).toBe('25m');
+    expect(span(5 * 3_600_000)).toBe('5h');
+    expect(span(72 * 3_600_000)).toBe('3d');
+  });
+});
+
+describe('timeline', () => {
+  it('runs from two days before today to a week after, a mark at the start of each day', () => {
+    const line = timeline(new Date(2026, 10, 16, 15, 30));
+    expect(line.start).toBe(new Date(2026, 10, 14).getTime());
+    expect(line.end).toBe(new Date(2026, 10, 24).getTime());
+    expect(line.days[0]).toEqual({ label: 'Sat 14', percent: 0 });
+    expect(line.days[2]).toEqual({ label: 'Mon 16', percent: 20 });
+    expect(line.days).toHaveLength(10);
+  });
+
+  it('places a time on it, or nowhere when it falls outside', () => {
+    const line = timeline(new Date(2026, 10, 16, 15, 30));
+    expect(place(local(19, 0, 0), line)).toBe(50);
+    expect(place(local(10, 0, 0), line)).toBeUndefined();
+    expect(place(local(25, 0, 0), line)).toBeUndefined();
   });
 });

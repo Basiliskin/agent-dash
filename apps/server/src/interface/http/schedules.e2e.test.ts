@@ -56,13 +56,15 @@ describe('schedules', () => {
         cron: '',
         title: '',
         work: 'repo',
+        nextRuns: [],
+        cards: [],
         problem: 'schedules/broken.json: needs "title": a line of text',
       },
       expect.objectContaining({
         name: 'daily',
         cron: dueNow,
-        lastCardId: card.id,
-        nextRunAt: expect.any(String) as unknown,
+        cards: [expect.objectContaining({ cardId: card.id }) as unknown],
+        nextRuns: expect.arrayContaining([expect.any(String)]) as unknown,
       }),
     ]);
   });

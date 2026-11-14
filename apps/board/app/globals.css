@@ -23,24 +23,9 @@ body {
   color: #b91c1c;
 }
 
-.top-nav {
-  display: flex;
-  gap: 1rem;
-  align-items: baseline;
-  margin-bottom: 0.75rem;
-}
-
-.capacity,
-.card-agent,
-.waiting,
 .hint {
   color: #666;
   font-size: 0.85rem;
-}
-
-.card-agent,
-.waiting {
-  display: block;
 }
 
 .badge {

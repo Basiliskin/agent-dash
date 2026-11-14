@@ -62,7 +62,7 @@ A rejection with "Also suggest a change to <agent>'s instructions" ticked drafts
 
 ### Schedules
 
-A schedule is a file `schedules/<name>.json` (lowercase letters, digits and dashes). The server reads the folder once a minute and at start; the Schedules page lists each one with its next run, its last card and any problem with the file.
+A schedule is a file `schedules/<name>.json` (lowercase letters, digits and dashes). The server reads the folder once a minute and at start; the Schedules page shows each one on its timeline, with when it runs in words, its next runs, the cards it made and any problem with the file.
 
 ```json
 { "cron": "0 9 * * 1", "title": "Check outdated packages", "goal": "List outdated npm packages and what upgrading each would break", "agent": "investigator", "work": "general" }
@@ -74,7 +74,7 @@ A schedule is a file `schedules/<name>.json` (lowercase letters, digits and dash
 
 ### Webhooks
 
-A webhook is a file `webhooks/<name>.json`, shaped like a schedule file without `cron`, plus `secretEnv`: the server environment variable that holds its secret. The folder is `webhooks/` because `.claude/hooks/` is Claude Code's. The Schedules page lists each webhook with the call to make, its last card and any problem; secrets are never shown.
+A webhook is a file `webhooks/<name>.json`, shaped like a schedule file without `cron`, plus `secretEnv`: the server environment variable that holds its secret. The folder is `webhooks/` because `.claude/hooks/` is Claude Code's. The Schedules page lists each webhook with the call to make, the cards it made and any problem; secrets are never shown.
 
 ```json
 { "secretEnv": "BUILD_HOOK_SECRET", "title": "Build failed", "goal": "Find why the build failed and fix it", "template": "build" }

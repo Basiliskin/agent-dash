@@ -83,16 +83,16 @@ describe(GetWebhooksHandler.name, () => {
     expect(new GetWebhooksQuery()).toBeInstanceOf(GetWebhooksQuery);
     const views = await new GetWebhooksHandler(webhooks, app.cards).execute();
     expect(views).toEqual([
-      { name: 'broken', title: '', work: 'repo', problem: 'webhooks/broken.json: its secret X is not set' },
+      { name: 'broken', title: '', work: 'repo', cards: [], problem: 'webhooks/broken.json: its secret X is not set' },
       {
         name: 'build-failed',
         title: 'Build failed',
         work: 'general',
         agent: 'investigator',
         secretEnv: 'BUILD_HOOK_SECRET',
-        lastCardId: cardId,
+        cards: [expect.objectContaining({ cardId, title: 'Build failed', failed: false }) as unknown],
       },
-      { name: 'nightly', title: 'Build failed', work: 'general', template: 'build', secretEnv: 'N' },
+      { name: 'nightly', title: 'Build failed', work: 'general', template: 'build', secretEnv: 'N', cards: [] },
     ]);
     expect(JSON.stringify(views)).not.toContain('s3cret');
   });

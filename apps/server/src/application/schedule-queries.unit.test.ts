@@ -23,27 +23,40 @@ describe(GetSchedulesHandler.name, () => {
     await app.scheduleRunner.run();
     const made = app.store.list()[0];
 
+    const week = Array.from({ length: 7 }, (_, i) =>
+      new Date(Date.parse(app.clock.at) + (i + 1) * 86_400_000).toISOString(),
+    );
+    const cards = [{ cardId: made?.id, title: 'Check deps', at: app.clock.at, column: made?.column, failed: false }];
     const views = await new GetSchedulesHandler(app.schedules, app.cards, app.scheduleRunner).execute();
 
     expect(views).toEqual([
-      { name: 'broken', cron: '', title: '', work: 'repo', problem: 'schedules/broken.json: needs "cron"' },
+      {
+        name: 'broken',
+        cron: '',
+        title: '',
+        work: 'repo',
+        nextRuns: [],
+        cards: [],
+        problem: 'schedules/broken.json: needs "cron"',
+      },
       {
         name: 'daily',
         cron: atClock,
         title: 'Check deps',
         work: 'repo',
         template: 'build',
-        lastCardId: made?.id,
-        nextRunAt: new Date(Date.parse(app.clock.at) + 86_400_000).toISOString(),
+        nextRuns: week,
+        cards,
       },
-      { name: 'never', cron: '0 0 31 2 *', title: 'Check deps', work: 'repo' },
+      { name: 'never', cron: '0 0 31 2 *', title: 'Check deps', work: 'repo', nextRuns: [], cards: [] },
       {
         name: 'nobody',
         cron: atClock,
         title: 'Check deps',
         work: 'repo',
         agent: 'nobody',
-        nextRunAt: new Date(Date.parse(app.clock.at) + 86_400_000).toISOString(),
+        nextRuns: week,
+        cards: [],
         problem: 'There is no agent named nobody',
       },
       {
@@ -51,8 +64,20 @@ describe(GetSchedulesHandler.name, () => {
         cron: 'every day',
         title: 'Check deps',
         work: 'repo',
+        nextRuns: [],
+        cards: [],
         problem: '"every day" needs five fields: minute hour day month weekday',
       },
     ]);
+  });
+
+  it('lists only the next run when none comes within the week', async () => {
+    const app = fakeApp();
+    const now = new Date(app.clock.at);
+    const later = new Date(now.getTime() + 10 * 86_400_000);
+    const cron = `0 0 ${String(later.getDate())} ${String(later.getMonth() + 1)} *`;
+    app.schedules.files = [{ name: 'later', schedule: { name: 'later', cron, card } }];
+    const [view] = await new GetSchedulesHandler(app.schedules, app.cards, app.scheduleRunner).execute();
+    expect(view?.nextRuns).toHaveLength(1);
   });
 });

@@ -1,0 +1,339 @@
+/* The Schedules page: every schedule on a timeline, then the list of what makes cards and the picked one in detail. */
+.schedules-page {
+  min-height: 100vh;
+}
+
+.schedules-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  padding: 12px 20px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+
+.schedules-head h1 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.schedules-back {
+  font-size: 18px;
+  text-decoration: none;
+  color: var(--dim) !important;
+}
+
+.schedules-page .dim {
+  color: var(--dim);
+}
+
+.schedules-page small.bad,
+.schedules-page .error {
+  color: var(--bad);
+}
+
+.schedules-page .error {
+  margin: 8px 20px;
+}
+
+.schedules-page h2,
+.schedules-page h3 {
+  margin: 18px 0 8px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--dim);
+}
+
+/* How each card went */
+.schedules-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.schedules-dots i,
+.schedules-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--line);
+}
+
+.schedules-page i.done {
+  background: var(--ok);
+}
+
+.schedules-page i.review {
+  background: var(--plan);
+}
+
+.schedules-page i.running {
+  background: var(--info);
+}
+
+.schedules-page i.failed {
+  background: var(--bad);
+}
+
+.schedules-page i.waiting {
+  background: var(--dim);
+}
+
+/* Timeline */
+.schedules-week {
+  margin: 14px 20px 0;
+  padding: 10px 14px 6px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.schedules-axis {
+  position: relative;
+  height: 22px;
+  /* Lined up with the row's track: its padding, name column and gap on the left; gap, next column and padding on the right. */
+  margin: 0 82px 0 232px;
+  font-size: 11px;
+  color: var(--dim);
+}
+
+.schedules-axis span {
+  position: absolute;
+  top: 0;
+  white-space: nowrap;
+}
+
+.schedules-page .schedules-row {
+  display: grid;
+  grid-template-columns: 220px 1fr 70px;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 8px 6px;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+}
+
+.schedules-page .schedules-row:hover,
+.schedules-page .schedules-row.on {
+  background: var(--quiet-bg);
+}
+
+.schedules-page .schedules-row.on {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.schedules-page .schedules-row.bad {
+  box-shadow: inset 3px 0 0 var(--bad);
+}
+
+.schedules-row.bad b {
+  color: var(--bad);
+}
+
+.schedules-row-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.schedules-row-name small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.schedules-row-next {
+  text-align: right;
+  font-weight: 600;
+}
+
+.schedules-track {
+  position: relative;
+  height: 18px;
+  border-radius: 9px;
+  background: var(--quiet-bg);
+}
+
+.schedules-run {
+  position: absolute;
+  top: 4px;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  border-radius: 50%;
+}
+
+.schedules-page .schedules-run.next {
+  background: transparent;
+  border: 2px solid var(--accent);
+}
+
+.schedules-now {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 2px;
+  background: var(--accent);
+}
+
+.schedules-week-one {
+  margin: 14px 0 4px;
+  padding: 10px 14px 14px;
+}
+
+.schedules-week-one .schedules-axis {
+  margin: 0;
+}
+
+/* List and detail */
+.schedules-split {
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr);
+  margin-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.schedules-rail {
+  padding: 0 12px 60px;
+  border-right: 1px solid var(--line);
+}
+
+.schedules-page .schedules-pick {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  width: 100%;
+  margin-bottom: 4px;
+  text-align: left;
+  background: transparent;
+  border-color: transparent;
+}
+
+.schedules-page .schedules-pick:hover {
+  background: var(--panel);
+}
+
+.schedules-page .schedules-pick.on {
+  background: var(--panel);
+  border-color: var(--line);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.schedules-page .schedules-pick.bad {
+  box-shadow: inset 3px 0 0 var(--bad);
+}
+
+.schedules-pane {
+  padding: 18px 28px 80px;
+}
+
+.schedules-pane > * {
+  max-width: 900px;
+}
+
+.schedules-title {
+  margin: 8px 0 0 !important;
+  font-size: 20px !important;
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+  color: var(--ink) !important;
+}
+
+.schedules-when {
+  margin: 4px 0;
+  font-weight: 600;
+}
+
+.schedules-problem {
+  margin: 8px 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--bad-bg);
+  color: var(--bad);
+  font-size: 13px;
+}
+
+.schedules-pre {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--quiet-bg);
+  font-size: 12px;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.schedules-next {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.schedules-made {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.schedules-made li {
+  display: grid;
+  grid-template-columns: 14px 1fr auto 70px;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.schedules-made small {
+  text-align: right;
+}
+
+.schedules-outcome {
+  font-size: 12px;
+}
+
+.schedules-outcome.done {
+  color: var(--ok);
+}
+
+.schedules-outcome.review {
+  color: var(--plan);
+}
+
+.schedules-outcome.running {
+  color: var(--info);
+}
+
+.schedules-outcome.failed {
+  color: var(--bad);
+}
+
+@media (max-width: 720px) {
+  .schedules-split {
+    grid-template-columns: 1fr;
+  }
+
+  .schedules-rail {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .schedules-axis {
+    margin: 0;
+  }
+
+  .schedules-page .schedules-row {
+    grid-template-columns: 1fr;
+  }
+
+  .schedules-pane {
+    padding: 16px;
+  }
+}

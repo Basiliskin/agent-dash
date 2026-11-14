@@ -144,7 +144,11 @@ describe(IssueSync.name, () => {
     const app = fakeApp();
     app.issues.unavailable = 'The board’s repo has no GitHub origin';
     await app.issueSync.tick();
-    expect(app.issueSync.view()).toEqual({ error: 'The board’s repo has no GitHub origin', problems: [] });
+    expect(app.issueSync.view()).toMatchObject({
+      error: 'The board’s repo has no GitHub origin',
+      problems: [],
+      cards: [],
+    });
 
     const off = new IssueSync(app.issues, app.newCards, app.cards, new IssueSyncSettings(0, '/repo'));
     await off.tick();

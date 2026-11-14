@@ -12,6 +12,7 @@ import {
   needsIssueComment,
 } from '../domain/issue-cards.js';
 import { CardAccess } from './card-access.js';
+import { madeCards } from './made-cards.js';
 import { NewCards } from './new-cards.js';
 import { IssueTracker, type TrackedIssue } from './ports.js';
 
@@ -63,7 +64,12 @@ export class IssueSync {
       ...(this.repo === undefined ? {} : { repo: this.repo }),
       ...(this.error === undefined ? {} : { error: this.error }),
       ...(this.lastSyncAt === undefined ? {} : { lastSyncAt: this.lastSyncAt }),
+      everyMinutes: Math.max(0, this.settings.everyMinutes),
       problems: [...this.skipped.values(), ...this.commentFailures.values()].sort((a, b) => a.number - b.number),
+      cards: madeCards(
+        this.cards.all().filter((c) => c.issue !== undefined),
+        (id) => this.cards.history(id),
+      ),
     };
   }
 

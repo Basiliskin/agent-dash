@@ -10,7 +10,9 @@ describe(GetIssueSyncHandler.name, () => {
     expect(await new GetIssueSyncHandler(app.issueSync).execute()).toEqual({
       repo: 'owner/repo',
       lastSyncAt: app.clock.at,
+      everyMinutes: expect.any(Number) as unknown,
       problems: [],
+      cards: [],
     });
   });
 });

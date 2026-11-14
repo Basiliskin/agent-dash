@@ -108,3 +108,12 @@ export function nextRun(cron: Cron, after: Date): Date | undefined {
   }
   return undefined;
 }
+
+/** Every minute after `after`, up to and including `until`, that the cron time includes; at most `max` of them. */
+export function runsWithin(cron: Cron, after: Date, until: Date, max: number): Date[] {
+  const runs: Date[] = [];
+  for (let t = startOfMinute(after) + MINUTE_MS; t <= until.getTime() && runs.length < max; t += MINUTE_MS) {
+    if (cronMatches(cron, new Date(t))) runs.push(new Date(t));
+  }
+  return runs;
+}

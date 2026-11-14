@@ -285,6 +285,17 @@ export interface WorkFileContentView extends WorkFileView {
   unshown?: 'binary' | 'too_large';
 }
 
+/** A card a schedule, webhook or issue made: when, where it is now, and whether a failed task holds it. */
+export interface MadeCardView {
+  cardId: CardId;
+  title: string;
+  /** When the card was made. */
+  at: IsoTimestamp;
+  column: CardColumn;
+  /** A task of the card failed and the card waits for review because of it. */
+  failed: boolean;
+}
+
 /** A schedule as the board lists it: what its cards get, and when it next makes one. */
 export interface ScheduleView {
   name: string;
@@ -294,10 +305,10 @@ export interface ScheduleView {
   work: CardWork['kind'];
   template?: string;
   agent?: string;
-  /** When the next run is due; absent when the cron time never comes within a year. */
-  nextRunAt?: IsoTimestamp;
-  /** The newest card the schedule made. */
-  lastCardId?: CardId;
+  /** The runs due in the next week, or else the next one within a year; empty when the cron time never comes. */
+  nextRuns: IsoTimestamp[];
+  /** The cards the schedule made, newest first. */
+  cards: MadeCardView[];
   /** Why the schedule cannot run: its file cannot be read, or its last run failed. */
   problem?: string;
 }
@@ -317,7 +328,11 @@ export interface IssueSyncView {
   /** Why issues are not synced, or why the last sync failed. */
   error?: string;
   lastSyncAt?: IsoTimestamp;
+  /** How often it syncs; 0 when it is off. */
+  everyMinutes: number;
   problems: IssueProblemView[];
+  /** The cards made from issues, newest first. */
+  cards: MadeCardView[];
 }
 
 /** A webhook as the board lists it: what its cards get, and anything stopping it. The secret is never shown. */
@@ -329,8 +344,8 @@ export interface WebhookView {
   agent?: string;
   /** The server environment variable holding its secret. */
   secretEnv?: string;
-  /** The newest card a call made. */
-  lastCardId?: CardId;
+  /** The cards its calls made, newest first. */
+  cards: MadeCardView[];
   /** Why the webhook refuses calls: its file cannot be read, or its secret is not set. */
   problem?: string;
 }

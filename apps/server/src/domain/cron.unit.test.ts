@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cronMatches, latestRun, nextRun, parseCron } from './cron.js';
+import { cronMatches, latestRun, nextRun, parseCron, runsWithin } from './cron.js';
 
 // Local times, so the tests read the same in every time zone. November 16, 2026 is a Monday.
 const at = (day: number, hour: number, minute = 0, month = 11): Date => new Date(2026, month - 1, day, hour, minute);
@@ -65,5 +65,14 @@ describe('nextRun', () => {
     expect(nextRun(parseCron('0 9 * * 1'), at(16, 9))).toEqual(at(23, 9));
     expect(nextRun(parseCron('30 * * * *'), at(16, 9, 30, 11))).toEqual(at(16, 10, 30));
     expect(nextRun(parseCron('0 0 31 2 *'), at(16, 9))).toBeUndefined();
+  });
+});
+
+describe('runsWithin', () => {
+  it('lists the included minutes after the start, up to and including the end, at most the given number', () => {
+    const daily = parseCron('0 9 * * *');
+    expect(runsWithin(daily, at(16, 9), at(18, 9), 10)).toEqual([at(17, 9), at(18, 9)]);
+    expect(runsWithin(daily, at(16, 9), at(20, 9), 2)).toEqual([at(17, 9), at(18, 9)]);
+    expect(runsWithin(parseCron('0 0 31 2 *'), at(16, 9), at(20, 9), 5)).toEqual([]);
   });
 });
