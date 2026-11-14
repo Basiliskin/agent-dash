@@ -9,6 +9,7 @@ export interface ServerConfig {
   readonly dataDir: string;
   readonly agentsDir: string;
   readonly templatesDir: string;
+  readonly schedulesDir: string;
   readonly claudeBin: string;
   /** The GitHub CLI, which opens the pull request when a card is approved. */
   readonly ghBin: string;
@@ -36,12 +37,22 @@ export function loadConfig(env: Record<string, string | undefined>): ServerConfi
     boardOrigin: env['BOARD_ORIGIN'] ?? 'http://localhost:4310',
     databasePath: env['AGENT_BOARD_DB'] ?? join(dataDir, 'board.db'),
     dataDir,
-    agentsDir: env['AGENT_BOARD_AGENTS_DIR'] ?? join(REPO_ROOT, 'agents'),
-    templatesDir: env['AGENT_BOARD_TEMPLATES_DIR'] ?? join(REPO_ROOT, 'templates'),
+    ...folderConfig(env),
     claudeBin: env['CLAUDE_BIN'] ?? 'claude',
     ghBin: env['GH_BIN'] ?? 'gh',
     defaultRepoPath: env['AGENT_BOARD_REPO'] ?? REPO_ROOT,
     ...schedulingConfig(env),
+  };
+}
+
+/** The folders of files the user keeps in the repo: agents, chain templates and schedules. */
+function folderConfig(
+  env: Record<string, string | undefined>,
+): Pick<ServerConfig, 'agentsDir' | 'templatesDir' | 'schedulesDir'> {
+  return {
+    agentsDir: env['AGENT_BOARD_AGENTS_DIR'] ?? join(REPO_ROOT, 'agents'),
+    templatesDir: env['AGENT_BOARD_TEMPLATES_DIR'] ?? join(REPO_ROOT, 'templates'),
+    schedulesDir: env['AGENT_BOARD_SCHEDULES_DIR'] ?? join(REPO_ROOT, 'schedules'),
   };
 }
 

@@ -51,6 +51,7 @@ export function CardView({ id }: { id: string }): ReactElement {
       <h1>{card.title}</h1>
       <p className="column-tag">{columnLabel(card.column)}</p>
       <p className="goal">{card.goal}</p>
+      <ScheduleMark schedule={card.schedule} />
       <WorkPlace card={card} />
       {card.work === 'general' && <WorkFiles id={card.id} version={cardVersion(card)} />}
       {card.pullRequestUrl && (
@@ -269,6 +270,16 @@ function TaskPanel({ task, position }: { task: TaskView; position: number }): Re
         </dl>
       )}
     </section>
+  );
+}
+
+/** Which schedule made the card, if one did. */
+function ScheduleMark({ schedule }: { schedule: string | undefined }): ReactElement | null {
+  if (schedule === undefined) return null;
+  return (
+    <p className="hint">
+      Made by schedule <Link href="/schedules">{schedule}</Link>
+    </p>
   );
 }
 

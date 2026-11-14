@@ -23,9 +23,14 @@ import {
   Publisher,
   SessionLog,
   TaskRunner,
+  ScheduleCatalog,
   TemplateCatalog,
   Workspaces,
 } from './application/ports.js';
+import { NewCards } from './application/new-cards.js';
+import { GetSchedulesHandler } from './application/schedule-queries.js';
+import { ScheduleRunner } from './application/schedule-runner.js';
+import { FileScheduleCatalog } from './infrastructure/file-schedule-catalog.js';
 import { TaskLauncher } from './application/task-launcher.js';
 import { TaskRecovery } from './application/task-recovery.js';
 import { TaskSession } from './application/task-session.js';
@@ -123,7 +128,19 @@ const DATABASE = Symbol('DATABASE');
         new ClaudeLessonDrafter({ claudeBin: c.claudeBin, dataDir: c.dataDir, model: 'haiku', timeoutMs: 120_000 }),
       inject: [CONFIG],
     },
-    { provide: SchedulerTimer, useFactory: (s: TaskScheduler) => new SchedulerTimer(s), inject: [TaskScheduler] },
+    {
+      provide: ScheduleCatalog,
+      useFactory: (c: ServerConfig) => new FileScheduleCatalog(c.schedulesDir, c.defaultRepoPath),
+      inject: [CONFIG],
+    },
+    {
+      provide: SchedulerTimer,
+      useFactory: (s: TaskScheduler, r: ScheduleRunner) => new SchedulerTimer(s, r),
+      inject: [TaskScheduler, ScheduleRunner],
+    },
+    NewCards,
+    ScheduleRunner,
+    GetSchedulesHandler,
     CardAccess,
     ChainPolicy,
     WorkPlaces,

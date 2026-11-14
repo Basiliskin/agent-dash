@@ -69,6 +69,13 @@ describe('toDetailView', () => {
   });
 });
 
+describe('toDetailView of a scheduled card', () => {
+  it('names the schedule that made it', () => {
+    const scheduled = { ...card, schedule: { name: 'weekly', dueAt: 'D' } };
+    expect(toDetailView(scheduled, []).schedule).toBe('weekly');
+  });
+});
+
 describe('toDetailView of a paused task', () => {
   it('says when the user asked to resume it', () => {
     const paused = { id: 't3', agent: 'builder', title: 'T', status: 'paused', resumeRequestedAt: 'now' } as const;

@@ -52,6 +52,7 @@ export function BoardView(): ReactElement {
       <nav className="top-nav">
         <Link href="/fleet">Fleet</Link>
         <Link href="/agents">Agents</Link>
+        <Link href="/schedules">Schedules</Link>
         {toReview && (
           <Link href="/agents" className="to-review">
             {toReview}

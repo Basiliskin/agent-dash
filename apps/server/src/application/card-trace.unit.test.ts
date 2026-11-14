@@ -388,6 +388,23 @@ const EVENTS: [BoardEvent, string][] = [
     },
     'Approved; pull request https://pr/1',
   ],
+  [
+    {
+      ...base,
+      at: '25',
+      type: 'card.created',
+      actor: server,
+      title: 'T',
+      goal: 'G',
+      tasks: [{ taskId: 'b', agent: 'builder', title: 'x' }],
+      scheduledRun: { schedule: 'weekly', dueAt: 'D1' },
+    },
+    'Created by schedule weekly with builder',
+  ],
+  [
+    { ...base, at: '26', type: 'card.schedule_skipped', actor: server, schedule: 'weekly', dueAt: 'D2' },
+    'Skipped the weekly run due D2: this card is not Done yet',
+  ],
 ];
 
 describe('cardTrace', () => {

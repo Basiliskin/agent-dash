@@ -10,7 +10,7 @@ import type {
   TaskStatus,
 } from '@agent-board/events';
 import { CardStore } from '../../application/ports.js';
-import type { Card, Change, Lesson, Proposal, Task } from '../../domain/card.js';
+import type { Card, Change, Lesson, Proposal, Task, CardSchedule } from '../../domain/card.js';
 import { inTransaction } from './database.js';
 
 type Row = Record<string, SQLOutputValue>;
@@ -82,10 +82,12 @@ export class SqliteCardStore extends CardStore {
   private writeCard(card: Card): void {
     this.db
       .prepare(
-        `INSERT INTO cards (id, title, goal, work, repo_path, column_id, pull_request_url, ready_at, proposal, created_seq)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COUNT(*) FROM cards))
+        `INSERT INTO cards (id, title, goal, work, repo_path, column_id, pull_request_url, ready_at, proposal, schedule,
+           created_seq)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COUNT(*) FROM cards))
          ON CONFLICT(id) DO UPDATE SET title = excluded.title, goal = excluded.goal, column_id = excluded.column_id,
-           pull_request_url = excluded.pull_request_url, ready_at = excluded.ready_at, proposal = excluded.proposal`,
+           pull_request_url = excluded.pull_request_url, ready_at = excluded.ready_at, proposal = excluded.proposal,
+           schedule = excluded.schedule`,
       )
       .run(
         card.id,
@@ -97,6 +99,7 @@ export class SqliteCardStore extends CardStore {
         card.pullRequestUrl ?? null,
         card.readyAt ?? null,
         card.proposal ? JSON.stringify(card.proposal) : null,
+        card.schedule ? JSON.stringify(card.schedule) : null,
       );
   }
 
@@ -141,6 +144,7 @@ export class SqliteCardStore extends CardStore {
       ...optional('pullRequestUrl', row['pull_request_url']),
       ...optional('readyAt', row['ready_at']),
       ...optionalJson<Proposal>('proposal', row['proposal']),
+      ...optionalJson<CardSchedule>('schedule', row['schedule']),
       tasks,
     };
   }

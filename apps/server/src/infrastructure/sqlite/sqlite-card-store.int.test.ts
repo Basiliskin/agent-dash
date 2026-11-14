@@ -3,6 +3,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createCard, moveCardToReady, startCard, type Card, type EventContext } from '../../domain/card.js';
+import { skipRun } from '../../domain/schedule-runs.js';
 import { finishTask, type ChainRules } from '../../domain/chain.js';
 import { openDatabase } from './database.js';
 import { SqliteCardStore } from './sqlite-card-store.js';
@@ -37,6 +38,22 @@ describe(SqliteCardStore.name, () => {
     store.save(general);
     expect(store.get(repo.card.id)?.work).toEqual({ kind: 'repo', repoPath: '/r' });
     expect(store.get(general.card.id)?.work).toEqual({ kind: 'general' });
+  });
+
+  it('keeps which schedule run made a card, and the run it skipped', () => {
+    const store = new SqliteCardStore(openDatabase(':memory:'));
+    const scheduledRun = { schedule: 'weekly', dueAt: '2026-11-16T09:00:00.000Z' };
+    const made = createCard(
+      { title: 'S', goal: 'G', work: { kind: 'general' }, tasks: [{ agent: 'planner', title: 'P' }], scheduledRun },
+      context(),
+    );
+    store.save(made);
+    store.save(skipRun(made.card, '2026-11-23T09:00:00.000Z', context()));
+    expect(store.get(made.card.id)?.schedule).toEqual({
+      name: 'weekly',
+      dueAt: '2026-11-16T09:00:00.000Z',
+      skippedAt: '2026-11-23T09:00:00.000Z',
+    });
   });
 
   it('keeps a card’s proposal until it is dropped, and returns a card’s events in order', () => {

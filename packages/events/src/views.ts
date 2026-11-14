@@ -94,6 +94,8 @@ export interface CardDetailView extends CardSummaryView {
   repoPath?: string;
   /** The card's own folder, for general work: where its files go and where input files can be dropped. */
   folder?: string;
+  /** The schedule that created the card. */
+  schedule?: string;
   /** The draft pull request the server opened when the user approved the card. */
   pullRequestUrl?: string;
   tasks: TaskView[];
@@ -181,4 +183,21 @@ export interface WorkFileView {
 export interface WorkFileContentView extends WorkFileView {
   text?: string;
   unshown?: 'binary' | 'too_large';
+}
+
+/** A schedule as the board lists it: what its cards get, and when it next makes one. */
+export interface ScheduleView {
+  name: string;
+  /** Five-field cron time, in the server's time zone. */
+  cron: string;
+  title: string;
+  work: CardWork['kind'];
+  template?: string;
+  agent?: string;
+  /** When the next run is due; absent when the cron time never comes within a year. */
+  nextRunAt?: IsoTimestamp;
+  /** The newest card the schedule made. */
+  lastCardId?: CardId;
+  /** Why the schedule cannot run: its file cannot be read, or its last run failed. */
+  problem?: string;
 }

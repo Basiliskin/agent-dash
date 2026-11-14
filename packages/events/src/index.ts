@@ -75,8 +75,14 @@ export interface PlannedTask {
   title: string;
 }
 
-/** A new card in Backlog, with its chain's first tasks. */
-export interface CardCreated extends EventBase<'card.created', UserActor> {
+/** Which run of a schedule made a card: the schedule's name and the time the run was due. */
+export interface ScheduledRun {
+  schedule: string;
+  dueAt: IsoTimestamp;
+}
+
+/** A new card in Backlog, with its chain's first tasks. The server creates it when a schedule's run is due. */
+export interface CardCreated extends EventBase<'card.created', UserActor | ServerActor> {
   title: string;
   goal: string;
   /** Absolute path of the git repository the card's tasks work on; absent for general work. */
@@ -84,10 +90,20 @@ export interface CardCreated extends EventBase<'card.created', UserActor> {
   /** The chain template the tasks came from; absent for a card with one chosen agent. */
   template?: string;
   tasks: PlannedTask[];
+  /** The schedule run that created the card; absent for a card the user created. */
+  scheduledRun?: ScheduledRun;
 }
 
-/** Backlog → Ready. The user is ready for the chain to start. */
-export interface CardMovedToReady extends CardTransition<'card.moved_to_ready', 'backlog', 'ready', UserActor> {}
+/** Backlog → Ready. The user is ready for the chain to start, or a schedule's card is. */
+export interface CardMovedToReady extends CardTransition<
+  'card.moved_to_ready',
+  'backlog',
+  'ready',
+  UserActor | ServerActor
+> {}
+
+/** A schedule's run was due while this card, its previous one, was not Done, so no new card was made. */
+export interface CardScheduleSkipped extends EventBase<'card.schedule_skipped', ServerActor>, ScheduledRun {}
 
 /** Ready → Running. The chain's first task started. */
 export interface CardStarted extends CardTransition<'card.started', 'ready', 'running', ServerActor> {
@@ -151,7 +167,14 @@ export interface CardRejected extends CardTransition<'card.rejected', 'needs_rev
 }
 
 export type CardEvent =
-  CardCreated | CardMovedToReady | CardStarted | CardReviewRequested | CardApproved | CardChainContinued | CardRejected;
+  | CardCreated
+  | CardMovedToReady
+  | CardScheduleSkipped
+  | CardStarted
+  | CardReviewRequested
+  | CardApproved
+  | CardChainContinued
+  | CardRejected;
 
 // ---------------------------------------------------------------------------
 // Task events

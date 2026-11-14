@@ -27,6 +27,8 @@ export async function bootApp(fakeEnv: Record<string, string> = {}): Promise<Boo
     AGENT_BOARD_AGENTS_DIR: agentsDir,
     AGENT_BOARD_DATA_DIR: mkdtempSync(join(tmpdir(), 'board-e2e-')),
     AGENT_BOARD_REPO: repo,
+    // An empty folder, so no test picks up schedule files; a test that wants schedules passes its own.
+    AGENT_BOARD_SCHEDULES_DIR: mkdtempSync(join(tmpdir(), 'board-schedules-')),
     CLAUDE_BIN: join(import.meta.dirname, '../../test-support/fake-claude.mjs'),
     GH_BIN: join(import.meta.dirname, '../../test-support/fake-gh.mjs'),
     ...fakeEnv,

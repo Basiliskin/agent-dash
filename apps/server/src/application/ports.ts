@@ -172,6 +172,29 @@ export abstract class TemplateCatalog {
   abstract template(name: string): Promise<Template>;
 }
 
+/** A schedule: when it runs, and the card each run makes. */
+export interface Schedule {
+  readonly name: string;
+  /** Five-field cron time, in the server's time zone. */
+  readonly cron: string;
+  readonly card: {
+    readonly title: string;
+    readonly goal: string;
+    readonly work: CardWork;
+    readonly template?: string;
+    readonly agent?: string;
+  };
+}
+
+/** One file under `schedules/`: the schedule it holds, or why it cannot be read. */
+export type ScheduleFile =
+  { readonly name: string; readonly schedule: Schedule } | { readonly name: string; readonly problem: string };
+
+export abstract class ScheduleCatalog {
+  /** Every schedule file, by name. */
+  abstract list(): Promise<ScheduleFile[]>;
+}
+
 /** What a one-turn drafting session answered, and what it cost. */
 export interface DraftAnswer {
   readonly text: string;

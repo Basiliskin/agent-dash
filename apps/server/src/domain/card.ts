@@ -13,6 +13,7 @@ import type {
   NewTask,
   PlanEdit,
   ReviewRequestReason,
+  ScheduledRun,
   TaskFailureReason,
   TaskId,
   TaskStatus,
@@ -49,6 +50,15 @@ export interface Card {
   readonly readyAt?: IsoTimestamp;
   /** Plan edits the last task proposed, waiting for the user's review. */
   readonly proposal?: Proposal;
+  /** The schedule run that made the card, for a scheduled card. */
+  readonly schedule?: CardSchedule;
+}
+
+/** Which schedule made a card, for which due time, and the latest later run skipped because the card was open. */
+export interface CardSchedule {
+  readonly name: string;
+  readonly dueAt: IsoTimestamp;
+  readonly skippedAt?: IsoTimestamp;
 }
 
 /** Plan edits one task proposed. They apply, in order, only when the user approves. */
@@ -120,6 +130,8 @@ export interface NewCard {
   readonly tasks: readonly NewTask[];
   /** The template the tasks came from, if any. */
   readonly template?: string;
+  /** The schedule run creating the card; the server, not the user, creates it then. */
+  readonly scheduledRun?: ScheduledRun;
 }
 
 export function createCard(input: NewCard, ctx: EventContext): Change {
@@ -131,6 +143,7 @@ export function createCard(input: NewCard, ctx: EventContext): Change {
     work: input.work,
     column: 'backlog',
     tasks: input.tasks.map((t) => ({ id: ctx.nextId(), agent: t.agent, title: t.title, status: 'pending' })),
+    ...(input.scheduledRun ? { schedule: { name: input.scheduledRun.schedule, dueAt: input.scheduledRun.dueAt } } : {}),
   };
   const tasks = card.tasks.map((t) => ({ taskId: t.id, agent: t.agent, title: t.title }));
   const event: BoardEvent = {
@@ -138,17 +151,19 @@ export function createCard(input: NewCard, ctx: EventContext): Change {
     type: 'card.created',
     at: ctx.at,
     cardId: card.id,
-    actor: USER,
+    actor: input.scheduledRun ? SERVER : USER,
     title: card.title,
     goal: card.goal,
     ...(card.work.kind === 'repo' ? { repoPath: card.work.repoPath } : {}),
     ...(input.template === undefined ? {} : { template: input.template }),
     tasks,
+    ...(input.scheduledRun ? { scheduledRun: input.scheduledRun } : {}),
   };
   return { card, events: [event] };
 }
 
-export function moveCardToReady(card: Card, ctx: EventContext): Change {
+/** The user moves a card to Ready, or the server moves a scheduled card there as soon as it is made. */
+export function moveCardToReady(card: Card, ctx: EventContext, actor: typeof USER | typeof SERVER = USER): Change {
   requireColumn(card, 'backlog', 'move to Ready');
   return {
     card: { ...card, column: 'ready', readyAt: ctx.at },
@@ -158,7 +173,7 @@ export function moveCardToReady(card: Card, ctx: EventContext): Change {
         type: 'card.moved_to_ready',
         at: ctx.at,
         cardId: card.id,
-        actor: USER,
+        actor,
         from: 'backlog',
         to: 'ready',
       },

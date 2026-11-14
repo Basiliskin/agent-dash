@@ -29,6 +29,7 @@ Settings are environment variables. The full list, with defaults, is `loadConfig
 | `AGENT_BOARD_DATA_DIR` | `.agent-board/` | Where the database and per-task files go |
 | `AGENT_BOARD_AGENTS_DIR` | `agents/` | Where agents are read from |
 | `AGENT_BOARD_TEMPLATES_DIR` | `templates/` | Where chain templates are read from |
+| `AGENT_BOARD_SCHEDULES_DIR` | `schedules/` | Where schedule files are read from |
 | `AGENT_BOARD_MAX_RUNNING` | 3 | Cards running at once; the rest wait in Ready |
 | `AGENT_BOARD_USAGE_HOLD` | 0.8 | New starts wait while five-hour plan usage is at or above this |
 | `AGENT_BOARD_CARD_COST_LIMIT_USD` | 5 | The most one card's sessions may cost in all, reruns included |
@@ -56,6 +57,18 @@ A rejection with "Also suggest a change to <agent>'s instructions" ticked drafts
 - Accept is refused when `role.md` changed since the draft, for example after a hand edit or another accepted lesson. Use **Draft again**.
 - To try lessons with real `claude`, point `AGENT_BOARD_AGENTS_DIR` at a copy of `agents/` (as in the trial run above), so accepting never touches the committed agents.
 - A draft that failed shows why on the lesson: usually the timeout (2 minutes) or an answer without the expected tags. Draft it again.
+
+### Schedules
+
+A schedule is a file `schedules/<name>.json` (lowercase letters, digits and dashes). The server reads the folder once a minute and at start; the Schedules page lists each one with its next run, its last card and any problem with the file.
+
+```json
+{ "cron": "0 9 * * 1", "title": "Check outdated packages", "goal": "List outdated npm packages and what upgrading each would break", "agent": "investigator", "work": "general" }
+```
+
+- `cron` is five fields (minute hour day month weekday) in the server's local time. `template` or `agent` picks the chain (builder by default); `work` is `"repo"` (the default, on `AGENT_BOARD_REPO`) or `"general"`.
+- Its card goes straight to Ready. While that card is not Done, later runs are skipped, and each skip shows in the card's trace.
+- A new file fires only if its time came within the last 2 minutes, so adding one never makes a card for earlier in the day. To try one, set `cron` to the next minute.
 
 ## Test
 

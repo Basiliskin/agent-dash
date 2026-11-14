@@ -44,6 +44,7 @@ export function FleetPage(): ReactElement {
       <nav className="top-nav">
         <Link href="/">← Board</Link>
         <Link href="/agents">Agents</Link>
+        <Link href="/schedules">Schedules</Link>
         {fleet && <span className="capacity">{capacityLine(fleet.capacity)}</span>}
       </nav>
       <h1>Fleet</h1>

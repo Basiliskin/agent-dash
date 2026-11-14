@@ -1,7 +1,8 @@
 import { Controller, Get } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
-import type { AgentView, CapacityView, FleetView, TemplateView } from '@agent-board/events';
+import type { AgentView, CapacityView, FleetView, ScheduleView, TemplateView } from '@agent-board/events';
 import { GetAgentsQuery, GetCapacityQuery, GetFleetQuery, GetTemplatesQuery } from '../../application/board-queries.js';
+import { GetSchedulesQuery } from '../../application/schedule-queries.js';
 
 /** What the board shows besides cards: the agents and templates a card can get, and how many cards may run. */
 @Controller()
@@ -16,6 +17,12 @@ export class BoardController {
   @Get('templates')
   templates(): Promise<TemplateView[]> {
     return this.queries.execute(new GetTemplatesQuery());
+  }
+
+  /** Every schedule file, with its next run and anything stopping it. */
+  @Get('schedules')
+  schedules(): Promise<ScheduleView[]> {
+    return this.queries.execute(new GetSchedulesQuery());
   }
 
   /** Every running and paused task: run time, turns, cost, how long it has been quiet, and whether it looks stuck. */

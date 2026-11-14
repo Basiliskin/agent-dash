@@ -27,6 +27,8 @@ import type {
 import {
   AgentCatalog,
   AgentInstructions,
+  ScheduleCatalog,
+  type ScheduleFile,
   WorkFileNotFoundError,
   WorkFolders,
   CardStore,
@@ -44,6 +46,8 @@ import {
 } from './ports.js';
 import { LessonDrafting } from './lesson-drafting.js';
 import { TaskLauncher } from './task-launcher.js';
+import { NewCards } from './new-cards.js';
+import { ScheduleRunner } from './schedule-runner.js';
 import { SchedulingSettings, TaskScheduler } from './task-scheduler.js';
 import { TaskSession } from './task-session.js';
 import { StuckSettings, TaskWatch } from './task-watch.js';
@@ -251,6 +255,13 @@ export class FakeDrafter extends LessonDrafter {
   }
 }
 
+export class FakeSchedules extends ScheduleCatalog {
+  files: ScheduleFile[] = [];
+  list(): Promise<ScheduleFile[]> {
+    return Promise.resolve(this.files);
+  }
+}
+
 export class FakeTemplates extends TemplateCatalog {
   readonly templates: Template[] = [
     {
@@ -292,6 +303,9 @@ export interface FakeApp {
   readonly drafting: LessonDrafting;
   readonly instructions: FakeInstructions;
   readonly folders: FakeWorkFolders;
+  readonly schedules: FakeSchedules;
+  readonly newCards: NewCards;
+  readonly scheduleRunner: ScheduleRunner;
 }
 
 export function fakeApp(): FakeApp {
@@ -315,9 +329,13 @@ export function fakeApp(): FakeApp {
   const drafter = new FakeDrafter();
   const drafting = new LessonDrafting(cards, store, agents, drafter);
   const instructions = new FakeInstructions(agents);
+  const schedules = new FakeSchedules();
+  const newCards = new NewCards(cards, agents, templates, folders);
+  const scheduleRunner = new ScheduleRunner(schedules, newCards, cards, scheduler);
   return {
     ...{ store, log, clock, feed, runner, workspaces, publisher, cards, session, launcher },
     ...{ agents, templates, policy, scheduler, watch, drafter, drafting, instructions, folders },
+    ...{ schedules, newCards, scheduleRunner },
   };
 }
 

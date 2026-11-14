@@ -97,6 +97,8 @@ function describeCardEvent(event: CardEvent): string {
     case 'card.moved_to_ready':
     case 'card.started':
       return PLAIN[event.type];
+    case 'card.schedule_skipped':
+      return `Skipped the ${event.schedule} run due ${event.dueAt}: this card is not Done yet`;
     case 'card.review_requested':
       return `Stopped for review: ${reviewReason(event.reason)}`;
     case 'card.approved':
@@ -112,7 +114,8 @@ const PLAIN = { 'card.moved_to_ready': 'Moved to Ready', 'card.started': 'Starte
 
 function created(event: Extract<BoardEvent, { type: 'card.created' }>): string {
   const from = event.template === undefined ? '' : `template ${event.template}: `;
-  return `Created with ${from}${event.tasks.map((t) => t.agent).join(' → ')}`;
+  const by = event.scheduledRun === undefined ? '' : ` by schedule ${event.scheduledRun.schedule}`;
+  return `Created${by} with ${from}${event.tasks.map((t) => t.agent).join(' → ')}`;
 }
 
 /** Task events whose text says it all. */

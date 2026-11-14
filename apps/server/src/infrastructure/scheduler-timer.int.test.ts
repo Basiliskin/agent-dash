@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
+import type { ScheduleRunner } from '../application/schedule-runner.js';
 import type { TaskScheduler } from '../application/task-scheduler.js';
 import { SchedulerTimer } from './scheduler-timer.js';
 
 describe(SchedulerTimer.name, () => {
-  it('asks the scheduler to start waiting cards on every tick until shutdown', async () => {
+  it('runs due schedules at start and on every tick, and starts waiting cards on every tick, until shutdown', async () => {
     let fills = 0;
+    let runs = 0;
     const scheduler = { fill: () => (fills += 1) } as unknown as TaskScheduler;
-    const timer = new SchedulerTimer(scheduler, 20);
+    const schedules = { run: () => Promise.resolve((runs += 1)) } as unknown as ScheduleRunner;
+    const timer = new SchedulerTimer(scheduler, schedules, 20);
 
     timer.onApplicationBootstrap();
     await new Promise((resolve) => setTimeout(resolve, 75));
@@ -16,5 +19,6 @@ describe(SchedulerTimer.name, () => {
 
     expect(seen).toBeGreaterThanOrEqual(2);
     expect(fills).toBe(seen);
+    expect(runs).toBe(seen + 1);
   });
 });

@@ -87,3 +87,7 @@ _Avoid_: Scratch task, non-code task
 **Report**:
 The full answer a general-work card gives back, shown on the card for review. Unlike the handoff note, it is the work itself, not a note about it.
 _Avoid_: Summary, result, output
+
+**Schedule**:
+A standing order to create the same card at set times and move it to Ready. A run is skipped while the schedule's previous card is not Done.
+_Avoid_: Cron job, recurring task, timer

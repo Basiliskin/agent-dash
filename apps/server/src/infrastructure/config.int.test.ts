@@ -17,6 +17,7 @@ describe('loadConfig', () => {
       stuckRepeats: 5,
       agentsDir: join(config.defaultRepoPath, 'agents'),
       templatesDir: join(config.defaultRepoPath, 'templates'),
+      schedulesDir: join(config.defaultRepoPath, 'schedules'),
       dataDir: join(config.defaultRepoPath, '.agent-board'),
       databasePath: join(config.defaultRepoPath, '.agent-board', 'board.db'),
     });
@@ -31,6 +32,7 @@ describe('loadConfig', () => {
         AGENT_BOARD_DB: '/db.sqlite',
         AGENT_BOARD_AGENTS_DIR: '/a',
         AGENT_BOARD_TEMPLATES_DIR: '/t',
+        AGENT_BOARD_SCHEDULES_DIR: '/s',
         CLAUDE_BIN: '/fake',
         GH_BIN: '/fake-gh',
         AGENT_BOARD_REPO: '/repo',
@@ -47,6 +49,7 @@ describe('loadConfig', () => {
       databasePath: '/db.sqlite',
       agentsDir: '/a',
       templatesDir: '/t',
+      schedulesDir: '/s',
       claudeBin: '/fake',
       ghBin: '/fake-gh',
       defaultRepoPath: '/repo',

@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { CreateCardCommand, CreateCardHandler, DEFAULT_AGENT } from './create-card.js';
 import { fakeApp } from './fakes.test.js';
+import { NewCards } from './new-cards.js';
 import { UnknownAgentError, UnknownTemplateError } from './ports.js';
 
 const input = { title: 'Add route', goal: 'Add GET /x', work: { kind: 'repo', repoPath: '/repo' } } as const;
 
 function handler(app = fakeApp()): { app: ReturnType<typeof fakeApp>; create: CreateCardHandler } {
-  return { app, create: new CreateCardHandler(app.cards, app.agents, app.templates, app.folders) };
+  return {
+    app,
+    create: new CreateCardHandler(app.cards, new NewCards(app.cards, app.agents, app.templates, app.folders)),
+  };
 }
 
 describe(CreateCardHandler.name, () => {
