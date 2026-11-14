@@ -11,7 +11,7 @@ export function capacityLine(capacity: CapacityView): string {
 }
 
 /** An agent's limits in a few words, such as "40 turns · 20 min · web". */
-export function agentLimits(agent: AgentView): string {
+export function agentLimits(agent: Pick<AgentView, 'maxTurns' | 'timeLimitMinutes' | 'web' | 'model'>): string {
   const parts = [`${String(agent.maxTurns)} turns`, `${String(agent.timeLimitMinutes)} min`];
   if (agent.web) parts.push('web');
   if (agent.model !== undefined) parts.push(agent.model);

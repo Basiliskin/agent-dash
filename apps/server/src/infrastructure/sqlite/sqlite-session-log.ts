@@ -34,14 +34,14 @@ export class SqliteSessionLog extends SessionLog {
     return rows.flatMap(parseSummaries).find((summary) => summary.kind === 'result');
   }
 
-  resultsForCard(cardId: CardId): SessionLineSummary[] {
+  resultsForCard(cardId: CardId): SessionLineView[] {
     return this.db
       .prepare(
-        `SELECT summaries FROM session_lines WHERE card_id = ? AND summaries LIKE '%"kind":"result"%' ORDER BY seq`,
+        `SELECT seq, task_id, at, summaries FROM session_lines WHERE card_id = ? AND summaries LIKE '%"kind":"result"%' ORDER BY seq`,
       )
       .all(cardId)
-      .flatMap(parseSummaries)
-      .filter((summary) => summary.kind === 'result');
+      .flatMap((row) => toViews(row, parseSummaries(row)))
+      .filter((line) => line.kind === 'result');
   }
 
   lastToolCall(taskId: TaskId): SessionLineSummary | undefined {

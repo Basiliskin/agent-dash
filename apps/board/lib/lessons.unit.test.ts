@@ -8,7 +8,7 @@ import {
   lessonsToReview,
   lineCount,
   lineDiff,
-  openLessonsOf,
+  waitsForUser,
 } from './lessons';
 
 const lesson = (status: LessonView['status'], extra: Partial<LessonView> = {}): LessonView => ({
@@ -55,8 +55,8 @@ describe('lineDiff', () => {
   });
 });
 
-describe('isOpen and openLessonsOf', () => {
-  it('keeps the agent’s lessons not yet accepted or set aside, oldest first', () => {
+describe('isOpen', () => {
+  it('keeps lessons not yet accepted or set aside', () => {
     const lessons = [
       lesson('drafting'),
       lesson('accepted'),
@@ -65,7 +65,17 @@ describe('isOpen and openLessonsOf', () => {
       lesson('draft_failed'),
     ];
     expect(isOpen(lesson('proposed'))).toBe(true);
-    expect(openLessonsOf(lessons, 'builder').map((l) => l.status)).toEqual(['drafting', 'draft_failed']);
+    expect(lessons.filter(isOpen).map((l) => l.status)).toEqual(['drafting', 'no_change', 'draft_failed']);
+  });
+});
+
+describe('waitsForUser', () => {
+  it('waits on proposals, no-change answers and failed drafts, not on drafting or decided lessons', () => {
+    expect(
+      ['proposed', 'no_change', 'draft_failed'].every((s) => waitsForUser(lesson(s as LessonView['status']))),
+    ).toBe(true);
+    expect(waitsForUser(lesson('drafting'))).toBe(false);
+    expect(waitsForUser(lesson('accepted'))).toBe(false);
   });
 });
 

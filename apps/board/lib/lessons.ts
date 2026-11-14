@@ -67,13 +67,8 @@ export function isOpen(lesson: LessonView): boolean {
 }
 
 /** A lesson waiting for the user: a proposal, "no change", or a failed draft. */
-function waitsForUser(lesson: LessonView): boolean {
+export function waitsForUser(lesson: LessonView): boolean {
   return isOpen(lesson) && lesson.status !== 'drafting';
-}
-
-/** The open lessons of one agent, oldest first. */
-export function openLessonsOf(lessons: readonly LessonView[], agent: string): LessonView[] {
-  return lessons.filter((lesson) => lesson.agent === agent && isOpen(lesson));
 }
 
 /** The top bar's link to the Agents page, or nothing when no lesson waits. */

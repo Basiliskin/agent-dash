@@ -1,0 +1,318 @@
+/* The Agents page: a header, a rail of the lessons and each agent, and the picked one beside it. */
+.agents-page {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+.agents-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  padding: 12px 20px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+
+.agents-head h1 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.agents-back {
+  font-size: 18px;
+  text-decoration: none;
+  color: var(--dim) !important;
+}
+
+.agents-page .error {
+  margin: 4px 0;
+  color: var(--bad);
+}
+
+.agents-split {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 270px minmax(0, 1fr);
+}
+
+/* Rail */
+.agents-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  overflow-y: auto;
+  border-right: 1px solid var(--line);
+}
+
+.agents-page .agents-rail button {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  text-align: left;
+  background: transparent;
+  border-color: transparent;
+}
+
+.agents-page .agents-rail button:hover {
+  background: var(--panel);
+}
+
+.agents-page .agents-rail button.on {
+  background: var(--panel);
+  border-color: var(--line);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.agents-rail small {
+  color: var(--dim);
+}
+
+.record-bar {
+  display: flex;
+  height: 6px;
+  margin: 4px 0 2px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--line);
+}
+
+.record-bar .ok {
+  background: var(--ok);
+}
+
+.record-bar .bad {
+  background: var(--bad);
+}
+
+.record-bar .info {
+  background: var(--info);
+}
+
+/* Pane */
+.agents-pane {
+  overflow-y: auto;
+  padding: 18px 28px 60px;
+}
+
+.agents-pane > * {
+  max-width: 980px;
+}
+
+.agent-title {
+  margin: 0;
+  font-size: 18px;
+}
+
+.agents-pane > p {
+  margin: 4px 0;
+}
+
+.agents-page .tabs {
+  display: flex;
+  gap: 2px;
+  margin: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.agents-page .tabs button {
+  border: 0;
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+}
+
+.agents-page .tabs button[aria-selected='true'] {
+  border-bottom-color: var(--accent);
+  font-weight: 600;
+}
+
+/* Lessons */
+.lesson-card {
+  margin-bottom: 14px;
+  padding: 14px 16px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.lesson-card header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.lesson-card blockquote {
+  margin: 10px 0 8px;
+  padding: 6px 12px;
+  border-left: 3px solid var(--accent);
+  font-style: italic;
+}
+
+.lesson-card p {
+  margin: 6px 0;
+}
+
+.lesson-buttons {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.lesson-past {
+  margin: 8px 0;
+}
+
+.role-diff {
+  margin-top: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.role-diff-head {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 10px;
+  background: var(--quiet-bg);
+  font-size: 12.5px;
+}
+
+.agents-page .role-diff-head button.link {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--accent);
+  font-size: 12.5px;
+}
+
+.role-diff-head .added {
+  color: var(--ok);
+}
+
+.role-diff-head .removed {
+  color: var(--bad);
+}
+
+.role-diff pre {
+  margin: 0;
+  padding: 8px 0;
+  font-size: 12.5px;
+  white-space: pre-wrap;
+}
+
+.role-diff pre span {
+  display: block;
+  padding: 0 10px;
+}
+
+.role-diff pre .same,
+.role-diff pre .gap {
+  color: var(--dim);
+}
+
+.role-diff pre .gap {
+  font-style: italic;
+  background: var(--quiet-bg);
+}
+
+.role-diff pre .added {
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+
+.role-diff pre .removed {
+  background: var(--bad-bg);
+  color: var(--bad);
+  text-decoration: line-through;
+}
+
+/* Role, runs, settings */
+.agent-role {
+  margin: 0;
+  padding: 14px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  white-space: pre-wrap;
+  font-size: 13px;
+}
+
+.agent-runs {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+
+.agent-runs td {
+  padding: 6px 10px 6px 0;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+.run-status {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+
+.run-status.done {
+  color: var(--ok);
+}
+
+.run-status.failed {
+  color: var(--bad);
+}
+
+.run-status.running {
+  color: var(--info);
+}
+
+.run-status.paused,
+.run-status.interrupted,
+.run-status.sent-back {
+  color: var(--warn);
+}
+
+.agent-settings {
+  display: grid;
+  grid-template-columns: 80px 1fr;
+  gap: 8px 12px;
+  margin: 0;
+}
+
+.agent-settings dt {
+  color: var(--dim);
+}
+
+.agent-settings dd {
+  margin: 0;
+}
+
+@media (max-width: 720px) {
+  .agents-page {
+    height: auto;
+    min-height: 100vh;
+  }
+
+  .agents-split {
+    grid-template-columns: 1fr;
+  }
+
+  .agents-rail {
+    flex-direction: row;
+    overflow-x: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .agents-pane {
+    padding: 16px;
+  }
+}

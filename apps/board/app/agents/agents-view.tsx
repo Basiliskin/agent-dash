@@ -3,58 +3,147 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useState, type ReactElement } from 'react';
 import type { AgentView, LessonView } from '@agent-board/events';
-import { agentLimits } from '../../lib/capacity';
-import { openLessonsOf } from '../../lib/lessons';
+import { LESSONS, inboxLessons, initialPane, recordLine, recordShares, waitingCount } from '../../lib/agents-page';
+import { waitsForUser } from '../../lib/lessons';
 import { serverApi } from '../server-api';
 import { usePolling, useServerError } from '../use-polling';
+import { AgentPane } from './agent-pane';
 import { LessonCard } from './lesson-card';
+import './agents.css';
 
 /**
- * Every agent in the agents folder, with the lessons waiting under it. Agents are changed by editing their files,
- * or by accepting a lesson, which has the server rewrite the agent's role.md.
+ * Every agent in the agents folder: a rail with the lessons that wait for you and each agent with its record, and the
+ * picked one beside it. Agents change by editing their files, or by accepting a lesson, which rewrites role.md.
  */
 export function AgentsView(): ReactElement {
+  const { agents, lessons, error, decided } = useAgents();
+  const [picked, setPicked] = useState<string>();
+  const known = picked === LESSONS || agents.some((a) => a.name === picked);
+  const pane = picked !== undefined && known ? picked : initialPane(agents, lessons);
+  const agent = agents.find((a) => a.name === pane);
+  const waiting = lessons.filter(waitsForUser).length;
+  return (
+    <main className="ui agents-page">
+      <header className="agents-head">
+        <Link className="agents-back" href="/" aria-label="Board">
+          ←
+        </Link>
+        <h1>Agents</h1>
+        <span className="dim">
+          {agents.length} agents · {waiting === 0 ? 'nothing waits for you' : `${String(waiting)} waiting for you`}
+        </span>
+      </header>
+      {error && <p className="error">{error}</p>}
+      <div className="agents-split">
+        <AgentsRail agents={agents} lessons={lessons} pane={pane} onPane={setPicked} />
+        <section className="agents-pane">
+          {agent ? (
+            <AgentPane key={agent.name} agent={agent} lessons={lessons} onChange={decided} />
+          ) : (
+            <Inbox lessons={lessons} onChange={decided} />
+          )}
+        </section>
+      </div>
+    </main>
+  );
+}
+
+/** The agents and lessons, with lessons polled and agents read again after each decision, since accepting rewrites role.md. */
+function useAgents(): { agents: AgentView[]; lessons: LessonView[]; error?: string; decided: () => void } {
   const [agents, setAgents] = useState<AgentView[]>([]);
   const [lessons, setLessons] = useState<LessonView[]>([]);
   const { error, fail } = useServerError();
-
-  const refresh = useCallback(() => {
+  const loadLessons = useCallback(() => {
     serverApi.lessons().then(setLessons, fail);
   }, [fail]);
-  // Accepting a lesson rewrites an agent's role.md, so agents are read again after each decision.
   const loadAgents = useCallback(() => {
     serverApi.agents().then(setAgents, fail);
   }, [fail]);
+  useEffect(loadAgents, [loadAgents]);
+  usePolling(loadLessons);
   const decided = () => {
-    refresh();
+    loadLessons();
     loadAgents();
   };
+  return { agents, lessons, ...(error ? { error } : {}), decided };
+}
 
-  useEffect(loadAgents, [loadAgents]);
-  usePolling(refresh);
+interface RailProps {
+  readonly agents: readonly AgentView[];
+  readonly lessons: readonly LessonView[];
+  readonly pane: string;
+  readonly onPane: (pane: string) => void;
+}
 
+function AgentsRail({ agents, lessons, pane, onPane }: RailProps): ReactElement {
+  const waiting = lessons.filter(waitsForUser).length;
   return (
-    <main className="agents">
-      <nav className="top-nav">
-        <Link href="/">← Board</Link>
-      </nav>
-      <h1>Agents</h1>
-      <p className="hint">
-        Each agent is a folder under agents/. Edit its role.md and agent.json to change it, or accept a lesson below.
-        Accepted changes are written to role.md for you to commit.
+    <nav className="agents-rail">
+      <button
+        type="button"
+        className={pane === LESSONS ? 'on' : ''}
+        onClick={() => {
+          onPane(LESSONS);
+        }}
+      >
+        <b>Lessons {waiting > 0 && <span className="chip tone-plan">{waiting}</span>}</b>
+        <small>waiting for you</small>
+      </button>
+      {agents.map((agent) => {
+        const count = waitingCount(lessons, agent.name);
+        return (
+          <button
+            key={agent.name}
+            type="button"
+            className={pane === agent.name ? 'on' : ''}
+            onClick={() => {
+              onPane(agent.name);
+            }}
+          >
+            <b>
+              {agent.name} {count > 0 && <span className="chip tone-plan">{count}</span>}
+            </b>
+            <RecordBar agent={agent} />
+            <small>{recordLine(agent.record)}</small>
+          </button>
+        );
+      })}
+    </nav>
+  );
+}
+
+/** The agent's tasks as one bar: done, failed, and still open. */
+function RecordBar({ agent }: { readonly agent: AgentView }): ReactElement {
+  const shares = recordShares(agent.record);
+  return (
+    <span className="record-bar" title={recordLine(agent.record)}>
+      <span className="ok" style={{ width: `${String(shares.done)}%` }} />
+      <span className="bad" style={{ width: `${String(shares.failed)}%` }} />
+      <span className="info" style={{ width: `${String(shares.open)}%` }} />
+    </span>
+  );
+}
+
+function Inbox({
+  lessons,
+  onChange,
+}: {
+  readonly lessons: readonly LessonView[];
+  readonly onChange: () => void;
+}): ReactElement {
+  const inbox = inboxLessons(lessons);
+  if (inbox.length === 0) {
+    return (
+      <p className="dim">
+        Nothing waits for you. A lesson appears here when you send a card back and ask for a change to the agent.
       </p>
-      {error && <p className="error">{error}</p>}
-      {agents.map((agent) => (
-        <section key={agent.name} className="agent">
-          <h2>{agent.name}</h2>
-          <p>{agent.summary}</p>
-          <p className="agent-limits">{agentLimits(agent)}</p>
-          <p className="agent-tools">{agent.tools.join(', ')}</p>
-          {openLessonsOf(lessons, agent.name).map((lesson) => (
-            <LessonCard key={lesson.id} lesson={lesson} onChange={decided} />
-          ))}
-        </section>
+    );
+  }
+  return (
+    <>
+      {inbox.map((lesson) => (
+        <LessonCard key={lesson.id} lesson={lesson} showAgent onChange={onChange} />
       ))}
-    </main>
+    </>
   );
 }

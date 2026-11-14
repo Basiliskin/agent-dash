@@ -8,7 +8,10 @@ export interface ChainChoice {
 }
 
 /** The create form's choices: templates first, as their chain of agents, then each agent alone. */
-export function chainChoices(templates: readonly TemplateView[], agents: readonly AgentView[]): ChainChoice[] {
+export function chainChoices(
+  templates: readonly TemplateView[],
+  agents: readonly Pick<AgentView, 'name' | 'summary'>[],
+): ChainChoice[] {
   return [
     ...templates.map((t) => ({
       value: `template:${t.name}`,

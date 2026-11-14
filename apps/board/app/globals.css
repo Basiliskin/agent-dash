@@ -33,9 +33,7 @@ body {
 .capacity,
 .card-agent,
 .waiting,
-.hint,
-.agent-limits,
-.agent-tools {
+.hint {
   color: #666;
   font-size: 0.85rem;
 }
@@ -43,15 +41,6 @@ body {
 .card-agent,
 .waiting {
   display: block;
-}
-
-.agents {
-  max-width: 48rem;
-}
-
-.agent {
-  border-top: 1px solid #ddd;
-  padding: 0.5rem 0;
 }
 
 .badge {
@@ -116,43 +105,6 @@ body {
 
 .to-review {
   font-weight: 600;
-}
-
-.lesson {
-  border: 1px solid #ddd;
-  border-radius: 6px;
-  padding: 0.5rem 0.75rem;
-  margin: 0.75rem 0;
-}
-
-.lesson.proposed {
-  border-color: #2563eb;
-}
-
-.lesson-comment {
-  font-style: italic;
-}
-
-.lesson-actions {
-  display: flex;
-  gap: 0.5rem;
-}
-
-.role-diff {
-  background: #fafafa;
-  padding: 0.5rem;
-  overflow-x: auto;
-  font-size: 0.8rem;
-  white-space: pre-wrap;
-}
-
-.diff-added {
-  background: #dcfce7;
-}
-
-.diff-removed {
-  background: #fee2e2;
-  text-decoration: line-through;
 }
 
 .badge.general {

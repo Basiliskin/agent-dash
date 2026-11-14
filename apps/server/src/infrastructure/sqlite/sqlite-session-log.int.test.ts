@@ -61,7 +61,7 @@ describe(SqliteSessionLog.name, () => {
     log.append({ cardId: 'c1', taskId: 't1', at: AT, raw: 'c', summaries: [result] });
     log.append({ cardId: 'c2', taskId: 't2', at: AT, raw: 'd', summaries: [result, call('other')] });
     expect(log.lastToolCall('t1')).toEqual(call('npm test'));
-    expect(log.resultsForCard('c1')).toEqual([result]);
+    expect(log.resultsForCard('c1')).toMatchObject([{ ...result, taskId: 't1', at: AT }]);
   });
 
   it('finds the plan usage most recently reported by any session', () => {

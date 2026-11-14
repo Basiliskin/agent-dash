@@ -1,6 +1,7 @@
 import { QueryHandler, type IQueryHandler } from '@nestjs/cqrs';
-import type { AgentView, CapacityView, FleetView, TemplateView } from '@agent-board/events';
-import { AgentCatalog, TemplateCatalog, type AgentProfile } from './ports.js';
+import type { AgentRunView, AgentView, CapacityView, FleetView, TemplateView } from '@agent-board/events';
+import { agentRecord, agentRuns } from './agent-record.js';
+import { AgentCatalog, CardStore, SessionLog, TemplateCatalog, type AgentProfile } from './ports.js';
 import { TaskScheduler } from './task-scheduler.js';
 import { TaskWatch } from './task-watch.js';
 
@@ -12,10 +13,17 @@ export class GetAgentsQuery {}
 
 @QueryHandler(GetAgentsQuery)
 export class GetAgentsHandler implements IQueryHandler<GetAgentsQuery, AgentView[]> {
-  constructor(private readonly agents: AgentCatalog) {}
+  constructor(
+    private readonly agents: AgentCatalog,
+    private readonly store: CardStore,
+    private readonly log: SessionLog,
+  ) {}
 
   async execute(): Promise<AgentView[]> {
-    return (await this.agents.list()).map(toAgentView);
+    const histories = this.store
+      .list()
+      .map((card) => ({ card, events: this.store.history(card.id), results: this.log.resultsForCard(card.id) }));
+    return (await this.agents.list()).map((profile) => toAgentView(profile, agentRuns(profile.name, histories)));
   }
 }
 
@@ -65,10 +73,13 @@ export class GetFleetHandler implements IQueryHandler<GetFleetQuery, FleetView> 
   }
 }
 
-export function toAgentView(profile: AgentProfile): AgentView {
+/** An agent as the board shows it: its profile, its whole role, and its record over the runs given, newest first. */
+export function toAgentView(profile: AgentProfile, runs: readonly AgentRunView[] = []): AgentView {
   return {
     name: profile.name,
     summary: profile.role.split('\n').find((line) => line.trim() !== '') ?? '',
+    role: profile.role,
+    ...agentRecord(runs),
     tools: [...profile.tools],
     web: profile.tools.some((tool) => WEB_TOOLS.includes(tool)),
     ...(profile.model === undefined ? {} : { model: profile.model }),

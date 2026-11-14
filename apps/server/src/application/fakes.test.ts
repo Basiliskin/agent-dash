@@ -100,7 +100,7 @@ export class InMemorySessionLog extends SessionLog {
   lastResult(taskId: TaskId): SessionLineSummary | undefined {
     return this.lines.filter((l) => l.taskId === taskId && l.kind === 'result').at(-1);
   }
-  resultsForCard(cardId: CardId): SessionLineSummary[] {
+  resultsForCard(cardId: CardId): SessionLineView[] {
     return this.listForCard(cardId).filter((l) => l.kind === 'result');
   }
   lastToolCall(taskId: TaskId): SessionLineSummary | undefined {

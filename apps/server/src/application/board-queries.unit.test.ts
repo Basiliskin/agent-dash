@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { createCard } from '../domain/card.js';
 import {
   GetAgentsHandler,
   GetAgentsQuery,
@@ -14,13 +15,26 @@ import { fakeApp } from './fakes.test.js';
 
 describe(GetAgentsHandler.name, () => {
   it('lists every agent as the board shows it', async () => {
-    const { agents } = fakeApp();
+    const { agents, store, log } = fakeApp();
     expect(new GetAgentsQuery()).toBeInstanceOf(GetAgentsQuery);
-    expect((await new GetAgentsHandler(agents).execute()).map((a) => a.name)).toEqual([
+    expect((await new GetAgentsHandler(agents, store, log).execute()).map((a) => a.name)).toEqual([
       'builder',
       'investigator',
       'reviewer',
     ]);
+  });
+
+  it('gives each agent its record from the cards it worked on', async () => {
+    const { agents, cards, store, log } = fakeApp();
+    const card = cards.save(
+      createCard(
+        { title: 'T', goal: 'G', work: { kind: 'repo', repoPath: '/r' }, tasks: [{ agent: 'builder', title: 'B' }] },
+        cards.context(),
+      ),
+    );
+    log.append({ cardId: card.id, taskId: 't', at: 'z', raw: '{}', summaries: [{ kind: 'result', text: '' }] });
+    const [builder] = await new GetAgentsHandler(agents, store, log).execute();
+    expect(builder).toMatchObject({ name: 'builder', record: { tasks: 0 }, runs: [] });
   });
 });
 
@@ -73,6 +87,9 @@ describe('toAgentView', () => {
     expect(toAgentView({ ...profile, model: 'opus' })).toEqual({
       name: 'investigator',
       summary: 'You investigate.',
+      role: '\nYou investigate.\nMore.',
+      record: { tasks: 0, done: 0, failed: 0, sentBack: 0, costUsd: 0 },
+      runs: [],
       tools: ['Read', 'WebFetch'],
       web: true,
       model: 'opus',
