@@ -1,6 +1,12 @@
 import { BadRequestException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
-import { parseCreateCardBody, parseProjectBody, parseRejectCardBody, requiredQuery } from './request-bodies.js';
+import {
+  parseCreateCardBody,
+  parseNoteBody,
+  parseProjectBody,
+  parseRejectCardBody,
+  requiredQuery,
+} from './request-bodies.js';
 
 describe('parseCreateCardBody', () => {
   it('trims the title and goal and keeps a given repo', () => {
@@ -81,6 +87,15 @@ describe('parseProjectBody', () => {
     expect(() => parseProjectBody({ folder: '/s' })).toThrow('name is required');
     expect(() => parseProjectBody({ name: 'shop' })).toThrow('folder is required');
     expect(() => parseProjectBody({ name: 'shop', folder: '/s', description: 1 })).toThrow('description must be text');
+  });
+});
+
+describe('parseNoteBody', () => {
+  it('reads the note said at a checkpoint, which may be missing', () => {
+    expect(parseNoteBody({ note: 'Go with B' })).toBe('Go with B');
+    expect(parseNoteBody(undefined)).toBeUndefined();
+    expect(parseNoteBody({ note: '' })).toBeUndefined();
+    expect(() => parseNoteBody({ note: 3 })).toThrow('note must be text');
   });
 });
 

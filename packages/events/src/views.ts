@@ -4,6 +4,8 @@ import type {
   CardColumn,
   CardWork,
   CardId,
+  CheckpointRecord,
+  CheckpointThen,
   HandoffNote,
   IsoTimestamp,
   IssueLink,
@@ -69,10 +71,21 @@ export interface CardOriginView {
 
 /** Why a card waits for review. */
 export interface CardReviewView {
-  reason: 'chain_finished' | 'plan_edit' | 'task_failed' | 'resume_failed';
+  reason: 'chain_finished' | 'plan_edit' | 'task_failed' | 'resume_failed' | 'checkpoint';
   /** One line: the last handoff note's "done", the failure, or the proposed plan edit. */
   summary: string;
   rejectsTo?: AgentName;
+  /** The card waits at a checkpoint: approving needs a note, and Stop here ends the card. */
+  checkpoint?: CheckpointWaitView;
+}
+
+/** A checkpoint the card waits at: whose work to try and where it is. */
+export interface CheckpointWaitView {
+  taskId: TaskId;
+  /** The checkpoint task's worktree, or the card's folder for general work: where to run the work. */
+  worktreePath: string;
+  /** What the next task starts from once it is passed. */
+  then: CheckpointThen;
 }
 
 /**
@@ -140,6 +153,10 @@ export interface TaskView {
   failure?: TaskFailureReason;
   /** A paused task the user asked to resume, waiting for a free slot. */
   resumeRequested?: true;
+  /** The card stops for the user's review after this task; what the next one starts from. */
+  checkpoint?: CheckpointThen;
+  /** What the user said at this checkpoint, and where its work is kept. */
+  checkpointPassed?: CheckpointRecord & { note: string };
 }
 
 /** One summary entry of a stored session line. `id` is unique and sorts in arrival order. */

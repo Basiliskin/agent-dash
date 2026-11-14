@@ -16,6 +16,7 @@ import {
   type TaskOutcome,
   type Workspace,
 } from './card.js';
+import { checkpointThen } from './checkpoint.js';
 import { parseHandoffNote } from './handoff-note.js';
 import { readPlanEdits } from './plan-edits.js';
 import { resolvePlanEdits } from './plan.js';
@@ -32,8 +33,8 @@ export interface ChainRules {
 
 /**
  * Ends the card's running task. A failed task stops the card for review. A finished task with plan edits
- * stops it too, with the edits as a proposal. Otherwise the next pending task starts, or, at the end of
- * the chain, the card goes to Needs review.
+ * stops it too, with the edits as a proposal, and so does a finished checkpoint. Otherwise the next pending task
+ * starts, or, at the end of the chain, the card goes to Needs review.
  */
 export function finishTask(card: Card, outcome: TaskOutcome, ctx: EventContext, rules: ChainRules): Change {
   requireColumn(card, 'running', 'finish a task of');
@@ -48,6 +49,8 @@ export function finishTask(card: Card, outcome: TaskOutcome, ctx: EventContext, 
   if (ending.edits.length > 0) return propose({ card: { ...card, tasks }, events }, settled.task, ending.edits, ctx);
   const next = tasks.find((t) => t.status === 'pending');
   if (!next) return stop({ ...card, tasks }, events, { kind: 'chain_finished', lastTaskId: task.id }, ctx);
+  if (task.checkpoint !== undefined)
+    return stop({ ...card, tasks }, events, { kind: 'checkpoint', taskId: task.id }, ctx);
   const workspace = rules.workspaceFor(next);
   return {
     card: { ...card, tasks: replaceTask(tasks, { ...next, status: 'running', ...workspace }) },
@@ -134,11 +137,15 @@ function propose(change: Change, task: Task, edits: Ending['edits'], ctx: EventC
   );
 }
 
-/** The branch a task's worktree starts from: that of the last finished task before it, if any. */
+/**
+ * The branch a task's worktree starts from: that of the last finished task before it, if any. After a fresh
+ * checkpoint there is none, so the task starts from the default branch.
+ */
 export function baseBranch(card: Card, task: Task): string | undefined {
   const before = card.tasks.slice(
     0,
     card.tasks.findIndex((t) => t.id === task.id),
   );
-  return before.reverse().find((t) => t.status === 'done')?.branch;
+  const last = before.reverse().find((t) => t.status === 'done');
+  return last && checkpointThen(card, last) === 'fresh' ? undefined : last?.branch;
 }

@@ -476,6 +476,57 @@ describe('cardTrace', () => {
     expect(finishedWith('  ')).toBe('Finished: ');
   });
 
+  it('describes a checkpoint: why the card stopped, the user’s decision, and the tasks Stop here cancelled', () => {
+    const transition = { ...base, actor: user, taskId: 'b', note: 'Go with B' };
+    const events: BoardEvent[] = [
+      {
+        ...base,
+        at: '01',
+        type: 'card.review_requested',
+        actor: server,
+        from: 'running',
+        to: 'needs_review',
+        reason: { kind: 'checkpoint', taskId: 'b' },
+      },
+      {
+        ...transition,
+        at: '02',
+        type: 'card.checkpoint_passed',
+        from: 'needs_review',
+        to: 'running',
+        recordBranch: 'task/b',
+        recordUrl: 'https://github.com/o/r/tree/task/b',
+        appliedPlanEditEventIds: [],
+        nextTaskId: 'r',
+      },
+      {
+        ...transition,
+        at: '03',
+        type: 'card.stopped_at_checkpoint',
+        from: 'needs_review',
+        to: 'done',
+        recordBranch: 'task/b',
+      },
+      { ...transition, at: '04', type: 'card.stopped_at_checkpoint', from: 'needs_review', to: 'done' },
+      {
+        ...task('r', 'reviewer'),
+        at: '05',
+        type: 'task.cancelled',
+        actor: user,
+        from: 'pending',
+        to: 'cancelled',
+        stopEventId: 'e',
+      },
+    ];
+    expect(cardTrace(card, events, []).map((entry) => entry.text)).toEqual([
+      'Stopped for review: a checkpoint: try the work, then pass it or stop here',
+      'Passed the checkpoint: Go with B. Its work is kept on https://github.com/o/r/tree/task/b',
+      'Stopped at the checkpoint: Go with B. Its work is kept on task/b',
+      'Stopped at the checkpoint: Go with B',
+      'Cancelled: the card stopped at the checkpoint',
+    ]);
+  });
+
   it('describes every kind of event in words, naming the task’s agent', () => {
     const trace = cardTrace(
       card,

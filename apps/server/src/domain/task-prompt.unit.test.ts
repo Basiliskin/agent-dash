@@ -114,3 +114,53 @@ describe('prompts for general work', () => {
     expect(buildResumePrompt('general')).toMatch(/^You were interrupted\. Check the files you already wrote/);
   });
 });
+
+describe('buildTaskPrompt around a checkpoint', () => {
+  const note = { done: 'A prototype', found: 'Safari breaks drag', left: 'Build it', risks: 'None' };
+  const chainOf = (then: 'fresh' | 'continue', passed: boolean): Card => ({
+    ...card,
+    tasks: [
+      {
+        id: 'p',
+        agent: 'prototyper',
+        title: 'Prototype',
+        status: passed ? 'done' : 'running',
+        checkpoint: then,
+        branch: 'task/p',
+        ...(passed ? { handoffNote: note, checkpointPassed: { note: 'Go with B', recordBranch: 'task/p' } } : {}),
+      },
+      { id: 'b', agent: 'builder', title: 'Build', status: passed ? 'running' : 'pending' },
+    ],
+  });
+  const prompt = (c: Card, id: string) =>
+    buildTaskPrompt({ card: c, task: c.tasks.find((t) => t.id === id) ?? task, role: 'Role' });
+
+  it('asks the checkpoint task to say how to run its work, since the card stops after it', () => {
+    expect(prompt(chainOf('fresh', false), 'p')).toContain('the card stops so the user can try your work');
+    expect(prompt(chainOf('fresh', true), 'b')).not.toContain('the card stops');
+  });
+
+  it('gives the next task the user’s decision and, after a fresh checkpoint, the record branch to read', () => {
+    const fresh = prompt(chainOf('fresh', true), 'b');
+    expect(fresh).toContain('The user, at this checkpoint: Go with B');
+    expect(fresh).toContain('starts fresh from the default branch');
+    expect(fresh).toContain('`git log -p task/p`');
+    const continuing = prompt(chainOf('continue', true), 'b');
+    expect(continuing).toContain('Your branch starts from the work of the tasks before you.');
+    expect(continuing).not.toContain('fresh');
+  });
+
+  it('reads the branch from the task when no record was kept, and says nothing of branches for general work', () => {
+    const c = chainOf('fresh', true);
+    const [first, second] = c.tasks;
+    if (!first || !second) throw new Error('no tasks');
+    const noRecord: Card = { ...c, tasks: [{ ...first, checkpointPassed: { note: 'B' } }, second] };
+    expect(prompt(noRecord, 'b')).toContain('`git log -p task/p`');
+    const general = prompt({ ...chainOf('fresh', false), work: { kind: 'general' } }, 'p');
+    expect(general).toContain('the card stops');
+    expect(general).not.toContain('branch starts');
+    const bare = { id: 'p', agent: 'prototyper', title: 'P', status: 'done', checkpoint: 'fresh' } as const;
+    const noBranch: Card = { ...c, tasks: [{ ...bare, handoffNote: note, checkpointPassed: { note: 'B' } }, second] };
+    expect(prompt(noBranch, 'b')).toContain('`git log -p `');
+  });
+});

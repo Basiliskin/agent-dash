@@ -1,5 +1,6 @@
 import type { CardWork, ProjectFields } from '@agent-board/events';
 import type { Card, Task } from './card.js';
+import { checkpointThen } from './checkpoint.js';
 import { PLAN_EDIT_INSTRUCTIONS } from './plan-edits.js';
 
 /**
@@ -20,6 +21,7 @@ export function buildTaskPrompt(input: { card: Card; task: Task; role: string; p
     ...chain,
     `You are the ${task.agent} for this card.`,
     ...WORKPLACE[card.work.kind],
+    ...checkpointLines(card, task),
     '',
     ...HANDOFF_INSTRUCTIONS,
     ...(card.tasks.length > 1 ? ['', ...PLAN_EDIT_INSTRUCTIONS] : []),
@@ -45,6 +47,7 @@ function chainSection(card: Card, task: Task): string[] {
   const notes = before.flatMap((t) => {
     const note = t.handoffNote;
     if (!note) return [];
+    const decision = t.checkpointPassed ? [`The user, at this checkpoint: ${t.checkpointPassed.note}`, ''] : [];
     return [
       `## Handoff from ${t.agent}: ${t.title}`,
       '',
@@ -53,6 +56,7 @@ function chainSection(card: Card, task: Task): string[] {
       `Left: ${note.left}`,
       `Risks: ${note.risks}`,
       '',
+      ...decision,
     ];
   });
   return ['# Chain', '', ...lines, '', ...notes];
@@ -60,10 +64,7 @@ function chainSection(card: Card, task: Task): string[] {
 
 /** Where and how the task works. General work's lines override any code-specific lines in the agent's role. */
 const WORKPLACE: Record<CardWork['kind'], readonly string[]> = {
-  repo: [
-    'Work only in the current directory, on the current branch.',
-    'Your branch starts from the work of the tasks before you. Commit your work to it when done. Never push.',
-  ],
+  repo: ['Work only in the current directory, on the current branch.'],
   general: [
     '',
     '# Working without a repo',
@@ -76,6 +77,37 @@ const WORKPLACE: Record<CardWork['kind'], readonly string[]> = {
     'When the last task of the chain ends, REPORT.md must hold the complete answer, or the task fails.',
   ],
 };
+
+/**
+ * What a checkpoint means for this task: its own work stops the card for the user to try, or for repo work, where
+ * its branch starts. After a fresh checkpoint it starts from the default branch and may only read the checkpoint's.
+ */
+function checkpointLines(card: Card, task: Task): string[] {
+  const own = card.tasks.some((t) => t.status === 'pending' && t.id !== task.id) && task.checkpoint !== undefined;
+  const stop = own
+    ? ['When you finish, the card stops so the user can try your work. Say in your handoff note how to run it.']
+    : [];
+  if (card.work.kind === 'general') return stop;
+  const last = card.tasks
+    .slice(
+      0,
+      card.tasks.findIndex((t) => t.id === task.id),
+    )
+    .reverse()
+    .find((t) => t.status === 'done');
+  if (!last || checkpointThen(card, last) !== 'fresh') {
+    return [`Your branch starts from the work of the tasks before you. ${COMMIT}`, ...stop];
+  }
+  const branch = last.checkpointPassed?.recordBranch ?? last.branch ?? '';
+  return [
+    `Your branch starts fresh from the default branch, not from the work of the tasks before you. ${COMMIT}`,
+    `The ${last.agent}'s work before the checkpoint is kept on branch ${branch}. Read it with git (for example`,
+    `\`git log -p ${branch}\`) to learn from it, then build the change properly on your branch instead of copying it.`,
+    ...stop,
+  ];
+}
+
+const COMMIT = 'Commit your work to it when done. Never push.';
 
 /** How to keep the work after a rejection or an interruption. */
 const KEEP_WORK: Record<CardWork['kind'], { reject: string; resume: string }> = {

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, mkdtempSync, readFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { addGitHubLikeOrigin, makeTestRepo } from '../test-support/test-repo.test.js';
@@ -93,5 +93,30 @@ describe(GitHubPublisher.name, () => {
     addGitHubLikeOrigin(repo);
     vi.stubEnv('FAKE_GH_FAIL', '1');
     await expect(new GitHubPublisher(FAKE_GH).publish(input(repo))).rejects.toThrow();
+  });
+
+  it('keeps a checkpoint’s branch: pushes it with no pull request and links to it on GitHub', async () => {
+    const repo = repoWithBranch();
+    const remote = addGitHubLikeOrigin(repo);
+    const answers = join(mkdtempSync(join(tmpdir(), 'gh-')), 'answers.json');
+    writeFileSync(answers, JSON.stringify({ 'repo view': 'https://github.com/owner/repo' }));
+    vi.stubEnv('FAKE_GH_ANSWERS', answers);
+    const log = join(mkdtempSync(join(tmpdir(), 'gh-')), 'log');
+    vi.stubEnv('FAKE_GH_LOG', log);
+
+    expect(await new GitHubPublisher(FAKE_GH).keep({ repoPath: repo, branch: 'task/t1' })).toEqual({
+      recordUrl: 'https://github.com/owner/repo/tree/task/t1',
+    });
+    expect(execFileSync('git', ['branch', '--list', 'task/t1'], { cwd: remote, encoding: 'utf8' })).toContain(
+      'task/t1',
+    );
+    expect(readFileSync(log, 'utf8')).not.toContain('pr');
+  });
+
+  it('keeps nothing on GitHub for a repo off GitHub, or a branch with no commits', async () => {
+    expect(await new GitHubPublisher(FAKE_GH).keep({ repoPath: repoWithBranch(), branch: 'task/t1' })).toEqual({});
+    const empty = repoWithBranch(true);
+    addGitHubLikeOrigin(empty);
+    expect(await new GitHubPublisher(FAKE_GH).keep({ repoPath: empty, branch: 'task/t1' })).toEqual({});
   });
 });

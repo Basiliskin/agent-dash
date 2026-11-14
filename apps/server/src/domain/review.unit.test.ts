@@ -5,6 +5,8 @@ import { finishTask } from './chain.js';
 import {
   BUILD,
   HANDOFF,
+  PROTOTYPE,
+  checkpointCard,
   WORKSPACE,
   backlogCard,
   context,
@@ -31,6 +33,7 @@ import {
   workedTask,
   withLessonRequest,
 } from './review.js';
+import { passCheckpoint } from './checkpoint.js';
 
 /** Only the builder can change files. */
 const canChangeFiles = (agent: string): boolean => agent === 'builder';
@@ -314,5 +317,27 @@ describe('general work in review', () => {
     expect(repoTask && branchOf(repoTask)).toBe(WORKSPACE.branch);
     const folderTask = generalRunningCard().tasks[0];
     expect(() => folderTask && branchOf(folderTask)).toThrow('has no branch');
+  });
+});
+
+describe('reviewing at a checkpoint', () => {
+  it('sends a comment back to the checkpoint task, which keeps its checkpoint', () => {
+    const card = checkpointCard([{ agent: 'reviewer', title: 'Plan it', checkpoint: 'continue' }, ...BUILD]);
+    const { card: back } = rejectCard(card, 'Try again', laterContext(), canChangeFiles);
+    expect(back.tasks[0]).toMatchObject({ title: 'Plan it', status: 'running', checkpoint: 'continue' });
+  });
+
+  it('refuses a plain approve: the checkpoint is passed or stopped at with a note', () => {
+    expect(() => approveCard(checkpointCard(), {}, context())).toThrow('waits at a checkpoint');
+  });
+
+  it('never sends a later comment back past a passed checkpoint', () => {
+    const passed = passCheckpoint(checkpointCard(), { note: 'B' }, WORKSPACE, laterContext()).card;
+    const reviewed = finished(finished(passed));
+    expect(rejectionTarget(reviewed, () => false).title).toBe('Review it');
+    expect(rejectionTarget(reviewed, canChangeFiles).title).toBe('Build it');
+    const { card } = rejectCard(reviewed, 'Fix', laterContext(), canChangeFiles);
+    expect(card.tasks.map((t) => t.status)).toEqual(['done', 'running', 'pending']);
+    expect(PROTOTYPE[0]?.checkpoint).toBe('fresh');
   });
 });

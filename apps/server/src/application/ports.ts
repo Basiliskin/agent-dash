@@ -3,6 +3,7 @@
 import type {
   BoardEvent,
   CardId,
+  ChainStep,
   ProjectEvent,
   ProjectId,
   CardWork,
@@ -104,6 +105,8 @@ export interface PublishInput {
 export abstract class Publisher {
   /** Pushes the branch and opens a draft pull request, when the repo is on GitHub. */
   abstract publish(input: PublishInput): Promise<{ pullRequestUrl?: string }>;
+  /** Pushes a checkpoint's branch as a record, with no pull request, when the repo is on GitHub: its link, if so. */
+  abstract keep(input: { readonly repoPath: string; readonly branch: string }): Promise<{ recordUrl?: string }>;
 }
 
 export interface RunSpec {
@@ -174,7 +177,7 @@ export interface Template {
   readonly name: string;
   /** What the template is for, in a line. */
   readonly summary: string;
-  readonly tasks: readonly { readonly agent: string; readonly title: string }[];
+  readonly tasks: readonly ChainStep[];
 }
 
 /** No template has this name. */

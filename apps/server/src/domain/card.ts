@@ -1,6 +1,9 @@
 import type {
   AgentName,
   BoardEvent,
+  ChainStep,
+  CheckpointRecord,
+  CheckpointThen,
   CardColumn,
   CardId,
   CardWork,
@@ -10,7 +13,6 @@ import type {
   LessonDraft,
   LessonId,
   LessonStatus,
-  NewTask,
   ProjectId,
   PlanEdit,
   ReviewRequestReason,
@@ -38,6 +40,15 @@ export interface Task {
   readonly ranMs?: number;
   /** When the user asked to resume the paused task. Paused tasks resume in this order, ahead of Ready cards. */
   readonly resumeRequestedAt?: IsoTimestamp;
+  /** The card stops for the user's review after this task, and what the next task starts from. */
+  readonly checkpoint?: CheckpointThen;
+  /** The user's note when they passed or stopped at this checkpoint, and the record of its work. */
+  readonly checkpointPassed?: CheckpointPassed;
+}
+
+/** A checkpoint the user decided on: what they said, and where its work is kept. */
+export interface CheckpointPassed extends CheckpointRecord {
+  readonly note: string;
 }
 
 export interface Card {
@@ -143,7 +154,7 @@ export interface NewCard {
   readonly work: CardWork;
   readonly projectId?: ProjectId;
   /** The chain, in the order its tasks run. */
-  readonly tasks: readonly NewTask[];
+  readonly tasks: readonly ChainStep[];
   /** The template the tasks came from, if any. */
   readonly template?: string;
   /** The schedule run creating the card; the server, not the user, creates it then. */
@@ -163,10 +174,21 @@ export function createCard(input: NewCard, ctx: EventContext): Change {
     work: input.work,
     ...(input.projectId === undefined ? {} : { projectId: input.projectId }),
     column: 'backlog',
-    tasks: input.tasks.map((t) => ({ id: ctx.nextId(), agent: t.agent, title: t.title, status: 'pending' })),
+    tasks: input.tasks.map((t) => ({
+      id: ctx.nextId(),
+      agent: t.agent,
+      title: t.title,
+      status: 'pending',
+      ...(t.checkpoint === undefined ? {} : { checkpoint: t.checkpoint }),
+    })),
     ...origin(input).card,
   };
-  const tasks = card.tasks.map((t) => ({ taskId: t.id, agent: t.agent, title: t.title }));
+  const tasks = card.tasks.map((t) => ({
+    taskId: t.id,
+    agent: t.agent,
+    title: t.title,
+    ...(t.checkpoint === undefined ? {} : { checkpoint: t.checkpoint }),
+  }));
   const event: BoardEvent = {
     id: ctx.nextId(),
     type: 'card.created',

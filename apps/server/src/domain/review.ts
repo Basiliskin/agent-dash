@@ -14,6 +14,7 @@ import {
   type Task,
   type Workspace,
 } from './card.js';
+import { atCheckpoint, wallIndex } from './checkpoint.js';
 import { applyProposal, proposedChain, requireProposal } from './plan.js';
 
 /** A task that ran, with the workspace it ran in. */
@@ -90,6 +91,7 @@ export function continueChain(card: Card, workspace: Workspace, ctx: EventContex
  */
 export function approveCard(card: Card, published: { pullRequestUrl?: string }, ctx: EventContext): Change {
   taskToApprove(card);
+  if (atCheckpoint(card)) throw new DomainError(`Card ${card.id} waits at a checkpoint: pass it or stop there`);
   if (taskToContinueWith(card)) throw new DomainError(`Approving card ${card.id} continues its chain`);
   const applied = card.proposal ? applyProposal(card, ctx) : { tasks: card.tasks, events: [] };
   const url = published.pullRequestUrl === undefined ? {} : { pullRequestUrl: published.pullRequestUrl };
@@ -131,10 +133,7 @@ export function rejectCard(
   const rejectionEventId = ctx.nextId();
   const later = card.tasks.slice(card.tasks.findIndex((t) => t.id === task.id) + 1);
   const rerun = later.filter((t) => t.status === 'done' || t.status === 'failed');
-  const tasks = [
-    reopened(task),
-    ...rerun.map((t): Task => ({ id: t.id, agent: t.agent, title: t.title, status: 'pending' })),
-  ];
+  const tasks = [reopened(task), ...rerun.map((t): Task => ({ ...planned(t), status: 'pending' }))];
   const rest = withoutProposal(card);
   return {
     card: { ...rest, column: 'running', tasks: tasks.reduce(replaceTask, card.tasks) },
@@ -164,19 +163,27 @@ export function rejectCard(
 
 /** The task back at work on the rejection, in its own workspace, without its old note or failure. */
 function reopened(task: WorkedTask): Task {
-  const { id, agent, title, sessionId, worktreePath, branch } = task;
-  return { id, agent, title, status: 'running', sessionId, worktreePath, ...(branch === undefined ? {} : { branch }) };
+  const { sessionId, worktreePath, branch } = task;
+  return { ...planned(task), status: 'running', sessionId, worktreePath, ...(branch === undefined ? {} : { branch }) };
 }
 
-/** The task a rejection's comment goes to. */
+/** What a task was planned as, before it ran: kept when it runs again. */
+function planned(task: Task): Omit<Task, 'status'> {
+  const { id, agent, title, checkpoint } = task;
+  return { id, agent, title, ...(checkpoint === undefined ? {} : { checkpoint }) };
+}
+
+/** The task a rejection's comment goes to: at a checkpoint, the checkpoint's task. */
 export function rejectionTarget(card: Card, canChangeFiles: (agent: string) => boolean): WorkedTask {
   const last = reviewedTask(card);
   const proposer = card.tasks.find((t) => t.id === card.proposal?.taskId);
   if (proposer) return workedTask(proposer);
-  if (last.status === 'failed') return last;
+  if (last.status === 'failed' || atCheckpoint(card)) return last;
   // In general work every task may write in the card's folder, so the last task takes the rejection.
   const writes = (agent: string): boolean => card.work.kind === 'general' || canChangeFiles(agent);
-  const editor = [...card.tasks].reverse().find((t) => t.status === 'done' && writes(t.agent));
+  // A passed checkpoint is a wall: the comment goes to a task after it.
+  const after = card.tasks.slice(wallIndex(card) + 1);
+  const editor = after.reverse().find((t) => t.status === 'done' && writes(t.agent));
   return editor ? workedTask(editor) : last;
 }
 

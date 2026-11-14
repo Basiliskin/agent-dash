@@ -51,6 +51,7 @@ function agentOf(card: Card, taskId: string): string {
 
 function describeEvent(card: Card, event: BoardEvent): string {
   if (isLessonEvent(event)) return describeLessonEvent(event);
+  if (isCheckpointEvent(event)) return describeCheckpointEvent(event);
   if ('taskId' in event) return describeTaskEvent(event);
   if (event.type === 'chain.plan_edit_proposed') {
     return `Proposed: ${describePlanEdit(card, event.edit)}. Reason: ${event.reason}`;
@@ -90,6 +91,19 @@ function describeLessonEvent(event: LessonEvent): string {
   }
 }
 
+type CheckpointEvent = Extract<BoardEvent, { type: 'card.checkpoint_passed' | 'card.stopped_at_checkpoint' }>;
+
+function isCheckpointEvent(event: BoardEvent): event is CheckpointEvent {
+  return event.type === 'card.checkpoint_passed' || event.type === 'card.stopped_at_checkpoint';
+}
+
+/** The user's decision at a checkpoint, and where the checkpoint's work is kept. */
+function describeCheckpointEvent(event: CheckpointEvent): string {
+  const verb = event.type === 'card.checkpoint_passed' ? 'Passed the checkpoint' : 'Stopped at the checkpoint';
+  const kept = event.recordUrl ?? event.recordBranch;
+  return `${verb}: ${event.note}${kept === undefined ? '' : `. Its work is kept on ${kept}`}`;
+}
+
 /** Card events that record something the server noticed, without moving the card. */
 type NoteEvent = Extract<
   CardEvent,
@@ -125,7 +139,7 @@ function describeNoteEvent(event: NoteEvent): string {
   return `Commented on the issue with the pull request: ${event.commentUrl}`;
 }
 
-function describeCardEvent(event: CardEvent): string {
+function describeCardEvent(event: Exclude<CardEvent, CheckpointEvent>): string {
   if (isNoteEvent(event)) return describeNoteEvent(event);
   switch (event.type) {
     case 'card.created':
@@ -170,11 +184,14 @@ const PLAIN_TASK = {
   'task.cancelled': 'Cancelled by an approved plan edit',
 } as const;
 
-function describeTaskEvent(event: TaskEvent): string {
+function describeTaskEvent(event: Exclude<TaskEvent, CheckpointEvent>): string {
   if (event.type === 'task.started')
     return event.branch === undefined ? 'Started in the card’s folder' : `Started on ${event.branch}`;
   if (event.type === 'task.finished') return `Finished: ${firstLine(event.handoffNote.done)}`;
   if (event.type === 'task.failed') return `Failed: ${describeFailure(event.reason)}`;
+  if (event.type === 'task.cancelled' && event.stopEventId !== undefined) {
+    return 'Cancelled: the card stopped at the checkpoint';
+  }
   if (event.type === 'task.resumed') {
     return event.from === 'paused' ? 'Resumed after the pause' : 'Resumed after the restart';
   }
@@ -197,6 +214,8 @@ function reviewReason(reason: ReviewRequestReason): string {
       return 'a task failed';
     case 'resume_failed':
       return 'a task failed after its resume';
+    case 'checkpoint':
+      return 'a checkpoint: try the work, then pass it or stop here';
   }
 }
 

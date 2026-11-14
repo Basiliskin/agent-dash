@@ -11,6 +11,8 @@ import type {
   AgentName,
   CardColumn,
   CardId,
+  CheckpointRecord,
+  CheckpointThen,
   EventId,
   HandoffNote,
   IsoTimestamp,
@@ -75,6 +77,8 @@ export interface PlannedTask {
   taskId: TaskId;
   agent: AgentName;
   title: string;
+  /** The card stops for the user's review after this task, although tasks remain. */
+  checkpoint?: CheckpointThen;
 }
 
 /** Which run of a schedule made a card: the schedule's name and the time the run was due. */
@@ -155,7 +159,9 @@ export type ReviewRequestReason =
   /** A task was interrupted, resumed once, and failed again. */
   | { kind: 'resume_failed'; taskId: TaskId }
   /** A task failed (limit reached, session error, incomplete handoff note); the user decides what next. */
-  | { kind: 'task_failed'; taskId: TaskId };
+  | { kind: 'task_failed'; taskId: TaskId }
+  /** A checkpoint's task finished, and tasks remain: the user tries the work before the chain goes on. */
+  | { kind: 'checkpoint'; taskId: TaskId };
 
 /** Running → Needs review. */
 export interface CardReviewRequested extends CardTransition<
@@ -193,6 +199,28 @@ export interface CardChainContinued extends CardTransition<
 }
 
 /**
+ * Needs review → Running. The user approved at a checkpoint with a note saying what they decided; any proposed
+ * plan edits apply, the checkpoint's branch is kept as a record, and the next task starts.
+ */
+export interface CardCheckpointPassed
+  extends CardTransition<'card.checkpoint_passed', 'needs_review', 'running', UserActor>, CheckpointRecord {
+  taskId: TaskId;
+  note: string;
+  appliedPlanEditEventIds: EventId[];
+  nextTaskId: TaskId;
+}
+
+/**
+ * Needs review → Done. The user stopped the card at a checkpoint with a note: the checkpoint's branch is kept as a
+ * record and the remaining tasks are cancelled.
+ */
+export interface CardStoppedAtCheckpoint
+  extends CardTransition<'card.stopped_at_checkpoint', 'needs_review', 'done', UserActor>, CheckpointRecord {
+  taskId: TaskId;
+  note: string;
+}
+
+/**
  * Needs review → Running. The user rejected; the comment goes to one task's agent as input:
  * the task that proposed plan edits or failed, or else the last task that can change files.
  */
@@ -223,6 +251,8 @@ export type CardEvent =
   | CardReviewRequested
   | CardApproved
   | CardChainContinued
+  | CardCheckpointPassed
+  | CardStoppedAtCheckpoint
   | CardRejected;
 
 // ---------------------------------------------------------------------------
@@ -292,9 +322,12 @@ export interface TaskRequeued extends TaskTransition<'task.requeued', 'done' | '
   rejectionEventId: EventId;
 }
 
-/** pending → cancelled. Only pending tasks can be cancelled, through an approved `cancel_task` plan edit. */
+/** pending → cancelled. Only pending tasks are cancelled: by an approved `cancel_task` plan edit, or by Stop here. */
 export interface TaskCancelled extends TaskTransition<'task.cancelled', 'pending', 'cancelled', UserActor> {
-  planEditEventId: EventId;
+  /** The `cancel_task` edit's event; absent when the card was stopped at a checkpoint. */
+  planEditEventId?: EventId;
+  /** The `card.stopped_at_checkpoint` event, when that cancelled it. */
+  stopEventId?: EventId;
 }
 
 export type TaskEvent =
@@ -318,6 +351,11 @@ export type TaskEvent =
 export interface NewTask {
   agent: AgentName;
   title: string;
+}
+
+/** A step of a new card's chain, as a template plans it. */
+export interface ChainStep extends NewTask {
+  checkpoint?: CheckpointThen;
 }
 
 /**

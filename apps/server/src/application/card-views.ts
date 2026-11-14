@@ -1,6 +1,7 @@
 import type {
   BoardEvent,
   CardDetailView,
+  CheckpointWaitView,
   CardFlag,
   CardOriginView,
   CardReviewView,
@@ -12,6 +13,7 @@ import type {
   TaskView,
 } from '@agent-board/events';
 import type { Card, Proposal, Task } from '../domain/card.js';
+import { atCheckpoint, checkpointThen } from '../domain/checkpoint.js';
 import { describePlanEdit } from '../domain/plan.js';
 import { describeFailure } from './card-trace.js';
 
@@ -59,12 +61,25 @@ export function reviewOf(card: Card, history: readonly BoardEvent[], rejectsTo?:
   if (!requested) return undefined;
   const { reason } = requested;
   const summary =
-    reason.kind === 'chain_finished'
+    reason.kind === 'chain_finished' || reason.kind === 'checkpoint'
       ? finishedSummary(card)
       : reason.kind === 'plan_edit'
         ? planSummary(card, card.proposal)
         : failedSummary(card.tasks.find((t) => t.id === reason.taskId));
-  return { reason: reason.kind, summary, ...(rejectsTo === undefined ? {} : { rejectsTo }) };
+  const checkpoint = checkpointWait(card);
+  return {
+    reason: reason.kind,
+    summary,
+    ...(rejectsTo === undefined ? {} : { rejectsTo }),
+    ...(checkpoint === undefined ? {} : { checkpoint }),
+  };
+}
+
+function checkpointWait(card: Card): CheckpointWaitView | undefined {
+  const task = atCheckpoint(card);
+  const then = task && checkpointThen(card, task);
+  if (!task?.worktreePath || then === undefined) return undefined;
+  return { taskId: task.id, worktreePath: task.worktreePath, then };
 }
 
 function finishedSummary(card: Card): string {
@@ -151,6 +166,8 @@ function toTaskView(task: Task): TaskView {
     ...(task.handoffNote === undefined ? {} : { handoffNote: task.handoffNote }),
     ...(task.failure === undefined ? {} : { failure: task.failure }),
     ...(task.resumeRequestedAt === undefined ? {} : { resumeRequested: true }),
+    ...(task.checkpoint === undefined ? {} : { checkpoint: task.checkpoint }),
+    ...(task.checkpointPassed === undefined ? {} : { checkpointPassed: task.checkpointPassed }),
   };
 }
 

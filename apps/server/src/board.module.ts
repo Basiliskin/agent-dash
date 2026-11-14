@@ -10,7 +10,7 @@ import { ListCardFilesHandler, ReadCardFileHandler } from './application/card-fi
 import { KillTaskHandler, PauseTaskHandler, ResumeTaskHandler } from './application/control-task.js';
 import { CreateCardHandler } from './application/create-card.js';
 import { MoveCardToReadyHandler } from './application/move-card-to-ready.js';
-import { ApproveCardHandler, RejectCardHandler } from './application/review-card.js';
+import { ApproveCardHandler, RejectCardHandler, StopAtCheckpointHandler } from './application/review-card.js';
 import {
   AgentCatalog,
   AgentInstructions,
@@ -204,6 +204,7 @@ const DATABASE = Symbol('DATABASE');
     CreateCardHandler,
     MoveCardToReadyHandler,
     ApproveCardHandler,
+    StopAtCheckpointHandler,
     RejectCardHandler,
     PauseTaskHandler,
     ResumeTaskHandler,

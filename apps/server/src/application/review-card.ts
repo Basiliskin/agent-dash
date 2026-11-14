@@ -1,7 +1,14 @@
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import type { CardId, CardSummaryView } from '@agent-board/events';
+import type { CardId, CardSummaryView, CheckpointRecord } from '@agent-board/events';
 import type { Card } from '../domain/card.js';
-import { runningTask } from '../domain/card.js';
+import { DomainError, runningTask } from '../domain/card.js';
+import {
+  atCheckpoint,
+  checkpointNote,
+  passCheckpoint,
+  stopAtCheckpoint,
+  taskAfterCheckpoint,
+} from '../domain/checkpoint.js';
 import {
   approveCard,
   branchOf,
@@ -23,11 +30,16 @@ import { Publisher } from './ports.js';
 import { TaskLauncher } from './task-launcher.js';
 
 /**
- * The user approves a card in Needs review. With plan edits that leave a task to run, the edits apply and
- * the chain continues. Otherwise the work is published and the card is done.
+ * The user approves a card in Needs review. At a checkpoint, the note says what they decided and the chain goes
+ * on. With plan edits that leave a task to run, the edits apply and the chain continues. Otherwise the work is
+ * published and the card is done.
  */
 export class ApproveCardCommand {
-  constructor(readonly cardId: CardId) {}
+  constructor(
+    readonly cardId: CardId,
+    /** Needed at a checkpoint; not used otherwise. */
+    readonly note?: string,
+  ) {}
 }
 
 @CommandHandler(ApproveCardCommand)
@@ -41,9 +53,19 @@ export class ApproveCardHandler implements ICommandHandler<ApproveCardCommand, C
 
   async execute(command: ApproveCardCommand): Promise<CardSummaryView> {
     const card = await Promise.resolve(command.cardId).then((id) => this.cards.load(id));
+    if (atCheckpoint(card)) return this.pass(card, checkpointNote(command.note));
     const next = taskToContinueWith(card);
     if (!next) return this.publish(card);
     const running = this.cards.save(continueChain(card, this.launcher.plan(card, next), this.cards.context()));
+    void this.launcher.launch(running, workedTask(runningTask(running)));
+    return toSummaryView(running);
+  }
+
+  /** Keeps the checkpoint's work first, so a failed push leaves the card waiting at the checkpoint. */
+  private async pass(card: Card, note: string): Promise<CardSummaryView> {
+    const record = await keepCheckpoint(this.publisher, card);
+    const workspace = this.launcher.plan(card, taskAfterCheckpoint(card));
+    const running = this.cards.save(passCheckpoint(card, { note, ...record }, workspace, this.cards.context()));
     void this.launcher.launch(running, workedTask(runningTask(running)));
     return toSummaryView(running);
   }
@@ -63,6 +85,44 @@ export class ApproveCardHandler implements ICommandHandler<ApproveCardCommand, C
           })
         : {};
     const done = this.cards.save(approveCard(card, published, this.cards.context()));
+    await this.chain.removeWorktrees(card);
+    return toSummaryView(done);
+  }
+}
+
+/**
+ * Pushes the branch of the checkpoint the card waits at as a record, with no pull request, when its repo is on
+ * GitHub. General work has no branch, so nothing is kept but its folder.
+ */
+export async function keepCheckpoint(publisher: Publisher, card: Card): Promise<CheckpointRecord> {
+  const task = atCheckpoint(card);
+  if (card.work.kind !== 'repo' || task?.branch === undefined) return {};
+  const recordBranch = task.branch;
+  return { recordBranch, ...(await publisher.keep({ repoPath: card.work.repoPath, branch: recordBranch })) };
+}
+
+/** The user stops a card at its checkpoint with a note: its work is kept, the rest of the chain is cancelled. */
+export class StopAtCheckpointCommand {
+  constructor(
+    readonly cardId: CardId,
+    readonly note: string,
+  ) {}
+}
+
+@CommandHandler(StopAtCheckpointCommand)
+export class StopAtCheckpointHandler implements ICommandHandler<StopAtCheckpointCommand, CardSummaryView> {
+  constructor(
+    private readonly cards: CardAccess,
+    private readonly publisher: Publisher,
+    private readonly chain: ChainPolicy,
+  ) {}
+
+  async execute(command: StopAtCheckpointCommand): Promise<CardSummaryView> {
+    const card = this.cards.load(command.cardId);
+    const note = checkpointNote(command.note);
+    if (!atCheckpoint(card)) throw new DomainError(`Card ${card.id} does not wait at a checkpoint`);
+    const record = await keepCheckpoint(this.publisher, card);
+    const done = this.cards.save(stopAtCheckpoint(card, { note, ...record }, this.cards.context()));
     await this.chain.removeWorktrees(card);
     return toSummaryView(done);
   }

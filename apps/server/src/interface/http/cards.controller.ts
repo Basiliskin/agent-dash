@@ -26,10 +26,10 @@ import { GetBoardQuery, GetCardQuery, GetCardTraceQuery } from '../../applicatio
 import { KillTaskCommand, PauseTaskCommand, ResumeTaskCommand } from '../../application/control-task.js';
 import { CreateCardCommand } from '../../application/create-card.js';
 import { MoveCardToReadyCommand } from '../../application/move-card-to-ready.js';
-import { ApproveCardCommand, RejectCardCommand } from '../../application/review-card.js';
+import { ApproveCardCommand, RejectCardCommand, StopAtCheckpointCommand } from '../../application/review-card.js';
 import { LiveFeed } from '../../application/ports.js';
 import { BoardErrorFilter } from './board-error.filter.js';
-import { parseCreateCardBody, parseRejectCardBody, requiredQuery } from './request-bodies.js';
+import { parseCreateCardBody, parseNoteBody, parseRejectCardBody, requiredQuery } from './request-bodies.js';
 
 /** The repo a card works on when the request names none. */
 export const DEFAULT_REPO_PATH = Symbol('DEFAULT_REPO_PATH');
@@ -86,11 +86,21 @@ export class CardsController {
     return this.commands.execute(new MoveCardToReadyCommand(id));
   }
 
-  /** Pushes the card's branch and opens a draft pull request, when its repo is on GitHub. */
+  /**
+   * Pushes the card's branch and opens a draft pull request, when its repo is on GitHub. At a checkpoint, the body's
+   * note says what the user decided, and the chain goes on.
+   */
   @Post(':id/approve')
   @HttpCode(200)
-  approve(@Param('id') id: string): Promise<CardSummaryView> {
-    return this.commands.execute(new ApproveCardCommand(id));
+  approve(@Param('id') id: string, @Body() body: unknown): Promise<CardSummaryView> {
+    return this.commands.execute(new ApproveCardCommand(id, parseNoteBody(body)));
+  }
+
+  /** Stops the card at its checkpoint with the body's note: its work is kept and the rest of the chain cancelled. */
+  @Post(':id/stop')
+  @HttpCode(200)
+  stop(@Param('id') id: string, @Body() body: unknown): Promise<CardSummaryView> {
+    return this.commands.execute(new StopAtCheckpointCommand(id, parseNoteBody(body) ?? ''));
   }
 
   /** Sends the card back to its agent, in the same session, with the user's comment. */

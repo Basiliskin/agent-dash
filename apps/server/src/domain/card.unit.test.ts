@@ -98,6 +98,23 @@ describe('createCard', () => {
     expect(events[0]).toMatchObject({ template: 'build', tasks: [{ agent: 'builder' }, { agent: 'reviewer' }] });
   });
 
+  it('marks a checkpoint step on its task and in the event', () => {
+    const { card, events } = createCard(
+      {
+        title: 'T',
+        goal: 'G',
+        work: { kind: 'repo', repoPath: '/repo' },
+        tasks: [
+          { agent: 'builder', title: 'Prototype', checkpoint: 'fresh' },
+          { agent: 'builder', title: 'Build' },
+        ],
+      },
+      context(),
+    );
+    expect(card.tasks.map((t) => t.checkpoint)).toEqual(['fresh', undefined]);
+    expect(events[0]).toMatchObject({ tasks: [{ checkpoint: 'fresh' }, { title: 'Build' }] });
+  });
+
   it('refuses a card without tasks', () => {
     expect(() =>
       createCard({ title: 'T', goal: 'G', work: { kind: 'repo', repoPath: '/r' }, tasks: [] }, context()),

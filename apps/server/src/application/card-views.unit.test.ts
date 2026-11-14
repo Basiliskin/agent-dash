@@ -93,6 +93,24 @@ describe('reviewOf', () => {
     expect(reviewOf(card, requested(reason))?.summary).toBe('Plan edits proposed.');
   });
 
+  it('says where to try the work of a checkpoint the card waits at, and what follows it', () => {
+    const checkpoint = { ...finished, checkpoint: 'fresh' } as const;
+    const waiting = { ...card, tasks: [checkpoint, pending] };
+    expect(reviewOf(waiting, requested({ kind: 'checkpoint', taskId: 't2' }))).toEqual({
+      reason: 'checkpoint',
+      summary: 'Added paging.',
+      checkpoint: { taskId: 't2', worktreePath: '/wt', then: 'fresh' },
+    });
+    const noPlace = { id: 't2', agent: 'builder', title: 'T', status: 'done', checkpoint: 'fresh' } as const;
+    const nowhere = { ...card, tasks: [noPlace, pending] };
+    expect(reviewOf(nowhere, requested({ kind: 'checkpoint', taskId: 't2' }))?.checkpoint).toBeUndefined();
+    const decided = { ...checkpoint, checkpointPassed: { note: 'B' } };
+    expect(toDetailView({ ...card, tasks: [decided] }, []).tasks[0]).toMatchObject({
+      checkpoint: 'fresh',
+      checkpointPassed: { note: 'B' },
+    });
+  });
+
   it('is nothing outside Needs review, or without a review request', () => {
     expect(reviewOf({ ...card, column: 'done' }, requested({ kind: 'task_failed', taskId: 't2' }))).toBeUndefined();
     expect(reviewOf(card, [])).toBeUndefined();

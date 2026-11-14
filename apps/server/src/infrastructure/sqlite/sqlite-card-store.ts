@@ -10,7 +10,16 @@ import type {
   TaskStatus,
 } from '@agent-board/events';
 import { CardStore } from '../../application/ports.js';
-import type { Card, Change, Lesson, Proposal, Task, CardIssue, CardSchedule } from '../../domain/card.js';
+import type {
+  Card,
+  Change,
+  CheckpointPassed,
+  Lesson,
+  Proposal,
+  Task,
+  CardIssue,
+  CardSchedule,
+} from '../../domain/card.js';
 import { inTransaction } from './database.js';
 
 type Row = Record<string, SQLOutputValue>;
@@ -110,12 +119,13 @@ export class SqliteCardStore extends CardStore {
     this.db
       .prepare(
         `INSERT INTO tasks (id, card_id, position, agent, title, status, session_id, worktree_path, branch, handoff_note,
-           failure, resumed, ran_ms, resume_requested_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           failure, resumed, ran_ms, resume_requested_at, checkpoint, checkpoint_passed)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET position = excluded.position, status = excluded.status,
            session_id = excluded.session_id, worktree_path = excluded.worktree_path, branch = excluded.branch,
            handoff_note = excluded.handoff_note, failure = excluded.failure, resumed = excluded.resumed,
-           ran_ms = excluded.ran_ms, resume_requested_at = excluded.resume_requested_at`,
+           ran_ms = excluded.ran_ms, resume_requested_at = excluded.resume_requested_at,
+           checkpoint = excluded.checkpoint, checkpoint_passed = excluded.checkpoint_passed`,
       )
       .run(
         task.id,
@@ -127,11 +137,13 @@ export class SqliteCardStore extends CardStore {
         task.sessionId ?? null,
         task.worktreePath ?? null,
         task.branch ?? null,
-        task.handoffNote ? JSON.stringify(task.handoffNote) : null,
-        task.failure ? JSON.stringify(task.failure) : null,
+        jsonOrNull(task.handoffNote),
+        jsonOrNull(task.failure),
         task.resumed ? 1 : 0,
         task.ranMs ?? null,
         task.resumeRequestedAt ?? null,
+        task.checkpoint ?? null,
+        jsonOrNull(task.checkpointPassed),
       );
   }
 
@@ -170,6 +182,8 @@ function toTask(row: Row): Task {
     ...(row['resumed'] === 1 ? { resumed: true } : {}),
     ...(row['ran_ms'] === null || row['ran_ms'] === undefined ? {} : { ranMs: Number(row['ran_ms']) }),
     ...optional('resumeRequestedAt', row['resume_requested_at']),
+    ...(row['checkpoint'] === 'fresh' || row['checkpoint'] === 'continue' ? { checkpoint: row['checkpoint'] } : {}),
+    ...optionalJson<CheckpointPassed>('checkpointPassed', row['checkpoint_passed']),
   };
 }
 
@@ -189,6 +203,10 @@ function toLesson(row: Row): Lesson {
 
 function optional<K extends string>(key: K, value: SQLOutputValue | undefined): Partial<Record<K, string>> {
   return value === null || value === undefined ? {} : ({ [key]: String(value) } as Record<K, string>);
+}
+
+function jsonOrNull(value: object | undefined): string | null {
+  return value === undefined ? null : JSON.stringify(value);
 }
 
 function optionalJson<T>(key: string, value: SQLOutputValue | undefined): Record<string, T> {

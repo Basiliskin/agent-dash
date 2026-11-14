@@ -26,9 +26,11 @@ The user creates a card in Backlog (`card.created`), with its chain already plan
 | (new) | Ready | Server | A schedule is due, or a webhook is called, and its previous card is Done, or it has none |
 | Ready | Running | Server | A slot is free and plan usage allows it; the chain's first task starts |
 | Running | Running | Server | A task finishes and the next `pending` task starts (`task.started`) |
-| Running | Needs review | Server | The last task finishes (`chain_finished`); a task fails (`task_failed`); a task proposes plan edits (`plan_edit`) |
+| Running | Needs review | Server | The last task finishes (`chain_finished`); a task fails (`task_failed`); a task proposes plan edits (`plan_edit`); a checkpoint's task finishes with tasks left (`checkpoint`) |
 | Running | Needs review | User kills | The running or paused task fails (`task.killed`, `stopped_by_user`), reason `task_failed` |
 | Needs review | Done | User approves | The last task that ran is `done` and no `pending` task would run next. A proposal is applied first. A branch with no commits beyond the base, or one that no longer exists (its work already reached the base some other way), is not published; the card still moves to Done. Otherwise, on GitHub repos the server pushes the branch and opens a draft pull request against the default branch, then removes the worktree; the branch stays. It never merges: the user merges on GitHub. If the push fails, the card stays in Needs review. General work publishes nothing, and its folder stays |
+| Needs review | Running | User passes a checkpoint | A note is required. The checkpoint's branch is pushed as a record with no pull request (on GitHub repos), any proposal is applied, `card.checkpoint_passed`, and the next `pending` task starts |
+| Needs review | Done | User stops at a checkpoint | A note is required. The branch is kept the same way, every `pending` task is cancelled (`task.cancelled` with `stopEventId`), `card.stopped_at_checkpoint` |
 | Needs review | Running | User approves plan edits | The proposal is applied (`task.cancelled` for each cancelled or split task), `card.chain_continued`, and the first `pending` task starts |
 | Needs review | Running | User rejects | A comment is required. Any proposal is dropped. The target task goes back to `running` (`task.reopened`) and its own session continues with `--resume`, the comment as input; every `done` or `failed` task after it goes back to `pending` (`task.requeued`) and runs again, from a fresh branch, once the target is done. The target is the task that proposed the edits, else a failed last task, else the last `done` task whose agent can change files (Edit, Write, MultiEdit or NotebookEdit; every agent can in general work), else the last task |
 
@@ -55,3 +57,11 @@ The user moves cards only from Backlog to Ready, and a schedule or webhook only 
 - They only touch `pending` tasks. A new task goes at the end, or right after the proposing task or a `pending` one.
 - The proposing task is `done` when the card stops; the edits wait as the card's **proposal** until the user decides. Approving applies them; rejecting drops them.
 - Approving edits that leave no `pending` task applies them and publishes, like any approve.
+
+## Checkpoints
+
+A template step with `"checkpoint": true` stops the card for review after its task, while tasks remain.
+
+- `then` is `fresh` (the default) or `continue`. After a fresh checkpoint the next task branches from the default branch, and its prompt carries the user's note, the checkpoint's handoff note and the record branch to read. General work always continues.
+- At a checkpoint a rejection goes to the checkpoint's task. Once passed, a checkpoint is a wall: rejections, reruns and plan edits touch only the tasks after it.
+- A plain approve is refused at a checkpoint; it is passed or stopped at, each with a note.

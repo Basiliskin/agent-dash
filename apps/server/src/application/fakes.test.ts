@@ -187,6 +187,12 @@ export class FakePublisher extends Publisher {
     this.published.push(input);
     return Promise.resolve(this.result);
   }
+  readonly kept: { repoPath: string; branch: string }[] = [];
+  keep(input: { repoPath: string; branch: string }): Promise<{ recordUrl?: string }> {
+    if (this.fail) return Promise.reject(new Error('push rejected'));
+    this.kept.push(input);
+    return Promise.resolve({ recordUrl: `https://github.com/o/r/tree/${input.branch}` });
+  }
 }
 
 export class FakeRunner extends TaskRunner {

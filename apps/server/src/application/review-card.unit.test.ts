@@ -1,18 +1,26 @@
 import { describe, expect, it } from 'vitest';
-import type { NewTask } from '@agent-board/events';
+import type { ChainStep } from '@agent-board/events';
 import { DomainError, createCard, moveCardToReady, nextTask, startCard, type Card } from '../domain/card.js';
 import { finishTask } from '../domain/chain.js';
 import { fakeApp, settle, type FakeApp } from './fakes.test.js';
-import { ApproveCardCommand, ApproveCardHandler, RejectCardCommand, RejectCardHandler } from './review-card.js';
+import {
+  ApproveCardCommand,
+  ApproveCardHandler,
+  keepCheckpoint,
+  RejectCardCommand,
+  RejectCardHandler,
+  StopAtCheckpointCommand,
+  StopAtCheckpointHandler,
+} from './review-card.js';
 
 const HANDOFF = '## Done\nA\n## Found\nB\n## Left\nC\n## Risks\nD';
 
-const BUILD: NewTask[] = [
+const BUILD: ChainStep[] = [
   { agent: 'builder', title: 'Build' },
   { agent: 'reviewer', title: 'Review' },
 ];
 
-function cardInReview(app: FakeApp, resultText = HANDOFF, tasks: NewTask[] = BUILD.slice(0, 1)): Card {
+function cardInReview(app: FakeApp, resultText = HANDOFF, tasks: ChainStep[] = BUILD.slice(0, 1)): Card {
   const { cards, launcher } = app;
   const created = cards.save(
     createCard({ title: 'T', goal: 'G', work: { kind: 'repo', repoPath: '/repo' }, tasks }, cards.context()),
@@ -227,5 +235,75 @@ describe(RejectCardHandler.name, () => {
     const card = cardInReview(app);
     await expect(reject(app).execute(new RejectCardCommand(card.id, ' '))).rejects.toThrow(DomainError);
     expect(app.runner.started).toEqual([]);
+  });
+});
+
+const PROTOTYPE: ChainStep[] = [{ agent: 'builder', title: 'Prototype', checkpoint: 'fresh' }, ...BUILD];
+
+describe('approving at a checkpoint', () => {
+  it('needs a note, keeps the checkpoint’s branch with no pull request, and starts the next task fresh', async () => {
+    const app = fakeApp();
+    const card = cardInReview(app, HANDOFF, PROTOTYPE);
+    const branch = card.tasks[0]?.branch;
+    await expect(approve(app).execute(new ApproveCardCommand(card.id))).rejects.toThrow('needs a note');
+    expect(app.publisher.kept).toEqual([]);
+
+    const view = await approve(app).execute(new ApproveCardCommand(card.id, 'Go with B'));
+    await settle();
+
+    expect(view.column).toBe('running');
+    expect(app.publisher.published).toEqual([]);
+    expect(app.publisher.kept).toEqual([{ repoPath: '/repo', branch }]);
+    const saved = app.store.get(card.id);
+    expect(saved?.tasks[0]?.checkpointPassed).toEqual({
+      note: 'Go with B',
+      recordBranch: branch,
+      recordUrl: `https://github.com/o/r/tree/${String(branch)}`,
+    });
+    expect(app.workspaces.prepared.at(-1)).toMatchObject({ branch: saved?.tasks[1]?.branch });
+    expect(app.workspaces.prepared.at(-1)?.base).toBeUndefined();
+    expect(app.runner.started.at(-1)?.spec.prompt).toContain('The user, at this checkpoint: Go with B');
+  });
+
+  it('leaves the card at the checkpoint when its branch cannot be pushed', async () => {
+    const app = fakeApp();
+    const card = cardInReview(app, HANDOFF, PROTOTYPE);
+    app.publisher.fail = true;
+    await expect(approve(app).execute(new ApproveCardCommand(card.id, 'B'))).rejects.toThrow('push rejected');
+    expect(app.store.get(card.id)?.column).toBe('needs_review');
+  });
+});
+
+describe(StopAtCheckpointHandler.name, () => {
+  function stop(app: FakeApp): StopAtCheckpointHandler {
+    return new StopAtCheckpointHandler(app.cards, app.publisher, app.policy);
+  }
+
+  it('keeps the branch, cancels the rest of the chain, moves the card to Done and removes the worktree', async () => {
+    const app = fakeApp();
+    const card = cardInReview(app, HANDOFF, PROTOTYPE);
+    const view = await stop(app).execute(new StopAtCheckpointCommand(card.id, 'Not worth it'));
+    expect(view.column).toBe('done');
+    expect(app.publisher.kept).toHaveLength(1);
+    expect(app.store.get(card.id)?.tasks.map((t) => t.status)).toEqual(['done', 'cancelled', 'cancelled']);
+    expect(app.workspaces.removed).toHaveLength(1);
+  });
+
+  it('refuses an empty note, and a card that does not wait at a checkpoint', async () => {
+    const app = fakeApp();
+    const card = cardInReview(app, HANDOFF, PROTOTYPE);
+    await expect(stop(app).execute(new StopAtCheckpointCommand(card.id, ' '))).rejects.toThrow('needs a note');
+    const plain = chainInReview(app);
+    await expect(stop(app).execute(new StopAtCheckpointCommand(plain.id, 'x'))).rejects.toBeInstanceOf(DomainError);
+  });
+});
+
+describe('keepCheckpoint', () => {
+  it('keeps nothing for general work, or for a card that does not wait at a checkpoint', async () => {
+    const app = fakeApp();
+    const card = cardInReview(app, HANDOFF, PROTOTYPE);
+    expect(await keepCheckpoint(app.publisher, { ...card, work: { kind: 'general' } })).toEqual({});
+    expect(await keepCheckpoint(app.publisher, chainInReview(app))).toEqual({});
+    expect(app.publisher.kept).toEqual([]);
   });
 });

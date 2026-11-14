@@ -86,3 +86,14 @@ export interface IssueLink {
   number: number;
   url: string;
 }
+
+/** What follows a checkpoint: the next task starts from the default branch, or builds on the checkpoint's work. */
+export type CheckpointThen = 'fresh' | 'continue';
+
+/** What passing or stopping at a checkpoint keeps of its work: the branch, and its link once pushed to GitHub. */
+export interface CheckpointRecord {
+  /** The checkpoint task's branch; absent for general work. */
+  recordBranch?: string;
+  /** The pushed branch on GitHub; absent when the repo is not on GitHub or the branch has no commits. */
+  recordUrl?: string;
+}

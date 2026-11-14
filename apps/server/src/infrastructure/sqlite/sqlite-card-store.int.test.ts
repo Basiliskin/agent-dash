@@ -27,6 +27,32 @@ function newChange() {
 }
 
 describe(SqliteCardStore.name, () => {
+  it('keeps a task’s checkpoint and what the user decided there', () => {
+    const store = new SqliteCardStore(openDatabase(':memory:'));
+    const change = createCard(
+      {
+        title: 'T',
+        goal: 'G',
+        work: { kind: 'repo', repoPath: '/r' },
+        tasks: [
+          { agent: 'builder', title: 'Prototype', checkpoint: 'continue' },
+          { agent: 'builder', title: 'Build' },
+        ],
+      },
+      context(),
+    );
+    store.save(change);
+    const { card } = change;
+    const [first, second] = card.tasks;
+    if (!first || !second) throw new Error('no tasks');
+    const passed = { note: 'Go', recordBranch: 'task/p', recordUrl: 'https://github.com/o/r/tree/task/p' };
+    store.save({ card: { ...card, tasks: [{ ...first, checkpointPassed: passed }, second] }, events: [] });
+    expect(store.get(card.id)?.tasks.map((t) => [t.checkpoint, t.checkpointPassed])).toEqual([
+      ['continue', passed],
+      [undefined, undefined],
+    ]);
+  });
+
   it('keeps whether a card is repo work or general work', () => {
     const store = new SqliteCardStore(openDatabase(':memory:'));
     const repo = newChange();

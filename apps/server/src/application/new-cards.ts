@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { CardWork, IssueLink, NewTask, ProjectId, ScheduledRun, WebhookCall } from '@agent-board/events';
+import type { CardWork, IssueLink, ChainStep, ProjectId, ScheduledRun, WebhookCall } from '@agent-board/events';
 import { createCard, moveCardToReady, SERVER, type Change } from '../domain/card.js';
 import { CardAccess } from './card-access.js';
 import { AgentCatalog, TemplateCatalog, WorkFolders, type CardSpec } from './ports.js';
@@ -36,7 +36,7 @@ export class ChainPicker {
   ) {}
 
   /** A single agent's task carries the card's title. Refuses an agent that has no folder. */
-  async tasks(title: string, pick: { template: string | undefined; agent: string | undefined }): Promise<NewTask[]> {
+  async tasks(title: string, pick: { template: string | undefined; agent: string | undefined }): Promise<ChainStep[]> {
     const tasks =
       pick.template === undefined
         ? [{ agent: pick.agent ?? DEFAULT_AGENT, title }]

@@ -36,6 +36,10 @@ _Avoid_: Pipeline, workflow, plan graph
 A named chain a new card can start from, such as investigator, then planner, then builder, then reviewer.
 _Avoid_: Preset, recipe, workflow
 
+**Checkpoint**:
+A step in a template after which the card stops for the user's review although tasks remain. The next task either continues from the checkpoint's work or starts fresh, carrying forward only what was said.
+_Avoid_: Gate, pause point, approval step
+
 **Plan edit**:
 A change an agent proposes to its own card's chain, such as adding, splitting or cancelling a task. It applies only when the user approves it.
 _Avoid_: Replan, chain mutation

@@ -62,6 +62,11 @@ export function parseRejectCardBody(body: unknown): { comment: string; lesson: b
   return { comment: requiredText(value, 'comment'), lesson };
 }
 
+/** Checks the body of `POST /cards/:id/approve` and `/stop`: the note said at a checkpoint, if any. */
+export function parseNoteBody(body: unknown): string | undefined {
+  return optionalText(asObject(body), 'note').note;
+}
+
 function asObject(body: unknown): Record<string, unknown> {
   return (typeof body === 'object' && body !== null ? body : {}) as Record<string, unknown>;
 }

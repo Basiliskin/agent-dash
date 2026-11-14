@@ -31,6 +31,20 @@ describe(FileTemplateCatalog.name, () => {
     });
   });
 
+  it('reads a checkpoint, starting the next task fresh unless it says to continue', async () => {
+    const steps = [
+      { agent: 'prototyper', title: 'Prototype', checkpoint: true },
+      { agent: 'planner', title: 'Plan', checkpoint: true, then: 'continue' },
+      { agent: 'builder', title: 'Build', checkpoint: false },
+    ];
+    const dir = templatesDir({ 'p.json': JSON.stringify({ summary: 's', tasks: steps }) });
+    expect((await new FileTemplateCatalog(dir).template('p')).tasks).toEqual([
+      { agent: 'prototyper', title: 'Prototype', checkpoint: 'fresh' },
+      { agent: 'planner', title: 'Plan', checkpoint: 'continue' },
+      { agent: 'builder', title: 'Build' },
+    ]);
+  });
+
   it('lists every template file by name, skipping other files', async () => {
     const catalog = new FileTemplateCatalog(templatesDir({ 'b.json': BUILD, 'a.json': BUILD, 'notes.md': 'x' }));
     expect((await catalog.list()).map((t) => t.name)).toEqual(['a', 'b']);
@@ -58,6 +72,9 @@ describe(FileTemplateCatalog.name, () => {
     [JSON.stringify({ summary: 'x', tasks: [] }), 'needs "tasks"'],
     [JSON.stringify({ summary: 'x', tasks: [{ agent: 'builder' }] }), 'needs "tasks"'],
     [JSON.stringify({ summary: 'x', tasks: ['builder'] }), 'needs "tasks"'],
+    [JSON.stringify({ summary: 'x', tasks: [{ agent: 'a', title: 't', checkpoint: 'yes' }] }), '"checkpoint" is true'],
+    [JSON.stringify({ summary: 'x', tasks: [{ agent: 'a', title: 't', then: 'continue' }] }), '"then" is'],
+    [JSON.stringify({ summary: 'x', tasks: [{ agent: 'a', title: 't', checkpoint: true, then: 'x' }] }), '"then" is'],
   ])('refuses a template file holding %s', async (content, message) => {
     await expect(new FileTemplateCatalog(templatesDir({ 't.json': content })).template('t')).rejects.toThrow(message);
   });

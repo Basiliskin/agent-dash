@@ -1,5 +1,5 @@
 // Cards at each stage of their life, for the domain's unit tests. Not a test suite itself.
-import type { NewTask } from '@agent-board/events';
+import type { ChainStep } from '@agent-board/events';
 import { createCard, moveCardToReady, startCard, type Card, type EventContext, type Task } from './card.js';
 import { finishTask, type ChainRules } from './chain.js';
 
@@ -17,10 +17,22 @@ export const RULES: ChainRules = {
   reportWritten: false,
 };
 
-export const BUILD: readonly NewTask[] = [
+export const BUILD: readonly ChainStep[] = [
   { agent: 'builder', title: 'Build it' },
   { agent: 'reviewer', title: 'Review it' },
 ];
+
+/** A prototype that stops for the user, then the real build from a fresh branch, then its review. */
+export const PROTOTYPE: readonly ChainStep[] = [
+  { agent: 'builder', title: 'Prototype it', checkpoint: 'fresh' },
+  { agent: 'builder', title: 'Build it' },
+  { agent: 'reviewer', title: 'Review it' },
+];
+
+/** A prototype card whose first task finished and stopped at its checkpoint. */
+export function checkpointCard(tasks: readonly ChainStep[] = PROTOTYPE, resultText = HANDOFF): Card {
+  return finished(runningCard(tasks), resultText);
+}
 
 export function context(): EventContext {
   let n = 0;
@@ -33,19 +45,19 @@ export function laterContext(): EventContext {
   return { at: '2026-11-13T11:00:00.000Z', nextId: () => `later-${String(++n)}` };
 }
 
-export function backlogCard(tasks: readonly NewTask[] = [{ agent: 'builder', title: 'Add route' }]): Card {
+export function backlogCard(tasks: readonly ChainStep[] = [{ agent: 'builder', title: 'Add route' }]): Card {
   return createCard(
     { title: 'Add route', goal: 'Add GET /hello', work: { kind: 'repo', repoPath: '/repo' }, tasks },
     context(),
   ).card;
 }
 
-export function runningCard(tasks?: readonly NewTask[]): Card {
+export function runningCard(tasks?: readonly ChainStep[]): Card {
   return startCard(moveCardToReady(backlogCard(tasks), context()).card, WORKSPACE, context()).card;
 }
 
 /** A Running general-work card: its first task works in the card's folder, with no branch. */
-export function generalRunningCard(tasks?: readonly NewTask[]): Card {
+export function generalRunningCard(tasks?: readonly ChainStep[]): Card {
   const card: Card = { ...backlogCard(tasks), work: { kind: 'general' } };
   return startCard(moveCardToReady(card, context()).card, FOLDER, context()).card;
 }
