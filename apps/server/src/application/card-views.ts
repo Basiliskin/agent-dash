@@ -112,22 +112,31 @@ export function toSummaryView(card: Card): CardSummaryView {
 export function toDetailView(
   card: Card,
   sessionLines: SessionLineView[],
-  extra: { rejectsTo?: string; folder?: string } = {},
+  extra: { rejectsTo?: string; folder?: string; review?: CardReviewView; costUsd?: number } = {},
 ): CardDetailView {
-  const { rejectsTo, folder } = extra;
+  const { rejectsTo, folder, review } = extra;
   return {
     ...toSummaryView(card),
     goal: card.goal,
     ...(card.work.kind === 'repo' ? { repoPath: card.work.repoPath } : {}),
     ...(folder === undefined ? {} : { folder }),
-    ...(card.schedule ? { schedule: card.schedule.name } : {}),
-    ...(card.issue ? { issue: { number: card.issue.number, url: card.issue.url } } : {}),
-    ...(card.webhook ? { webhook: card.webhook.name } : {}),
-    ...(card.pullRequestUrl === undefined ? {} : { pullRequestUrl: card.pullRequestUrl }),
+    ...sourceAndResult(card),
     tasks: card.tasks.map(toTaskView),
     ...(card.proposal ? { proposal: toProposalView(card, card.proposal) } : {}),
     sessionLines,
     ...(rejectsTo === undefined ? {} : { rejectsTo }),
+    ...(review === undefined ? {} : { review }),
+    costUsd: extra.costUsd ?? 0,
+  };
+}
+
+/** Where the card came from, and the pull request it led to, for the fields it has. */
+function sourceAndResult(card: Card): Pick<CardDetailView, 'schedule' | 'issue' | 'webhook' | 'pullRequestUrl'> {
+  return {
+    ...(card.schedule ? { schedule: card.schedule.name } : {}),
+    ...(card.issue ? { issue: { number: card.issue.number, url: card.issue.url } } : {}),
+    ...(card.webhook ? { webhook: card.webhook.name } : {}),
+    ...(card.pullRequestUrl === undefined ? {} : { pullRequestUrl: card.pullRequestUrl }),
   };
 }
 

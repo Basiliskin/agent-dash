@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TraceEntryView } from '@agent-board/events';
-import { sessionStats, totalCost, traceTime } from './trace';
+import { sessionStats, traceTime } from './trace';
 
 const entry = (extra: Partial<TraceEntryView> = {}): TraceEntryView => ({
   at: '2026-11-13T10:04:05.000Z',
@@ -20,12 +20,5 @@ describe('sessionStats', () => {
 describe('traceTime', () => {
   it('shows the time of day of the entry', () => {
     expect(traceTime(entry(), 'en-GB')).toMatch(/^\d\d:\d\d:05$/);
-  });
-});
-
-describe('totalCost', () => {
-  it('adds up the sessions’ costs, and has none when no session reported one', () => {
-    expect(totalCost([entry({ costUsd: 0.25 }), entry(), entry({ costUsd: 0.5 })])).toBe(0.75);
-    expect(totalCost([entry()])).toBeUndefined();
   });
 });

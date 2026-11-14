@@ -47,16 +47,6 @@ export function describeLine(line: SessionLineView): LineDisplay {
   return { label: LABELS[line.kind], tone: quiet ? 'quiet' : 'normal' };
 }
 
-/** Housekeeping Claude Code prints in the background, such as thinking-token counts and task notifications. */
-export function isBackgroundLine(line: SessionLineView): boolean {
-  return line.kind === 'other' && line.isError !== true;
-}
-
-/** The session lines to show: background lines only when the viewer asks for them. */
-export function visibleLines(lines: readonly SessionLineView[], showBackground: boolean): SessionLineView[] {
-  return showBackground ? [...lines] : lines.filter((line) => !isBackgroundLine(line));
-}
-
 export interface ReviewActions {
   /** Reject with a comment: the last task that can change files continues its session, and the tasks after it run again. */
   readonly canReject: boolean;

@@ -7,7 +7,7 @@ import { rejectsTo } from '../domain/review.js';
 import { CardAccess } from './card-access.js';
 import { ChainPolicy } from './chain-policy.js';
 import { cardTrace } from './card-trace.js';
-import { toDetailView, toTileView } from './card-views.js';
+import { reviewOf, toDetailView, toTileView } from './card-views.js';
 import { CardStore, SessionLog, WorkFolders } from './ports.js';
 import { TaskWatch } from './task-watch.js';
 
@@ -58,7 +58,10 @@ export class GetCardHandler implements IQueryHandler<GetCardQuery, CardDetailVie
     const canChangeFiles = await this.chain.canChangeFiles();
     const card = this.cards.load(query.cardId);
     const to = rejectsTo(card, canChangeFiles);
+    const review = reviewOf(card, this.cards.history(card.id), to);
     return toDetailView(card, this.log.listForCard(card.id), {
+      costUsd: cardSpendUsd(this.log.resultsForCard(card.id)),
+      ...(review ? { review } : {}),
       ...(to === undefined ? {} : { rejectsTo: to }),
       ...(card.work.kind === 'general' ? { folder: this.folders.pathFor(card.id) } : {}),
     });

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { CardId } from '@agent-board/events';
+import type { BoardEvent, CardId } from '@agent-board/events';
 import type { Card, Change, EventContext, Lesson } from '../domain/card.js';
 import { CardStore, Clock, IdGenerator, LiveFeed } from './ports.js';
 
@@ -39,6 +39,11 @@ export class CardAccess {
     const lesson = this.store.lessons().find((l) => l.id === id);
     if (!lesson) throw new LessonNotFoundError(id);
     return lesson;
+  }
+
+  /** The card's events, oldest first. */
+  history(id: CardId): BoardEvent[] {
+    return this.store.history(id);
   }
 
   /** Every card, in the order they were created. */

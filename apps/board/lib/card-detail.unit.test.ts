@@ -5,12 +5,10 @@ import {
   workPlace,
   applyLiveItem,
   describeLine,
-  isBackgroundLine,
   controlActions,
   mergeSessionLines,
   lessonLabel,
   reviewActions,
-  visibleLines,
 } from './card-detail';
 
 const line = (id: string, extra: Partial<SessionLineView> = {}): SessionLineView => ({
@@ -24,6 +22,7 @@ const line = (id: string, extra: Partial<SessionLineView> = {}): SessionLineView
 
 const card: CardDetailView = {
   id: 'c',
+  costUsd: 0,
   title: 'T',
   work: 'repo',
   column: 'running',
@@ -62,19 +61,6 @@ describe('describeLine', () => {
     expect(describeLine(line('a', { kind: 'other' }))).toEqual({ label: 'Other', tone: 'quiet' });
     expect(describeLine(line('a', { kind: 'tool_result', isError: true }))).toEqual({ label: 'Output', tone: 'error' });
     expect(describeLine(line('a', { kind: 'result', isError: false }))).toEqual({ label: 'Result', tone: 'normal' });
-  });
-});
-
-describe('isBackgroundLine and visibleLines', () => {
-  const lines = [line('1', { kind: 'other' }), line('2'), line('3', { kind: 'other', isError: true })];
-
-  it('treats housekeeping lines as background, unless they report an error', () => {
-    expect(lines.map(isBackgroundLine)).toEqual([true, false, false]);
-  });
-
-  it('hides background lines until the viewer asks for them', () => {
-    expect(visibleLines(lines, false).map((l) => l.id)).toEqual(['2', '3']);
-    expect(visibleLines(lines, true)).toEqual(lines);
   });
 });
 
@@ -148,6 +134,7 @@ describe('workPlace', () => {
     expect(workPlace({ ...card, repoPath: '/r' })).toEqual({ label: 'Repo', path: '/r' });
     const bare: CardDetailView = {
       id: 'c',
+      costUsd: 0,
       title: 'T',
       column: 'running',
       work: 'repo',

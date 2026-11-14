@@ -86,7 +86,7 @@ const REVIEW_TONES: Record<CardReviewView['reason'], Tone> = {
 };
 
 /** The card's tone: what colours its top edge. Only cards that want attention have one. */
-export function cardTone(card: CardTileView): Tone | undefined {
+export function cardTone(card: Pick<CardTileView, 'review' | 'flag'>): Tone | undefined {
   if (card.review) return REVIEW_TONES[card.review.reason];
   return card.flag === undefined ? undefined : 'warn';
 }

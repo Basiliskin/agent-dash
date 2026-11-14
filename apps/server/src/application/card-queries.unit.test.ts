@@ -106,6 +106,26 @@ describe(GetCardHandler.name, () => {
     expect(view.rejectsTo).toBe('builder');
   });
 
+  it('says why the card waits and what its sessions cost', async () => {
+    const { cards, store, log, policy, folders } = appWithCard();
+    const card = finishedChain();
+    const at = { id: 'e', at: 'T', cardId: card.id, actor: { kind: 'server' } } as const;
+    const reason = { kind: 'chain_finished', lastTaskId: 't' } as const;
+    store.save({
+      card,
+      events: [{ ...at, type: 'card.review_requested', from: 'running', to: 'needs_review', reason }],
+    });
+    log.append({
+      cardId: card.id,
+      taskId: 't',
+      at: 'z',
+      raw: '{}',
+      summaries: [{ kind: 'result', text: '', costUsd: 0.4 }],
+    });
+    const view = await new GetCardHandler(cards, log, policy, folders).execute(new GetCardQuery(card.id));
+    expect(view).toMatchObject({ review: { reason: 'chain_finished', rejectsTo: 'builder' }, costUsd: 0.4 });
+  });
+
   it('refuses an unknown card', async () => {
     const { cards, log, policy, folders } = appWithCard();
     await expect(new GetCardHandler(cards, log, policy, folders).execute(new GetCardQuery('nope'))).rejects.toThrow(

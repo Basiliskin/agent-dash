@@ -141,7 +141,13 @@ describe('toDetailView', () => {
         },
       ],
       sessionLines: [line],
+      costUsd: 0,
     });
+  });
+
+  it('carries why the card waits and what it cost', () => {
+    const review = { reason: 'task_failed', summary: 'builder failed' } as const;
+    expect(toDetailView(card, [], { review, costUsd: 1.5 })).toMatchObject({ review, costUsd: 1.5 });
   });
 });
 

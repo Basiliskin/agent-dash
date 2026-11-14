@@ -37,6 +37,7 @@ describe('cardVersion', () => {
   it('changes with the column and with each task’s status', () => {
     const card: CardDetailView = {
       id: 'c',
+      costUsd: 0,
       title: 'T',
       column: 'running',
       work: 'general',

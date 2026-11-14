@@ -107,7 +107,7 @@ export function BoardView(): ReactElement {
   const [adding, setAdding] = useState(false);
   const selected = cards.find((c) => c.id === list.selectedId);
   return (
-    <div className="board-page">
+    <div className="ui board-page">
       <BoardHeader
         cards={cards}
         list={list}

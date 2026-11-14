@@ -1,9 +1,9 @@
 'use client';
 
 import { useEffect, useMemo, useState, type ReactElement } from 'react';
-import type { CardDetailView, SessionLineView, TaskView } from '@agent-board/events';
+import type { SessionLineView } from '@agent-board/events';
 import { duration } from '../lib/fleet';
-import { SPEEDS, advance, replayTimeline, replayableTasks, shownCount } from '../lib/replay';
+import { SPEEDS, advance, replayTimeline, shownCount } from '../lib/replay';
 import { SessionLine } from './session-line';
 
 const TICK_MS = 100;
@@ -48,48 +48,11 @@ function usePlayback(lines: readonly SessionLineView[]): Playback & { shown: num
 }
 
 /** Plays a finished task's session back, line by line in its own rhythm. View only: nothing runs again. */
-export function ReplayView({ card }: { card: CardDetailView }): ReactElement | null {
-  const tasks = replayableTasks(card);
-  const [taskId, setTaskId] = useState(tasks[0]?.id);
-  if (tasks.length === 0) return null;
-  return (
-    <section className="replay">
-      <h2>Replay</h2>
-      <TaskReplay
-        key={taskId}
-        tasks={tasks}
-        taskId={taskId}
-        onTask={setTaskId}
-        lines={card.sessionLines.filter((l) => l.taskId === taskId)}
-      />
-    </section>
-  );
-}
-
-interface TaskReplayProps {
-  tasks: readonly TaskView[];
-  taskId: string | undefined;
-  onTask: (id: string) => void;
-  lines: readonly SessionLineView[];
-}
-
-function TaskReplay({ tasks, taskId, onTask, lines }: TaskReplayProps): ReactElement {
+export function ReplayView({ lines }: { lines: readonly SessionLineView[] }): ReactElement {
   const playback = usePlayback(lines);
   return (
-    <>
+    <section className="replay">
       <div className="replay-controls">
-        <select
-          value={taskId}
-          onChange={(e) => {
-            onTask(e.target.value);
-          }}
-        >
-          {tasks.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.agent}: {t.title}
-            </option>
-          ))}
-        </select>
         <Controls playback={playback} />
       </div>
       <ol className="session">
@@ -97,7 +60,7 @@ function TaskReplay({ tasks, taskId, onTask, lines }: TaskReplayProps): ReactEle
           <SessionLine key={line.id} line={line} />
         ))}
       </ol>
-    </>
+    </section>
   );
 }
 

@@ -1,0 +1,148 @@
+/* Colours, type, buttons, fields and chips shared by the Board and the card page: anything inside `.ui`. */
+.ui {
+  --bg: #f6f6f8;
+  --panel: #ffffff;
+  --ink: #18181b;
+  --dim: #6b6b76;
+  --line: #e4e4e7;
+  --accent: #4f46e5;
+  --accent-ink: #ffffff;
+  --ok: #15803d;
+  --ok-bg: #dcfce7;
+  --bad: #dc2626;
+  --bad-bg: #fee2e2;
+  --warn: #b45309;
+  --warn-bg: #fef3c7;
+  --plan: #7c3aed;
+  --plan-bg: #ede9fe;
+  --info: #2563eb;
+  --info-bg: #dbeafe;
+  --quiet-bg: #f0f0f3;
+  background: var(--bg);
+  color: var(--ink);
+  font:
+    14px/1.45 ui-sans-serif,
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  .ui {
+    --bg: #0f0f12;
+    --panel: #18181d;
+    --ink: #ececf1;
+    --dim: #9a9aa6;
+    --line: #2a2a32;
+    --accent: #818cf8;
+    --accent-ink: #0f0f12;
+    --ok: #4ade80;
+    --ok-bg: #12301f;
+    --bad: #f87171;
+    --bad-bg: #3a1616;
+    --warn: #fbbf24;
+    --warn-bg: #3a2a0c;
+    --plan: #a78bfa;
+    --plan-bg: #2a1f45;
+    --info: #60a5fa;
+    --info-bg: #14254a;
+    --quiet-bg: #23232a;
+  }
+}
+
+.ui *,
+.ui *::before {
+  box-sizing: border-box;
+}
+
+.ui a {
+  color: inherit;
+}
+
+.ui button {
+  font: inherit;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
+  border-radius: 7px;
+  padding: 5px 11px;
+  cursor: pointer;
+}
+
+.ui button:hover {
+  border-color: var(--dim);
+}
+
+.ui button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.ui button.primary {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
+  font-weight: 600;
+}
+
+.ui button.danger {
+  color: var(--bad);
+}
+
+.ui input,
+.ui textarea,
+.ui select {
+  font: inherit;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 6px 8px;
+}
+
+.ui .dim {
+  color: var(--dim);
+}
+
+.ui .chip {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  background: var(--quiet-bg);
+  color: var(--dim);
+}
+
+.ui .chip.tone-ok {
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+
+.ui .chip.tone-bad {
+  background: var(--bad-bg);
+  color: var(--bad);
+}
+
+.ui .chip.tone-plan {
+  background: var(--plan-bg);
+  color: var(--plan);
+}
+
+.ui .chip.tone-warn {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+
+.ui .chip.tone-info {
+  background: var(--info-bg);
+  color: var(--info);
+}
+
+.ui .chip.tone-quiet {
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0;
+}

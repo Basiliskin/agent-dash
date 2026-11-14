@@ -67,6 +67,7 @@ describe(CardAccess.name, () => {
     );
     expect(store.events.map((e) => e.type)).toEqual(['card.created']);
     expect(cards.all()).toEqual([card]);
+    expect(cards.history(card.id).map((e) => e.type)).toEqual(['card.created']);
     expect(feed.published).toEqual([{ cardId: card.id, item: { type: 'card_changed', column: 'backlog' } }]);
   });
 });

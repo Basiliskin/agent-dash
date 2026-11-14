@@ -143,6 +143,10 @@ export interface CardDetailView extends CardSummaryView {
   sessionLines: SessionLineView[];
   /** While the card waits for review: the agent a rejection would go back to. */
   rejectsTo?: AgentName;
+  /** While the card waits for review: why, in one line. */
+  review?: CardReviewView;
+  /** The dollar estimate the card's sessions reported, summed. */
+  costUsd: number;
 }
 
 /** Plan edits a task proposed, each described in words with the agent's reason. */

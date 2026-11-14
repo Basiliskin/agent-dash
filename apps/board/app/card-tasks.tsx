@@ -1,0 +1,142 @@
+'use client';
+
+import { useState, type ReactElement } from 'react';
+import type { CardDetailView, TaskView, TraceEntryView } from '@agent-board/events';
+import { money } from '../lib/board';
+import { failureText } from '../lib/card-detail';
+import {
+  OVERVIEW,
+  initialTab,
+  linesOf,
+  railNote,
+  taskRun,
+  taskTabs,
+  type TaskRun,
+  type TaskTab,
+} from '../lib/card-page';
+import { duration } from '../lib/fleet';
+import { CardSession } from './card-session';
+import { ReplayView } from './replay-view';
+
+interface RailProps {
+  readonly card: CardDetailView;
+  readonly trace: readonly TraceEntryView[];
+  readonly pane: string;
+  readonly onPane: (pane: string) => void;
+}
+
+/** The card's overview, then each task of its chain with its status, run time and cost. */
+export function CardRail({ card, trace, pane, onPane }: RailProps): ReactElement {
+  return (
+    <nav className="card-rail" aria-label="Card and its tasks">
+      <button
+        type="button"
+        className={pane === OVERVIEW ? 'on' : ''}
+        aria-current={pane === OVERVIEW}
+        onClick={() => {
+          onPane(OVERVIEW);
+        }}
+      >
+        <b>Overview</b>
+        <small>why · goal · trace</small>
+      </button>
+      {card.tasks.map((task, i) => (
+        <button
+          key={task.id}
+          type="button"
+          className={pane === task.id ? 'on' : ''}
+          aria-current={pane === task.id}
+          onClick={() => {
+            onPane(task.id);
+          }}
+        >
+          <b>
+            <span className={`dot ${task.status}`} />
+            {i + 1}. {task.agent}
+          </b>
+          <span>{task.title}</span>
+          <small>{railNote(task, taskRun(trace, task.id))}</small>
+        </button>
+      ))}
+    </nav>
+  );
+}
+
+interface TaskPaneProps {
+  readonly card: CardDetailView;
+  readonly task: TaskView;
+  readonly trace: readonly TraceEntryView[];
+}
+
+/** One task: its handoff note, its session, a replay once it has ended, and its details. */
+export function TaskPane({ card, task, trace }: TaskPaneProps): ReactElement {
+  const lines = linesOf(card, task.id);
+  const tabs = taskTabs(task, lines.length);
+  const [picked, setPicked] = useState<TaskTab>();
+  const tab = picked !== undefined && tabs.some((t) => t.key === picked) ? picked : initialTab(task);
+  return (
+    <div className="task-pane">
+      <h2 className="task-title">
+        {task.agent}: {task.title}
+      </h2>
+      <div className="tabs" role="tablist">
+        {tabs.map((t) => (
+          <button
+            key={t.key}
+            type="button"
+            role="tab"
+            aria-selected={t.key === tab}
+            onClick={() => {
+              setPicked(t.key);
+            }}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+      {tab === 'handoff' && <Handoff task={task} />}
+      {tab === 'session' && <CardSession lines={lines} />}
+      {tab === 'replay' && <ReplayView lines={lines} />}
+      {tab === 'details' && <Details task={task} run={taskRun(trace, task.id)} />}
+    </div>
+  );
+}
+
+/** What the task handed on: done, found, left and risks; or why it failed. */
+function Handoff({ task }: { task: TaskView }): ReactElement {
+  const note = task.handoffNote;
+  return (
+    <>
+      {task.failure && <p className="card-why tone-bad">Failed: {failureText(task.failure)}</p>}
+      {note ? (
+        <dl className="handoff">
+          {(['done', 'found', 'left', 'risks'] as const).map((part) => (
+            <div key={part} className={part}>
+              <dt>{part}</dt>
+              <dd className="pre">{note[part]}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : (
+        !task.failure && <p className="dim">No handoff note yet: the task writes one when it finishes.</p>
+      )}
+    </>
+  );
+}
+
+function Details({ task, run }: { task: TaskView; run: TaskRun }): ReactElement {
+  return (
+    <dl className="details">
+      <dt>Status</dt>
+      <dd>{task.status}</dd>
+      <dt>Branch</dt>
+      <dd>{task.branch === undefined ? '—' : <code>{task.branch}</code>}</dd>
+      <dt>Turns</dt>
+      <dd>{run.turns}</dd>
+      <dt>Run time</dt>
+      <dd>{run.durationMs > 0 ? duration(run.durationMs) : '—'}</dd>
+      <dt>Cost</dt>
+      <dd>{money(run.costUsd)}</dd>
+    </dl>
+  );
+}

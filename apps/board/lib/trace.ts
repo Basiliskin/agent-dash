@@ -20,9 +20,3 @@ function duration(ms: number): string {
 export function traceTime(entry: TraceEntryView, locale?: string): string {
   return new Date(entry.at).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 }
-
-/** The total cost of every session in the trace, or undefined when none reported one. */
-export function totalCost(trace: readonly TraceEntryView[]): number | undefined {
-  const costs = trace.flatMap((e) => (e.costUsd === undefined ? [] : [e.costUsd]));
-  return costs.length === 0 ? undefined : costs.reduce((sum, cost) => sum + cost, 0);
-}

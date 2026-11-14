@@ -1,16 +1,10 @@
-import type { CardDetailView, SessionLineView, TaskView } from '@agent-board/events';
+import type { SessionLineView } from '@agent-board/events';
 
 /** Playback speeds the replay offers. */
 export const SPEEDS = [1, 2, 5, 10] as const;
 
 /** Quiet stretches longer than this play as this long, so a replay never sits idle for minutes. */
 const MAX_GAP_MS = 3000;
-
-/** Tasks that can be replayed: they finished or failed, and their sessions printed something. */
-export function replayableTasks(card: CardDetailView): TaskView[] {
-  const withLines = new Set(card.sessionLines.map((l) => l.taskId));
-  return card.tasks.filter((t) => (t.status === 'done' || t.status === 'failed') && withLines.has(t.id));
-}
 
 /** When each of the task's lines appears in the replay, in ms from its start, with long quiet stretches shortened. */
 export function replayTimeline(lines: readonly SessionLineView[], maxGapMs = MAX_GAP_MS): number[] {
