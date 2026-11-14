@@ -1,8 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactElement } from 'react';
-import type { CardSummaryView } from '@agent-board/events';
-import { newAlerts, notificationsOn } from '../lib/alerts';
+import type { CardSummaryView, LessonView } from '@agent-board/events';
+import { newAlerts, newLessonAlerts, notificationsOn, type Alert } from '../lib/alerts';
 
 const SWITCHED_OFF_KEY = 'agent-board:notifications-off';
 
@@ -23,16 +23,29 @@ function writeSwitchedOff(off: boolean): void {
   }
 }
 
+function notify(alert: Alert): void {
+  const notification = new Notification(alert.title, { body: alert.body, tag: `${alert.cardId}:${alert.title}` });
+  notification.onclick = () => {
+    window.focus();
+    window.location.assign(alert.href ?? `/cards/${alert.cardId}`);
+  };
+}
+
 /**
- * Sends a browser notification for each alert between refreshes of the board, while notifications are on.
+ * Sends a browser notification for each alert between refreshes of the board, while notifications are on:
+ * cards that need the user, and lessons whose draft is ready.
  * Returns a button to switch them on (asking the browser's permission) or off.
  */
-export function useAlerts(cards: readonly CardSummaryView[] | undefined): ReactElement | null {
+export function useAlerts(
+  cards: readonly CardSummaryView[] | undefined,
+  lessons: readonly LessonView[] | undefined,
+): ReactElement | null {
   // Read after mounting: the server render has no Notification, and both renders must match.
   const [supported, setSupported] = useState(false);
   const [permission, setPermission] = useState<NotificationPermission>();
   const [switchedOff, setSwitchedOff] = useState(false);
   const previous = useRef<readonly CardSummaryView[]>(undefined);
+  const previousLessons = useRef<readonly LessonView[]>(undefined);
   const on = notificationsOn(permission, switchedOff);
 
   useEffect(() => {
@@ -46,15 +59,15 @@ export function useAlerts(cards: readonly CardSummaryView[] | undefined): ReactE
     if (!cards) return;
     const alerts = newAlerts(previous.current, cards);
     previous.current = cards;
-    if (!on) return;
-    for (const alert of alerts) {
-      const notification = new Notification(alert.title, { body: alert.body, tag: `${alert.cardId}:${alert.title}` });
-      notification.onclick = () => {
-        window.focus();
-        window.location.assign(`/cards/${alert.cardId}`);
-      };
-    }
+    if (on) alerts.forEach(notify);
   }, [cards, on]);
+
+  useEffect(() => {
+    if (!lessons) return;
+    const alerts = newLessonAlerts(previousLessons.current, lessons);
+    previousLessons.current = lessons;
+    if (on) alerts.forEach(notify);
+  }, [lessons, on]);
 
   if (!supported) return null;
   const toggle = () => {

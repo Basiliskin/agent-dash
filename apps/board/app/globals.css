@@ -279,3 +279,44 @@ body {
   align-items: center;
   margin: 0.4rem 0;
 }
+
+.to-review {
+  font-weight: 600;
+}
+
+.lesson {
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  padding: 0.5rem 0.75rem;
+  margin: 0.75rem 0;
+}
+
+.lesson.proposed {
+  border-color: #2563eb;
+}
+
+.lesson-comment {
+  font-style: italic;
+}
+
+.lesson-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.role-diff {
+  background: #fafafa;
+  padding: 0.5rem;
+  overflow-x: auto;
+  font-size: 0.8rem;
+  white-space: pre-wrap;
+}
+
+.diff-added {
+  background: #dcfce7;
+}
+
+.diff-removed {
+  background: #fee2e2;
+  text-decoration: line-through;
+}

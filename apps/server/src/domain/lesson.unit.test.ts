@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest';
 import type { Lesson } from './card.js';
 import { DomainError } from './card.js';
 import { finishedChain, laterContext } from './fixtures.test.js';
-import { buildLessonPrompt, lessonDrafted, readLessonDraft } from './lesson.js';
+import {
+  acceptLesson,
+  buildLessonPrompt,
+  discardLesson,
+  lessonDrafted,
+  readLessonDraft,
+  redraftLesson,
+} from './lesson.js';
 
 const ROLE = 'You build what the card asks for.\n';
 const note = { done: 'Added it', found: 'Nothing', left: 'Docs', risks: 'None' };
@@ -104,5 +111,101 @@ describe('lessonDrafted', () => {
     expect(() =>
       lessonDrafted(card, { ...lesson, status: 'proposed' }, { kind: 'failed', message: 'x' }, laterContext()),
     ).toThrow('Lesson l1 is not drafting');
+  });
+});
+
+describe('deciding on a lesson', () => {
+  const card = finishedChain();
+  const draft = { kind: 'proposed', baseRole: ROLE, role: 'New role.\n', why: 'Test first.', costUsd: 0.004 } as const;
+  const proposed: Lesson = {
+    id: 'l1',
+    cardId: card.id,
+    taskId: 't',
+    agent: 'builder',
+    comment: 'Run the tests',
+    status: 'proposed',
+    requestedAt: 'then',
+    handoffNote: note,
+    draft,
+  };
+
+  it('accepts a proposal while role.md still reads as drafted, recording before and after', () => {
+    const ctx = laterContext();
+    const accepted = acceptLesson(card, proposed, ROLE, ctx);
+    expect(accepted.role).toBe('New role.\n');
+    expect(accepted.lesson).toEqual({ ...proposed, status: 'accepted' });
+    expect(accepted.lessons).toEqual([accepted.lesson]);
+    expect(accepted.events).toEqual([
+      {
+        id: accepted.events[0]?.id,
+        type: 'lesson.accepted',
+        at: ctx.at,
+        cardId: card.id,
+        actor: { kind: 'user' },
+        lessonId: 'l1',
+        agent: 'builder',
+        before: ROLE,
+        after: 'New role.\n',
+      },
+    ]);
+  });
+
+  it('refuses to accept when role.md changed since the draft, or when there is no proposal', () => {
+    expect(() => acceptLesson(card, proposed, 'Edited by hand.\n', laterContext())).toThrow(
+      "builder's instructions changed since this lesson was drafted. Draft it again.",
+    );
+    expect(() => acceptLesson(card, { ...proposed, status: 'accepted' }, ROLE, laterContext())).toThrow(
+      'Cannot accept lesson l1: it is accepted',
+    );
+    const noChange: Lesson = {
+      ...proposed,
+      status: 'no_change',
+      draft: { kind: 'no_change', reason: 'r', costUsd: 0 },
+    };
+    expect(() => acceptLesson(card, noChange, ROLE, laterContext())).toThrow(DomainError);
+    expect(() => acceptLesson(card, { ...proposed, draft: noChange.draft ?? draft }, ROLE, laterContext())).toThrow(
+      DomainError,
+    );
+  });
+
+  it('sets aside a proposal, no change or a failed draft, but nothing already decided or drafting', () => {
+    for (const status of ['proposed', 'no_change', 'draft_failed'] as const) {
+      const discarded = discardLesson(card, { ...proposed, status }, laterContext());
+      expect(discarded.lesson.status).toBe('discarded');
+      expect(discarded.lessons).toEqual([discarded.lesson]);
+      expect(discarded.events[0]).toMatchObject({ type: 'lesson.discarded', from: status, actor: { kind: 'user' } });
+    }
+    expect(() => discardLesson(card, { ...proposed, status: 'discarded' }, laterContext())).toThrow(
+      'Cannot discard lesson l1: it is discarded',
+    );
+  });
+
+  it('sends a lesson back to drafting without its draft, keeping the comment and handoff note', () => {
+    const redraft = redraftLesson(card, proposed, laterContext());
+    expect(redraft.lesson).toEqual({
+      id: 'l1',
+      cardId: card.id,
+      taskId: 't',
+      agent: 'builder',
+      comment: 'Run the tests',
+      status: 'drafting',
+      requestedAt: 'then',
+      handoffNote: note,
+    });
+    expect(redraft.lessons).toEqual([redraft.lesson]);
+    expect(redraft.events[0]).toMatchObject({ type: 'lesson.redraft_requested', lessonId: 'l1', agent: 'builder' });
+    const bare: Lesson = {
+      id: 'l1',
+      cardId: card.id,
+      taskId: 't',
+      agent: 'builder',
+      comment: 'c',
+      status: 'draft_failed',
+      requestedAt: 'then',
+    };
+    expect(redraftLesson(card, bare, laterContext()).lesson).not.toHaveProperty('handoffNote');
+    expect(() => redraftLesson(card, { ...proposed, status: 'drafting' }, laterContext())).toThrow(
+      'Cannot draft again lesson l1: it is drafting',
+    );
   });
 });

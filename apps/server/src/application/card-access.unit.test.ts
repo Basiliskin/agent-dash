@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createCard } from '../domain/card.js';
-import { CardAccess, CardNotFoundError } from './card-access.js';
+import { CardAccess, CardNotFoundError, LessonNotFoundError } from './card-access.js';
 import { fakeApp } from './fakes.test.js';
 
 describe(CardAccess.name, () => {
@@ -15,6 +15,26 @@ describe(CardAccess.name, () => {
     expect(cards.load(saved.id)).toBe(saved);
     expect(() => cards.load('missing')).toThrow(CardNotFoundError);
     expect(() => cards.load('missing')).toThrow('Card missing not found');
+  });
+
+  it('finds a lesson by id and refuses an unknown one', () => {
+    const { cards } = fakeApp();
+    const card = cards.save(
+      createCard({ title: 't', goal: 'g', repoPath: '/r', tasks: [{ agent: 'builder', title: 'B' }] }, cards.context()),
+    );
+    const lesson = {
+      id: 'l1',
+      cardId: card.id,
+      taskId: 't',
+      agent: 'builder',
+      comment: 'c',
+      status: 'drafting',
+      requestedAt: 'now',
+    } as const;
+    cards.save({ card, events: [], lessons: [lesson] });
+    expect(cards.lesson('l1')).toEqual(lesson);
+    expect(() => cards.lesson('l2')).toThrow(LessonNotFoundError);
+    expect(() => cards.lesson('l2')).toThrow('Lesson l2 not found');
   });
 
   it('stamps changes with the clock and fresh ids', () => {

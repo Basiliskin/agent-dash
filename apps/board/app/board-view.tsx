@@ -2,60 +2,61 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useState, type ReactElement } from 'react';
-import type { AgentView, CapacityView, CardSummaryView, TemplateView } from '@agent-board/events';
+import type { AgentView, CapacityView, CardSummaryView, LessonView, TemplateView } from '@agent-board/events';
 import { canMoveToReady, chainLine, groupCardsByColumn, waitingNote } from '../lib/board';
 import { BOARD_COLUMNS } from '../lib/board-columns';
 import { capacityLine } from '../lib/capacity';
 import { flagLabel } from '../lib/fleet';
+import { lessonsToReview } from '../lib/lessons';
 import { chainChoices, newCardInput, type NewCardInput } from '../lib/new-card';
 import { serverApi } from './server-api';
 import { useAlerts } from './use-alerts';
+import { usePolling, useServerError } from './use-polling';
 
-const REFRESH_MS = 2000;
-
-/** The cards and capacity, refreshed every two seconds, and the agents and templates, read once. */
+/** The cards, capacity and lessons, refreshed every two seconds, and the agents and templates, read once. */
 function useBoardData() {
   const [cards, setCards] = useState<CardSummaryView[]>();
   const [capacity, setCapacity] = useState<CapacityView>();
+  const [lessons, setLessons] = useState<LessonView[]>();
   const [agents, setAgents] = useState<AgentView[]>([]);
   const [templates, setTemplates] = useState<TemplateView[]>([]);
-  const [error, setError] = useState<string>();
-  const fail = (e: unknown) => {
-    setError(String(e));
-  };
+  const { error, fail, clear } = useServerError();
 
   const refresh = useCallback(() => {
     serverApi.board().then(setCards, fail);
     serverApi.capacity().then(setCapacity, fail);
-  }, []);
+    serverApi.lessons().then(setLessons, fail);
+  }, [fail]);
 
   useEffect(() => {
     serverApi.agents().then(setAgents, fail);
     serverApi.templates().then(setTemplates, fail);
-    refresh();
-    const timer = setInterval(refresh, REFRESH_MS);
-    return () => {
-      clearInterval(timer);
-    };
-  }, [refresh]);
+  }, [fail]);
+  usePolling(refresh);
 
   const act = (action: Promise<unknown>) => {
-    setError(undefined);
+    clear();
     action.then(refresh, fail);
   };
-  return { cards, capacity, agents, templates, error, act };
+  return { cards, capacity, lessons, agents, templates, error, act };
 }
 
 /** The board: every card in its column, how many run, and a form for new cards. */
 export function BoardView(): ReactElement {
-  const { cards, capacity, agents, templates, error, act } = useBoardData();
+  const { cards, capacity, lessons, agents, templates, error, act } = useBoardData();
   const groups = groupCardsByColumn(cards ?? []);
-  const alertsButton = useAlerts(cards);
+  const alertsButton = useAlerts(cards, lessons);
+  const toReview = lessonsToReview(lessons ?? []);
   return (
     <>
       <nav className="top-nav">
         <Link href="/fleet">Fleet</Link>
         <Link href="/agents">Agents</Link>
+        {toReview && (
+          <Link href="/agents" className="to-review">
+            {toReview}
+          </Link>
+        )}
         {capacity && <span className="capacity">{capacityLine(capacity)}</span>}
         {alertsButton}
       </nav>

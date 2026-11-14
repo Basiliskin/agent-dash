@@ -16,6 +16,7 @@ import type {
 } from './ports.js';
 import {
   AgentCatalog,
+  AgentInstructions,
   CardStore,
   Clock,
   IdGenerator,
@@ -176,6 +177,23 @@ export class FakeAgents extends AgentCatalog {
   }
 }
 
+/** Each agent's role.md in memory, as FakeAgents describes it until written. */
+export class FakeInstructions extends AgentInstructions {
+  readonly roles = new Map<string, string>();
+  failWrite = false;
+  constructor(private readonly agents: FakeAgents) {
+    super();
+  }
+  async read(agent: string): Promise<string> {
+    return this.roles.get(agent) ?? (await this.agents.profile(agent)).role;
+  }
+  async write(agent: string, role: string): Promise<void> {
+    await this.read(agent);
+    if (this.failWrite) throw new Error('disk full');
+    this.roles.set(agent, role);
+  }
+}
+
 /** Answers every drafting prompt with `answer`, or fails when `fail` is set. */
 export class FakeDrafter extends LessonDrafter {
   readonly prompts: string[] = [];
@@ -229,6 +247,7 @@ export interface FakeApp {
   readonly watch: TaskWatch;
   readonly drafter: FakeDrafter;
   readonly drafting: LessonDrafting;
+  readonly instructions: FakeInstructions;
 }
 
 export function fakeApp(): FakeApp {
@@ -249,9 +268,10 @@ export function fakeApp(): FakeApp {
   const watch = new TaskWatch(cards, store, log, new StuckSettings(5, 3));
   const drafter = new FakeDrafter();
   const drafting = new LessonDrafting(cards, store, agents, drafter);
+  const instructions = new FakeInstructions(agents);
   return {
     ...{ store, log, clock, feed, runner, workspaces, publisher, cards, session, launcher },
-    ...{ agents, templates, policy, scheduler, watch, drafter, drafting },
+    ...{ agents, templates, policy, scheduler, watch, drafter, drafting, instructions },
   };
 }
 

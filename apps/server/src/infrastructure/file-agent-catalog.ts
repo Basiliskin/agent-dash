@@ -2,7 +2,8 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { AgentCatalog, UnknownAgentError, type AgentProfile } from '../application/ports.js';
 
-const AGENT_NAME = /^[a-z][a-z0-9-]*$/;
+/** A folder name that can be an agent. */
+export const AGENT_NAME = /^[a-z][a-z0-9-]*$/;
 
 /**
  * Reads agents from `agents/<name>/role.md` and `agents/<name>/agent.json`. Never writes them.

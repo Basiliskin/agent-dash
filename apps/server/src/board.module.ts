@@ -11,6 +11,7 @@ import { MoveCardToReadyHandler } from './application/move-card-to-ready.js';
 import { ApproveCardHandler, RejectCardHandler } from './application/review-card.js';
 import {
   AgentCatalog,
+  AgentInstructions,
   CardStore,
   Clock,
   IdGenerator,
@@ -35,11 +36,13 @@ import {
 import { StuckSettings, TaskWatch } from './application/task-watch.js';
 import { LessonDrafting } from './application/lesson-drafting.js';
 import { GetLessonsHandler } from './application/lesson-queries.js';
+import { AcceptLessonHandler, DiscardLessonHandler, RedraftLessonHandler } from './application/review-lesson.js';
 import { SchedulerTimer } from './infrastructure/scheduler-timer.js';
 import { ClaudeCliRunner } from './infrastructure/claude/claude-cli-runner.js';
 import { ClaudeLessonDrafter } from './infrastructure/claude/claude-lesson-drafter.js';
 import { loadConfig, type ServerConfig } from './infrastructure/config.js';
 import { FileAgentCatalog } from './infrastructure/file-agent-catalog.js';
+import { FileAgentInstructions } from './infrastructure/file-agent-instructions.js';
 import { FileTemplateCatalog } from './infrastructure/file-template-catalog.js';
 import { GitWorkspaces } from './infrastructure/git-workspaces.js';
 import { GitHubPublisher } from './infrastructure/github-publisher.js';
@@ -50,6 +53,7 @@ import { SqliteSessionLog } from './infrastructure/sqlite/sqlite-session-log.js'
 import { RandomIds, SystemClock } from './infrastructure/system.js';
 import { BoardController } from './interface/http/board.controller.js';
 import { CardsController, DEFAULT_REPO_PATH } from './interface/http/cards.controller.js';
+import { LessonsController } from './interface/http/lessons.controller.js';
 
 export const CONFIG = Symbol('CONFIG');
 const DATABASE = Symbol('DATABASE');
@@ -57,7 +61,7 @@ const DATABASE = Symbol('DATABASE');
 /** Wires the board's ports to their adapters. Configuration comes from the environment at boot. */
 @Module({
   imports: [CqrsModule],
-  controllers: [CardsController, BoardController],
+  controllers: [CardsController, BoardController, LessonsController],
   providers: [
     { provide: CONFIG, useFactory: (): ServerConfig => loadConfig(process.env) },
     { provide: DATABASE, useFactory: (c: ServerConfig) => openDatabase(c.databasePath), inject: [CONFIG] },
@@ -74,6 +78,11 @@ const DATABASE = Symbol('DATABASE');
     },
     { provide: Publisher, useFactory: (c: ServerConfig) => new GitHubPublisher(c.ghBin), inject: [CONFIG] },
     { provide: AgentCatalog, useFactory: (c: ServerConfig) => new FileAgentCatalog(c.agentsDir), inject: [CONFIG] },
+    {
+      provide: AgentInstructions,
+      useFactory: (c: ServerConfig) => new FileAgentInstructions(c.agentsDir),
+      inject: [CONFIG],
+    },
     {
       provide: TemplateCatalog,
       useFactory: (c: ServerConfig) => new FileTemplateCatalog(c.templatesDir),
@@ -129,6 +138,9 @@ const DATABASE = Symbol('DATABASE');
     GetCapacityHandler,
     GetFleetHandler,
     GetLessonsHandler,
+    AcceptLessonHandler,
+    DiscardLessonHandler,
+    RedraftLessonHandler,
   ],
   exports: [CONFIG],
 })

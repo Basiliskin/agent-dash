@@ -1,8 +1,9 @@
-// Boots the real app for e2e tests: a temporary database and repo, and the fake `claude`. Not a test suite itself.
+// Boots the real app for e2e tests: a temporary database and repo, a copy of the agents folder, and the fake
+// `claude`. Accepting a lesson writes an agent's role.md, so tests never point at the real agents. Not a test suite itself.
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import type { INestApplication } from '@nestjs/common';
-import { mkdtempSync } from 'node:fs';
+import { cpSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { AppModule } from '../../app.module.js';
@@ -13,11 +14,17 @@ export interface BootedApp {
   readonly url: string;
   readonly repo: string;
   readonly dataDir: string;
+  readonly agentsDir: string;
 }
+
+const REPO_AGENTS = join(import.meta.dirname, '../../../../../agents');
 
 export async function bootApp(fakeEnv: Record<string, string> = {}): Promise<BootedApp> {
   const repo = makeTestRepo();
+  const agentsDir = join(mkdtempSync(join(tmpdir(), 'board-agents-')), 'agents');
+  cpSync(REPO_AGENTS, agentsDir, { recursive: true });
   Object.assign(process.env, {
+    AGENT_BOARD_AGENTS_DIR: agentsDir,
     AGENT_BOARD_DATA_DIR: mkdtempSync(join(tmpdir(), 'board-e2e-')),
     AGENT_BOARD_REPO: repo,
     CLAUDE_BIN: join(import.meta.dirname, '../../test-support/fake-claude.mjs'),
@@ -32,5 +39,6 @@ export async function bootApp(fakeEnv: Record<string, string> = {}): Promise<Boo
     url,
     repo: process.env['AGENT_BOARD_REPO'] ?? repo,
     dataDir: process.env['AGENT_BOARD_DATA_DIR'] ?? '',
+    agentsDir,
   };
 }

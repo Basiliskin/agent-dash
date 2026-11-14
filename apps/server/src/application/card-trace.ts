@@ -62,6 +62,9 @@ const LESSON_EVENTS: ReadonlySet<BoardEvent['type']> = new Set([
   'lesson.requested',
   'lesson.drafted',
   'lesson.draft_failed',
+  'lesson.accepted',
+  'lesson.discarded',
+  'lesson.redraft_requested',
 ]);
 
 function isLessonEvent(event: BoardEvent): event is LessonEvent {
@@ -78,6 +81,12 @@ function describeLessonEvent(event: LessonEvent): string {
         : `No lesson for ${event.agent}: ${event.why}`;
     case 'lesson.draft_failed':
       return `Lesson for ${event.agent} could not be drafted: ${event.message}`;
+    case 'lesson.accepted':
+      return `Accepted the lesson: ${event.agent}'s instructions changed`;
+    case 'lesson.discarded':
+      return `Set aside the lesson for ${event.agent}`;
+    case 'lesson.redraft_requested':
+      return `Asked to draft the lesson for ${event.agent} again`;
   }
 }
 

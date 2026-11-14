@@ -1,10 +1,12 @@
-import type { CardSummaryView } from '@agent-board/events';
+import type { CardSummaryView, LessonView } from '@agent-board/events';
 
 /** Something on the board the user should look at now: a browser notification. */
 export interface Alert {
   cardId: string;
   title: string;
   body: string;
+  /** Where clicking the notification goes, when not the card. */
+  href?: string;
 }
 
 /**
@@ -34,6 +36,28 @@ function review(card: CardSummaryView): Alert {
   if (failed) return { cardId: card.id, title: `Task failed: ${failed.agent}`, body: card.title };
   return { cardId: card.id, title: 'Waiting for your review', body: card.title };
 }
+
+/**
+ * Lessons whose draft became ready between two refreshes: a proposed change, "no change", or a failed draft.
+ * Like `newAlerts`, the first load alerts nothing.
+ */
+export function newLessonAlerts(before: readonly LessonView[] | undefined, after: readonly LessonView[]): Alert[] {
+  if (!before) return [];
+  const drafting = new Set(before.filter((l) => l.status === 'drafting').map((l) => l.id));
+  const known = new Set(before.map((l) => l.id));
+  return after.flatMap((l) => {
+    const ready = READY_TITLES[l.status];
+    const fresh = drafting.has(l.id) || !known.has(l.id);
+    if (ready === undefined || !fresh) return [];
+    return [{ cardId: l.cardId, title: `${ready} for ${l.agent}`, body: l.cardTitle, href: '/agents' }];
+  });
+}
+
+const READY_TITLES: Partial<Record<LessonView['status'], string>> = {
+  proposed: 'Lesson ready',
+  no_change: 'No lesson',
+  draft_failed: 'Lesson draft failed',
+};
 
 /** Whether notifications are on: the browser allows them and the user has not switched them off. */
 export function notificationsOn(permission: string | undefined, switchedOff: boolean): boolean {

@@ -15,6 +15,7 @@ import type {
   IsoTimestamp,
   LessonDraft,
   LessonId,
+  LessonStatus,
   TaskFailureReason,
   TaskId,
   TaskStatus,
@@ -297,7 +298,29 @@ export interface LessonDraftFailed extends EventBase<'lesson.draft_failed', Serv
   message: string;
 }
 
-export type LessonEvent = LessonRequested | LessonDrafted | LessonDraftFailed;
+/** The user accepted a proposed change: the agent's role.md now reads `after`. */
+export interface LessonAccepted extends EventBase<'lesson.accepted', UserActor> {
+  lessonId: LessonId;
+  agent: AgentName;
+  before: string;
+  after: string;
+}
+
+/** The user set a lesson aside: discarded a proposal, or dismissed "no change" or a failed draft. */
+export interface LessonDiscarded extends EventBase<'lesson.discarded', UserActor> {
+  lessonId: LessonId;
+  agent: AgentName;
+  from: Extract<LessonStatus, 'proposed' | 'no_change' | 'draft_failed'>;
+}
+
+/** The user asked for the lesson to be drafted again, against the agent's current role.md. */
+export interface LessonRedraftRequested extends EventBase<'lesson.redraft_requested', UserActor> {
+  lessonId: LessonId;
+  agent: AgentName;
+}
+
+export type LessonEvent =
+  LessonRequested | LessonDrafted | LessonDraftFailed | LessonAccepted | LessonDiscarded | LessonRedraftRequested;
 
 // ---------------------------------------------------------------------------
 // All events

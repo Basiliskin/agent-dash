@@ -20,8 +20,9 @@ export type LessonId = string;
 /**
  * `drafting`: asked for, the draft is not ready yet. `proposed`: a change to the agent's instructions waits for
  * the user. `no_change`: the comment held no lesson beyond its card. `draft_failed`: the drafting session failed.
+ * `accepted`: the user accepted the change and the agent's role.md was written. `discarded`: the user set it aside.
  */
-export type LessonStatus = 'drafting' | 'proposed' | 'no_change' | 'draft_failed';
+export type LessonStatus = 'drafting' | 'proposed' | 'no_change' | 'draft_failed' | 'accepted' | 'discarded';
 
 /** What the drafting session made of a rejection comment. Costs are shown on the lesson, outside the card's limit. */
 export type LessonDraft =

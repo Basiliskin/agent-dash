@@ -151,6 +151,27 @@ const EVENTS: [BoardEvent, string][] = [
     'Lesson for builder could not be drafted: timed out',
   ],
   [
+    { ...base, at: '089', type: 'lesson.redraft_requested', actor: user, lessonId: 'l', agent: 'builder' },
+    'Asked to draft the lesson for builder again',
+  ],
+  [
+    {
+      ...base,
+      at: '0891',
+      type: 'lesson.accepted',
+      actor: user,
+      lessonId: 'l',
+      agent: 'builder',
+      before: 'a',
+      after: 'b',
+    },
+    "Accepted the lesson: builder's instructions changed",
+  ],
+  [
+    { ...base, at: '0892', type: 'lesson.discarded', actor: user, lessonId: 'l', agent: 'builder', from: 'no_change' },
+    'Set aside the lesson for builder',
+  ],
+  [
     {
       ...base,
       at: '09',

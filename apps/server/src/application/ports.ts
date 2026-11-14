@@ -176,3 +176,12 @@ export interface DraftAnswer {
 export abstract class LessonDrafter {
   abstract draft(prompt: string): Promise<DraftAnswer>;
 }
+
+/**
+ * The instructions in each agent's role.md. Only accepting a lesson writes them; the agent catalog reads them
+ * for sessions. Both throw UnknownAgentError for an agent that does not exist.
+ */
+export abstract class AgentInstructions {
+  abstract read(agent: string): Promise<string>;
+  abstract write(agent: string, role: string): Promise<void>;
+}

@@ -1,5 +1,5 @@
 import type { HandoffNote, LessonDraft, LessonStatus } from '@agent-board/events';
-import { DomainError, type Card, type Change, type EventContext, type Lesson } from './card.js';
+import { DomainError, USER, type Card, type Change, type EventContext, type Lesson } from './card.js';
 
 export interface LessonPromptInput {
   readonly agent: string;
@@ -101,5 +101,82 @@ export function lessonDrafted(card: Card, lesson: Lesson, draft: LessonDraft, ct
           },
     ],
     lessons: [{ ...lesson, status: STATUS[draft.kind], draft }],
+  };
+}
+
+/** A lesson the user can still act on: one waiting with a draft, no change, or a failed draft. */
+type OpenLesson = Lesson & { readonly status: 'proposed' | 'no_change' | 'draft_failed' };
+
+function requireOpen(lesson: Lesson, action: string): OpenLesson {
+  if (lesson.status === 'proposed' || lesson.status === 'no_change' || lesson.status === 'draft_failed') {
+    return lesson as OpenLesson;
+  }
+  throw new DomainError(`Cannot ${action} lesson ${lesson.id}: it is ${lesson.status}`);
+}
+
+function userEvent(card: Card, lesson: Lesson, ctx: EventContext) {
+  return {
+    id: ctx.nextId(),
+    at: ctx.at,
+    cardId: card.id,
+    actor: USER,
+    lessonId: lesson.id,
+    agent: lesson.agent,
+  } as const;
+}
+
+/**
+ * Accepts a proposed change. `currentRole` is the agent's role.md as it reads now: when it is no longer the text
+ * the lesson was drafted from, accepting is refused, since the draft could undo the change made since.
+ * Returns the new role.md to write with the change.
+ */
+export function acceptLesson(
+  card: Card,
+  lesson: Lesson,
+  currentRole: string,
+  ctx: EventContext,
+): Change & { role: string; lesson: Lesson } {
+  const { draft } = lesson;
+  if (lesson.status !== 'proposed' || draft?.kind !== 'proposed') {
+    throw new DomainError(`Cannot accept lesson ${lesson.id}: it is ${lesson.status}`);
+  }
+  if (currentRole !== draft.baseRole) {
+    throw new DomainError(`${lesson.agent}'s instructions changed since this lesson was drafted. Draft it again.`);
+  }
+  const accepted: Lesson = { ...lesson, status: 'accepted' };
+  return {
+    card,
+    events: [{ ...userEvent(card, lesson, ctx), type: 'lesson.accepted', before: draft.baseRole, after: draft.role }],
+    lessons: [accepted],
+    role: draft.role,
+    lesson: accepted,
+  };
+}
+
+/** Sets a lesson aside: discards a proposal, or dismisses "no change" or a failed draft. The agent is untouched. */
+export function discardLesson(card: Card, lesson: Lesson, ctx: EventContext): Change & { lesson: Lesson } {
+  const open = requireOpen(lesson, 'discard');
+  const discarded: Lesson = { ...lesson, status: 'discarded' };
+  return {
+    card,
+    events: [{ ...userEvent(card, lesson, ctx), type: 'lesson.discarded', from: open.status }],
+    lessons: [discarded],
+    lesson: discarded,
+  };
+}
+
+/** Sends a lesson back to drafting, dropping its draft, so it is drafted against the agent's current role.md. */
+export function redraftLesson(card: Card, lesson: Lesson, ctx: EventContext): Change & { lesson: Lesson } {
+  requireOpen(lesson, 'draft again');
+  const { id, cardId, taskId, agent, comment, requestedAt, handoffNote } = lesson;
+  const drafting: Lesson = {
+    ...{ id, cardId, taskId, agent, comment, requestedAt, status: 'drafting' },
+    ...(handoffNote === undefined ? {} : { handoffNote }),
+  };
+  return {
+    card,
+    events: [{ ...userEvent(card, lesson, ctx), type: 'lesson.redraft_requested' }],
+    lessons: [drafting],
+    lesson: drafting,
   };
 }

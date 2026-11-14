@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { CardSummaryView, ChainStepView } from '@agent-board/events';
-import { newAlerts, notificationsOn } from './alerts';
+import type { CardSummaryView, ChainStepView, LessonView } from '@agent-board/events';
+import { newAlerts, newLessonAlerts, notificationsOn } from './alerts';
 
 const card = (column: CardSummaryView['column'], chain: ChainStepView[] = [], extra = {}): CardSummaryView => ({
   id: 'c',
@@ -44,5 +44,34 @@ describe('notificationsOn', () => {
     expect(notificationsOn('granted', true)).toBe(false);
     expect(notificationsOn('default', false)).toBe(false);
     expect(notificationsOn(undefined, false)).toBe(false);
+  });
+});
+
+describe('newLessonAlerts', () => {
+  const lesson = (id: string, status: LessonView['status']): LessonView => ({
+    id,
+    agent: 'builder',
+    cardId: 'c',
+    cardTitle: 'Add route',
+    comment: 'Run the tests',
+    status,
+    requestedAt: '2026-11-13T10:00:00.000Z',
+  });
+
+  it('stays quiet on the first load, while drafting, and for lessons already decided', () => {
+    expect(newLessonAlerts(undefined, [lesson('l', 'proposed')])).toEqual([]);
+    expect(newLessonAlerts([lesson('l', 'drafting')], [lesson('l', 'drafting')])).toEqual([]);
+    expect(newLessonAlerts([lesson('l', 'proposed')], [lesson('l', 'proposed')])).toEqual([]);
+    expect(newLessonAlerts([lesson('l', 'proposed')], [lesson('l', 'accepted')])).toEqual([]);
+  });
+
+  it('alerts when a draft becomes ready, pointing at the Agents page', () => {
+    expect(newLessonAlerts([lesson('l', 'drafting')], [lesson('l', 'proposed')])).toEqual([
+      { cardId: 'c', title: 'Lesson ready for builder', body: 'Add route', href: '/agents' },
+    ]);
+    expect(newLessonAlerts([], [lesson('m', 'no_change'), lesson('n', 'draft_failed')]).map((a) => a.title)).toEqual([
+      'No lesson for builder',
+      'Lesson draft failed for builder',
+    ]);
   });
 });

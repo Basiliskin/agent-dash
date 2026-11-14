@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Lesson } from '../domain/card.js';
 import { finishedChain } from '../domain/fixtures.test.js';
 import { fakeApp } from './fakes.test.js';
-import { GetLessonsHandler, GetLessonsQuery } from './lesson-queries.js';
+import { GetLessonsHandler, GetLessonsQuery, toLessonView } from './lesson-queries.js';
 
 const lesson = (id: string, cardId: string): Lesson => ({
   id,
@@ -12,6 +12,24 @@ const lesson = (id: string, cardId: string): Lesson => ({
   comment: 'Run the tests',
   status: 'drafting',
   requestedAt: '2026-11-13T10:00:00.000Z',
+});
+
+describe('toLessonView', () => {
+  it('shows a lesson with its card’s title, leaving out the task and handoff note it keeps for drafting', () => {
+    const view = toLessonView(
+      { ...lesson('l1', 'c'), handoffNote: { done: 'd', found: 'f', left: 'l', risks: 'r' } },
+      'Hello',
+    );
+    expect(view).toEqual({
+      id: 'l1',
+      agent: 'builder',
+      cardId: 'c',
+      cardTitle: 'Hello',
+      comment: 'Run the tests',
+      status: 'drafting',
+      requestedAt: '2026-11-13T10:00:00.000Z',
+    });
+  });
 });
 
 describe(GetLessonsHandler.name, () => {

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { CardId } from '@agent-board/events';
-import type { Card, Change, EventContext } from '../domain/card.js';
+import type { Card, Change, EventContext, Lesson } from '../domain/card.js';
 import { CardStore, Clock, IdGenerator, LiveFeed } from './ports.js';
 
 /** No card has this id. */
@@ -8,6 +8,14 @@ export class CardNotFoundError extends Error {
   override readonly name = 'CardNotFoundError';
   constructor(readonly cardId: CardId) {
     super(`Card ${cardId} not found`);
+  }
+}
+
+/** No lesson has this id. */
+export class LessonNotFoundError extends Error {
+  override readonly name = 'LessonNotFoundError';
+  constructor(readonly lessonId: string) {
+    super(`Lesson ${lessonId} not found`);
   }
 }
 
@@ -25,6 +33,12 @@ export class CardAccess {
     const card = this.store.get(id);
     if (!card) throw new CardNotFoundError(id);
     return card;
+  }
+
+  lesson(id: string): Lesson {
+    const lesson = this.store.lessons().find((l) => l.id === id);
+    if (!lesson) throw new LessonNotFoundError(id);
+    return lesson;
   }
 
   /** Every card, in the order they were created. */

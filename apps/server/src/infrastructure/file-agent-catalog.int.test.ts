@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { UnknownAgentError } from '../application/ports.js';
-import { FileAgentCatalog } from './file-agent-catalog.js';
+import { AGENT_NAME, FileAgentCatalog } from './file-agent-catalog.js';
 
 function agentsDir(files: Record<string, string>): string {
   const dir = mkdtempSync(join(tmpdir(), 'agents-'));
@@ -16,6 +16,13 @@ function agentsDir(files: Record<string, string>): string {
 
 const settings = (extra: object = {}) =>
   JSON.stringify({ tools: ['Bash', 'Read'], maxTurns: 40, timeLimitMinutes: 20, ...extra });
+
+describe('AGENT_NAME', () => {
+  it('allows lowercase folder names and nothing that could leave the agents folder', () => {
+    expect(['builder', 'code-reviewer2'].every((n) => AGENT_NAME.test(n))).toBe(true);
+    expect(['Builder', '../etc', 'a/b', '-x', ''].some((n) => AGENT_NAME.test(n))).toBe(false);
+  });
+});
 
 describe(FileAgentCatalog.name, () => {
   it('reads an agent’s role, tools, model and limits from its folder', async () => {
