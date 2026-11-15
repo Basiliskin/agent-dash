@@ -72,6 +72,7 @@ A tool server is `tools/<name>.json`: `command`, `args`, `tools` (the only ones 
 ## Stop, resume, restart
 
 - **Kill:** send SIGTERM to the session's whole process group (spawn with `detached: true` and kill `-pid`), because agents start servers and watchers of their own. Exit code 143 means it was killed.
+- **End at the result:** the session's first `result` line ends it. `claude -p` stays alive while a background task the agent started (`run_in_background`, such as a server it restarted) is running, and starts a new turn on each of that task's notifications, printing another `init` and `result`. Seen with real `claude` on 2026-11-15: a checker finished at its `result`, then sat until its time limit and its last `result` became a one-line note. So the runner reports no line after the first `result`, and if the process is still running 5 seconds later (`afterResultMs`), kills its group and reports exit code 0. The cost of any later turn is not counted.
 - **Resume:** `claude -p <note> --resume <sessionId>` with the same flags and settings. A cut-off tool call is not re-run, so the note says: "You were interrupted. Check git status and the files you already wrote, then continue the original task."
 - **Server restart:** every task still `running` becomes `interrupted` and is resumed once. A second failure makes it `failed` (see the `task-model` skill).
 

@@ -17,13 +17,18 @@ interface Run {
   exit: SessionExit;
 }
 
-async function setup(profile: Partial<AgentProfile> = {}, claudeBin = FAKE_CLAUDE, resume = false) {
+async function setup(
+  profile: Partial<AgentProfile> = {},
+  claudeBin = FAKE_CLAUDE,
+  resume = false,
+  afterResultMs = 300,
+) {
   const repo = makeTestRepo();
   const workspaces = new GitWorkspaces(mkdtempSync(join(tmpdir(), 'npm-cache-')));
   const planned = { repoPath: repo, ...workspaces.plan({ repoPath: repo, taskId: 't1' }) };
   await workspaces.prepare(planned);
   const dataDir = mkdtempSync(join(tmpdir(), 'board-data-'));
-  const runner = new ClaudeCliRunner({ claudeBin, dataDir, minuteMs: 1000 });
+  const runner = new ClaudeCliRunner({ claudeBin, dataDir, minuteMs: 1000, afterResultMs });
   const builder = await new FileAgentCatalog(AGENTS).profile('builder');
   const { worktreePath } = planned;
   const spec: RunSpec = {
@@ -121,6 +126,27 @@ describe(ClaudeCliRunner.name, () => {
     vi.stubEnv('FAKE_CLAUDE_HANG', '1');
     const { exit } = await runSession({ timeLimitMinutes: 0.2 });
     expect(exit.timedOut).toEqual({ elapsedMs: expect.any(Number) as unknown, limitMs: 200 });
+  });
+
+  it('stops a session still running after its result and reports it as a clean exit', async () => {
+    vi.stubEnv('FAKE_CLAUDE_LINGER', '1');
+    const { runner, spec } = await setup({ timeLimitMinutes: 10 });
+    const lines: string[] = [];
+    const startedAt = Date.now();
+    const exit = await new Promise<SessionExit>((resolve) => {
+      runner.start(spec, { onLine: (line) => lines.push(line), onExit: resolve });
+    });
+    expect(exit).toEqual({ code: 0 });
+    expect(Date.now() - startedAt).toBeLessThan(5_000);
+    expect(JSON.parse(lines.at(-1) ?? '')).toMatchObject({ type: 'result' });
+  });
+
+  it('reports nothing a session prints after its result', async () => {
+    vi.stubEnv('FAKE_CLAUDE_FIXTURE', 'two-results.jsonl');
+    const { lines, exit } = await runSession();
+    expect(lines.filter((line) => line.includes('"type":"result"'))).toHaveLength(1);
+    expect(lines.at(-1)).toContain('The real handoff note');
+    expect(exit).toEqual({ code: 0 });
   });
 
   it('gives a session only the time its task has left', async () => {

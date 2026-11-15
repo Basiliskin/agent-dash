@@ -42,8 +42,7 @@
   margin-left: 3px;
 }
 
-.board-header .search {
-  width: 200px;
+.board-header .jump-button {
   margin-left: auto;
 }
 
@@ -529,8 +528,7 @@
     border-top: 1px solid var(--line);
   }
 
-  .board-header .search {
-    width: 100%;
+  .board-header .jump-button {
     margin-left: 0;
   }
 }

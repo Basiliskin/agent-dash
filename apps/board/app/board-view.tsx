@@ -14,6 +14,7 @@ import {
 import { ANY_PROJECT, defaultProjectId, keepsProject, pickedProjectName, projectNames } from '../lib/projects';
 import { BoardDetail } from './board-detail';
 import { BoardTile } from './board-tile';
+import { JumpButton } from './jump';
 import { NewCardForm } from './new-card-form';
 import { serverApi } from './server-api';
 import { useShell } from './shell-data';
@@ -58,7 +59,7 @@ function useArrowKeys(ids: readonly string[], selected: string | undefined, sele
 }
 
 /**
- * The list's filter, search and selection, over the project picked in the sidebar. The filter opens on what needs the
+ * The list's filter and selection, over the project picked in the sidebar. The filter opens on what needs the
  * user; the selection stays in view. The filters count only the picked project's cards.
  */
 function useBoardList(allCards: readonly CardTileView[] | undefined, project: string) {
@@ -67,10 +68,9 @@ function useBoardList(allCards: readonly CardTileView[] | undefined, project: st
   useEffect(() => {
     if (cards && chosenFilter === undefined) setFilter(initialFilter(cards));
   }, [cards, chosenFilter]);
-  const [search, setSearch] = useState('');
   const [chosenId, setSelected] = useState<string>();
   const filter = chosenFilter ?? 'all';
-  const groups = listGroups(cards ?? [], filter, search);
+  const groups = listGroups(cards ?? [], filter);
   const ids = groups.flatMap((g) => g.cards.map((c) => c.id));
   const selectedId = chosenId !== undefined && ids.includes(chosenId) ? chosenId : ids[0];
   useArrowKeys(ids, selectedId, setSelected);
@@ -79,24 +79,10 @@ function useBoardList(allCards: readonly CardTileView[] | undefined, project: st
     cards: cards ?? [],
     filter,
     setFilter,
-    search,
-    setSearch,
     groups,
     selectedId,
     setSelected,
   };
-}
-
-/** Whether the New Card dialog is shown. */
-function useAdding() {
-  const [shown, setShown] = useState(false);
-  const open = () => {
-    setShown(true);
-  };
-  const close = () => {
-    setShown(false);
-  };
-  return { shown, open, close };
 }
 
 type NewCardDialogProps = Omit<Parameters<typeof NewCardForm>[0], 'busy' | 'error' | 'onCreate'> & {
@@ -125,7 +111,6 @@ function NewCardDialog({ refresh, ...form }: NewCardDialogProps): ReactElement {
 export function BoardView(): ReactElement {
   const data = useBoardData();
   const list = useBoardList(data.cards, data.project);
-  const adding = useAdding();
   const selected = list.cards.find((c) => c.id === list.selectedId);
   return (
     <div className="ui board-page">
@@ -136,16 +121,20 @@ export function BoardView(): ReactElement {
         onShowAllProjects={() => {
           data.setProject(ANY_PROJECT);
         }}
-        onAdd={adding.open}
+        onAdd={() => {
+          data.setAdding(true);
+        }}
       />
-      {adding.shown && (
+      {data.adding && (
         <NewCardDialog
           agents={data.agents}
           templates={data.templates}
           projects={data.projects}
           startProject={defaultProjectId(data.projects, list.project)}
           refresh={data.refresh}
-          onClose={adding.close}
+          onClose={() => {
+            data.setAdding(false);
+          }}
         />
       )}
       {(data.server.error ?? data.error) !== undefined && <p className="error">{data.server.error ?? data.error}</p>}
@@ -205,7 +194,7 @@ function CardList({ groups, names, selectedId, now, loaded, onSelect, server }: 
 
 interface HeaderProps {
   readonly cards: readonly CardTileView[];
-  readonly list: Pick<ReturnType<typeof useBoardList>, 'filter' | 'setFilter' | 'search' | 'setSearch'>;
+  readonly list: Pick<ReturnType<typeof useBoardList>, 'filter' | 'setFilter'>;
   /** The picked project's name, shown while the sidebar is slim and hides its picker. */
   readonly project: string | undefined;
   readonly onShowAllProjects: () => void;
@@ -213,7 +202,7 @@ interface HeaderProps {
 }
 
 /**
- * The filters with their counts, search, and a new card. The pages, project and capacity are in the sidebar; while
+ * The filters with their counts, Jump (⌘K) to find anything, and a new card. The pages, project and capacity are in the sidebar; while
  * it is slim, a picked project shows here as a chip that × removes.
  */
 function BoardHeader(props: HeaderProps): ReactElement {
@@ -247,15 +236,7 @@ function BoardHeader(props: HeaderProps): ReactElement {
           </button>
         </span>
       )}
-      <input
-        className="search"
-        aria-label="Search cards"
-        placeholder="Search cards…"
-        value={props.list.search}
-        onChange={(e) => {
-          props.list.setSearch(e.target.value);
-        }}
-      />
+      <JumpButton />
       <button type="button" className="primary" onClick={props.onAdd}>
         + New card
       </button>

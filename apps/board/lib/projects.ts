@@ -35,12 +35,21 @@ export function keepsProject(card: Pick<CardSummaryView, 'projectId'>, filter: s
   return filter === ANY_PROJECT || card.projectId === filter;
 }
 
-/** The board's project filter: all projects, then each active project and each archived one that still has cards. */
+/** The board can be filtered to every active project and each archived one that still has cards. */
+export function filtersTo(project: ProjectView): boolean {
+  return !project.archived || project.cards > 0;
+}
+
+/** A project's name in the board's filter, saying when it is archived. */
+export function filterLabel(project: ProjectView): string {
+  return project.archived ? `${project.name} (archived)` : project.name;
+}
+
+/** The board's project filter: all projects, then each project it can be filtered to. */
 export function projectFilterChoices(projects: readonly ProjectView[]): ProjectChoice[] {
-  const shown = projects.filter((p) => !p.archived || p.cards > 0);
   return [
     { value: ANY_PROJECT, label: 'All projects' },
-    ...shown.map((p) => ({ value: p.id, label: p.archived ? `${p.name} (archived)` : p.name })),
+    ...projects.filter(filtersTo).map((p) => ({ value: p.id, label: filterLabel(p) })),
   ];
 }
 

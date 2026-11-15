@@ -1,11 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useRef, useState, type MouseEvent, type ReactElement, type SyntheticEvent } from 'react';
+import { useState, type ReactElement } from 'react';
 import type { AgentView, ProjectView, TemplateView } from '@agent-board/events';
 import { removePlaceholder, type AttachmentBody } from '../lib/attachments';
 import { WORK_CHOICES, chainChoices, needsProject, newCardInput, type NewCardInput } from '../lib/new-card';
 import { pickedProject, projectChoices } from '../lib/projects';
+import { useModal } from './use-modal';
 import { AttachableTextarea, AttachmentTray, useAttachmentDraft, type AttachmentDraft } from './attachments';
 
 interface NewCardFormProps {
@@ -119,33 +120,6 @@ function FormFoot({ place, busy }: { readonly place: CardPlace; readonly busy: b
       </button>
     </div>
   );
-}
-
-/**
- * The props for a dialog that opens as a modal when it mounts, so focus stays in it. Esc closes it, and so does a
- * click on the backdrop, but not a text selection that started inside and ended outside.
- */
-function useModal(onClose: () => void) {
-  const ref = useRef<HTMLDialogElement>(null);
-  const pressedOutside = useRef(false);
-  useEffect(() => {
-    const dialog = ref.current;
-    if (dialog && !dialog.open) dialog.showModal();
-    return () => dialog?.close();
-  }, []);
-  return {
-    ref,
-    onCancel: (event: SyntheticEvent) => {
-      event.preventDefault();
-      onClose();
-    },
-    onMouseDown: (event: MouseEvent) => {
-      pressedOutside.current = event.target === event.currentTarget;
-    },
-    onClick: (event: MouseEvent) => {
-      if (pressedOutside.current && event.target === event.currentTarget) onClose();
-    },
-  };
 }
 
 /** The kind of work and the project picked in the form; repo work can only pick an active project. */

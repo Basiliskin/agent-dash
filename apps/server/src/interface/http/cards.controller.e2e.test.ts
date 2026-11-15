@@ -326,7 +326,7 @@ describe('restarting the server', () => {
       })
     ).json()) as CardSummaryView;
     await fetch(`${first.url}/cards/${card.id}/ready`, { method: 'POST' });
-    const running = await waitFor(card.id, (c) => c.sessionLines.some((l) => l.kind === 'result'), first.url);
+    const running = await waitFor(card.id, (c) => c.sessionLines.some((l) => l.kind === 'rate_limit'), first.url);
     const sessionId = flagValue(lastArgs(), '--session-id');
     await first.app.close();
 

@@ -4,6 +4,8 @@ import {
   ANY_PROJECT,
   NEW_PROJECT,
   defaultProjectId,
+  filterLabel,
+  filtersTo,
   initialProjectPane,
   keepsProject,
   pickedProject,
@@ -76,6 +78,10 @@ describe('keepsProject', () => {
 describe('projectFilterChoices', () => {
   it('lists all projects, then active ones and archived ones that still have cards', () => {
     expect(projectFilterChoices(ALL).map((c) => c.label)).toEqual(['All projects', 'shop', 'old (archived)', 'docs']);
+  });
+
+  it('says which projects the board can show and how each is named there', () => {
+    expect(ALL.filter(filtersTo).map(filterLabel)).toEqual(['shop', 'old (archived)', 'docs']);
   });
 });
 

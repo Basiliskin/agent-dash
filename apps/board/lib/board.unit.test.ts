@@ -56,19 +56,18 @@ describe('needsYou and the filters', () => {
 
 describe('listGroups', () => {
   it('groups the kept cards under their column, Needs review first, leaving empty groups out', () => {
-    expect(listGroups(cards, 'all', '').map((g) => [g.label, g.cards.map((c) => c.id)])).toEqual([
+    expect(listGroups(cards, 'all').map((g) => [g.label, g.cards.map((c) => c.id)])).toEqual([
       ['Needs review', ['n']],
       ['Running', ['r', 's']],
       ['Ready', ['q']],
       ['Backlog', ['b']],
       ['Done', ['d']],
     ]);
-    expect(listGroups(cards, 'needs_you', '').map((g) => g.column)).toEqual(['needs_review', 'running']);
+    expect(listGroups(cards, 'needs_you').map((g) => g.column)).toEqual(['needs_review', 'running']);
   });
 
-  it('keeps only cards whose title has the search words, in any case', () => {
-    expect(listGroups(cards, 'all', '  card Q ').flatMap((g) => g.cards.map((c) => c.id))).toEqual(['q']);
-    expect(listGroups(cards, 'unknown' as never, 'nothing')).toEqual([]);
+  it('keeps every card for a filter it does not know', () => {
+    expect(listGroups(cards, 'unknown' as never).flatMap((g) => g.cards.map((c) => c.id))).toHaveLength(cards.length);
   });
 });
 
