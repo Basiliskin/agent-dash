@@ -25,6 +25,7 @@
     "browser_fill_form",
     "browser_select_option",
     "browser_handle_dialog",
+    "browser_evaluate",
     "browser_wait_for",
     "browser_console_messages",
     "browser_network_requests",

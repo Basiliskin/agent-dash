@@ -1,0 +1,8 @@
+{
+  "summary": "Build, check in a browser, then review: for changes to pages people look at",
+  "tasks": [
+    { "agent": "builder", "title": "Build the change" },
+    { "agent": "checker", "title": "Check it in a browser" },
+    { "agent": "reviewer", "title": "Review the change and the check" }
+  ]
+}
