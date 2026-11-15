@@ -1,0 +1,447 @@
+<!doctype html>
+<!--
+  PROTOTYPE — throwaway. Not production code, not imported anywhere.
+  Question: what should autocomplete on the board's search be?
+  Four different answers on one page; switch with the tabs (or keys 1–4 when no box has focus).
+  Open the file in a browser; the data is fake and lives in memory.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>PROTOTYPE · Search autocomplete</title>
+<style>
+  :root {
+    --bg: #f6f6f8; --panel: #fff; --ink: #18181b; --dim: #6b6b76; --line: #e4e4e7;
+    --accent: #4f46e5; --accent-ink: #fff; --ok: #15803d; --ok-bg: #dcfce7; --bad: #dc2626; --bad-bg: #fee2e2;
+    --warn: #b45309; --warn-bg: #fef3c7; --plan: #7c3aed; --plan-bg: #ede9fe; --info: #2563eb; --info-bg: #dbeafe;
+    --quiet-bg: #f0f0f3; --hl: #fde68a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f0f12; --panel: #18181d; --ink: #ececf1; --dim: #9a9aa6; --line: #2a2a32; --accent: #818cf8;
+      --accent-ink: #0f0f12; --ok: #4ade80; --ok-bg: #12301f; --bad: #f87171; --bad-bg: #3a1616; --warn: #fbbf24;
+      --warn-bg: #3a2a0c; --plan: #a78bfa; --plan-bg: #2a1f45; --info: #60a5fa; --info-bg: #14254a; --quiet-bg: #23232a;
+      --hl: #6b5310;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; }
+  .proto-bar { display: flex; gap: 6px; align-items: center; padding: 10px 16px; background: var(--warn-bg); color: var(--warn); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .proto-bar b { margin-right: 8px; }
+  .proto-bar button { border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 6px; padding: 4px 10px; cursor: pointer; font: inherit; }
+  .proto-bar button[aria-pressed='true'] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .about { padding: 10px 16px; color: var(--dim); border-bottom: 1px solid var(--line); background: var(--panel); }
+  .about b { color: var(--ink); }
+  .page { display: grid; grid-template-columns: 1fr 300px; gap: 0; min-height: calc(100vh - 100px); }
+  main { padding: 16px; }
+  aside { border-left: 1px solid var(--line); background: var(--panel); padding: 14px; font-size: 12px; }
+  aside h3 { margin: 0 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--dim); }
+  aside pre { white-space: pre-wrap; margin: 0 0 14px; font: 11px/1.4 ui-monospace, Menlo, monospace; }
+  .header { display: flex; gap: 8px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
+  .chip { border: 1px solid var(--line); background: var(--panel); border-radius: 999px; padding: 3px 10px; font-size: 13px; color: var(--ink); }
+  .chip.on { background: var(--ink); color: var(--panel); }
+  .search-wrap { margin-left: auto; position: relative; }
+  input.search { width: 260px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--ink); font: inherit; }
+  input.search:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .kbd { font: 11px ui-monospace, Menlo, monospace; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; color: var(--dim); background: var(--quiet-bg); }
+  .group-label { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--dim); margin: 14px 0 6px; }
+  .tile { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; margin-bottom: 6px; display: flex; gap: 8px; align-items: center; cursor: pointer; }
+  .tile.sel { outline: 2px solid var(--accent); }
+  .tile .meta { margin-left: auto; color: var(--dim); font-size: 12px; }
+  .badge { font-size: 11px; border-radius: 4px; padding: 1px 6px; white-space: nowrap; }
+  .t-needs_review { background: var(--plan-bg); color: var(--plan); }
+  .t-running { background: var(--info-bg); color: var(--info); }
+  .t-ready { background: var(--ok-bg); color: var(--ok); }
+  .t-backlog { background: var(--quiet-bg); color: var(--dim); }
+  .t-done { background: var(--quiet-bg); color: var(--dim); }
+  .t-kind { background: var(--quiet-bg); color: var(--dim); }
+  mark { background: var(--hl); color: inherit; border-radius: 2px; padding: 0 1px; }
+  .pop { position: absolute; top: calc(100% + 4px); right: 0; width: 440px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,.18); z-index: 10; max-height: 440px; overflow: auto; padding: 4px; }
+  .opt { padding: 6px 8px; border-radius: 6px; display: flex; gap: 8px; align-items: center; cursor: pointer; }
+  .opt.active { background: var(--quiet-bg); outline: 1px solid var(--accent); }
+  .opt .sub { color: var(--dim); font-size: 12px; }
+  .opt .right { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+  .opt-col { display: flex; flex-direction: column; min-width: 0; }
+  .opt-col .snip { color: var(--dim); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 330px; }
+  .pop-sect { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--dim); padding: 6px 8px 2px; }
+  .pop-foot { border-top: 1px solid var(--line); margin-top: 4px; padding: 6px 8px; color: var(--dim); font-size: 12px; display: flex; gap: 12px; }
+  .empty { color: var(--dim); padding: 10px 8px; }
+  /* palette */
+  .scrim { position: fixed; inset: 0; background: rgba(0,0,0,.35); display: flex; justify-content: center; align-items: flex-start; z-index: 20; }
+  .palette { margin-top: 12vh; width: min(620px, 92vw); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 20px 60px rgba(0,0,0,.3); overflow: hidden; }
+  .palette input { width: 100%; border: 0; border-bottom: 1px solid var(--line); padding: 14px 16px; font-size: 16px; background: transparent; color: var(--ink); outline: none; }
+  .palette .list { max-height: 50vh; overflow: auto; padding: 4px; }
+  /* tokens */
+  .tok-box { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; width: 420px; padding: 3px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
+  .tok-box:focus-within { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .tok-box input { border: 0; flex: 1; min-width: 120px; background: transparent; color: var(--ink); font: inherit; outline: none; padding: 3px 2px; }
+  .tok { background: var(--info-bg); color: var(--info); border-radius: 4px; padding: 1px 6px; font-size: 12px; display: inline-flex; gap: 4px; align-items: center; }
+  .tok button { border: 0; background: none; color: inherit; cursor: pointer; padding: 0; font-size: 13px; }
+  /* ghost */
+  .ghost-wrap { position: relative; width: 300px; }
+  .ghost-wrap .ghost { position: absolute; inset: 0; padding: 7px 11px; color: var(--dim); pointer-events: none; white-space: pre; overflow: hidden; font: inherit; opacity: .55; }
+  .ghost-wrap input.search { width: 300px; background: transparent; position: relative; }
+  .ghost-wrap .under { position: absolute; inset: 0; background: var(--panel); border-radius: 6px; }
+  .recent { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; font-size: 12px; color: var(--dim); align-items: center; }
+  .recent button { border: 1px dashed var(--line); background: none; color: var(--ink); border-radius: 999px; padding: 1px 8px; cursor: pointer; font: inherit; font-size: 12px; }
+  .opened { padding: 8px 12px; border-radius: 8px; background: var(--ok-bg); color: var(--ok); margin-bottom: 12px; }
+</style>
+</head>
+<body>
+<div class="proto-bar">
+  <b>PROTOTYPE · Search autocomplete</b>
+  <button data-v="A">1 · Title suggestions</button>
+  <button data-v="B">2 · ⌘K jump-to-anything</button>
+  <button data-v="C">3 · Filter tokens</button>
+  <button data-v="D">4 · Search inside cards</button>
+</div>
+<div class="about" id="about"></div>
+<div class="page">
+  <main id="main"></main>
+  <aside>
+    <h3>State after last action</h3>
+    <pre id="state"></pre>
+    <h3>Log</h3>
+    <pre id="log"></pre>
+  </aside>
+</div>
+
+<script>
+// ---------- fake data, shaped like CardTileView plus a little of the card page ----------
+const PROJECTS = ['agent-dash', 'homepage', 'dotfiles', 'recipes-api'];
+const AGENTS = ['builder', 'checker', 'griller', 'investigator', 'planner', 'prototyper', 'reviewer'];
+const SOURCES = ['manual', 'schedule', 'issue', 'webhook'];
+const COLS = { needs_review: 'Needs review', running: 'Running', ready: 'Ready', backlog: 'Backlog', done: 'Done' };
+const ORDER = ['needs_review', 'running', 'ready', 'backlog', 'done'];
+const raw = [
+  ['Search', 'Autocomplete feature', 'running', 'agent-dash', ['prototyper','builder','reviewer'], 'manual', 'Built four autocomplete versions on one page.'],
+  ['Attachments on cards', 'Let the user drop images and files on a card so agents can read them.', 'done', 'agent-dash', ['planner','builder','reviewer'], 'manual', 'Attachments stored under .agent-board/attachments, listed in the prompt.'],
+  ['Nightly dependency check', 'Run npm outdated and open a card per major bump.', 'needs_review', 'agent-dash', ['investigator','builder'], 'schedule', 'Found 3 majors: next, vitest, typescript-eslint.'],
+  ['Fix flaky e2e for schedules', 'The schedules e2e test fails one run in ten on CI.', 'needs_review', 'agent-dash', ['investigator','builder','reviewer'], 'issue', 'Race between cron tick and the test clock; fixed with a fake clock.'],
+  ['Dark mode for card page', 'Card page ignores prefers-color-scheme in the trace view.', 'done', 'agent-dash', ['builder','reviewer'], 'manual', 'Trace colours now read the theme variables.'],
+  ['Kill button confirms twice', 'Clicking Kill asks for confirmation twice on the card page.', 'ready', 'agent-dash', ['builder','reviewer'], 'manual', ''],
+  ['Cost limit per project', 'Stop starting tasks when a project passes its monthly cost limit.', 'backlog', 'agent-dash', ['griller','planner','builder','reviewer'], 'manual', ''],
+  ['Replay speed control', 'Let the user replay a session at 2x and 4x.', 'backlog', 'agent-dash', ['prototyper','builder'], 'manual', ''],
+  ['Webhook from GitHub issues', 'Open a card when an issue gets the agent label.', 'done', 'agent-dash', ['planner','builder','reviewer'], 'webhook', 'Signed webhook endpoint, label filter in settings.'],
+  ['Lessons from send-backs', 'When the user sends a card back, offer a lesson for the agent role.', 'done', 'agent-dash', ['planner','builder','reviewer'], 'manual', 'Lesson box on Send back; accepted lessons append to role.md.'],
+  ['Hero image too large', 'The homepage hero is 2.4 MB; make it under 300 KB.', 'running', 'homepage', ['builder','checker'], 'issue', 'Converted to AVIF, 210 KB.'],
+  ['Contact form spam', 'Add a honeypot field to the contact form.', 'ready', 'homepage', ['builder','reviewer'], 'issue', ''],
+  ['Blog RSS feed', 'Publish an RSS feed of blog posts.', 'done', 'homepage', ['builder','reviewer'], 'manual', 'Feed at /rss.xml, validated.'],
+  ['Weekly link check', 'Check every link on the site and list broken ones.', 'needs_review', 'homepage', ['checker'], 'schedule', '2 broken links: /talks/2023, an old Twitter URL.'],
+  ['zsh startup is slow', 'Shell takes 1.8s to start; find out why.', 'needs_review', 'dotfiles', ['investigator'], 'manual', 'nvm init is 1.2s of it; lazy-load suggested.'],
+  ['Brewfile cleanup', 'Remove casks I no longer use.', 'backlog', 'dotfiles', ['builder'], 'manual', ''],
+  ['Git aliases doc', 'Write a README section listing my git aliases.', 'done', 'dotfiles', ['builder'], 'manual', 'README lists 14 aliases.'],
+  ['Search recipes by ingredient', 'GET /recipes?ingredient= should match any ingredient, case-insensitive.', 'running', 'recipes-api', ['builder','reviewer'], 'issue', ''],
+  ['Rate limit the API', 'Limit anonymous callers to 60 requests a minute.', 'ready', 'recipes-api', ['griller','builder','reviewer'], 'manual', ''],
+  ['Postgres upgrade 16 → 17', 'Upgrade the database and check the migrations.', 'backlog', 'recipes-api', ['planner','builder','reviewer'], 'manual', ''],
+  ['Seed data for local dev', 'A script that loads 50 recipes for local work.', 'done', 'recipes-api', ['builder'], 'manual', 'npm run seed loads 50 recipes.'],
+  ['Autocomplete ingredient names', 'Suggest ingredient names as the client types.', 'backlog', 'recipes-api', ['prototyper','builder'], 'manual', ''],
+  ['Daily cost report', 'Every morning, a card summarising yesterday\'s spend.', 'done', 'agent-dash', ['investigator'], 'schedule', 'Yesterday: $4.12 across 9 tasks.'],
+  ['Sidebar collapses on narrow screens', 'Below 900px the sidebar should be slim.', 'done', 'agent-dash', ['builder','reviewer'], 'manual', 'Slim sidebar under 900px, project chip in the bar.'],
+];
+const cards = raw.map(([title, goal, column, project, chain, source, handoff], i) => ({
+  id: 'c' + (i + 1), title, goal, column, project, chain, source, handoff,
+  sessionLines: handoff ? ['Read apps/board/app/board-view.tsx', 'Bash: npm run check', handoff] : [],
+}));
+const PAGES = ['Board', 'Fleet', 'Agents', 'Schedules', 'Projects'];
+const SCHEDULES = [['Nightly dependency check', '0 3 * * *'], ['Weekly link check', '0 9 * * 1'], ['Daily cost report', '0 7 * * *']];
+
+// ---------- state ----------
+const S = {
+  version: 'A', query: '', open: false, active: 0, opened: null, selected: null, project: 'all',
+  tokens: [], recent: ['flaky', 'cost', 'hero'], paletteOpen: false,
+};
+const log = [];
+function act(msg) { log.unshift(new Date().toLocaleTimeString() + '  ' + msg); log.length = Math.min(log.length, 14); }
+
+// ---------- matching ----------
+const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function hl(text, q) {
+  if (!q) return esc(text);
+  const i = text.toLowerCase().indexOf(q.toLowerCase());
+  if (i < 0) return esc(text);
+  return esc(text.slice(0, i)) + '<mark>' + esc(text.slice(i, i + q.length)) + '</mark>' + esc(text.slice(i + q.length));
+}
+// fuzzy: every char of q in order; score prefers word starts and contiguous runs
+function fuzzy(text, q) {
+  const t = text.toLowerCase(), p = q.toLowerCase();
+  if (!p) return { score: 0, idx: [] };
+  const sub = t.indexOf(p);
+  if (sub >= 0) return { score: 100 - sub + (sub === 0 || t[sub - 1] === ' ' ? 50 : 0), idx: [...Array(p.length).keys()].map((k) => k + sub) };
+  let ti = 0, idx = [], score = 0;
+  for (const ch of p) {
+    const f = t.indexOf(ch, ti);
+    if (f < 0) return null;
+    score += f === ti ? 5 : 1; if (f === 0 || t[f - 1] === ' ') score += 4;
+    idx.push(f); ti = f + 1;
+  }
+  return { score, idx };
+}
+function hlIdx(text, idx) {
+  const set = new Set(idx);
+  return [...text].map((c, i) => (set.has(i) ? '<mark>' + esc(c) + '</mark>' : esc(c))).join('');
+}
+function snippet(text, q, pad = 30) {
+  const i = text.toLowerCase().indexOf(q.toLowerCase());
+  if (i < 0) return null;
+  const a = Math.max(0, i - pad), b = Math.min(text.length, i + q.length + pad);
+  return (a > 0 ? '…' : '') + hl(text.slice(a, b), q) + (b < text.length ? '…' : '');
+}
+const inProject = (c) => S.project === 'all' || c.project === S.project;
+
+// ---------- shared board list ----------
+function boardList(keep) {
+  const shown = cards.filter((c) => inProject(c) && keep(c));
+  let html = '';
+  for (const col of ORDER) {
+    const g = shown.filter((c) => c.column === col);
+    if (!g.length) continue;
+    html += `<div class="group-label">${COLS[col]} · ${g.length}</div>`;
+    html += g.map((c) => `<div class="tile ${S.selected === c.id ? 'sel' : ''}" data-open="${c.id}">
+      <span>${S.version === 'A' || S.version === 'B' ? hl(c.title, S.version === 'A' ? S.query : '') : esc(c.title)}</span>
+      <span class="meta">${c.project} · ${c.chain.join(' → ')}</span></div>`).join('');
+  }
+  return html || '<div class="empty">No cards match.</div>';
+}
+function headerChips() {
+  return ['all', ...PROJECTS].map((p) => `<button class="chip ${S.project === p ? 'on' : ''}" data-project="${p}">${p === 'all' ? 'All projects' : p}</button>`).join('');
+}
+function openedBanner() {
+  if (!S.opened) return '';
+  return `<div class="opened">→ Would open <b>${esc(S.opened.label)}</b> <span class="sub">(${S.opened.kind})</span></div>`;
+}
+
+// ---------- version A: title suggestions under the board search ----------
+function suggestionsA() {
+  const q = S.query.trim();
+  if (!q) return [];
+  return cards.filter(inProject).map((c) => ({ c, m: fuzzy(c.title, q) })).filter((x) => x.m)
+    .sort((a, b) => b.m.score - a.m.score).slice(0, 7);
+}
+function renderA() {
+  const list = suggestionsA();
+  const q = S.query.trim().toLowerCase();
+  const pop = S.open && S.query ? `<div class="pop">${list.length ? list.map((x, i) => `
+      <div class="opt ${i === S.active ? 'active' : ''}" data-pick="${i}">
+        <span>${hlIdx(x.c.title, x.m.idx)}</span>
+        <span class="right"><span class="sub">${x.c.project}</span><span class="badge t-${x.c.column}">${COLS[x.c.column]}</span></span>
+      </div>`).join('') : '<div class="empty">No card titles match</div>'}
+      <div class="pop-foot"><span><span class="kbd">↑↓</span> choose</span><span><span class="kbd">↵</span> open card</span><span><span class="kbd">esc</span> keep filtering</span></div></div>` : '';
+  return `${openedBanner()}<div class="header">${headerChips()}
+    <div class="search-wrap"><input class="search" id="q" placeholder="Search cards…" value="${esc(S.query)}" autocomplete="off" />${pop}</div></div>
+    ${boardList((c) => c.title.toLowerCase().includes(q))}`;
+}
+
+// ---------- version B: ⌘K palette across everything ----------
+function itemsB() {
+  const q = S.query.trim();
+  const all = [
+    ...cards.map((c) => ({ kind: 'Card', label: c.title, sub: `${c.project} · ${COLS[c.column]}`, badge: c.column, id: c.id })),
+    ...PROJECTS.map((p) => ({ kind: 'Project', label: p, sub: `${cards.filter((c) => c.project === p).length} cards` })),
+    ...AGENTS.map((a) => ({ kind: 'Agent', label: a, sub: `agents/${a}/role.md` })),
+    ...PAGES.map((p) => ({ kind: 'Page', label: p, sub: 'Go to page' })),
+    ...SCHEDULES.map(([n, cron]) => ({ kind: 'Schedule', label: n, sub: cron })),
+    { kind: 'Action', label: 'New card', sub: 'Open the new-card form' },
+    ...cards.filter((c) => c.column === 'backlog').map((c) => ({ kind: 'Action', label: `Move “${c.title}” to Ready`, sub: 'Starts its chain' })),
+    ...cards.filter((c) => c.column === 'needs_review').map((c) => ({ kind: 'Action', label: `Approve “${c.title}”`, sub: 'Pushes its branch' })),
+  ];
+  if (!q) {
+    const needs = cards.filter((c) => c.column === 'needs_review').map((c) => ({ kind: 'Card', label: c.title, sub: `${c.project} · waiting on you`, badge: c.column, id: c.id }));
+    return [{ sect: 'Needs you', items: needs }, { sect: 'Go to', items: all.filter((x) => x.kind === 'Page') }];
+  }
+  const scored = all.map((x) => ({ ...x, m: fuzzy(x.label, q) })).filter((x) => x.m).sort((a, b) => b.m.score - a.m.score);
+  const groups = ['Card', 'Project', 'Agent', 'Schedule', 'Page', 'Action'].map((k) => ({ sect: k + 's', items: scored.filter((x) => x.kind === k).slice(0, k === 'Card' ? 6 : 3) })).filter((g) => g.items.length);
+  return groups;
+}
+function flatB() { return itemsB().flatMap((g) => g.items); }
+function renderB() {
+  let n = 0;
+  const groups = itemsB();
+  const pal = S.paletteOpen ? `<div class="scrim" id="scrim"><div class="palette">
+      <input id="q" placeholder="Jump to a card, project, agent, page, or do something…" value="${esc(S.query)}" autocomplete="off" />
+      <div class="list">${groups.length ? groups.map((g) => `<div class="pop-sect">${g.sect}</div>` + g.items.map((x) => {
+        const i = n++;
+        return `<div class="opt ${i === S.active ? 'active' : ''}" data-pick="${i}">
+          <span>${x.m ? hlIdx(x.label, x.m.idx) : esc(x.label)}</span>
+          <span class="right"><span class="sub">${esc(x.sub)}</span>${x.badge ? `<span class="badge t-${x.badge}">${COLS[x.badge]}</span>` : `<span class="badge t-kind">${x.kind}</span>`}</span></div>`;
+      }).join('')).join('') : '<div class="empty">Nothing matches</div>'}</div>
+      <div class="pop-foot"><span><span class="kbd">↑↓</span> choose</span><span><span class="kbd">↵</span> go / do</span><span><span class="kbd">esc</span> close</span></div>
+    </div></div>` : '';
+  return `${openedBanner()}<div class="header">${headerChips()}
+    <div class="search-wrap"><button class="chip" id="openPalette">Search or jump… <span class="kbd">⌘K</span></button></div></div>
+    ${boardList(() => true)}${pal}`;
+}
+
+// ---------- version C: filter tokens with value suggestions ----------
+const KEYS = {
+  column: Object.keys(COLS), project: PROJECTS, agent: AGENTS, from: SOURCES,
+};
+function parsePartial() {
+  const m = S.query.match(/^(\w+):(\S*)$/);
+  if (m && KEYS[m[1]]) return { key: m[1], val: m[2] };
+  return null;
+}
+function suggestionsC() {
+  const q = S.query.trim();
+  const part = parsePartial();
+  if (part) return KEYS[part.key].filter((v) => v.startsWith(part.val.toLowerCase())).map((v) => ({ type: 'value', key: part.key, val: v, label: `${part.key}:${v}`, count: cards.filter((c) => matchTok(c, { key: part.key, val: v })).length }));
+  const keys = Object.keys(KEYS).filter((k) => !q || k.startsWith(q.toLowerCase())).map((k) => ({ type: 'key', key: k, label: k + ':', sub: KEYS[k].slice(0, 4).join(', ') + '…' }));
+  const titles = q ? cards.filter((c) => keepC(c) && c.title.toLowerCase().includes(q.toLowerCase())).slice(0, 5).map((c) => ({ type: 'card', c, label: c.title })) : [];
+  return [...keys, ...titles];
+}
+function matchTok(c, t) {
+  if (t.key === 'column') return c.column === t.val;
+  if (t.key === 'project') return c.project === t.val;
+  if (t.key === 'agent') return c.chain.includes(t.val);
+  if (t.key === 'from') return c.source === t.val;
+  return true;
+}
+function keepC(c) { return S.tokens.every((t) => matchTok(c, t)); }
+function renderC() {
+  const list = suggestionsC();
+  const free = parsePartial() ? '' : S.query.trim().toLowerCase();
+  const pop = S.open ? `<div class="pop">${list.length ? list.map((x, i) => {
+      const cls = `opt ${i === S.active ? 'active' : ''}`;
+      if (x.type === 'key') return `<div class="${cls}" data-pick="${i}"><b>${x.label}</b><span class="right sub">${x.sub}</span></div>`;
+      if (x.type === 'value') return `<div class="${cls}" data-pick="${i}"><span class="tok">${x.label}</span><span class="right sub">${x.count} cards</span></div>`;
+      return `<div class="${cls}" data-pick="${i}"><span>${hl(x.label, free)}</span><span class="right"><span class="badge t-${x.c.column}">${COLS[x.c.column]}</span></span></div>`;
+    }).join('') : '<div class="empty">No suggestions</div>'}
+    <div class="pop-foot"><span><span class="kbd">↵</span>/<span class="kbd">tab</span> add</span><span><span class="kbd">⌫</span> on empty removes last</span></div></div>` : '';
+  const toks = S.tokens.map((t, i) => `<span class="tok">${t.key}:${t.val}<button data-untok="${i}">×</button></span>`).join('');
+  return `${openedBanner()}<div class="header"><span class="sub" style="color:var(--dim)">Projects are a token here: try <span class="kbd">project:</span></span>
+    <div class="search-wrap"><div class="tok-box">${toks}<input id="q" placeholder="${S.tokens.length ? '' : 'Filter: column:, project:, agent:, from: or words…'}" value="${esc(S.query)}" autocomplete="off" /></div>${pop}</div></div>
+    ${(() => { const keepProj = S.project; S.project = 'all'; const h = boardList((c) => keepC(c) && c.title.toLowerCase().includes(free)); S.project = keepProj; return h; })()}`;
+}
+
+// ---------- version D: search inside cards (title, goal, handoff, session) with snippets ----------
+function suggestionsD() {
+  const q = S.query.trim();
+  if (q.length < 2) return [];
+  const out = [];
+  for (const c of cards.filter(inProject)) {
+    const where = [['title', c.title], ['goal', c.goal], ['handoff', c.handoff], ...c.sessionLines.map((l) => ['session', l])];
+    const hit = where.find(([, t]) => t && t.toLowerCase().includes(q.toLowerCase()));
+    if (hit) out.push({ c, field: hit[0], snip: snippet(hit[1], q), rank: ['title', 'goal', 'handoff', 'session'].indexOf(hit[0]) });
+  }
+  return out.sort((a, b) => a.rank - b.rank).slice(0, 8);
+}
+function renderD() {
+  const list = suggestionsD();
+  const q = S.query.trim().toLowerCase();
+  const pop = S.open && S.query.trim().length >= 2 ? `<div class="pop">${list.length ? list.map((x, i) => `
+      <div class="opt ${i === S.active ? 'active' : ''}" data-pick="${i}">
+        <div class="opt-col"><span>${hl(x.c.title, q)}</span><span class="snip"><b>${x.field}:</b> ${x.snip}</span></div>
+        <span class="right"><span class="badge t-${x.c.column}">${COLS[x.c.column]}</span></span>
+      </div>`).join('') : '<div class="empty">Nothing in titles, goals, handoffs or sessions</div>'}
+      <div class="pop-foot"><span><span class="kbd">↵</span> open card at the match</span><span>${list.length} cards</span></div></div>`
+    : S.open && !S.query ? `<div class="pop"><div class="pop-sect">Recent searches</div>${S.recent.map((r, i) => `<div class="opt ${i === S.active ? 'active' : ''}" data-recent="${esc(r)}">↺ ${esc(r)}</div>`).join('')}</div>` : '';
+  const keep = (c) => !q || [c.title, c.goal, c.handoff, ...c.sessionLines].some((t) => t && t.toLowerCase().includes(q));
+  return `${openedBanner()}<div class="header">${headerChips()}
+    <div class="search-wrap"><input class="search" id="q" placeholder="Search titles, goals, handoffs…" value="${esc(S.query)}" autocomplete="off" />${pop}</div></div>
+    ${boardList(keep)}`;
+}
+
+// ---------- picking ----------
+function pick(i) {
+  if (S.version === 'A') {
+    const x = suggestionsA()[i]; if (!x) return;
+    S.opened = { label: x.c.title, kind: 'card page' }; S.selected = x.c.id; S.open = false;
+    act(`A: picked "${x.c.title}" → open card`);
+  } else if (S.version === 'B') {
+    const x = flatB()[i]; if (!x) return;
+    S.opened = { label: x.label, kind: x.kind }; if (x.id) S.selected = x.id;
+    if (x.kind === 'Project') S.project = x.label;
+    S.paletteOpen = false; S.query = ''; act(`B: ${x.kind} "${x.label}"`);
+  } else if (S.version === 'C') {
+    const x = suggestionsC()[i]; if (!x) return;
+    if (x.type === 'key') { S.query = x.key + ':'; act(`C: key ${x.key}:`); }
+    else if (x.type === 'value') { S.tokens.push({ key: x.key, val: x.val }); S.query = ''; act(`C: token ${x.label}`); }
+    else { S.opened = { label: x.c.title, kind: 'card page' }; S.selected = x.c.id; S.open = false; act(`C: open "${x.c.title}"`); }
+    S.active = 0;
+  } else {
+    const x = suggestionsD()[i]; if (!x) return;
+    S.opened = { label: `${x.c.title} — ${x.field}`, kind: x.field === 'session' ? 'card page, Session tab at the line' : x.field === 'handoff' ? 'card page, Handoff tab' : 'card page' };
+    S.selected = x.c.id; S.open = false;
+    if (!S.recent.includes(S.query.trim())) S.recent.unshift(S.query.trim()); S.recent.length = Math.min(S.recent.length, 5);
+    act(`D: "${x.c.title}" via ${x.field}`);
+  }
+  render(true);
+}
+function optionCount() {
+  if (S.version === 'A') return suggestionsA().length;
+  if (S.version === 'B') return flatB().length;
+  if (S.version === 'C') return suggestionsC().length;
+  return S.query ? suggestionsD().length : S.recent.length;
+}
+
+// ---------- render ----------
+const ABOUT = {
+  A: '<b>1 · Title suggestions.</b> The board\'s search box as today, plus a dropdown of matching card titles (fuzzy: try "flky e2e" or "dkmd"). ↵ opens that card; Esc keeps it as a plain filter on the list. Scope: titles, current project.',
+  B: '<b>2 · ⌘K jump-to-anything.</b> Press ⌘K / Ctrl+K (or the button). One box over cards, projects, agents, schedules, pages and actions ("Approve …", "Move … to Ready"). Empty box shows what needs you. The list itself is no longer filtered.',
+  C: '<b>3 · Filter tokens.</b> The box suggests filter keys, then values with counts: type "agent:" → pick "reviewer", then "column:" → "ready". Words left over match titles. Projects become a token instead of the sidebar.',
+  D: '<b>4 · Search inside cards.</b> Matches titles, goals, handoff notes and session lines, with a snippet showing where (try "nvm", "AVIF", "fake clock"). ↵ would open the card at the match. Empty box shows recent searches.',
+};
+function render(keepFocus) {
+  const caret = document.getElementById('q')?.selectionStart;
+  document.querySelectorAll('.proto-bar button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === S.version)));
+  document.getElementById('about').innerHTML = ABOUT[S.version];
+  document.getElementById('main').innerHTML = { A: renderA, B: renderB, C: renderC, D: renderD }[S.version]();
+  const q = document.getElementById('q');
+  if (q && (keepFocus || S.paletteOpen)) { q.focus(); const p = caret ?? q.value.length; q.setSelectionRange(Math.min(p, q.value.length), Math.min(p, q.value.length)); if (S.query !== q.value) q.setSelectionRange(q.value.length, q.value.length); }
+  document.getElementById('state').textContent = JSON.stringify({
+    version: S.version, query: S.query, dropdownOpen: S.version === 'B' ? S.paletteOpen : S.open, activeOption: S.active,
+    options: optionCount(), tokens: S.tokens.map((t) => `${t.key}:${t.val}`), project: S.project, selectedCard: S.selected,
+    wouldOpen: S.opened, recent: S.version === 'D' ? S.recent : undefined,
+  }, null, 2);
+  document.getElementById('log').textContent = log.join('\n');
+}
+
+// ---------- events ----------
+document.addEventListener('input', (e) => {
+  if (e.target.id !== 'q') return;
+  S.query = e.target.value; S.open = true; S.active = 0; S.opened = null;
+  render(true);
+});
+document.addEventListener('focusin', (e) => { if (e.target.id === 'q' && !S.open) { S.open = true; render(true); } });
+document.addEventListener('keydown', (e) => {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+    e.preventDefault(); if (S.version !== 'B') { S.version = 'B'; act('switched to B by ⌘K'); }
+    S.paletteOpen = true; S.query = ''; S.active = 0; act('B: palette opened'); render(true); return;
+  }
+  const inBox = e.target.id === 'q';
+  if (!inBox && /^[1-4]$/.test(e.key)) { S.version = 'ABCD'[+e.key - 1]; reset(); return; }
+  if (!inBox) return;
+  const n = optionCount();
+  if (e.key === 'ArrowDown') { e.preventDefault(); S.open = true; S.active = n ? (S.active + 1) % n : 0; render(true); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); S.active = n ? (S.active - 1 + n) % n : 0; render(true); }
+  else if (e.key === 'Enter' || (e.key === 'Tab' && S.version === 'C' && S.open && n)) {
+    e.preventDefault();
+    if (S.version === 'D' && !S.query) { S.query = S.recent[S.active] ?? ''; render(true); return; }
+    if (S.version === 'A' && !S.open) return; pick(S.active);
+  } else if (e.key === 'Escape') {
+    if (S.version === 'B') { S.paletteOpen = false; act('B: palette closed'); render(false); }
+    else { S.open = false; act(`${S.version}: dropdown closed, list stays filtered`); render(true); }
+  } else if (e.key === 'Backspace' && S.version === 'C' && !S.query && S.tokens.length) {
+    const t = S.tokens.pop(); act(`C: removed ${t.key}:${t.val}`); render(true);
+  }
+});
+document.addEventListener('mousedown', (e) => {
+  const opt = e.target.closest('[data-pick]');
+  if (opt) { e.preventDefault(); pick(+opt.dataset.pick); return; }
+  const rec = e.target.closest('[data-recent]');
+  if (rec) { e.preventDefault(); S.query = rec.dataset.recent; S.active = 0; act(`D: recent "${S.query}"`); render(true); return; }
+});
+document.addEventListener('click', (e) => {
+  const v = e.target.closest('.proto-bar button'); if (v) { S.version = v.dataset.v; reset(); return; }
+  const p = e.target.closest('[data-project]'); if (p) { S.project = p.dataset.project; act(`project → ${S.project}`); render(false); return; }
+  const u = e.target.closest('[data-untok]'); if (u) { const [t] = S.tokens.splice(+u.dataset.untok, 1); act(`C: removed ${t.key}:${t.val}`); render(true); return; }
+  if (e.target.id === 'openPalette') { S.paletteOpen = true; S.query = ''; S.active = 0; act('B: palette opened'); render(true); return; }
+  if (e.target.id === 'scrim') { S.paletteOpen = false; act('B: palette closed'); render(false); return; }
+  const t = e.target.closest('[data-open]'); if (t) { S.selected = t.dataset.open; act(`selected ${S.selected}`); render(false); return; }
+  if (!e.target.closest('.search-wrap') && S.open) { S.open = false; render(false); }
+});
+function reset() { S.query = ''; S.open = false; S.active = 0; S.opened = null; S.tokens = []; S.paletteOpen = false; act(`version ${S.version}`); render(false); }
+render(false);
+</script>
+</body>
+</html>
