@@ -72,3 +72,8 @@ export const WORK_CHOICES = [
   { value: 'repo', label: 'Repo', hint: "Works in the project's repo, on its own branch" },
   { value: 'general', label: 'No repo', hint: 'No repo: files and a report' },
 ] as const;
+
+/** Repo work with no active project to pick cannot be added; general work needs none. */
+export function needsProject(general: boolean, projectCount: number): boolean {
+  return !general && projectCount === 0;
+}

@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState, type MouseEvent, type ReactElement, type SyntheticEvent } from 'react';
 import type { AgentView, ProjectView, TemplateView } from '@agent-board/events';
-import { WORK_CHOICES, chainChoices, newCardInput, type NewCardInput } from '../lib/new-card';
+import { WORK_CHOICES, chainChoices, needsProject, newCardInput, type NewCardInput } from '../lib/new-card';
 import { pickedProject, projectChoices } from '../lib/projects';
 
 interface NewCardFormProps {
@@ -12,7 +12,7 @@ interface NewCardFormProps {
   readonly projects: readonly ProjectView[];
   /** The project the form starts on: the one the board is filtered to, else the first. */
   readonly startProject: string;
-  /** Why the last add failed, shown inside the dialog, since the page behind it is covered. */
+  /** Why this dialog's last add failed, shown inside it, since the page behind it is covered. */
   readonly error: string | undefined;
   readonly onCreate: (input: NewCardInput) => void;
   readonly onClose: () => void;
@@ -34,6 +34,8 @@ export function NewCardForm(props: NewCardFormProps): ReactElement {
       <form
         onSubmit={(event) => {
           event.preventDefault();
+          // ⌘/Ctrl+Enter submits past the disabled Add button, so the same rule is checked here.
+          if (place.noProject) return;
           onCreate(newCardInput(title, goal, choice, { general: place.general, projectId: place.project }));
         }}
         onKeyDown={(event) => {
@@ -141,7 +143,7 @@ function useCardPlace(projects: readonly ProjectView[], startProject: string) {
   const general = work === 'general';
   const options = projectChoices(projects, general);
   const project = pickedProject(options, picked);
-  return { work, setWork, setPicked, general, options, project, noProject: !general && options.length === 0 };
+  return { work, setWork, setPicked, general, options, project, noProject: needsProject(general, options.length) };
 }
 
 type CardPlace = ReturnType<typeof useCardPlace>;

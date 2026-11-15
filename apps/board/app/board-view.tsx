@@ -13,12 +13,14 @@ import {
   type CardAction,
   type CardGroup,
 } from '../lib/board';
+import type { NewCardInput } from '../lib/new-card';
 import { ANY_PROJECT, defaultProjectId, keepsProject, pickedProjectName, projectNames } from '../lib/projects';
 import { BoardDetail } from './board-detail';
 import { BoardTile } from './board-tile';
 import { NewCardForm } from './new-card-form';
 import { serverApi } from './server-api';
 import { useShell } from './shell-data';
+import { useServerError } from './use-polling';
 import './board.css';
 
 /** The shared cards and projects, and the agents and templates, read once. */
@@ -99,6 +101,30 @@ const QUICK_CALLS: Record<CardAction['kind'], ((id: string) => Promise<unknown>)
   none: undefined,
 };
 
+/**
+ * The New Card dialog: whether it is shown, and its own add's error, cleared when it opens, so it never shows
+ * polling or older action errors from the page behind it.
+ */
+function useAdding(refresh: () => void) {
+  const [shown, setShown] = useState(false);
+  const { error, fail, clear } = useServerError();
+  const close = () => {
+    setShown(false);
+  };
+  const open = () => {
+    clear();
+    setShown(true);
+  };
+  const create = (input: NewCardInput) => {
+    clear();
+    serverApi.createCard(input).then(() => {
+      close();
+      refresh();
+    }, fail);
+  };
+  return { shown, error, open, close, create };
+}
+
 /** Runs a tile's quick action, if it has one. */
 function quickAction(act: (action: () => Promise<unknown>) => void): (card: CardTileView) => void {
   return (card) => {
@@ -111,10 +137,7 @@ function quickAction(act: (action: () => Promise<unknown>) => void): (card: Card
 export function BoardView(): ReactElement {
   const data = useBoardData();
   const list = useBoardList(data.cards, data.project);
-  const [adding, setAdding] = useState(false);
-  const stopAdding = () => {
-    setAdding(false);
-  };
+  const adding = useAdding(data.refresh);
   const selected = list.cards.find((c) => c.id === list.selectedId);
   return (
     <div className="ui board-page">
@@ -125,21 +148,17 @@ export function BoardView(): ReactElement {
         onShowAllProjects={() => {
           data.setProject(ANY_PROJECT);
         }}
-        onAdd={() => {
-          setAdding(true);
-        }}
+        onAdd={adding.open}
       />
-      {adding && (
+      {adding.shown && (
         <NewCardForm
           agents={data.agents}
           templates={data.templates}
           projects={data.projects}
           startProject={defaultProjectId(data.projects, list.project)}
-          error={data.error}
-          onCreate={(input) => {
-            data.act(() => serverApi.createCard(input), stopAdding);
-          }}
-          onClose={stopAdding}
+          error={adding.error}
+          onCreate={adding.create}
+          onClose={adding.close}
         />
       )}
       {data.error && <p className="error">{data.error}</p>}

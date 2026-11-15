@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chainChoices, newCardInput, WORK_CHOICES } from './new-card';
+import { chainChoices, needsProject, newCardInput, WORK_CHOICES } from './new-card';
 
 describe('chainChoices', () => {
   it('offers each template as a tile of its agents, then each agent alone', () => {
@@ -56,5 +56,16 @@ describe('newCardInput', () => {
     });
     expect(newCardInput('T', 'G', '', { general: true })).toEqual({ title: 'T', goal: 'G', work: 'general' });
     expect(WORK_CHOICES.map((w) => w.label)).toEqual(['Repo', 'No repo']);
+  });
+});
+
+describe('needsProject', () => {
+  it('blocks repo work when there is no project to pick', () => {
+    expect(needsProject(false, 0)).toBe(true);
+    expect(needsProject(false, 1)).toBe(false);
+  });
+
+  it('lets general work through without a project', () => {
+    expect(needsProject(true, 0)).toBe(false);
   });
 });
