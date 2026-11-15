@@ -11,6 +11,9 @@ describe(GetIssueSyncHandler.name, () => {
     expect(await new GetIssueSyncHandler(app.issueSync).execute()).toEqual([
       {
         project: 'repo',
+        projectId: app.projectStore.list()[0]?.id,
+        on: true,
+        chain: 'build',
         repo: 'owner/repo',
         lastSyncAt: app.clock.at,
         everyMinutes: expect.any(Number) as unknown,

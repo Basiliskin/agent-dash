@@ -9,6 +9,7 @@ import type {
   IssueSyncView,
   LessonView,
   ProjectFields,
+  ProjectIssueSettings,
   ProjectView,
   PullRequestView,
   ScheduleView,
@@ -18,6 +19,7 @@ import type {
   WorkFileContentView,
   WorkFileView,
 } from '@agent-board/events';
+import type { TriggerBody } from '../lib/trigger-form';
 import type { NewCardInput } from '../lib/new-card';
 
 /** The NestJS server. The board holds no rules: it only calls these endpoints. */
@@ -62,6 +64,11 @@ interface ServerApi {
   createProject(fields: ProjectFields): Promise<ProjectView>;
   editProject(id: string, fields: ProjectFields): Promise<ProjectView>;
   archiveProject(id: string, archived: boolean): Promise<ProjectView>;
+  setProjectIssues(id: string, settings: ProjectIssueSettings): Promise<ProjectView>;
+  /** Makes (`name` in the body) or changes a schedule's or webhook's file; answers with every one of its kind. */
+  saveTrigger(kind: 'schedule' | 'webhook', name: string | undefined, body: TriggerBody): Promise<unknown>;
+  deleteTrigger(kind: 'schedule' | 'webhook', name: string): Promise<unknown>;
+  renewWebhookSecret(name: string): Promise<WebhookView[]>;
   liveUrl(id: string): string;
 }
 
@@ -111,5 +118,13 @@ export const serverApi: ServerApi = {
   createProject: (fields) => call('/projects', { method: 'POST', body: JSON.stringify(fields) }),
   editProject: (id, fields) => call(`/projects/${id}`, { method: 'PUT', body: JSON.stringify(fields) }),
   archiveProject: (id, archived) => call(`/projects/${id}/${archived ? 'archive' : 'restore'}`, { method: 'POST' }),
+  setProjectIssues: (id, settings) => call(`/projects/${id}/issues`, { method: 'PUT', body: JSON.stringify(settings) }),
+  saveTrigger: (kind, name, body) =>
+    call(name === undefined ? `/${kind}s` : `/${kind}s/${encodeURIComponent(name)}`, {
+      method: name === undefined ? 'POST' : 'PUT',
+      body: JSON.stringify(body),
+    }),
+  deleteTrigger: (kind, name) => call(`/${kind}s/${encodeURIComponent(name)}`, { method: 'DELETE' }),
+  renewWebhookSecret: (name) => call(`/webhooks/${encodeURIComponent(name)}/secret`, { method: 'POST' }),
   liveUrl: (id) => `${SERVER_URL}/cards/${id}/live`,
 };

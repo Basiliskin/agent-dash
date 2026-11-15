@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { readCardFiles } from './card-files.js';
+import { cardJson, readCardFiles, removeCardFile, writeCardFile } from './card-files.js';
 
 function folder(files: Record<string, string>): string {
   const dir = mkdtempSync(join(tmpdir(), 'card-files-'));
@@ -34,5 +34,31 @@ describe('readCardFiles', () => {
 
   it('lists nothing for a missing folder', async () => {
     expect(await readCardFiles('/no/such/folder', 'things', '/repo', () => 1)).toEqual([]);
+  });
+});
+
+describe('writeCardFile and removeCardFile', () => {
+  it('write the file only once the check passes, and refuse a name that could leave the folder', async () => {
+    const dir = join(folder({}), 'made');
+    const card = cardJson({ title: 'T', goal: 'G', work: 'repo', agent: 'builder' });
+    await writeCardFile(dir, 'a', card, (fields) => fields.card());
+    expect(JSON.parse(readFileSync(join(dir, 'a.json'), 'utf8'))).toEqual({ title: 'T', goal: 'G', agent: 'builder' });
+    await expect(writeCardFile(dir, 'b', { title: 'T' }, (fields) => fields.card())).rejects.toThrow('needs "goal"');
+    expect(existsSync(join(dir, 'b.json'))).toBe(false);
+    await expect(writeCardFile(dir, '../c', card, () => undefined)).rejects.toThrow('cannot be a file name');
+    await removeCardFile(dir, 'a');
+    expect(existsSync(join(dir, 'a.json'))).toBe(false);
+  });
+});
+
+describe('cardJson', () => {
+  it('leaves repo work, the default, out of the file, and keeps general work', () => {
+    expect(cardJson({ title: 'T', goal: 'G', work: 'repo' })).toEqual({ title: 'T', goal: 'G' });
+    expect(cardJson({ title: 'T', goal: 'G', work: 'general', project: 'p' })).toEqual({
+      title: 'T',
+      goal: 'G',
+      project: 'p',
+      work: 'general',
+    });
   });
 });

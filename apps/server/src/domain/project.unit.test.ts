@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { createCard } from './card.js';
 import { backlogCard, context, laterContext } from './fixtures.test.js';
-import { archiveProject, assignProject, createProject, editProject, projectFields } from './project.js';
+import {
+  archiveProject,
+  assignProject,
+  createProject,
+  DEFAULT_ISSUE_SETTINGS,
+  editProject,
+  projectFields,
+  setProjectIssues,
+} from './project.js';
 
 const FIELDS = { name: ' tiny-shop ', description: ' A cart service. ', folder: ' /code/tiny-shop ' };
 
@@ -26,7 +34,9 @@ describe('createProject', () => {
       description: 'A cart service.',
       folder: '/code/tiny-shop',
       archived: false,
+      issues: DEFAULT_ISSUE_SETTINGS,
     });
+    expect(DEFAULT_ISSUE_SETTINGS).toEqual({ on: true, chain: 'build' });
     expect(event).toEqual({
       id: 'id-2',
       type: 'project.created',
@@ -93,5 +103,21 @@ describe('a new card in a project', () => {
     );
     expect(card.projectId).toBe('p1');
     expect(events[0]).toMatchObject({ type: 'card.created', projectId: 'p1' });
+  });
+});
+
+describe('setProjectIssues', () => {
+  it('turns the issue sync off or picks a chain, refusing a blank chain and a change to nothing', () => {
+    const { project } = createProject(FIELDS, context());
+    const { project: off, event } = setProjectIssues(project, { on: false, chain: ' checker ' }, laterContext());
+    expect(off.issues).toEqual({ on: false, chain: 'checker' });
+    expect(event).toMatchObject({ type: 'project.issues_set', projectId: project.id, actor: { kind: 'user' } });
+    expect(event).toMatchObject({ issues: { on: false, chain: 'checker' } });
+    expect(() => setProjectIssues(project, { on: true, chain: ' ' }, laterContext())).toThrow(
+      'Issue cards need a template or an agent',
+    );
+    expect(() => setProjectIssues(off, { on: false, chain: 'checker' }, laterContext())).toThrow(
+      'The issue settings are already so',
+    );
   });
 });

@@ -6,7 +6,11 @@ import {
   parseCreateCardBody,
   parseNoteBody,
   parseProjectBody,
+  parseProjectIssuesBody,
   parseRejectCardBody,
+  parseScheduleBody,
+  parseTriggerBody,
+  parseTriggerName,
   requiredQuery,
 } from './request-bodies.js';
 
@@ -137,5 +141,39 @@ describe('parseAnswersBody', () => {
     for (const body of [{}, { answers: [] }, { answers: 'No' }, { answers: ['No', 3] }, null]) {
       expect(() => parseAnswersBody(body)).toThrow(BadRequestException);
     }
+  });
+});
+
+describe('parseProjectIssuesBody', () => {
+  it('takes whether the sync is on and the chain, refusing anything else', () => {
+    expect(parseProjectIssuesBody({ on: false, chain: ' build ' })).toEqual({ on: false, chain: 'build' });
+    expect(() => parseProjectIssuesBody({ on: 'no', chain: 'build' })).toThrow('on must be true or false');
+    expect(() => parseProjectIssuesBody({ on: true })).toThrow('chain is required');
+  });
+});
+
+describe('parseTriggerBody and parseScheduleBody', () => {
+  it('take a card, repo work unless it says general, and a schedule’s cron time', () => {
+    expect(parseTriggerBody({ title: 'T', goal: 'G', template: 'build', project: '' })).toEqual({
+      title: 'T',
+      goal: 'G',
+      work: 'repo',
+      template: 'build',
+    });
+    expect(parseScheduleBody({ cron: '0 9 * * 1', title: 'T', goal: 'G', work: 'general', agent: 'x' })).toEqual({
+      cron: '0 9 * * 1',
+      title: 'T',
+      goal: 'G',
+      work: 'general',
+      agent: 'x',
+    });
+    expect(() => parseScheduleBody({ title: 'T', goal: 'G' })).toThrow('cron is required');
+    expect(() => parseTriggerBody({ title: 'T', goal: 'G', work: 'elsewhere' })).toThrow(BadRequestException);
+    expect(() => parseTriggerBody({ title: 'T', goal: 'G', agent: 3 })).toThrow('agent must be text');
+  });
+
+  it('take a new file’s name', () => {
+    expect(parseTriggerName({ name: ' nightly ' })).toBe('nightly');
+    expect(() => parseTriggerName({})).toThrow('name is required');
   });
 });

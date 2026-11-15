@@ -45,6 +45,12 @@ export class ChainPicker {
     return tasks;
   }
 
+  /** Refuses a name that is neither a template nor an agent with a folder. */
+  async check(name: string): Promise<void> {
+    const chain = await this.chainFor(name);
+    await this.tasks(name, { template: undefined, agent: undefined, ...chain });
+  }
+
   /** A name picked outside the form, as on an issue's label: the template by that name, or else the agent. */
   async chainFor(name: string): Promise<{ template: string } | { agent: string }> {
     const templates = await this.templates.list();

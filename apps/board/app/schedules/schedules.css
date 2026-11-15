@@ -355,3 +355,60 @@
     padding: 16px;
   }
 }
+
+.trigger-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 640px;
+}
+
+.trigger-form h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.trigger-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.trigger-field > span {
+  font-weight: 600;
+}
+
+.trigger-actions,
+.trigger-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.trigger-bar {
+  margin-bottom: 14px;
+}
+
+.trigger-bar .error {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.trigger-confirm {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.trigger-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.trigger-new {
+  align-self: flex-start;
+  margin-top: 4px;
+}

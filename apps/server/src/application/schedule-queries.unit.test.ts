@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { fakeApp } from './fakes.test.js';
 import { GetSchedulesHandler, GetSchedulesQuery } from './schedule-queries.js';
 
-const card = { title: 'Check deps', goal: 'List outdated packages', work: { kind: 'repo', repoPath: '/r' } } as const;
+const card = {
+  title: 'Check deps',
+  goal: 'List outdated packages',
+  work: { kind: 'repo', repoPath: '/r' },
+} as const;
 
 describe(GetSchedulesHandler.name, () => {
   it('answers a query with no parameters', () => {
@@ -34,6 +38,7 @@ describe(GetSchedulesHandler.name, () => {
         name: 'broken',
         cron: '',
         title: '',
+        goal: '',
         work: 'repo',
         nextRuns: [],
         cards: [],
@@ -43,16 +48,26 @@ describe(GetSchedulesHandler.name, () => {
         name: 'daily',
         cron: atClock,
         title: 'Check deps',
+        goal: 'List outdated packages',
         work: 'repo',
         template: 'build',
         nextRuns: week,
         cards,
       },
-      { name: 'never', cron: '0 0 31 2 *', title: 'Check deps', work: 'repo', nextRuns: [], cards: [] },
+      {
+        name: 'never',
+        cron: '0 0 31 2 *',
+        title: 'Check deps',
+        goal: 'List outdated packages',
+        work: 'repo',
+        nextRuns: [],
+        cards: [],
+      },
       {
         name: 'nobody',
         cron: atClock,
         title: 'Check deps',
+        goal: 'List outdated packages',
         work: 'repo',
         agent: 'nobody',
         nextRuns: week,
@@ -63,6 +78,7 @@ describe(GetSchedulesHandler.name, () => {
         name: 'typo',
         cron: 'every day',
         title: 'Check deps',
+        goal: 'List outdated packages',
         work: 'repo',
         nextRuns: [],
         cards: [],

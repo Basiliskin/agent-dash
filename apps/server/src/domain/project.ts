@@ -1,10 +1,15 @@
-import type { BoardEvent, ProjectEvent, ProjectFields, ProjectId } from '@agent-board/events';
+import type { BoardEvent, ProjectEvent, ProjectFields, ProjectId, ProjectIssueSettings } from '@agent-board/events';
 import { DomainError, SERVER, USER, type Card, type Change, type EventContext } from './card.js';
+import { DEFAULT_ISSUE_TEMPLATE } from './issue-cards.js';
+
+/** A new project's issue sync: on, with the default chain. */
+export const DEFAULT_ISSUE_SETTINGS: ProjectIssueSettings = { on: true, chain: DEFAULT_ISSUE_TEMPLATE };
 
 /** A named repo the board's cards work on, with background for the agents. */
 export interface Project extends ProjectFields {
   readonly id: ProjectId;
   readonly archived: boolean;
+  readonly issues: ProjectIssueSettings;
 }
 
 /** A project's new state and the event that explains it. Saved together or not at all. */
@@ -24,7 +29,7 @@ export function projectFields(input: ProjectFields): ProjectFields {
 /** A new project. The user makes one on the Projects page; the server makes the first, from its own repo. */
 export function createProject(input: ProjectFields, ctx: EventContext, byServer = false): ProjectChange {
   const fields = projectFields(input);
-  const project: Project = { id: ctx.nextId(), ...fields, archived: false };
+  const project: Project = { id: ctx.nextId(), ...fields, archived: false, issues: DEFAULT_ISSUE_SETTINGS };
   return {
     project,
     event: {
@@ -61,6 +66,19 @@ export function archiveProject(project: Project, archived: boolean, ctx: EventCo
       projectId: project.id,
       actor: USER,
     },
+  };
+}
+
+/** The user turns the project's issue sync on or off, or picks the chain its issue cards take. */
+export function setProjectIssues(project: Project, input: ProjectIssueSettings, ctx: EventContext): ProjectChange {
+  const issues = { on: input.on, chain: input.chain.trim() };
+  if (issues.chain === '') throw new DomainError('Issue cards need a template or an agent');
+  if (issues.on === project.issues.on && issues.chain === project.issues.chain) {
+    throw new DomainError('The issue settings are already so');
+  }
+  return {
+    project: { ...project, issues },
+    event: { id: ctx.nextId(), type: 'project.issues_set', at: ctx.at, projectId: project.id, actor: USER, issues },
   };
 }
 

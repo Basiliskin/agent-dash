@@ -1,6 +1,6 @@
-import { readdir, readFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { CardWork } from '@agent-board/events';
+import type { CardWork, TriggerFields } from '@agent-board/events';
 import type { CardSpec } from '../application/ports.js';
 
 const CARD_FILE = /^([a-z][a-z0-9-]*)\.json$/;
@@ -9,6 +9,8 @@ const CARD_FILE = /^([a-z][a-z0-9-]*)\.json$/;
 export interface Fields {
   /** A required line of text. */
   text(key: string): string;
+  /** A line of text the file may leave out. */
+  optional(key: string): string | undefined;
   /** What a new card takes: `title`, `goal`, optional `template` or `agent`, `work` ("repo" or "general") and `project`. */
   card(): CardSpec;
 }
@@ -37,6 +39,37 @@ export async function readCardFiles<T>(
   );
 }
 
+/**
+ * Writes `<name>.json` as a person would, after checking it as the reader does, so a file the reader would reject is
+ * never written.
+ */
+export async function writeCardFile(
+  dir: string,
+  name: string,
+  json: Record<string, string>,
+  check: (fields: Fields) => unknown,
+): Promise<void> {
+  check(fields(json, ''));
+  await mkdir(dir, { recursive: true });
+  await writeFile(cardFilePath(dir, name), `${JSON.stringify(json, null, 2)}\n`);
+}
+
+/** Deletes `<name>.json`; rejects when there is none. */
+export async function removeCardFile(dir: string, name: string): Promise<void> {
+  await rm(cardFilePath(dir, name));
+}
+
+/** A card's fields as its file holds them: repo work, the default, is left out. */
+export function cardJson(card: TriggerFields): Record<string, string> {
+  const { work, ...rest } = card;
+  return work === 'general' ? { ...rest, work } : rest;
+}
+
+function cardFilePath(dir: string, name: string): string {
+  if (!CARD_FILE.test(`${name}.json`)) throw new Error(`${name} cannot be a file name`);
+  return join(dir, `${name}.json`);
+}
+
 function fields(json: unknown, repoPath: string): Fields {
   const values = (typeof json === 'object' && json !== null ? json : {}) as Record<string, unknown>;
   const text = (key: string): string => {
@@ -44,16 +77,18 @@ function fields(json: unknown, repoPath: string): Fields {
     if (typeof value !== 'string' || value.trim() === '') throw new Error(`needs "${key}": a line of text`);
     return value;
   };
-  const optional = (key: 'template' | 'agent' | 'project') => (values[key] === undefined ? {} : { [key]: text(key) });
+  const optional = (key: string) => (values[key] === undefined ? undefined : text(key));
+  const pick = (key: 'template' | 'agent' | 'project') => (values[key] === undefined ? {} : { [key]: text(key) });
   return {
     text,
+    optional,
     card: () => ({
       title: text('title'),
       goal: text('goal'),
       work: work(values['work'], repoPath),
-      ...optional('template'),
-      ...optional('agent'),
-      ...optional('project'),
+      ...pick('template'),
+      ...pick('agent'),
+      ...pick('project'),
     }),
   };
 }

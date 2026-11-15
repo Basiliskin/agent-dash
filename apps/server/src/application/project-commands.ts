@@ -1,5 +1,6 @@
 import { CommandHandler, QueryHandler, type ICommandHandler, type IQueryHandler } from '@nestjs/cqrs';
-import type { ProjectFields, ProjectId, ProjectView } from '@agent-board/events';
+import type { ProjectFields, ProjectId, ProjectIssueSettings, ProjectView } from '@agent-board/events';
+import { ChainPicker } from './new-cards.js';
 import { Projects } from './projects.js';
 
 /** The user makes a project: a name, a description for the agents, and the repo's folder. */
@@ -20,6 +21,14 @@ export class ArchiveProjectCommand {
   constructor(
     readonly projectId: ProjectId,
     readonly archived: boolean,
+  ) {}
+}
+
+/** The user turns a project's GitHub issues sync on or off, or picks the chain its issue cards take. */
+export class SetProjectIssuesCommand {
+  constructor(
+    readonly projectId: ProjectId,
+    readonly issues: ProjectIssueSettings,
   ) {}
 }
 
@@ -51,6 +60,20 @@ export class ArchiveProjectHandler implements ICommandHandler<ArchiveProjectComm
 
   execute(command: ArchiveProjectCommand): Promise<ProjectView> {
     return Promise.resolve(this.projects.view(this.projects.archive(command.projectId, command.archived)));
+  }
+}
+
+@CommandHandler(SetProjectIssuesCommand)
+export class SetProjectIssuesHandler implements ICommandHandler<SetProjectIssuesCommand, ProjectView> {
+  constructor(
+    private readonly projects: Projects,
+    private readonly chains: ChainPicker,
+  ) {}
+
+  /** Refuses a chain that is neither a template nor an agent, before anything is recorded. */
+  async execute(command: SetProjectIssuesCommand): Promise<ProjectView> {
+    await this.chains.check(command.issues.chain.trim());
+    return this.projects.view(this.projects.setIssues(command.projectId, command.issues));
   }
 }
 

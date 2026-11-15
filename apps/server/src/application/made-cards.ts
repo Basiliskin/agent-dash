@@ -23,9 +23,12 @@ export function madeCards(cards: readonly Card[], history: (id: CardId) => reado
 }
 
 /** What a schedule's or webhook's cards get, as the board lists it. */
-export function specView(card: CardSpec): Pick<ScheduleView, 'title' | 'work' | 'project' | 'template' | 'agent'> {
+export function specView(
+  card: CardSpec,
+): Pick<ScheduleView, 'title' | 'goal' | 'work' | 'project' | 'template' | 'agent'> {
   return {
     title: card.title,
+    goal: card.goal,
     work: card.work.kind,
     ...(card.project === undefined ? {} : { project: card.project }),
     ...(card.template === undefined ? {} : { template: card.template }),

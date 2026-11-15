@@ -83,18 +83,42 @@ describe(GetWebhooksHandler.name, () => {
     expect(new GetWebhooksQuery()).toBeInstanceOf(GetWebhooksQuery);
     const views = await new GetWebhooksHandler(webhooks, app.cards, app.newCards).execute();
     expect(views).toEqual([
-      { name: 'broken', title: '', work: 'repo', cards: [], problem: 'webhooks/broken.json: its secret X is not set' },
+      {
+        name: 'broken',
+        title: '',
+        goal: '',
+        work: 'repo',
+        cards: [],
+        problem: 'webhooks/broken.json: its secret X is not set',
+      },
       {
         name: 'build-failed',
         title: 'Build failed',
+        goal: 'Find why',
         work: 'general',
         agent: 'investigator',
         secretEnv: 'BUILD_HOOK_SECRET',
         cards: [expect.objectContaining({ cardId, title: 'Build failed', failed: false }) as unknown],
       },
-      { name: 'nightly', title: 'Build failed', work: 'general', template: 'build', secretEnv: 'N', cards: [] },
+      {
+        name: 'nightly',
+        title: 'Build failed',
+        goal: 'Find why',
+        work: 'general',
+        template: 'build',
+        secretEnv: 'N',
+        cards: [],
+      },
     ]);
     expect(JSON.stringify(views)).not.toContain('s3cret');
+  });
+
+  it('shows the secret the board keeps for a webhook made on the page, for the page to give its call', async () => {
+    const { app, webhooks } = setup();
+    webhooks.files = [{ name: 'kept', webhook: { name: 'kept', secret: 'k3pt', card } }];
+    const [view] = await new GetWebhooksHandler(webhooks, app.cards, app.newCards).execute();
+    expect(view).toMatchObject({ name: 'kept', secret: 'k3pt' });
+    expect(view?.secretEnv).toBeUndefined();
   });
 
   it('names the webhook’s project, and refuses calls while it is missing, without telling the caller why', async () => {

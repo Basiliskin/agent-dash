@@ -2,6 +2,9 @@ import { SERVER, type Card, type CardIssue, type Change, type EventContext } fro
 
 /** The label that makes an issue a card. `agent-board:<name>` beside it picks the chain or general work. */
 export const ISSUE_LABEL = 'agent-board';
+
+/** The chain an issue card takes when neither a label nor its project picks one. */
+export const DEFAULT_ISSUE_TEMPLATE = 'build';
 const PICK_PREFIX = `${ISSUE_LABEL}:`;
 const GENERAL_PICK = 'general';
 

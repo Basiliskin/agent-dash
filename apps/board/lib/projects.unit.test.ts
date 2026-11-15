@@ -16,7 +16,18 @@ import {
 } from './projects';
 
 function project(id: string, more: Partial<ProjectView> = {}): ProjectView {
-  return { id, name: id, description: '', folder: `/code/${id}`, archived: false, cards: 0, openCards: 0, ...more };
+  const issues = { on: true, chain: 'build' };
+  return {
+    id,
+    name: id,
+    description: '',
+    folder: `/code/${id}`,
+    archived: false,
+    issues,
+    cards: 0,
+    openCards: 0,
+    ...more,
+  };
 }
 
 const SHOP = project('shop', { cards: 3, openCards: 1 });

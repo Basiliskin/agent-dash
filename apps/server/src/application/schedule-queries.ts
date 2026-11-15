@@ -31,7 +31,16 @@ export class GetSchedulesHandler implements IQueryHandler<GetSchedulesQuery, Sch
     return (await this.catalog.list()).map((file) =>
       'schedule' in file
         ? this.view(file.schedule, cards, now)
-        : { name: file.name, cron: '', title: '', work: 'repo', nextRuns: [], cards: [], problem: file.problem },
+        : {
+            name: file.name,
+            cron: '',
+            title: '',
+            goal: '',
+            work: 'repo',
+            nextRuns: [],
+            cards: [],
+            problem: file.problem,
+          },
     );
   }
 

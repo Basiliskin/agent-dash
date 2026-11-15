@@ -13,6 +13,13 @@ export interface ProjectFields {
   folder: string;
 }
 
+/** What the GitHub issues sync does on the project's repo: whether it reads issues, and the chain their cards take. */
+export interface ProjectIssueSettings {
+  on: boolean;
+  /** A template or an agent, used when no `agent-board:<name>` label picks one. */
+  chain: string;
+}
+
 /** Fields every project event carries. The user makes and changes projects; the server makes the first one. */
 interface ProjectEventBase<TType extends string> {
   id: EventId;
@@ -34,12 +41,18 @@ export type ProjectArchived = ProjectEventBase<'project.archived'>;
 /** The user brought an archived project back. */
 export type ProjectRestored = ProjectEventBase<'project.restored'>;
 
-export type ProjectEvent = ProjectCreated | ProjectEdited | ProjectArchived | ProjectRestored;
+/** The user turned the project's issue sync on or off, or picked the chain its issue cards take. */
+export interface ProjectIssuesSet extends ProjectEventBase<'project.issues_set'> {
+  issues: ProjectIssueSettings;
+}
+
+export type ProjectEvent = ProjectCreated | ProjectEdited | ProjectArchived | ProjectRestored | ProjectIssuesSet;
 
 /** A project as the board shows it. */
 export interface ProjectView extends ProjectFields {
   id: ProjectId;
   archived: boolean;
+  issues: ProjectIssueSettings;
   /** How many cards the project has, Done included. */
   cards: number;
   /** How many of them are open: not Done. */

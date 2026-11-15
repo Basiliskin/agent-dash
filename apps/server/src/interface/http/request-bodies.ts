@@ -1,5 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import type { ProjectFields } from '@agent-board/events';
+import type { ProjectFields, ProjectIssueSettings, ScheduleFields, TriggerFields } from '@agent-board/events';
 
 export interface CreateCardBody {
   readonly title: string;
@@ -54,7 +54,37 @@ export function parseProjectBody(body: unknown): ProjectFields {
   return { name: requiredText(value, 'name'), description: description.trim(), folder: requiredText(value, 'folder') };
 }
 
+/** Checks the body of `PUT /projects/:id/issues`: whether the sync is on, and the chain issue cards take. */
+export function parseProjectIssuesBody(body: unknown): ProjectIssueSettings {
+  const value = asObject(body);
+  if (typeof value['on'] !== 'boolean') throw new BadRequestException('on must be true or false');
+  return { on: value['on'], chain: requiredText(value, 'chain') };
+}
+
 /** Checks the body of `POST /cards/:id/reject`: the comment for the agent, and whether to ask for a lesson. */
+/** A webhook's card as the Schedules page sends it; the domain trims it and checks what a card needs. */
+export function parseTriggerBody(body: unknown): TriggerFields {
+  const value = asObject(body);
+  return {
+    title: requiredText(value, 'title'),
+    goal: requiredText(value, 'goal'),
+    work: workOf(value) ?? 'repo',
+    ...optionalText(value, 'project'),
+    ...optionalText(value, 'template'),
+    ...optionalText(value, 'agent'),
+  };
+}
+
+/** A schedule as the Schedules page sends it: a webhook's card and a cron time. */
+export function parseScheduleBody(body: unknown): ScheduleFields {
+  return { cron: requiredText(asObject(body), 'cron'), ...parseTriggerBody(body) };
+}
+
+/** The name a new schedule or webhook takes, which is also its file's. */
+export function parseTriggerName(body: unknown): string {
+  return requiredText(asObject(body), 'name');
+}
+
 export function parseRejectCardBody(body: unknown): { comment: string; lesson: boolean } {
   const value = asObject(body);
   const lesson = value['lesson'] ?? false;

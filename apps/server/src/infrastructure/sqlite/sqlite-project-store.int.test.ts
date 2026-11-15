@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createCard, type EventContext } from '../../domain/card.js';
-import { archiveProject, assignProject, createProject, editProject } from '../../domain/project.js';
+import { archiveProject, assignProject, createProject, editProject, setProjectIssues } from '../../domain/project.js';
 import { openDatabase } from './database.js';
 import { SqliteCardStore } from './sqlite-card-store.js';
 import { SqliteProjectStore } from './sqlite-project-store.js';
@@ -21,14 +21,20 @@ describe(SqliteProjectStore.name, () => {
     const edited = editProject(made.project, { ...SHOP, description: '' }, context());
     store.save(edited);
     store.save(archiveProject(edited.project, true, context()));
+    store.save(setProjectIssues({ ...edited.project, archived: true }, { on: false, chain: 'checker' }, context()));
 
-    expect(store.get(made.project.id)).toEqual({ ...edited.project, archived: true });
+    expect(store.get(made.project.id)).toEqual({
+      ...edited.project,
+      archived: true,
+      issues: { on: false, chain: 'checker' },
+    });
     expect(store.get('missing')).toBeUndefined();
     expect(store.list().map((p) => p.name)).toEqual(['shop', 'other']);
     expect(store.history(made.project.id).map((e) => e.type)).toEqual([
       'project.created',
       'project.edited',
       'project.archived',
+      'project.issues_set',
     ]);
   });
 

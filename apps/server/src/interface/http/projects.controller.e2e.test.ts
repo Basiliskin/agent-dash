@@ -87,6 +87,16 @@ describe(ProjectsController.name, () => {
     expect((await json<ProjectView>(restored)).archived).toBe(false);
   });
 
+  it('turns a project’s issue sync off with a chain of its own, refusing an unknown chain and a bad body', async () => {
+    const folder = makeTestRepo();
+    const project = await json<ProjectView>(await send('POST', '/projects', { name: 'issues', folder }));
+    expect(project.issues).toEqual({ on: true, chain: 'build' });
+    const set = await send('PUT', `/projects/${project.id}/issues`, { on: false, chain: 'build-check' });
+    expect((await json<ProjectView>(set)).issues).toEqual({ on: false, chain: 'build-check' });
+    expect((await send('PUT', `/projects/${project.id}/issues`, { on: true, chain: 'ghost' })).status).toBe(400);
+    expect((await send('PUT', `/projects/${project.id}/issues`, { on: 'yes', chain: 'build' })).status).toBe(400);
+  });
+
   it('answers 404 for an unknown project, and 400 for a project and a repo path together', async () => {
     expect((await send('POST', '/projects/missing/archive')).status).toBe(404);
     const both = await send('POST', '/cards', { title: 'T', goal: 'G', projectId: 'p', repoPath: '/r' });

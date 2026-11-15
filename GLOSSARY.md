@@ -122,7 +122,11 @@ _Avoid_: Cron job, recurring task, timer
 
 **Webhook**:
 A named way for a program on the user's machine to ask for a card, by calling the board with a secret. Each call makes the webhook's card and moves it to Ready, or is skipped while its previous card is not Done.
-_Avoid_: Hook (Claude Code hooks are something else), trigger, endpoint
+_Avoid_: Hook (Claude Code hooks are something else), endpoint
+
+**Trigger**:
+A schedule or a webhook: a file the user keeps that makes cards without them. The user makes, changes and deletes triggers on the Schedules page or by hand. The issue sync is not a trigger; it follows the repo's issues.
+_Avoid_: Automation, rule
 
 **Issue card**:
 A card made from a GitHub issue on the board's repo that carries the `agent-board` label. The issue stays the user's; the board only reads it and, on approve, comments once with the pull request.

@@ -38,6 +38,19 @@ describe('openDatabase', () => {
     expect(columns('cards')).toContain('pull_request_url');
     expect(columns('tasks')).toContain('resumed');
   });
+
+  it('gives projects from an earlier version an issue sync that is on, with the build template', () => {
+    const path = join(mkdtempSync(join(tmpdir(), 'board-')), 'board.db');
+    const old = new DatabaseSync(path);
+    old.exec(
+      `CREATE TABLE projects (id TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT NOT NULL, folder TEXT NOT NULL,
+        archived INTEGER NOT NULL DEFAULT 0, created_seq INTEGER NOT NULL);
+       INSERT INTO projects VALUES ('p1', 'shop', '', '/code/shop', 0, 0);`,
+    );
+    old.close();
+    const row = openDatabase(path).prepare('SELECT issues_on, issues_chain FROM projects').get();
+    expect(row).toEqual({ issues_on: 1, issues_chain: 'build' });
+  });
 });
 
 describe('inTransaction', () => {

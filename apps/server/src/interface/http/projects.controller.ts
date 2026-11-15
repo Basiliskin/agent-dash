@@ -6,9 +6,10 @@ import {
   CreateProjectCommand,
   EditProjectCommand,
   GetProjectsQuery,
+  SetProjectIssuesCommand,
 } from '../../application/project-commands.js';
 import { BoardErrorFilter } from './board-error.filter.js';
-import { parseProjectBody } from './request-bodies.js';
+import { parseProjectBody, parseProjectIssuesBody } from './request-bodies.js';
 
 /** The projects cards work on: made, changed and archived from the board. */
 @Controller('projects')
@@ -47,5 +48,11 @@ export class ProjectsController {
   @HttpCode(200)
   restore(@Param('id') id: string): Promise<ProjectView> {
     return this.commands.execute(new ArchiveProjectCommand(id, false));
+  }
+
+  /** Turns the project's GitHub issues sync on or off, and sets the template or agent its issue cards take. */
+  @Put(':id/issues')
+  setIssues(@Param('id') id: string, @Body() body: unknown): Promise<ProjectView> {
+    return this.commands.execute(new SetProjectIssuesCommand(id, parseProjectIssuesBody(body)));
   }
 }

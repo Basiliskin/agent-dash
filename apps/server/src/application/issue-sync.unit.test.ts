@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { BoardEvent, IssueSyncView } from '@agent-board/events';
 import type { Card } from '../domain/card.js';
 import { fakeApp, type FakeApp } from './fakes.test.js';
-import { DEFAULT_ISSUE_TEMPLATE, IssueSync, IssueSyncSettings } from './issue-sync.js';
+import { IssueSync, IssueSyncSettings } from './issue-sync.js';
 import { IssueSources } from './project-issues.js';
 
 const issue = (number: number, labels: string[] = ['agent-board'], title = `Issue ${String(number)}`) => ({
@@ -59,7 +59,6 @@ describe(IssueSync.name, () => {
       work: { kind: 'repo', repoPath: '/repo' },
       issue: { number: 1, url: 'https://github.com/owner/repo/issues/1' },
     });
-    expect(DEFAULT_ISSUE_TEMPLATE).toBe('build');
     expect(cardFor(app, 1)?.tasks.map((t) => t.agent)).toEqual(['builder', 'reviewer']);
     expect(cardFor(app, 2)).toMatchObject({ work: { kind: 'general' } });
     expect(cardFor(app, 2)?.tasks.map((t) => t.agent)).toEqual(['builder']);
@@ -206,5 +205,13 @@ describe(IssueSync.name, () => {
     await app.issueSync.tick();
     expect(app.store.list()).toHaveLength(2);
     expect(app.issueSync.views().map((v) => v.project)).toEqual(['repo']);
+  });
+
+  it('shows a project’s new issue settings at once, before the next read', async () => {
+    const app = syncApp();
+    await app.issueSync.tick();
+    const [project] = app.projectStore.list();
+    app.projects.setIssues(project?.id ?? '', { on: false, chain: 'reviewer' });
+    expect(firstView(app)).toMatchObject({ on: false, chain: 'reviewer' });
   });
 });

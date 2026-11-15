@@ -6,6 +6,7 @@ import {
   issueCommentText,
   issueCommented,
   issueGoal,
+  DEFAULT_ISSUE_TEMPLATE,
   ISSUE_LABEL,
   issueLeft,
   issuePick,
@@ -35,6 +36,7 @@ describe('createCard from an issue', () => {
 describe('issuePick', () => {
   it('reads general work and the first named chain, ignoring other labels', () => {
     expect(issuePick(['bug', ISSUE_LABEL])).toEqual({ general: false });
+    expect(DEFAULT_ISSUE_TEMPLATE).toBe('build');
     expect(issuePick(['agent-board:reviewer', 'agent-board:general', 'agent-board:full', 'agent-board:'])).toEqual({
       chain: 'full',
       general: true,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { FileScheduleCatalog } from './file-schedule-catalog.js';
@@ -71,5 +71,20 @@ describe(FileScheduleCatalog.name, () => {
 
   it('lists nothing when the folder is missing', async () => {
     expect(await new FileScheduleCatalog('/no/such/folder', '/repo').list()).toEqual([]);
+  });
+
+  it('writes a schedule from the page as a person would, refusing fields the reader would, and deletes it', async () => {
+    const dir = join(schedulesDir({}), 'schedules');
+    const catalog = new FileScheduleCatalog(dir, '/repo');
+    await catalog.save('notes', { cron: '0 18 * * *', ...card, work: 'general', agent: 'investigator' });
+    expect(readFileSync(join(dir, 'notes.json'), 'utf8')).toBe(
+      `${JSON.stringify({ cron: '0 18 * * *', ...card, agent: 'investigator', work: 'general' }, null, 2)}\n`,
+    );
+    expect((await catalog.list()).map((f) => f.name)).toEqual(['notes']);
+    await expect(catalog.save('bad', { cron: ' ', ...card, work: 'repo' })).rejects.toThrow('needs "cron"');
+    expect(existsSync(join(dir, 'bad.json'))).toBe(false);
+    await catalog.remove('notes');
+    expect(await catalog.list()).toEqual([]);
+    await expect(catalog.remove('notes')).rejects.toThrow('ENOENT');
   });
 });

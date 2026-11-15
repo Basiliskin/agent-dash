@@ -358,6 +358,7 @@ export interface ScheduleView {
   /** Five-field cron time, in the server's time zone. */
   cron: string;
   title: string;
+  goal: string;
   work: CardWork['kind'];
   /** The project its cards go to, by name, when its file names one. */
   project?: string;
@@ -383,6 +384,10 @@ export interface IssueProblemView {
 export interface IssueSyncView {
   /** The project whose repo is read; absent on the one line that says nothing is synced. */
   project?: string;
+  /** That project's id and its settings: whether the sync reads its issues, and the chain their cards take. */
+  projectId?: ProjectId;
+  on?: boolean;
+  chain?: string;
   /** "owner/name"; absent when issues are not synced. */
   repo?: string;
   /** Why issues are not synced, or why the last sync failed. */
@@ -395,17 +400,20 @@ export interface IssueSyncView {
   cards: MadeCardView[];
 }
 
-/** A webhook as the board lists it: what its cards get, and anything stopping it. The secret is never shown. */
+/** A webhook as the board lists it: what its cards get, and anything stopping it. Only a secret the board keeps is shown. */
 export interface WebhookView {
   name: string;
   title: string;
+  goal: string;
   work: CardWork['kind'];
   /** The project its cards go to, by name, when its file names one. */
   project?: string;
   template?: string;
   agent?: string;
-  /** The server environment variable holding its secret. */
+  /** The server environment variable holding its secret; absent when the board keeps the secret itself. */
   secretEnv?: string;
+  /** The secret callers send, when the board keeps it; never shown for a secret in the server's environment. */
+  secret?: string;
   /** The cards its calls made, newest first. */
   cards: MadeCardView[];
   /** Why the webhook refuses calls: its file cannot be read, its secret is not set, or its project is missing or archived. */

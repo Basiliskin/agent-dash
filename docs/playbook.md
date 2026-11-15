@@ -64,7 +64,7 @@ A rejection with "Also suggest a change to <agent>'s instructions" ticked drafts
 
 ### Schedules
 
-A schedule is a file `schedules/<name>.json` (lowercase letters, digits and dashes). The server reads the folder once a minute and at start; the Schedules page shows each one on its timeline, with when it runs in words, its next runs, the cards it made and any problem with the file.
+A schedule is a file `schedules/<name>.json` (lowercase letters, digits and dashes). Make, change or delete one with New schedule, Change and Delete on the Schedules page, or write the file by hand; either way it is a file in the repo, so commit it like any other. The server reads the folder once a minute and at start; the Schedules page shows each one on its timeline, with when it runs in words, its next runs, the cards it made and any problem with the file.
 
 ```json
 { "cron": "0 9 * * 1", "title": "Check outdated packages", "goal": "List outdated npm packages and what upgrading each would break", "agent": "investigator", "work": "general" }
@@ -76,7 +76,7 @@ A schedule is a file `schedules/<name>.json` (lowercase letters, digits and dash
 
 ### Webhooks
 
-A webhook is a file `webhooks/<name>.json`, shaped like a schedule file without `cron`, plus `secretEnv`: the server environment variable that holds its secret. The folder is `webhooks/` because `.claude/hooks/` is Claude Code's. The Schedules page lists each webhook with the call to make, the cards it made and any problem; secrets are never shown.
+A webhook is a file `webhooks/<name>.json`, shaped like a schedule file without `cron`. The folder is `webhooks/` because `.claude/hooks/` is Claude Code's. New webhook on the Schedules page writes the file and makes a secret the board keeps in `<dataDir>/webhook-secrets/<name>`, never in the repo; the page shows the call with that secret (Copy call), and New secret replaces it, stopping the old one at once. A hand-written file may instead name `secretEnv`, the server environment variable holding its secret; the page then shows the call with `$<variable>` and never the secret.
 
 ```json
 { "secretEnv": "BUILD_HOOK_SECRET", "title": "Build failed", "goal": "Find why the build failed and fix it", "template": "build" }
@@ -96,7 +96,8 @@ curl -X POST -H "x-agent-board-secret: $BUILD_HOOK_SECRET" -H 'content-type: app
 
 For every active project whose folder has a GitHub `origin`, while `gh` is logged in, the server reads the repo's open issues labelled `agent-board` at start and every `AGENT_BOARD_ISSUE_SYNC_MINUTES`; each card goes to that project. The Schedules page lists one GitHub issues entry per such project, with its repo, when it was last read, and each issue that made no card, with why. Projects not on GitHub are left out.
 
-- An issue becomes a Backlog card only if the account that added `agent-board` has write access to the repo. Labels the board reads beside it: `agent-board:<template or agent>` picks the chain (`build` by default), `agent-board:general` makes it general work.
+- On each project's GitHub issues entry, the Schedules page turns the sync off for that project or picks its usual chain (`build` unless set). An entry that is off reads no issues but still posts the comments it owes.
+- An issue becomes a Backlog card only if the account that added `agent-board` has write access to the repo. Labels the board reads beside it: `agent-board:<template or agent>` picks the chain (the project's usual chain by default), `agent-board:general` makes it general work.
 - While its card is in Backlog, the card's title and goal follow the issue. Closing the issue or removing the label is noted in the card's trace; the card stays.
 - After you approve a card with a pull request, the server posts one comment on the issue with the link, within a minute; a failed comment shows on the Schedules page and is tried again each minute. The board never closes or edits issues.
 - Each issue makes one card. To run an issue again, make a card by hand.

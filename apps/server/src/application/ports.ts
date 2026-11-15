@@ -10,9 +10,12 @@ import type {
   IsoTimestamp,
   LiveItem,
   PullRequestView,
+  ScheduleFields,
   SessionLineSummary,
   SessionLineView,
   TaskId,
+  TriggerEvent,
+  TriggerFields,
   WorkFileContentView,
   WorkFileView,
 } from '@agent-board/events';
@@ -320,13 +323,16 @@ export type ScheduleFile =
 export abstract class ScheduleCatalog {
   /** Every schedule file, by name. */
   abstract list(): Promise<ScheduleFile[]>;
+  /** Writes `schedules/<name>.json`, refusing fields the reader would reject. */
+  abstract save(name: string, fields: ScheduleFields): Promise<void>;
+  abstract remove(name: string): Promise<void>;
 }
 
 /** A webhook: the card each call makes, and the secret a caller must send. */
 export interface Webhook {
   readonly name: string;
-  /** The environment variable that holds the secret. */
-  readonly secretEnv: string;
+  /** The environment variable that holds the secret; without one, the board keeps the secret itself. */
+  readonly secretEnv?: string;
   readonly secret: string;
   readonly card: CardSpec;
 }
@@ -338,6 +344,22 @@ export type WebhookFile =
 export abstract class WebhookCatalog {
   /** Every webhook file, by name. */
   abstract list(): Promise<WebhookFile[]>;
+  /**
+   * Writes `webhooks/<name>.json`, refusing fields the reader would reject. A file that names `secretEnv` keeps
+   * naming it; any other webhook has its secret kept by the board.
+   */
+  abstract save(name: string, fields: TriggerFields): Promise<void>;
+  /** Deletes the file and any secret the board kept for it. */
+  abstract remove(name: string): Promise<void>;
+  /** The environment variable the webhook's file names for its secret, if it names one. */
+  abstract secretEnv(name: string): Promise<string | undefined>;
+  /** Makes and keeps a new secret for the webhook, in place of any old one, and returns it. */
+  abstract makeSecret(name: string): Promise<string>;
+}
+
+/** The record of the user's changes to schedule and webhook files, beside the card events. */
+export abstract class TriggerLog {
+  abstract append(event: TriggerEvent): void;
 }
 
 /** An open GitHub issue carrying the `agent-board` label. */

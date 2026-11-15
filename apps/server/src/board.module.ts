@@ -23,6 +23,7 @@ import {
   WorkFolders,
   CardStore,
   ProjectStore,
+  TriggerLog,
   RepoCheck,
   Clock,
   IdGenerator,
@@ -43,6 +44,7 @@ import { ChainPicker, NewCards } from './application/new-cards.js';
 import { Projects, StartRepo } from './application/projects.js';
 import {
   ArchiveProjectHandler,
+  SetProjectIssuesHandler,
   CreateProjectHandler,
   EditProjectHandler,
   GetProjectsHandler,
@@ -61,6 +63,15 @@ import { FileTaskPorts } from './infrastructure/file-task-ports.js';
 import { FileToolServerCatalog } from './infrastructure/file-tool-server-catalog.js';
 import { FileWebhookCatalog } from './infrastructure/file-webhook-catalog.js';
 import { WebhooksController } from './interface/http/webhooks.controller.js';
+import { SchedulesController } from './interface/http/schedules.controller.js';
+import { SqliteTriggerLog } from './infrastructure/sqlite/sqlite-trigger-log.js';
+import {
+  DeleteTriggerHandler,
+  MakeWebhookSecretHandler,
+  SaveScheduleHandler,
+  SaveWebhookHandler,
+  TriggerChecks,
+} from './application/trigger-commands.js';
 import { FileScheduleCatalog } from './infrastructure/file-schedule-catalog.js';
 import { TaskBriefs, TaskLauncher } from './application/task-launcher.js';
 import { TaskRecovery } from './application/task-recovery.js';
@@ -104,7 +115,14 @@ const DATABASE = Symbol('DATABASE');
 /** Wires the board's ports to their adapters. Configuration comes from the environment at boot. */
 @Module({
   imports: [CqrsModule],
-  controllers: [CardsController, BoardController, LessonsController, WebhooksController, ProjectsController],
+  controllers: [
+    CardsController,
+    BoardController,
+    LessonsController,
+    WebhooksController,
+    SchedulesController,
+    ProjectsController,
+  ],
   providers: [
     { provide: CONFIG, useFactory: (): ServerConfig => loadConfig(process.env) },
     { provide: DATABASE, useFactory: (c: ServerConfig) => openDatabase(c.databasePath), inject: [CONFIG] },
@@ -117,8 +135,15 @@ const DATABASE = Symbol('DATABASE');
     CreateProjectHandler,
     EditProjectHandler,
     ArchiveProjectHandler,
+    SetProjectIssuesHandler,
     GetProjectsHandler,
     { provide: SessionLog, useFactory: (db: DatabaseSync) => new SqliteSessionLog(db), inject: [DATABASE] },
+    { provide: TriggerLog, useFactory: (db: DatabaseSync) => new SqliteTriggerLog(db), inject: [DATABASE] },
+    TriggerChecks,
+    SaveScheduleHandler,
+    SaveWebhookHandler,
+    DeleteTriggerHandler,
+    MakeWebhookSecretHandler,
     { provide: Clock, useClass: SystemClock },
     { provide: IdGenerator, useClass: RandomIds },
     { provide: LiveFeed, useClass: InMemoryLiveFeed },
@@ -195,7 +220,8 @@ const DATABASE = Symbol('DATABASE');
     GetIssueSyncHandler,
     {
       provide: WebhookCatalog,
-      useFactory: (c: ServerConfig) => new FileWebhookCatalog(c.webhooksDir, c.defaultRepoPath, process.env),
+      useFactory: (c: ServerConfig) =>
+        new FileWebhookCatalog(c.webhooksDir, c.defaultRepoPath, process.env, join(c.dataDir, 'webhook-secrets')),
       inject: [CONFIG],
     },
     {

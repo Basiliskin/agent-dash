@@ -37,9 +37,10 @@ describe('madeCards', () => {
 describe('specView', () => {
   it('lists what the cards get, leaving out what the file does not say', () => {
     const work = { kind: 'repo', repoPath: '/r' } as const;
-    expect(specView({ title: 'T', goal: 'G', work })).toEqual({ title: 'T', work: 'repo' });
+    expect(specView({ title: 'T', goal: 'G', work })).toEqual({ title: 'T', goal: 'G', work: 'repo' });
     expect(specView({ title: 'T', goal: 'G', work, project: 'shop', template: 'build', agent: 'x' })).toEqual({
       title: 'T',
+      goal: 'G',
       work: 'repo',
       project: 'shop',
       template: 'build',

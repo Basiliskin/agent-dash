@@ -55,6 +55,7 @@ describe('schedules', () => {
         name: 'broken',
         cron: '',
         title: '',
+        goal: '',
         work: 'repo',
         nextRuns: [],
         cards: [],

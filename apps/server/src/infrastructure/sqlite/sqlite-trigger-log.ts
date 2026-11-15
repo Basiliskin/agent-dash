@@ -1,0 +1,20 @@
+import type { DatabaseSync } from 'node:sqlite';
+import type { TriggerEvent } from '@agent-board/events';
+import { TriggerLog } from '../../application/ports.js';
+
+/**
+ * Appends schedule and webhook events to the same log as card and project events. Their state is the file itself,
+ * so the stream is `schedule:<name>` or `webhook:<name>`.
+ */
+export class SqliteTriggerLog extends TriggerLog {
+  constructor(private readonly db: DatabaseSync) {
+    super();
+  }
+
+  append(event: TriggerEvent): void {
+    const stream = `${event.type.split('.')[0] ?? ''}:${event.name}`;
+    this.db
+      .prepare('INSERT INTO domain_events (id, type, card_id, at, body) VALUES (?, ?, ?, ?, ?)')
+      .run(event.id, event.type, stream, event.at, JSON.stringify(event));
+  }
+}

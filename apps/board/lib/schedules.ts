@@ -1,5 +1,6 @@
 import type { IssueSyncView, MadeCardView, ScheduleView, WebhookView } from '@agent-board/events';
 import { cronWords } from './cron-words';
+import { triggerForm, type TriggerForm } from './trigger-form';
 
 /** Three-letter names, read by index: weekday 0 is Sunday, month 0 is January. */
 const WEEKDAYS = 'SunMonTueWedThuFriSat';
@@ -31,9 +32,12 @@ export function makesText(view: Pick<ScheduleView, 'title' | 'template' | 'agent
   return view.title === '' ? '' : `“${view.title}”, ${chain}, ${where}`;
 }
 
-/** How a program on this machine calls the webhook, at the server's address, for the Schedules page. */
+/**
+ * How a program on this machine calls the webhook, at the server's address, for the Schedules page: with the secret
+ * the board keeps, or the variable the server reads it from.
+ */
 export function webhookCall(view: WebhookView, serverUrl: string): string {
-  const secret = view.secretEnv ? '$' + view.secretEnv : '<secret>';
+  const secret = view.secret ?? (view.secretEnv ? '$' + view.secretEnv : '<secret>');
   return `curl -X POST -H "x-agent-board-secret: ${secret}" ${serverUrl}/webhooks/${view.name}`;
 }
 
@@ -55,6 +59,12 @@ export interface Source {
   readonly cards: readonly MadeCardView[];
   /** How a program calls a webhook; for the issue sync, where it reads issues from. */
   readonly detail?: string;
+  /** A schedule's or webhook's file as the page edits it. */
+  readonly form?: TriggerForm;
+  /** A webhook whose secret the board keeps, so the page can make it a new one. */
+  readonly ownSecret?: boolean;
+  /** A project's issue sync settings, which the page can change. */
+  readonly sync?: { readonly projectId: string; readonly on: boolean; readonly chain: string };
 }
 
 interface SourceProblem {
@@ -74,7 +84,7 @@ export const KINDS: readonly Kind[] = [
   {
     kind: 'schedule',
     title: 'Schedules',
-    how: 'Add a file schedules/<name>.json in the board’s repo. At each cron time (minute hour day month weekday, your local time) it puts a card in Ready. Pick the work with "agent" or "template"; without either, builder does it. The board reads the folder every minute.',
+    how: 'Press New schedule, or write schedules/<name>.json in the board’s repo by hand. At each cron time (minute hour day month weekday, the server’s time zone) it puts a card in Ready with the chain you pick. Either way it is a file in the repo, so changes show in git status.',
     example: `{
   "cron": "0 9 * * 1",
   "title": "Check outdated packages",
@@ -86,9 +96,8 @@ export const KINDS: readonly Kind[] = [
   {
     kind: 'webhook',
     title: 'Webhooks',
-    how: 'Add a file webhooks/<name>.json, then start the board with its secret variable set. A program on this machine calls it to put a card in Ready, and can add text to the goal. Once it is here, this page shows the call to make.',
+    how: 'Press New webhook: the board makes its secret, keeps it outside the repo, and shows the call to make. A program on this machine runs that call to put a card in Ready, and can add text to the goal. A hand-written webhooks/<name>.json may instead name "secretEnv", a variable set when the board starts.',
     example: `{
-  "secretEnv": "BUILD_HOOK_SECRET",
   "title": "Build failed",
   "goal": "Find why the build failed and fix it",
   "template": "build"
@@ -97,7 +106,7 @@ export const KINDS: readonly Kind[] = [
   {
     kind: 'issues',
     title: 'GitHub issues',
-    how: 'On a project whose repo is on GitHub, add the label agent-board to an issue, from an account with write access. It becomes a Backlog card with the build template; a second label such as agent-board:build-check picks another chain, and agent-board:general makes it work outside the repo.',
+    how: 'On a project whose repo is on GitHub, add the label agent-board to an issue, from an account with write access. It becomes a Backlog card with the build template; a second label such as agent-board:build-check picks another chain, and agent-board:general makes it work outside the repo. Each project’s line here turns its sync off or picks its usual chain.',
   },
 ];
 
@@ -114,6 +123,7 @@ function scheduleSource(view: ScheduleView): Source {
     nextRuns: view.nextRuns,
     problems: problemsOf(view.problem),
     cards: view.cards,
+    form: triggerForm(view),
   };
 }
 
@@ -128,23 +138,33 @@ function webhookSource(view: WebhookView, serverUrl: string): Source {
     problems: problemsOf(view.problem),
     cards: view.cards,
     ...(view.problem === undefined ? { detail: webhookCall(view, serverUrl) } : {}),
+    form: triggerForm(view),
+    ownSecret: view.secretEnv === undefined,
   };
 }
 
 function issueSource(view: IssueSyncView): Source {
   const issues = view.problems.map((p) => ({ text: `#${String(p.number)} ${p.title}: ${p.problem}`, url: p.url }));
+  const runs = view.everyMinutes > 0 && view.on !== false;
+  const chain = view.chain ?? 'build';
   return {
     kind: 'issues',
     key: view.project === undefined ? 'issues' : `issues:${view.project}`,
     name: view.project ?? 'GitHub issues',
-    when: view.everyMinutes > 0 ? `Every ${String(view.everyMinutes)} minutes` : 'Off',
-    makes: `a card for each new issue labelled agent-board, template build unless a second label picks the chain, ${view.project === undefined ? 'this repo' : `project ${view.project}`}`,
+    when: issueWhen(view),
+    makes: `a card for each new issue labelled agent-board, ${chain} unless a second label picks the chain, ${view.project === undefined ? 'this repo' : `project ${view.project}`}`,
     nextRuns: [],
     // Turned off is a setting, not a problem: the page says Off.
-    problems: [...problemsOf(view.everyMinutes > 0 ? view.error : undefined), ...issues],
+    problems: [...problemsOf(runs ? view.error : undefined), ...issues],
     cards: view.cards,
     ...(view.repo === undefined ? {} : { detail: issueSyncLine(view) }),
+    ...(view.projectId === undefined ? {} : { sync: { projectId: view.projectId, on: view.on !== false, chain } }),
   };
+}
+
+function issueWhen(view: IssueSyncView): string {
+  if (view.everyMinutes <= 0) return 'Off';
+  return view.on === false ? 'Off for this project' : `Every ${String(view.everyMinutes)} minutes`;
 }
 
 /** One line on where the issue sync reads from and when it last did. */

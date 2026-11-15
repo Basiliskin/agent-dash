@@ -9,6 +9,7 @@ import {
   WorkFileNotFoundError,
 } from '../../application/ports.js';
 import { ProjectNotFoundError } from '../../application/projects.js';
+import { TriggerNotFoundError } from '../../application/trigger-commands.js';
 import { DomainError } from '../../domain/card.js';
 
 interface JsonResponse {
@@ -16,7 +17,7 @@ interface JsonResponse {
 }
 
 /**
- * A missing card, lesson, project or folder file is 404; an agent that does not exist is 400; a push git refused, or
+ * A missing card, lesson, project, folder file, schedule or webhook is 404; an agent that does not exist is 400; a push git refused, or
  * git or gh failing on GitHub's side, is 502; a move the rules forbid, or a merge GitHub refused, is 409.
  */
 @Catch(
@@ -24,6 +25,7 @@ interface JsonResponse {
   LessonNotFoundError,
   ProjectNotFoundError,
   WorkFileNotFoundError,
+  TriggerNotFoundError,
   UnknownAgentError,
   UnknownTemplateError,
   DomainError,
@@ -39,9 +41,13 @@ export class BoardErrorFilter implements ExceptionFilter {
 }
 
 function statusOf(error: Error): HttpStatus {
-  const missing = [CardNotFoundError, LessonNotFoundError, ProjectNotFoundError, WorkFileNotFoundError].some(
-    (type) => error instanceof type,
-  );
+  const missing = [
+    CardNotFoundError,
+    LessonNotFoundError,
+    ProjectNotFoundError,
+    WorkFileNotFoundError,
+    TriggerNotFoundError,
+  ].some((type) => error instanceof type);
   if (missing) return HttpStatus.NOT_FOUND;
   if (error instanceof PushFailedError || error instanceof GitHubError) return HttpStatus.BAD_GATEWAY;
   const unknown = error instanceof UnknownAgentError || error instanceof UnknownTemplateError;

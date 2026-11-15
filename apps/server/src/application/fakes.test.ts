@@ -4,9 +4,12 @@ import type {
   CardId,
   LiveItem,
   ProjectEvent,
+  ScheduleFields,
   SessionLineSummary,
   SessionLineView,
   TaskId,
+  TriggerEvent,
+  TriggerFields,
   WorkFileContentView,
   WorkFileView,
 } from '@agent-board/events';
@@ -20,6 +23,7 @@ import { WorkPlaces } from './work-places.js';
 import type {
   AgentProfile,
   BranchUpdate,
+  CardSpec,
   DraftAnswer,
   PublishInput,
   PullRequestRef,
@@ -40,6 +44,7 @@ import {
   IssueTracker,
   NotOnGitHubError,
   WebhookCatalog,
+  TriggerLog,
   type ScheduleFile,
   type TrackedIssue,
   type WebhookFile,
@@ -357,18 +362,66 @@ export class FakeDrafter extends LessonDrafter {
   }
 }
 
+/** Schedule files in memory; `save` keeps what it is given, as the file would hold it. */
 export class FakeSchedules extends ScheduleCatalog {
   files: ScheduleFile[] = [];
   list(): Promise<ScheduleFile[]> {
     return Promise.resolve(this.files);
   }
+  save(name: string, fields: ScheduleFields): Promise<void> {
+    const { cron, ...card } = fields;
+    const schedule = { name, cron, card: cardSpec(card) };
+    this.files = [...this.files.filter((f) => f.name !== name), { name, schedule }];
+    return Promise.resolve();
+  }
+  remove(name: string): Promise<void> {
+    this.files = this.files.filter((f) => f.name !== name);
+    return Promise.resolve();
+  }
 }
 
+/** Webhook files and the secrets the board keeps, in memory. */
 export class FakeWebhooks extends WebhookCatalog {
   files: WebhookFile[] = [];
+  readonly secrets = new Map<string, string>();
   list(): Promise<WebhookFile[]> {
     return Promise.resolve(this.files);
   }
+  save(name: string, fields: TriggerFields): Promise<void> {
+    const old = this.files.find((f) => f.name === name);
+    const secretEnv = old !== undefined && 'webhook' in old ? old.webhook.secretEnv : undefined;
+    const secret = secretEnv === undefined ? (this.secrets.get(name) ?? '') : 'from-env';
+    const webhook = { name, ...(secretEnv === undefined ? {} : { secretEnv }), secret, card: cardSpec(fields) };
+    this.files = [...this.files.filter((f) => f.name !== name), { name, webhook }];
+    return Promise.resolve();
+  }
+  remove(name: string): Promise<void> {
+    this.files = this.files.filter((f) => f.name !== name);
+    this.secrets.delete(name);
+    return Promise.resolve();
+  }
+  makeSecret(name: string): Promise<string> {
+    const secret = `secret-${String(this.secrets.size + 1)}`;
+    this.secrets.set(name, secret);
+    return Promise.resolve(secret);
+  }
+  secretEnv(name: string): Promise<string | undefined> {
+    const file = this.files.find((f) => f.name === name);
+    return Promise.resolve(file !== undefined && 'webhook' in file ? file.webhook.secretEnv : undefined);
+  }
+}
+
+/** The record of schedule and webhook changes, in memory. */
+export class FakeTriggerLog extends TriggerLog {
+  readonly events: TriggerEvent[] = [];
+  append(event: TriggerEvent): void {
+    this.events.push(event);
+  }
+}
+
+function cardSpec(fields: TriggerFields): CardSpec {
+  const { work, ...rest } = fields;
+  return { ...rest, work: work === 'general' ? { kind: 'general' } : { kind: 'repo', repoPath: '/repo' } };
 }
 
 /** GitHub Issues in memory: set `issues`, `states` and `writers`; `comments` records what was posted. */
@@ -461,6 +514,7 @@ export interface FakeApp {
   readonly projects: Projects;
   readonly toolServers: FakeToolServers;
   readonly ports: FakeTaskPorts;
+  readonly chains: ChainPicker;
 }
 
 export function fakeApp(): FakeApp {
@@ -492,14 +546,27 @@ export function fakeApp(): FakeApp {
   const drafting = new LessonDrafting(cards, store, agents, drafter);
   const instructions = new FakeInstructions(agents);
   const schedules = new FakeSchedules();
-  const newCards = new NewCards(cards, new ChainPicker(agents, templates), folders, projects);
+  const chains = new ChainPicker(agents, templates);
+  const newCards = new NewCards(cards, chains, folders, projects);
   const scheduleRunner = new ScheduleRunner(schedules, newCards, cards, scheduler);
   const issues = new FakeIssues();
   const issueSync = new IssueSync(new IssueSources(issues, newCards, cards), projectStore, new IssueSyncSettings(5));
   return {
     ...{ store, log, clock, feed, runner, workspaces, publisher, cards, session, launcher },
     ...{ agents, templates, policy, scheduler, watch, drafter, drafting, instructions, folders },
-    ...{ schedules, newCards, scheduleRunner, issues, issueSync, projectStore, repos, projects, toolServers, ports },
+    ...{
+      schedules,
+      newCards,
+      scheduleRunner,
+      issues,
+      issueSync,
+      projectStore,
+      repos,
+      projects,
+      toolServers,
+      ports,
+      chains,
+    },
   };
 }
 

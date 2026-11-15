@@ -17,9 +17,6 @@ import { madeCards } from './made-cards.js';
 import { NewCards } from './new-cards.js';
 import { IssueTracker, NotOnGitHubError, type TrackedIssue } from './ports.js';
 
-/** The chain an issue card takes when no `agent-board:<name>` label picks one. */
-export const DEFAULT_ISSUE_TEMPLATE = 'build';
-
 const UNTRUSTED =
   'The agent-board label was not added by an account with write access to the repo, so it makes no card';
 
@@ -57,7 +54,10 @@ export class ProjectIssues {
     private project: Project,
   ) {}
 
-  /** Comments, then reads the issues if `everyMs` has passed since the last read. An archived project only comments. */
+  /**
+   * Comments, then reads the issues if `everyMs` has passed since the last read. An archived project, or one whose
+   * sync is off, only comments.
+   */
   async tick(project: Project, everyMs: number): Promise<void> {
     this.project = project;
     try {
@@ -66,7 +66,7 @@ export class ProjectIssues {
       await this.postComments();
       const at = this.sources.cards.context().at;
       const due = this.lastSyncAt === undefined || Date.parse(at) - Date.parse(this.lastSyncAt) >= everyMs;
-      if (!project.archived && due) {
+      if (!project.archived && project.issues.on && due) {
         await this.sync();
         this.lastSyncAt = at;
       }
@@ -78,10 +78,14 @@ export class ProjectIssues {
   }
 
   /** How the sync stands, for an active project on GitHub, or one whose repo could not be read. */
-  view(everyMinutes: number): IssueSyncView | undefined {
+  view(project: Project, everyMinutes: number): IssueSyncView | undefined {
+    this.project = project;
     if (!this.onGitHub || this.project.archived) return undefined;
     return {
       project: this.project.name,
+      projectId: this.project.id,
+      on: this.project.issues.on,
+      chain: this.project.issues.chain,
       ...(this.repo === undefined ? {} : { repo: this.repo }),
       ...(this.error === undefined ? {} : { error: this.error }),
       ...(this.lastSyncAt === undefined ? {} : { lastSyncAt: this.lastSyncAt }),
@@ -126,8 +130,7 @@ export class ProjectIssues {
     const { newCards, cards } = this.sources;
     const pick = issuePick(issue.labels);
     try {
-      const chain =
-        pick.chain === undefined ? { template: DEFAULT_ISSUE_TEMPLATE } : await newCards.chainFor(pick.chain);
+      const chain = await newCards.chainFor(pick.chain ?? this.project.issues.chain);
       const work = pick.general
         ? { kind: 'general' as const }
         : { kind: 'repo' as const, repoPath: this.project.folder };

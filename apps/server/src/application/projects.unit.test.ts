@@ -24,7 +24,12 @@ describe('Projects', () => {
   it('makes a project, checking its name is free and its folder is a repo', async () => {
     const app = fakeApp();
     const made = await app.projects.create(SHOP);
-    expect(app.projects.get(made.id)).toEqual({ id: made.id, ...SHOP, archived: false });
+    expect(app.projects.get(made.id)).toEqual({
+      id: made.id,
+      ...SHOP,
+      archived: false,
+      issues: { on: true, chain: 'build' },
+    });
     expect(app.projectStore.events.map((e) => e.type)).toEqual(['project.created']);
     await expect(app.projects.create({ ...SHOP, name: 'TINY-SHOP' })).rejects.toThrow(
       'A project named tiny-shop already exists',
@@ -72,7 +77,9 @@ describe('Projects', () => {
     const done = repoCard(app, SHOP.folder, made.id);
     app.store.cards.set(done.id, { ...done, column: 'done' });
     repoCard(app, '/elsewhere');
-    expect(app.projects.views()).toEqual([{ id: made.id, ...SHOP, archived: false, cards: 2, openCards: 1 }]);
+    expect(app.projects.views()).toEqual([
+      { id: made.id, ...SHOP, archived: false, issues: { on: true, chain: 'build' }, cards: 2, openCards: 1 },
+    ]);
   });
 
   describe('placeFor', () => {

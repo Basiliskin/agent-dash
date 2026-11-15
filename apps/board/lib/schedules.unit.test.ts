@@ -31,6 +31,7 @@ describe('webhooks', () => {
     const view: WebhookView = {
       name: 'build-failed',
       title: 'Build failed',
+      goal: 'Find why',
       work: 'general',
       agent: 'investigator',
       cards: [],
@@ -40,6 +41,7 @@ describe('webhooks', () => {
       'curl -X POST -H "x-agent-board-secret: $BUILD_HOOK_SECRET" http://localhost:4311/webhooks/build-failed',
     );
     expect(webhookCall(view, 'http://s')).toContain('<secret>');
+    expect(webhookCall({ ...view, secret: 'k3pt' }, 'http://s')).toContain('x-agent-board-secret: k3pt"');
     expect(makesText({ title: 'Tidy', work: 'repo' })).toBe('“Tidy”, builder, this repo');
     expect(makesText({ title: 'Tidy', work: 'repo', template: 'build' })).toBe('“Tidy”, template build, this repo');
     expect(makesText({ title: 'Tidy', work: 'repo', project: 'shop' })).toBe('“Tidy”, builder, project shop');
@@ -54,12 +56,20 @@ const schedule: ScheduleView = {
   name: 'nightly',
   cron: '0 2 * * *',
   title: 'Check deps',
+  goal: 'List outdated packages',
   work: 'repo',
   agent: 'investigator',
   nextRuns: [local(17, 2, 0)],
   cards: [made],
 };
-const webhook: WebhookView = { name: 'build-failed', title: 'Build failed', work: 'repo', secretEnv: 'S', cards: [] };
+const webhook: WebhookView = {
+  name: 'build-failed',
+  title: 'Build failed',
+  goal: 'Find why',
+  work: 'repo',
+  secretEnv: 'S',
+  cards: [],
+};
 const issues: IssueSyncView = { everyMinutes: 5, problems: [], cards: [] };
 
 describe('sources', () => {
@@ -75,8 +85,15 @@ describe('sources', () => {
       nextRuns: [local(17, 2, 0)],
       problems: [],
       cards: [made],
+      form: expect.objectContaining({ kind: 'schedule', name: 'nightly', cron: '0 2 * * *' }) as unknown,
     });
-    expect(hook).toMatchObject({ key: 'webhook:build-failed', when: 'When a program calls it', nextRuns: [] });
+    expect(hook).toMatchObject({
+      key: 'webhook:build-failed',
+      when: 'When a program calls it',
+      nextRuns: [],
+      form: { kind: 'webhook', name: 'build-failed' },
+      ownSecret: false,
+    });
     expect(hook?.detail).toContain('http://s/webhooks/build-failed');
     expect(sync).toMatchObject({ key: 'issues', name: 'GitHub issues', when: 'Every 5 minutes', problems: [] });
     expect(sync?.detail).toBeUndefined();
@@ -97,7 +114,14 @@ describe('sources', () => {
   });
 
   it('puts those with a problem first, and lists each of the issue sync’s', () => {
-    const unset: WebhookView = { name: 'unset', title: '', work: 'repo', cards: [], problem: 'secret not set' };
+    const unset: WebhookView = {
+      name: 'unset',
+      title: '',
+      goal: '',
+      work: 'repo',
+      cards: [],
+      problem: 'secret not set',
+    };
     const failing: IssueSyncView = {
       ...issues,
       project: 'shop',
@@ -108,12 +132,12 @@ describe('sources', () => {
     };
     const all = sources([schedule], [webhook, unset], [failing], 'http://s');
     expect(all.map((s) => s.key)).toEqual(['webhook:unset', 'issues:shop', 'schedule:nightly', 'webhook:build-failed']);
-    expect(all[0]).toMatchObject({ when: 'Refuses calls' });
+    expect(all[0]).toMatchObject({ when: 'Refuses calls', ownSecret: true });
     expect(all[0]?.detail).toBeUndefined();
     expect(all[1]).toMatchObject({
       name: 'shop',
       makes:
-        'a card for each new issue labelled agent-board, template build unless a second label picks the chain, project shop',
+        'a card for each new issue labelled agent-board, build unless a second label picks the chain, project shop',
       when: 'Every 5 minutes',
       problems: [{ text: 'no GitHub origin' }, { text: '#4 Dark mode: comment failed', url: 'u4' }],
       detail: 'Issues labelled agent-board on o/r, last read Mon 16 Nov, 09:05',
@@ -123,6 +147,15 @@ describe('sources', () => {
   it('says Off for an issue sync that is turned off, which is not a problem', () => {
     const [sync] = sources([], [], [{ ...issues, everyMinutes: 0, error: 'Issue sync is off' }], 'http://s');
     expect(sync).toMatchObject({ when: 'Off', problems: [] });
+  });
+
+  it('gives a project’s issue sync its settings, and says Off while the project’s is off', () => {
+    const shop = { ...issues, project: 'shop', projectId: 'p1', on: false, chain: 'build-check', error: 'gh failed' };
+    const [sync] = sources([], [], [shop], 'http://s');
+    expect(sync).toMatchObject({ when: 'Off for this project', problems: [], sync: { projectId: 'p1', on: false } });
+    expect(sync?.makes).toContain('build-check unless');
+    const [on] = sources([], [], [{ ...shop, on: true }], 'http://s');
+    expect(on).toMatchObject({ when: 'Every 5 minutes', sync: { on: true, chain: 'build-check' } });
   });
 
   it('opens on the first, or the one picked while it is still there', () => {

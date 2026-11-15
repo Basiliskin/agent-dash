@@ -1,9 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { IssueSyncView, ProjectId } from '@agent-board/events';
 import { ProjectStore } from './ports.js';
-import { DEFAULT_ISSUE_TEMPLATE, IssueSources, ProjectIssues } from './project-issues.js';
-
-export { DEFAULT_ISSUE_TEMPLATE };
+import { IssueSources, ProjectIssues } from './project-issues.js';
 
 /** How often issues are read, in minutes; 0 turns the sync off. */
 export class IssueSyncSettings {
@@ -31,7 +29,10 @@ export class IssueSync {
   /** Each active project on GitHub, or one line saying why nothing is synced. */
   views(): IssueSyncView[] {
     if (this.settings.everyMinutes <= 0) return [idle('Issue sync is off: AGENT_BOARD_ISSUE_SYNC_MINUTES is 0', 0)];
-    const views = [...this.byProject.values()].flatMap((p) => p.view(this.settings.everyMinutes) ?? []);
+    // The stored project, not the one read at the last tick, so a change to its settings shows at once.
+    const views = this.projects
+      .list()
+      .flatMap((project) => this.byProject.get(project.id)?.view(project, this.settings.everyMinutes) ?? []);
     return views.length > 0 ? views : [idle('No project’s repo has a GitHub origin', this.settings.everyMinutes)];
   }
 

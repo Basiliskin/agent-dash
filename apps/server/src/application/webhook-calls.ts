@@ -110,14 +110,16 @@ export class GetWebhooksHandler implements IQueryHandler<GetWebhooksQuery, Webho
   async execute(): Promise<WebhookView[]> {
     const cards = this.cards.all();
     return (await this.catalog.list()).map((file) => {
-      if ('problem' in file) return { name: file.name, title: '', work: 'repo', cards: [], problem: file.problem };
-      const { name, secretEnv, card } = file.webhook;
+      if ('problem' in file) {
+        return { name: file.name, title: '', goal: '', work: 'repo', cards: [], problem: file.problem };
+      }
+      const { name, secretEnv, secret, card } = file.webhook;
       const made = cards.filter((c) => c.webhook?.name === name);
       const problem = this.newCards.specProblem(card);
       return {
         name,
         ...specView(card),
-        secretEnv,
+        ...(secretEnv === undefined ? { secret } : { secretEnv }),
         cards: madeCards(made, (id) => this.cards.history(id)),
         ...(problem === undefined ? {} : { problem }),
       };

@@ -1,7 +1,14 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
-import type { CardWork, ProjectFields, ProjectId, ProjectView } from '@agent-board/events';
+import type { CardWork, ProjectFields, ProjectId, ProjectIssueSettings, ProjectView } from '@agent-board/events';
 import { DomainError } from '../domain/card.js';
-import { archiveProject, assignProject, createProject, editProject, type Project } from '../domain/project.js';
+import {
+  archiveProject,
+  assignProject,
+  createProject,
+  editProject,
+  setProjectIssues,
+  type Project,
+} from '../domain/project.js';
 import { CardAccess } from './card-access.js';
 import { ProjectStore, RepoCheck } from './ports.js';
 
@@ -87,6 +94,13 @@ export class Projects implements OnModuleInit {
 
   archive(id: ProjectId, archived: boolean): Project {
     const change = archiveProject(this.get(id), archived, this.cards.context());
+    this.store.save(change);
+    return change.project;
+  }
+
+  /** Turns the project's issue sync on or off, or sets the chain its issue cards take; the name is checked first. */
+  setIssues(id: ProjectId, issues: ProjectIssueSettings): Project {
+    const change = setProjectIssues(this.get(id), issues, this.cards.context());
     this.store.save(change);
     return change.project;
   }
