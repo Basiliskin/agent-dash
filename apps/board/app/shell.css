@@ -1,4 +1,11 @@
 /* Every page: the sidebar on the left, which can shrink to icons, and the page beside it. */
+/* The sidebar and the toasts sit outside each page's `.ui`, so they take its type and ink themselves. */
+.sidebar,
+.toasts {
+  color: var(--ink);
+  font: 14px/1.45 var(--sans);
+}
+
 .app-shell {
   display: flex;
   height: 100vh;
