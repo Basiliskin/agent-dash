@@ -28,7 +28,7 @@ Spawn `claude` with `cwd` = the worktree and these flags, every time:
 | `--permission-mode dontAsk` | Headless: anything not explicitly allowed is denied instead of waiting for a prompt |
 | `--settings <per-task file>` | Sandbox and permission rules, below |
 | `--setting-sources project,local` | Drops the user's own hooks, plugins and settings |
-| `--strict-mcp-config --mcp-config '{"mcpServers":{}}'` | Drops the user's connected tools, such as Gmail and Atlassian |
+| `--strict-mcp-config --mcp-config '{"mcpServers":{}}'` | Drops the user's connected tools, such as Gmail and Atlassian. An agent whose `agent.json` names tool servers gets `<dataDir>/settings/<taskId>.mcp.json` instead, holding only those (see Tool servers) |
 | `--tools <agent profile list>` | Only the built-in tools the agent's profile names |
 | `--model`, `--max-turns` | From the agent's `agent.json`; its `role.md` goes into the prompt |
 
@@ -60,6 +60,14 @@ Environment, set by the runner and never inherited from the agent's choices:
 ```
 
 The sandbox covers Bash only; Read, Write and Edit run outside it. So the profile's file tools (Edit, Write, MultiEdit, NotebookEdit) become one `Edit(//<worktree>/**)` rule, which covers them all, and `dontAsk` denies a write anywhere else. Likewise Read, Glob and Grep become one `Read(//<folder>/**)` rule for each `allowRead` folder, so they read no more than Bash may. A bare `"Write"` or `"Read"` in `allow` let those tools reach anywhere the user can. Trials on 2026-11-14 showed reads and writes outside denied, and Glob, Grep, Read, Write and Edit working inside, for general and repo work. For general work, `allowRead` and `allowWrite` hold the card's folder instead of the worktree and `<repo>/.git`, and `Write` and `Edit` join `allow` and `--tools` whatever the profile says. `<repo>/.git` must be writable, or `git commit` fails from a worktree. Agents whose profile allows the web get `WebFetch` and `WebSearch` in `allow` and `--tools`. Their Bash network stays limited to the registry. `allowLocalBinding` lets a task's tests start a server on 127.0.0.1; without it `listen` fails with `EPERM` (checked with real `claude` on 2026-11-14, after a trial card stopped on it).
+
+## Tool servers
+
+A tool server is `tools/<name>.json`: `command`, `args`, `tools` (the only ones allowed) and `env` (each variable named by the server environment variable holding its value). The runner writes the task's MCP file with `{{port}}` and `{{outputDir}}` (`<dataDir>/tool-output/<taskId>`) filled in, and adds `mcp__<name>__<tool>` to `permissions.allow` for each listed tool; nothing else from the server is allowed under dontAsk.
+
+- The MCP server runs outside the sandbox, as a child of `claude`. Treat a tool server as trusted code and keep tools that run arbitrary code (Playwright's `browser_run_code_unsafe`) out of its `tools`.
+- Playwright's `--allowed-origins` keeps the browser on the task's port, but it is not a security boundary and does not cover redirects.
+- A task whose servers use `{{port}}` gets a free port, kept in `<dataDir>/ports/<taskId>` across resumes, and named in its prompt. An app the agent starts there outlives the session and the sandbox will not let the agent kill it, so when the session ends (exit, kill, pause) the runner stops every process listening on that port.
 
 ## Stop, resume, restart
 

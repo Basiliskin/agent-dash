@@ -36,6 +36,7 @@ describe(FileAgentCatalog.name, () => {
       model: 'opus',
       maxTurns: 40,
       timeLimitMinutes: 20,
+      mcp: [],
     });
   });
 
@@ -71,6 +72,7 @@ describe(FileAgentCatalog.name, () => {
       'c/agent.json': settings({ maxTurns: 0 }),
       'd/agent.json': settings({ timeLimitMinutes: '20' }),
       'e/agent.json': settings({ model: 4 }),
+      'f/agent.json': settings({ mcp: 'playwright' }),
     };
     const roles = Object.fromEntries(Object.keys(files).map((path) => [path.replace('agent.json', 'role.md'), 'r']));
     const catalog = new FileAgentCatalog(agentsDir({ ...files, ...roles }));
@@ -79,6 +81,7 @@ describe(FileAgentCatalog.name, () => {
     await expect(catalog.profile('c')).rejects.toThrow('needs "maxTurns"');
     await expect(catalog.profile('d')).rejects.toThrow('needs "timeLimitMinutes"');
     await expect(catalog.profile('e')).rejects.toThrow('needs "model"');
+    await expect(catalog.profile('f')).rejects.toThrow('needs "mcp" to be a list of tool server names');
   });
 
   it('reads the starter agents committed in this repo', async () => {
@@ -86,6 +89,7 @@ describe(FileAgentCatalog.name, () => {
     const agents = await catalog.list();
     expect(agents.map((a) => a.name)).toEqual([
       'builder',
+      'checker',
       'griller',
       'investigator',
       'planner',
@@ -94,5 +98,6 @@ describe(FileAgentCatalog.name, () => {
     ]);
     const web = agents.filter((a) => a.tools.includes('WebFetch')).map((a) => a.name);
     expect(web).toEqual(['investigator', 'planner']);
+    expect(agents.filter((a) => a.mcp.length > 0).map((a) => [a.name, a.mcp])).toEqual([['checker', ['playwright']]]);
   });
 });

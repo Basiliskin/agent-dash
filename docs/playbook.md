@@ -7,9 +7,10 @@ How to set up, run, test and debug the Agent Board on this machine. What the boa
 1. Node 24 or newer (`engines` in `package.json`), then `npm ci` at the repo root. It also installs the git hooks.
 2. The `claude` CLI on your `PATH`, logged in. Agents run on your Claude plan, and the board reads plan usage from their sessions.
 3. For pull requests: `gh` on your `PATH` and `gh auth login`. Without it, approving still works on repos whose `origin` is not on GitHub. **Merge PR** on a Done card squash-merges its pull request with the same `gh` login; when GitHub refuses, the reason shows under the button. **Update from main** fetches the base into your repo's `origin/<base>` and merges it in a temporary worktree beside the task worktrees (`<repo>-worktrees/update-…`), so git needs your name and email set for the merge commit.
-4. macOS, or anything else where Claude Code's sandbox runs. Every session is started with `failIfUnavailable`, so a missing sandbox fails the task instead of running it unsandboxed.
+4. For the `checker` agent: `npx playwright install chromium`, so the Playwright tool server's browser is there before an agent needs it.
+5. macOS, or anything else where Claude Code's sandbox runs. Every session is started with `failIfUnavailable`, so a missing sandbox fails the task instead of running it unsandboxed.
 
-The server keeps everything in `.agent-board/` (git-ignored): `board.db`, per-task `settings/`, and the agents' own `npm-cache/` and `agent-config/`. Deleting the folder starts an empty board.
+The server keeps everything in `.agent-board/` (git-ignored): `board.db`, per-task `settings/`, `ports/` and `tool-output/` (a checker's screenshots), and the agents' own `npm-cache/` and `agent-config/`. Deleting the folder starts an empty board.
 
 ## Run
 
@@ -31,6 +32,7 @@ Settings are environment variables. The full list, with defaults, is `loadConfig
 | `AGENT_BOARD_TEMPLATES_DIR` | `templates/` | Where chain templates are read from |
 | `AGENT_BOARD_SCHEDULES_DIR` | `schedules/` | Where schedule files are read from |
 | `AGENT_BOARD_WEBHOOKS_DIR` | `webhooks/` | Where webhook files are read from |
+| `AGENT_BOARD_TOOLS_DIR` | `tools/` | Where tool server files are read from. A relative `command` in one starts at this repo |
 | `AGENT_BOARD_ISSUE_SYNC_MINUTES` | 5 | How often GitHub issues on each project's repo are read; 0 turns the sync off |
 | `AGENT_BOARD_MAX_RUNNING` | 3 | Cards running at once; the rest wait in Ready |
 | `AGENT_BOARD_USAGE_HOLD` | 0.8 | New starts wait while five-hour plan usage is at or above this |

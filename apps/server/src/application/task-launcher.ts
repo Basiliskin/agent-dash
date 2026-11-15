@@ -3,24 +3,52 @@ import type { Card, Task, Workspace } from '../domain/card.js';
 import type { WorkedTask } from '../domain/review.js';
 import { buildTaskPrompt } from '../domain/task-prompt.js';
 import { ChainPolicy } from './chain-policy.js';
-import { AgentCatalog, ProjectStore, TaskRunner, type AgentProfile } from './ports.js';
+import {
+  AgentCatalog,
+  ProjectStore,
+  TaskPorts,
+  TaskRunner,
+  ToolServerCatalog,
+  usesPort,
+  type AgentProfile,
+  type ToolServer,
+} from './ports.js';
 import { TaskSession } from './task-session.js';
+import { agentServers } from './tool-servers.js';
 
-/** What a task's session is told: its agent's profile and, for a new session, the prompt with the card's project. */
+/** The tool servers a session gets, and the task's own port when one of them is told it. */
+export interface SessionKit {
+  readonly profile: AgentProfile;
+  readonly servers: readonly ToolServer[];
+  readonly port?: number;
+}
+
+/**
+ * What a task's session is told: its agent's profile with its tool servers and port and, for a new session, the
+ * prompt with the card's project.
+ */
 @Injectable()
 export class TaskBriefs {
   constructor(
     private readonly agents: AgentCatalog,
     private readonly projects: ProjectStore,
+    private readonly toolServers: ToolServerCatalog,
+    private readonly ports: TaskPorts,
   ) {}
 
-  profile(agent: string): Promise<AgentProfile> {
-    return this.agents.profile(agent);
+  /** Rejects when a tool server the agent names cannot be used, so its task does not start without it. */
+  async kit(task: Task): Promise<SessionKit> {
+    const profile = await this.agents.profile(task.agent);
+    if (profile.mcp.length === 0) return { profile, servers: [] };
+    const servers = agentServers(profile, await this.toolServers.list());
+    if (!servers.some(usesPort)) return { profile, servers };
+    return { profile, servers, port: await this.ports.portFor(task.id) };
   }
 
-  prompt(card: Card, task: Task, profile: AgentProfile): string {
+  prompt(card: Card, task: Task, kit: SessionKit): string {
     const project = card.projectId === undefined ? undefined : this.projects.get(card.projectId);
-    return buildTaskPrompt({ card, task, role: profile.role, ...(project ? { project } : {}) });
+    const port = kit.port === undefined ? {} : { port: kit.port };
+    return buildTaskPrompt({ card, task, role: kit.profile.role, ...port, ...(project ? { project } : {}) });
   }
 }
 
@@ -52,10 +80,10 @@ export class TaskLauncher {
   /** Creates the worktree and starts the session. A setup failure fails the task, so the card never hangs. */
   async launch(card: Card, task: WorkedTask): Promise<void> {
     try {
-      const profile = await this.briefs.profile(task.agent);
+      const kit = await this.briefs.kit(task);
       await this.policy.prepare(card, task);
       if (!this.session.isRunning(card.id, task.id)) return;
-      this.start(card, task, profile, { prompt: this.briefs.prompt(card, task, profile), resume: false });
+      this.start(card, task, kit, { prompt: this.briefs.prompt(card, task, kit), resume: false });
     } catch (error) {
       await this.session.fail(card.id, `Could not start the task: ${String(error)}`);
     }
@@ -64,7 +92,7 @@ export class TaskLauncher {
   /** Continues the task's own session with `prompt` as the next input. */
   async resume(card: Card, task: WorkedTask, prompt: string): Promise<void> {
     try {
-      this.start(card, task, await this.briefs.profile(task.agent), { prompt, resume: true });
+      this.start(card, task, await this.briefs.kit(task), { prompt, resume: true });
     } catch (error) {
       await this.session.fail(card.id, `Could not resume the task: ${String(error)}`);
     }
@@ -75,10 +103,12 @@ export class TaskLauncher {
     this.session.onTaskSettled(listener);
   }
 
-  private start(card: Card, task: WorkedTask, profile: AgentProfile, input: { prompt: string; resume: boolean }): void {
+  private start(card: Card, task: WorkedTask, kit: SessionKit, input: { prompt: string; resume: boolean }): void {
     const { sessionId, worktreePath, ranMs } = task;
     const { prompt, resume } = input;
+    const { profile, servers } = kit;
     const used = ranMs === undefined ? {} : { usedMs: ranMs };
+    const port = kit.port === undefined ? {} : { port: kit.port };
     this.runner.start(
       {
         cardId: card.id,
@@ -90,6 +120,8 @@ export class TaskLauncher {
         prompt,
         resume,
         ...used,
+        ...(servers.length === 0 ? {} : { servers }),
+        ...port,
       },
       this.session.listener(card.id, task.id, profile.maxTurns),
     );

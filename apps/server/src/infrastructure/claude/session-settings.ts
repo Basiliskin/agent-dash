@@ -1,4 +1,5 @@
 import { join } from 'node:path';
+import type { ToolServer } from '../../application/ports.js';
 
 export interface SessionSettingsInput {
   /** The repo whose worktree the task works in; absent for general work, which has no git. */
@@ -8,6 +9,8 @@ export interface SessionSettingsInput {
   /** The agent's own config folder (`XDG_CONFIG_HOME`), so tools never read the user's. */
   readonly configHome: string;
   readonly tools: readonly string[];
+  /** The session's tool servers: only the tools each file lists are allowed. */
+  readonly servers?: readonly ToolServer[];
 }
 
 const WEB_TOOLS = ['WebFetch', 'WebSearch'];
@@ -62,16 +65,39 @@ export function sessionSettings(input: SessionSettingsInput): object {
       },
     },
     permissions: {
-      allow: allowRules(input.tools, input.worktreePath, readable),
+      allow: [...allowRules(input.tools, input.worktreePath, readable), ...serverRules(input.servers ?? [])],
       deny: ['Bash(git push *)', ...WEB_TOOLS.filter((tool) => !input.tools.includes(tool))],
     },
   };
+}
+
+/** One allow rule for each tool a server's file lists; `dontAsk` denies the server's other tools. */
+function serverRules(servers: readonly ToolServer[]): string[] {
+  return servers.flatMap((server) => server.tools.map((tool) => `mcp__${server.name}__${tool}`));
+}
+
+/** No tool servers: the session gets none of the user's own. */
+export const NO_SERVERS = '{"mcpServers":{}}';
+
+/**
+ * The `--mcp-config` contents for the session's tool servers, with `{{port}}` and `{{outputDir}}` in their
+ * arguments replaced by the task's own.
+ */
+export function mcpConfig(servers: readonly ToolServer[], task: { port?: number; outputDir: string }): string {
+  const fill = (arg: string) =>
+    arg
+      .replaceAll('{{port}}', task.port === undefined ? '' : String(task.port))
+      .replaceAll('{{outputDir}}', task.outputDir);
+  const entries = servers.map((s) => [s.name, { command: s.command, args: s.args.map(fill), env: { ...s.env } }]);
+  return JSON.stringify({ mcpServers: Object.fromEntries(entries) as object });
 }
 
 export interface SessionArgsInput {
   readonly prompt: string;
   readonly sessionId: string;
   readonly settingsPath: string;
+  /** The `--mcp-config` value: a file holding the session's tool servers, or `NO_SERVERS`. */
+  readonly mcpConfig: string;
   readonly tools: readonly string[];
   /** Continue the session with this id instead of starting a new one. */
   readonly resume: boolean;
@@ -98,7 +124,7 @@ export function sessionArgs(input: SessionArgsInput): string[] {
     'project,local',
     '--strict-mcp-config',
     '--mcp-config',
-    '{"mcpServers":{}}',
+    input.mcpConfig,
     '--tools',
     input.tools.join(','),
     '--max-turns',

@@ -185,3 +185,65 @@ describe(ClaudeCliRunner.name, () => {
     expect(existsSync(spec.worktreePath)).toBe(true);
   });
 });
+
+describe('a session with tool servers', () => {
+  const browser = {
+    name: 'browser',
+    command: '/bin/browser',
+    args: ['--allowed-origins', 'http://localhost:{{port}}', '--output-dir', '{{outputDir}}'],
+    env: {},
+    tools: ['browser_navigate'],
+  };
+
+  it('gets them in a file of its own, allows only their listed tools, and stops its app when it ends', async () => {
+    const record = join(mkdtempSync(join(tmpdir(), 'record-')), 'args.json');
+    vi.stubEnv('FAKE_CLAUDE_RECORD', record);
+    const { runner, spec, dataDir } = await setup();
+    const port = await freePort();
+    vi.stubEnv('FAKE_CLAUDE_LISTEN', String(port));
+    await new Promise<SessionExit>((resolve) => {
+      runner.start({ ...spec, servers: [browser], port }, { onLine: () => undefined, onExit: resolve });
+    });
+    const { args } = JSON.parse(readFileSync(record, 'utf8')) as { args: string[] };
+    const mcpFile = join(dataDir, 'settings', 't1.mcp.json');
+    expect(args[args.indexOf('--mcp-config') + 1]).toBe(mcpFile);
+    expect(JSON.parse(readFileSync(mcpFile, 'utf8'))).toEqual({
+      mcpServers: {
+        browser: {
+          command: '/bin/browser',
+          args: [
+            '--allowed-origins',
+            `http://localhost:${String(port)}`,
+            '--output-dir',
+            join(dataDir, 'tool-output', 't1'),
+          ],
+          env: {},
+        },
+      },
+    });
+    const settings = JSON.parse(readFileSync(join(dataDir, 'settings', 't1.json'), 'utf8')) as {
+      permissions: { allow: string[] };
+    };
+    expect(settings.permissions.allow).toContain('mcp__browser__browser_navigate');
+    await expect.poll(() => answers(port), { timeout: 5000 }).toBe(false);
+  });
+});
+
+async function freePort(): Promise<number> {
+  const { createServer } = await import('node:net');
+  return new Promise((resolve) => {
+    const server = createServer().listen(0, '127.0.0.1', () => {
+      const address = server.address();
+      server.close(() => {
+        resolve(typeof address === 'object' && address !== null ? address.port : 0);
+      });
+    });
+  });
+}
+
+async function answers(port: number): Promise<boolean> {
+  return fetch(`http://127.0.0.1:${String(port)}`).then(
+    () => true,
+    () => false,
+  );
+}

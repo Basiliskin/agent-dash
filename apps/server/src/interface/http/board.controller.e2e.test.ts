@@ -20,13 +20,15 @@ describe(BoardController.name, () => {
     const agents = (await response.json()) as AgentView[];
     expect(agents.map((a) => a.name)).toEqual([
       'builder',
+      'checker',
       'griller',
       'investigator',
       'planner',
       'prototyper',
       'reviewer',
     ]);
-    expect(agents[2]).toMatchObject({ web: true, maxTurns: 40, timeLimitMinutes: 20 });
+    expect(agents[3]).toMatchObject({ web: true, maxTurns: 40, timeLimitMinutes: 20 });
+    expect(agents[1]).toMatchObject({ name: 'checker', servers: [{ name: 'playwright' }] });
   });
 
   it('lists the chain templates from the templates folder', async () => {

@@ -24,6 +24,8 @@ describe('loadConfig', () => {
       templatesDir: join(config.defaultRepoPath, 'templates'),
       schedulesDir: join(config.defaultRepoPath, 'schedules'),
       webhooksDir: join(config.defaultRepoPath, 'webhooks'),
+      toolsDir: join(config.defaultRepoPath, 'tools'),
+      boardDir: config.defaultRepoPath,
       dataDir: join(config.defaultRepoPath, '.agent-board'),
       databasePath: join(config.defaultRepoPath, '.agent-board', 'board.db'),
     });
@@ -49,6 +51,7 @@ describe('loadConfig', () => {
         AGENT_BOARD_STUCK_QUIET_MINUTES: '10',
         AGENT_BOARD_STUCK_REPEATS: '3',
         AGENT_BOARD_ISSUE_SYNC_MINUTES: '10',
+        AGENT_BOARD_TOOLS_DIR: '/tools',
       }),
     ).toEqual({
       port: 4000,
@@ -59,6 +62,8 @@ describe('loadConfig', () => {
       templatesDir: '/t',
       schedulesDir: '/s',
       webhooksDir: '/w',
+      toolsDir: '/tools',
+      boardDir: expect.any(String) as string,
       claudeBin: '/fake',
       ghBin: '/fake-gh',
       defaultRepoPath: '/repo',

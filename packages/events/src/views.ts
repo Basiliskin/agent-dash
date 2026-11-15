@@ -276,6 +276,8 @@ export interface AgentView {
   model?: string;
   maxTurns: number;
   timeLimitMinutes: number;
+  /** The tool servers the agent's sessions get, each with why it cannot be used when its file has a problem. */
+  servers: { name: string; problem?: string }[];
 }
 
 /** How an agent's tasks went: how many ran, finished and failed, how often the user sent one back, and the cost. */

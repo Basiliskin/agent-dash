@@ -7,7 +7,8 @@ export const AGENT_NAME = /^[a-z][a-z0-9-]*$/;
 
 /**
  * Reads agents from `agents/<name>/role.md` and `agents/<name>/agent.json`. Never writes them.
- * agent.json holds `tools` (a list), `maxTurns` and `timeLimitMinutes` (positive numbers) and, optionally, `model`.
+ * agent.json holds `tools` (a list), `maxTurns` and `timeLimitMinutes` (positive numbers) and, optionally, `model`
+ * and `mcp`: the names of the tool servers under `tools/` its sessions get.
  */
 export class FileAgentCatalog extends AgentCatalog {
   constructor(private readonly agentsDir: string) {
@@ -36,13 +37,26 @@ export class FileAgentCatalog extends AgentCatalog {
 function readSettings(config: unknown, agent: string): Omit<AgentProfile, 'name' | 'role'> {
   const fields = (typeof config === 'object' && config !== null ? config : {}) as Record<string, unknown>;
   const problem = (what: string) => new Error(`agents/${agent}/agent.json needs ${what}`);
-  const { tools, model, maxTurns, timeLimitMinutes } = fields;
-  if (!Array.isArray(tools) || !tools.every((t) => typeof t === 'string'))
-    throw problem('"tools": a list of tool names');
+  const { tools, model, maxTurns, timeLimitMinutes, mcp = [] } = fields;
+  if (!isTextList(tools)) throw problem('"tools": a list of tool names');
   if (!isPositive(maxTurns)) throw problem('"maxTurns": a positive number');
   if (!isPositive(timeLimitMinutes)) throw problem('"timeLimitMinutes": a positive number');
+  return { tools, maxTurns, timeLimitMinutes, ...optionalSettings(model, mcp, problem) };
+}
+
+/** The settings an agent.json may leave out: its model, and the tool servers it gets (none by default). */
+function optionalSettings(
+  model: unknown,
+  mcp: unknown,
+  problem: (what: string) => Error,
+): Pick<AgentProfile, 'mcp' | 'model'> {
   if (model !== undefined && typeof model !== 'string') throw problem('"model" to be text, when given');
-  return { tools, maxTurns, timeLimitMinutes, ...(model === undefined ? {} : { model }) };
+  if (!isTextList(mcp)) throw problem('"mcp" to be a list of tool server names, when given');
+  return { mcp, ...(model === undefined ? {} : { model }) };
+}
+
+function isTextList(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((v) => typeof v === 'string');
 }
 
 function isPositive(value: unknown): value is number {

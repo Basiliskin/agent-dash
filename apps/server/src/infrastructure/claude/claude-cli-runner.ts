@@ -7,7 +7,8 @@ import type { OnApplicationShutdown } from '@nestjs/common';
 import type { TaskId } from '@agent-board/events';
 import { TaskRunner, type RunListener, type RunSpec } from '../../application/ports.js';
 import type { SessionExit } from '../../domain/task-outcome.js';
-import { agentEnv, sessionArgs, sessionSettings, sessionTools } from './session-settings.js';
+import { stopListeners } from '../file-task-ports.js';
+import { NO_SERVERS, agentEnv, mcpConfig, sessionArgs, sessionSettings, sessionTools } from './session-settings.js';
 
 export interface ClaudeCliRunnerOptions {
   /** The `claude` executable; tests point this at the fake. */
@@ -23,6 +24,8 @@ interface Session {
   readonly child: ChildProcess;
   readonly exited: Promise<void>;
   silenced: boolean;
+  /** The task's own port, whose app is stopped once the session ends. */
+  readonly port?: number;
 }
 
 /**
@@ -66,13 +69,16 @@ export class ClaudeCliRunner extends TaskRunner implements OnApplicationShutdown
     const folders = await this.folders();
     const settingsPath = join(this.options.dataDir, 'settings', `${spec.taskId}.json`);
     const repo = spec.work === 'repo' ? { repoPath: await gitCommonRepo(spec.worktreePath) } : {};
+    const servers = spec.servers ?? [];
     await mkdir(dirname(settingsPath), { recursive: true });
     await writeFile(
       settingsPath,
-      JSON.stringify(sessionSettings({ ...repo, worktreePath: spec.worktreePath, tools, ...folders })),
+      JSON.stringify(sessionSettings({ ...repo, worktreePath: spec.worktreePath, tools, servers, ...folders })),
     );
+    const mcp = await this.mcpFile(spec);
     if (this.stopping) return;
-    const args = sessionArgs({ ...spec, settingsPath, tools, maxTurns, ...(model === undefined ? {} : { model }) });
+    const options = { settingsPath, mcpConfig: mcp, tools, maxTurns, ...(model === undefined ? {} : { model }) };
+    const args = sessionArgs({ ...spec, ...options });
     const child = spawn(this.options.claudeBin, args, {
       cwd: spec.worktreePath,
       env: { ...process.env, ...agentEnv(name, folders) },
@@ -87,6 +93,7 @@ export class ClaudeCliRunner extends TaskRunner implements OnApplicationShutdown
         }),
       ),
       silenced: false,
+      ...(spec.port === undefined ? {} : { port: spec.port }),
     };
     this.sessions.set(spec.taskId, session);
     const limitMs = spec.profile.timeLimitMinutes * (this.options.minuteMs ?? 60_000);
@@ -112,6 +119,7 @@ export class ClaudeCliRunner extends TaskRunner implements OnApplicationShutdown
     let exited = false;
     const exit = (code: number | null) => {
       clearTimeout(timer);
+      if (session.port !== undefined) void stopListeners(session.port);
       if (this.sessions.get(taskId) === session) this.sessions.delete(taskId);
       if (exited || this.stopping || session.silenced) return;
       exited = true;
@@ -126,6 +134,18 @@ export class ClaudeCliRunner extends TaskRunner implements OnApplicationShutdown
       exit(null);
     });
     child.on('close', exit);
+  }
+
+  /** The session's tool servers in a file of their own, or none; their files go in a folder of the task's. */
+  private async mcpFile(spec: RunSpec): Promise<string> {
+    const servers = spec.servers ?? [];
+    if (servers.length === 0) return NO_SERVERS;
+    const outputDir = join(this.options.dataDir, 'tool-output', spec.taskId);
+    const file = join(this.options.dataDir, 'settings', `${spec.taskId}.mcp.json`);
+    await mkdir(outputDir, { recursive: true });
+    const port = spec.port === undefined ? {} : { port: spec.port };
+    await writeFile(file, mcpConfig(servers, { ...port, outputDir }));
+    return file;
   }
 
   private async folders(): Promise<{ npmCache: string; configHome: string }> {

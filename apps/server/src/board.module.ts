@@ -33,6 +33,8 @@ import {
   TaskRunner,
   ScheduleCatalog,
   IssueTracker,
+  TaskPorts,
+  ToolServerCatalog,
   WebhookCatalog,
   TemplateCatalog,
   Workspaces,
@@ -55,6 +57,8 @@ import { IssueSync, IssueSyncSettings } from './application/issue-sync.js';
 import { IssueSources } from './application/project-issues.js';
 import { GhIssueTracker } from './infrastructure/gh-issue-tracker.js';
 import { CallWebhookHandler, GetWebhooksHandler } from './application/webhook-calls.js';
+import { FileTaskPorts } from './infrastructure/file-task-ports.js';
+import { FileToolServerCatalog } from './infrastructure/file-tool-server-catalog.js';
 import { FileWebhookCatalog } from './infrastructure/file-webhook-catalog.js';
 import { WebhooksController } from './interface/http/webhooks.controller.js';
 import { FileScheduleCatalog } from './infrastructure/file-schedule-catalog.js';
@@ -194,6 +198,12 @@ const DATABASE = Symbol('DATABASE');
       useFactory: (c: ServerConfig) => new FileWebhookCatalog(c.webhooksDir, c.defaultRepoPath, process.env),
       inject: [CONFIG],
     },
+    {
+      provide: ToolServerCatalog,
+      useFactory: (c: ServerConfig) => new FileToolServerCatalog(c.toolsDir, c.boardDir, process.env),
+      inject: [CONFIG],
+    },
+    { provide: TaskPorts, useFactory: (c: ServerConfig) => new FileTaskPorts(c.dataDir), inject: [CONFIG] },
     CallWebhookHandler,
     GetWebhooksHandler,
     NewCards,

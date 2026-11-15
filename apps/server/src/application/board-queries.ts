@@ -1,9 +1,18 @@
 import { QueryHandler, type IQueryHandler } from '@nestjs/cqrs';
 import type { AgentRunView, AgentView, CapacityView, FleetView, TemplateView } from '@agent-board/events';
 import { agentRecord, agentRuns } from './agent-record.js';
-import { AgentCatalog, CardStore, SessionLog, TemplateCatalog, type AgentProfile } from './ports.js';
+import {
+  AgentCatalog,
+  CardStore,
+  SessionLog,
+  TemplateCatalog,
+  ToolServerCatalog,
+  type AgentProfile,
+  type ToolServerFile,
+} from './ports.js';
 import { TaskScheduler } from './task-scheduler.js';
 import { TaskWatch } from './task-watch.js';
+import { agentServerStatus } from './tool-servers.js';
 
 const WEB_TOOLS = ['WebFetch', 'WebSearch'];
 
@@ -17,13 +26,15 @@ export class GetAgentsHandler implements IQueryHandler<GetAgentsQuery, AgentView
     private readonly agents: AgentCatalog,
     private readonly store: CardStore,
     private readonly log: SessionLog,
+    private readonly toolServers: ToolServerCatalog,
   ) {}
 
   async execute(): Promise<AgentView[]> {
     const histories = this.store
       .list()
       .map((card) => ({ card, events: this.store.history(card.id), results: this.log.resultsForCard(card.id) }));
-    return (await this.agents.list()).map((profile) => toAgentView(profile, agentRuns(profile.name, histories)));
+    const [profiles, servers] = await Promise.all([this.agents.list(), this.toolServers.list()]);
+    return profiles.map((profile) => toAgentView(profile, agentRuns(profile.name, histories), servers));
   }
 }
 
@@ -84,7 +95,11 @@ export class GetFleetHandler implements IQueryHandler<GetFleetQuery, FleetView> 
 }
 
 /** An agent as the board shows it: its profile, its whole role, and its record over the runs given, newest first. */
-export function toAgentView(profile: AgentProfile, runs: readonly AgentRunView[] = []): AgentView {
+export function toAgentView(
+  profile: AgentProfile,
+  runs: readonly AgentRunView[] = [],
+  servers: readonly ToolServerFile[] = [],
+): AgentView {
   return {
     name: profile.name,
     summary: profile.role.split('\n').find((line) => line.trim() !== '') ?? '',
@@ -95,5 +110,6 @@ export function toAgentView(profile: AgentProfile, runs: readonly AgentRunView[]
     ...(profile.model === undefined ? {} : { model: profile.model }),
     maxTurns: profile.maxTurns,
     timeLimitMinutes: profile.timeLimitMinutes,
+    servers: agentServerStatus(profile, servers),
   };
 }

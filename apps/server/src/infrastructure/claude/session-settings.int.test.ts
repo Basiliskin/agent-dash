@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agentEnv, sessionArgs, sessionSettings, sessionTools } from './session-settings.js';
+import { NO_SERVERS, agentEnv, mcpConfig, sessionArgs, sessionSettings, sessionTools } from './session-settings.js';
 
 describe('sessionSettings', () => {
   const base = { repoPath: '/r', worktreePath: '/wt', npmCache: '/cache', configHome: '/config' };
@@ -70,6 +70,7 @@ describe('sessionArgs', () => {
       prompt: 'Do it',
       sessionId: 's1',
       settingsPath: '/s.json',
+      mcpConfig: NO_SERVERS,
       tools: ['Bash', 'Read'],
       resume: false,
       maxTurns: 30,
@@ -85,6 +86,7 @@ describe('sessionArgs', () => {
       prompt: 'Go on',
       sessionId: 's1',
       settingsPath: '/s.json',
+      mcpConfig: '/s.mcp.json',
       tools: ['Read'],
       resume: true,
       maxTurns: 30,
@@ -107,5 +109,42 @@ describe('agentEnv', () => {
       npm_config_cache: '/cache',
       XDG_CONFIG_HOME: '/config',
     });
+  });
+});
+
+describe('tool servers', () => {
+  const browser = {
+    name: 'browser',
+    command: '/bin/browser',
+    args: ['--allowed-origins', 'http://localhost:{{port}}', '--output-dir', '{{outputDir}}'],
+    env: { KEY: 'secret' },
+    tools: ['browser_navigate', 'browser_take_screenshot'],
+  };
+
+  it('allows only the tools each server file lists', () => {
+    const input = { worktreePath: '/wt', npmCache: '/npm', configHome: '/cfg', tools: ['Bash'], servers: [browser] };
+    const settings = sessionSettings(input) as { permissions: { allow: string[] } };
+    expect(settings.permissions.allow).toEqual([
+      'Bash',
+      'mcp__browser__browser_navigate',
+      'mcp__browser__browser_take_screenshot',
+    ]);
+  });
+
+  it('gives each server its command, secrets and arguments with the task’s port and output folder', () => {
+    expect(JSON.parse(mcpConfig([browser], { port: 4517, outputDir: '/out/t1' }))).toEqual({
+      mcpServers: {
+        browser: {
+          command: '/bin/browser',
+          args: ['--allowed-origins', 'http://localhost:4517', '--output-dir', '/out/t1'],
+          env: { KEY: 'secret' },
+        },
+      },
+    });
+    const noPort = JSON.parse(mcpConfig([browser], { outputDir: '/o' })) as {
+      mcpServers: { browser: { args: string[] } };
+    };
+    expect(noPort.mcpServers.browser.args[1]).toBe('http://localhost:');
+    expect(JSON.parse(NO_SERVERS)).toEqual({ mcpServers: {} });
   });
 });

@@ -105,6 +105,15 @@ describe('buildRejectionPrompt', () => {
   });
 });
 
+describe('buildTaskPrompt with a port', () => {
+  it('says where to start the app, and that the browser opens nothing else', () => {
+    const prompt = buildTaskPrompt({ card, task, role: 'R', port: 4517 });
+    expect(prompt).toContain('Your port is 4517. Your browser tools can open only http://localhost:4517');
+    expect(prompt).toContain('`PORT=4517 npm run dev > "$TMPDIR/app.log" 2>&1 &`');
+    expect(buildTaskPrompt({ card, task, role: 'R' })).not.toContain('Your port');
+  });
+});
+
 describe('buildFixPrompt', () => {
   it('says what to fix and asks for the final message again, with the plan edit rules when those failed', () => {
     const prompt = buildFixPrompt({ kind: 'plan_edit_invalid', message: 'The chain has no task 4' });

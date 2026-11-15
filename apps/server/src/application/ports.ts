@@ -185,6 +185,10 @@ export interface RunSpec {
   readonly resume: boolean;
   /** How long the task already ran before a pause; the session gets the rest of the agent's time limit. */
   readonly usedMs?: number;
+  /** The tool servers the session gets, beside Claude Code's built-in tools. */
+  readonly servers?: readonly ToolServer[];
+  /** The task's own port, for the servers that are told it. */
+  readonly port?: number;
 }
 
 export interface RunListener {
@@ -216,6 +220,8 @@ export interface AgentProfile {
   readonly model?: string;
   readonly maxTurns: number;
   readonly timeLimitMinutes: number;
+  /** The tool servers the agent's sessions get, by name; none for most agents. */
+  readonly mcp: readonly string[];
 }
 
 /** No agent has this name. */
@@ -231,6 +237,38 @@ export abstract class AgentCatalog {
   abstract list(): Promise<AgentProfile[]>;
   /** One agent; rejects with `UnknownAgentError` when there is none by that name. */
   abstract profile(agent: string): Promise<AgentProfile>;
+}
+
+/**
+ * A tool server (an MCP server) an agent's sessions may use, as the user described it in its file, with its
+ * secrets read from the server's environment.
+ */
+export interface ToolServer {
+  readonly name: string;
+  readonly command: string;
+  /** May hold `{{port}}`, the task's own port, and `{{outputDir}}`, a folder of the task's for files it writes. */
+  readonly args: readonly string[];
+  readonly env: Readonly<Record<string, string>>;
+  /** The server's tools agents may call; the session is denied every other one. */
+  readonly tools: readonly string[];
+}
+
+/** A tool server file, or why it cannot be used. */
+export type ToolServerFile = { name: string; server: ToolServer } | { name: string; problem: string };
+
+export abstract class ToolServerCatalog {
+  /** Every tool server file, by name. */
+  abstract list(): Promise<ToolServerFile[]>;
+}
+
+/** Whether a server is told the task's port, so the task needs one. */
+export function usesPort(server: ToolServer): boolean {
+  return server.args.some((arg) => arg.includes('{{port}}'));
+}
+
+/** A port of the task's own, for an app it starts: the same one each time the task's session runs. */
+export abstract class TaskPorts {
+  abstract portFor(taskId: TaskId): Promise<number>;
 }
 
 /** One chain template: the tasks a new card gets, in the order they run. */

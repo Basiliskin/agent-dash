@@ -117,3 +117,52 @@ describe(TaskLauncher.name, () => {
     expect(settled).toBe(1);
   });
 });
+
+describe('a task whose agent has tool servers', () => {
+  const browser = {
+    name: 'browser',
+    command: '/bin/browser',
+    args: ['--allowed-origins', 'http://localhost:{{port}}'],
+    env: {},
+    tools: ['browser_navigate'],
+  };
+
+  it('gets its servers and its own port, which its prompt names, on start and on resume', async () => {
+    const app = fakeApp();
+    app.agents.servers.set('builder', ['browser']);
+    app.toolServers.files = [{ name: 'browser', server: browser }];
+    const card = runningCard(app);
+    const task = workedTask(card.tasks[0] ?? nextTask(card));
+    await app.launcher.launch(card, task);
+    expect(app.runner.started[0]?.spec).toMatchObject({ servers: [browser], port: 4517 });
+    expect(app.runner.started[0]?.spec.prompt).toContain('Your port is 4517.');
+    await app.launcher.resume(card, task, 'Go on');
+    expect(app.runner.started[1]?.spec).toMatchObject({ servers: [browser], port: 4517, prompt: 'Go on' });
+  });
+
+  it('gets no port when no server is told one, and none of either without servers', async () => {
+    const app = fakeApp();
+    const card = runningCard(app);
+    await app.launcher.launch(card, workedTask(card.tasks[0] ?? nextTask(card)));
+    expect(app.runner.started[0]?.spec).not.toHaveProperty('servers');
+    app.agents.servers.set('builder', ['plain']);
+    app.toolServers.files = [{ name: 'plain', server: { ...browser, name: 'plain', args: [] } }];
+    await app.launcher.resume(card, workedTask(card.tasks[0] ?? nextTask(card)), 'Go on');
+    expect(app.runner.started[1]?.spec).toMatchObject({ servers: [{ name: 'plain' }] });
+    expect(app.runner.started[1]?.spec).not.toHaveProperty('port');
+    expect(app.ports.asked).toBe(0);
+  });
+
+  it('does not start when a server it names cannot be used, and says why', async () => {
+    const app = fakeApp();
+    app.agents.servers.set('builder', ['browser']);
+    app.toolServers.files = [{ name: 'browser', problem: 'it is not JSON' }];
+    const card = runningCard(app);
+    await app.launcher.launch(card, workedTask(card.tasks[0] ?? nextTask(card)));
+    expect(app.runner.started).toEqual([]);
+    expect(app.store.get(card.id)?.tasks[0]?.failure).toEqual({
+      kind: 'session_error',
+      message: "Could not start the task: Error: builder's tool server browser cannot be used: it is not JSON",
+    });
+  });
+});

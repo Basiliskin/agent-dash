@@ -87,6 +87,7 @@ const agent = (name: string): AgentView => ({
   runs: [],
   tools: [],
   web: false,
+  servers: [],
   maxTurns: 1,
   timeLimitMinutes: 1,
 });

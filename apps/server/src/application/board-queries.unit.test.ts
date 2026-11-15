@@ -15,9 +15,9 @@ import { fakeApp, settle } from './fakes.test.js';
 
 describe(GetAgentsHandler.name, () => {
   it('lists every agent as the board shows it', async () => {
-    const { agents, store, log } = fakeApp();
+    const { agents, store, log, toolServers } = fakeApp();
     expect(new GetAgentsQuery()).toBeInstanceOf(GetAgentsQuery);
-    expect((await new GetAgentsHandler(agents, store, log).execute()).map((a) => a.name)).toEqual([
+    expect((await new GetAgentsHandler(agents, store, log, toolServers).execute()).map((a) => a.name)).toEqual([
       'builder',
       'investigator',
       'reviewer',
@@ -25,7 +25,7 @@ describe(GetAgentsHandler.name, () => {
   });
 
   it('gives each agent its record from the cards it worked on', async () => {
-    const { agents, cards, store, log } = fakeApp();
+    const { agents, cards, store, log, toolServers } = fakeApp();
     const card = cards.save(
       createCard(
         { title: 'T', goal: 'G', work: { kind: 'repo', repoPath: '/r' }, tasks: [{ agent: 'builder', title: 'B' }] },
@@ -33,7 +33,7 @@ describe(GetAgentsHandler.name, () => {
       ),
     );
     log.append({ cardId: card.id, taskId: 't', at: 'z', raw: '{}', summaries: [{ kind: 'result', text: '' }] });
-    const [builder] = await new GetAgentsHandler(agents, store, log).execute();
+    const [builder] = await new GetAgentsHandler(agents, store, log, toolServers).execute();
     expect(builder).toMatchObject({ name: 'builder', record: { tasks: 0 }, runs: [] });
   });
 });
@@ -108,6 +108,7 @@ describe('toAgentView', () => {
     tools: ['Read', 'WebFetch'],
     maxTurns: 40,
     timeLimitMinutes: 20,
+    mcp: [],
   };
 
   it('summarises the role by its first line and says whether the agent may use the web', () => {
@@ -122,6 +123,7 @@ describe('toAgentView', () => {
       model: 'opus',
       maxTurns: 40,
       timeLimitMinutes: 20,
+      servers: [],
     });
   });
 
@@ -129,5 +131,19 @@ describe('toAgentView', () => {
     const view = toAgentView({ ...profile, role: '', tools: ['Read'] });
     expect(view).toMatchObject({ summary: '', web: false });
     expect(view).not.toHaveProperty('model');
+  });
+
+  it('lists the agent’s tool servers, each with why it cannot be used', () => {
+    const server = { name: 'browser', command: 'b', args: [], env: {}, tools: ['open'] };
+    const files = [
+      { name: 'browser', server },
+      { name: 'broken', problem: 'it is not JSON' },
+    ];
+    const view = toAgentView({ ...profile, mcp: ['browser', 'broken', 'gone'] }, [], files);
+    expect(view.servers).toEqual([
+      { name: 'browser' },
+      { name: 'broken', problem: 'it is not JSON' },
+      { name: 'gone', problem: 'there is no tool server file tools/gone.json' },
+    ]);
   });
 });

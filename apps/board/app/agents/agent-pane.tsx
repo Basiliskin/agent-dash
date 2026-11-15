@@ -113,6 +113,19 @@ function Settings({ agent }: { readonly agent: AgentView }): ReactElement {
       <dd>{agentLimits(agent)}</dd>
       <dt>Tools</dt>
       <dd>{agent.tools.join(', ') || '—'}</dd>
+      {agent.servers.length > 0 && (
+        <>
+          <dt>Tool servers</dt>
+          <dd>
+            {agent.servers.map((server) => (
+              <div key={server.name} className={server.problem === undefined ? undefined : 'error'}>
+                <code>tools/{server.name}.json</code>
+                {server.problem !== undefined && <> cannot be used: {server.problem}. Its tasks fail to start.</>}
+              </div>
+            ))}
+          </dd>
+        </>
+      )}
       <dt>Files</dt>
       <dd>
         <code>agents/{agent.name}/role.md</code> and <code>agents/{agent.name}/agent.json</code>. Edit them to change

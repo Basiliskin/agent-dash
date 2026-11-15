@@ -9,8 +9,15 @@ import { QUESTION_INSTRUCTIONS } from './questions.js';
  * The prompt a task's session starts with: the agent's role, the card's goal, the chain with this task's
  * place in it, the handoff notes of the tasks before it, and how to end.
  */
-export function buildTaskPrompt(input: { card: Card; task: Task; role: string; project?: ProjectFields }): string {
-  const { card, task, role, project } = input;
+export function buildTaskPrompt(input: {
+  card: Card;
+  task: Task;
+  role: string;
+  project?: ProjectFields;
+  /** The task's own port, when its tool servers include a browser held to it. */
+  port?: number;
+}): string {
+  const { card, task, role, project, port } = input;
   const chain = card.tasks.length > 1 ? chainSection(card, task) : [];
   return [
     role.trim(),
@@ -23,6 +30,7 @@ export function buildTaskPrompt(input: { card: Card; task: Task; role: string; p
     ...chain,
     `You are the ${task.agent} for this card.`,
     ...WORKPLACE[card.work.kind],
+    ...(port === undefined ? [] : portLines(port)),
     ...checkpointLines(card, task),
     '',
     ...QUESTION_INSTRUCTIONS,
@@ -81,6 +89,18 @@ const WORKPLACE: Record<CardWork['kind'], readonly string[]> = {
     'When the last task of the chain ends, REPORT.md must hold the complete answer, or the task fails.',
   ],
 };
+
+/** Where the task's app runs, the only place its browser may open. */
+function portLines(port: number): string[] {
+  const at = `http://localhost:${String(port)}`;
+  return [
+    `Your port is ${String(port)}. Your browser tools can open only ${at} and http://127.0.0.1:${String(port)}.`,
+    `To look at the app, start it from your working folder on port ${String(port)}, in the background with its output`,
+    `sent to a file outside that folder (for example \`PORT=${String(port)} npm run dev > "$TMPDIR/app.log" 2>&1 &\`),`,
+    'then wait until it answers.',
+    'Leave it running when you finish: the board stops it after your session ends.',
+  ];
+}
 
 /**
  * What a checkpoint means for this task: its own work stops the card for the user to try, or for repo work, where

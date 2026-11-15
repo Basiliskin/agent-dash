@@ -75,7 +75,7 @@ describe(ChainPolicy.name, () => {
   });
 
   it('counts an agent with a writing tool as one that changes files', () => {
-    const profile = { name: 'a', role: 'r', maxTurns: 1, timeLimitMinutes: 1 };
+    const profile = { name: 'a', role: 'r', maxTurns: 1, timeLimitMinutes: 1, mcp: [] };
     expect(changesFiles({ ...profile, tools: ['Read', 'Write'] })).toBe(true);
     expect(changesFiles({ ...profile, tools: ['Read', 'Bash'] })).toBe(false);
   });

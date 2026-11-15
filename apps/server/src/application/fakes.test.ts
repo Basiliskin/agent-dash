@@ -28,11 +28,14 @@ import type {
   RunSpec,
   SessionLineInput,
   Template,
+  ToolServerFile,
   WorktreeSpec,
 } from './ports.js';
 import {
   AgentCatalog,
   AgentInstructions,
+  TaskPorts,
+  ToolServerCatalog,
   ScheduleCatalog,
   IssueTracker,
   NotOnGitHubError,
@@ -255,6 +258,8 @@ export class RecordingFeed extends LiveFeed {
 /** builder, investigator and reviewer; only the builder can change files. */
 export class FakeAgents extends AgentCatalog {
   readonly names = ['builder', 'investigator', 'reviewer'];
+  /** The tool servers each agent names; none unless a test sets them. */
+  readonly servers = new Map<string, string[]>();
   failList = false;
   list(): Promise<AgentProfile[]> {
     if (this.failList) return Promise.reject(new Error('agents folder unreadable'));
@@ -268,7 +273,25 @@ export class FakeAgents extends AgentCatalog {
       tools: agent === 'builder' ? ['Read', 'Edit'] : ['Read'],
       maxTurns: 40,
       timeLimitMinutes: 20,
+      mcp: this.servers.get(agent) ?? [],
     });
+  }
+}
+
+/** Tool server files, none until a test adds them. */
+export class FakeToolServers extends ToolServerCatalog {
+  files: ToolServerFile[] = [];
+  list(): Promise<ToolServerFile[]> {
+    return Promise.resolve(this.files);
+  }
+}
+
+/** Gives every task port 4517, counting the asks. */
+export class FakeTaskPorts extends TaskPorts {
+  asked = 0;
+  portFor(): Promise<number> {
+    this.asked += 1;
+    return Promise.resolve(4517);
   }
 }
 
@@ -436,6 +459,8 @@ export interface FakeApp {
   readonly projectStore: InMemoryProjectStore;
   readonly repos: FakeRepoCheck;
   readonly projects: Projects;
+  readonly toolServers: FakeToolServers;
+  readonly ports: FakeTaskPorts;
 }
 
 export function fakeApp(): FakeApp {
@@ -457,7 +482,10 @@ export function fakeApp(): FakeApp {
   const projectStore = new InMemoryProjectStore();
   const repos = new FakeRepoCheck();
   const projects = new Projects(projectStore, cards, repos, new StartRepo('/repo'));
-  const launcher = new TaskLauncher(policy, new TaskBriefs(agents, projectStore), runner, session);
+  const toolServers = new FakeToolServers();
+  const ports = new FakeTaskPorts();
+  const briefs = new TaskBriefs(agents, projectStore, toolServers, ports);
+  const launcher = new TaskLauncher(policy, briefs, runner, session);
   const scheduler = new TaskScheduler(cards, log, launcher, new SchedulingSettings(2, 0.8));
   const watch = new TaskWatch(cards, log, new StuckSettings(5, 3), cost);
   const drafter = new FakeDrafter();
@@ -471,7 +499,7 @@ export function fakeApp(): FakeApp {
   return {
     ...{ store, log, clock, feed, runner, workspaces, publisher, cards, session, launcher },
     ...{ agents, templates, policy, scheduler, watch, drafter, drafting, instructions, folders },
-    ...{ schedules, newCards, scheduleRunner, issues, issueSync, projectStore, repos, projects },
+    ...{ schedules, newCards, scheduleRunner, issues, issueSync, projectStore, repos, projects, toolServers, ports },
   };
 }
 
