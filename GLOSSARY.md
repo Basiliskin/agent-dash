@@ -48,6 +48,10 @@ _Avoid_: Preset, recipe, workflow
 A step in a template after which the card stops for the user's review although tasks remain. The next task either continues from the checkpoint's work or starts fresh, carrying forward only what was said.
 _Avoid_: Gate, pause point, approval step
 
+**Attachment**:
+A file the user adds to a card's goal, a send-back comment or a question answer, such as a pasted screenshot, for the agents to read. It never changes once sent. Goal attachments reach every task in the card; the others reach the task they answer.
+_Avoid_: Upload, asset, file (alone)
+
 **Question round**:
 A pause in a task where its agent asks the user a few questions, each with a recommended answer, and continues with the answers. It is not a review: nothing is approved or sent back.
 _Avoid_: Interview, clarification, prompt
