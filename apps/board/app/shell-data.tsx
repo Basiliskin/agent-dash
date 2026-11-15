@@ -23,6 +23,12 @@ export interface ShellData {
   /** Whether the sidebar shows only icons. */
   readonly slim: boolean;
   readonly toggleSlim: () => void;
+  /** Whether Jump, the ⌘K box, is open. */
+  readonly jumping: boolean;
+  readonly setJumping: (open: boolean) => void;
+  /** Whether the Board shows the New card dialog; Jump's New card asks for it from any page. */
+  readonly adding: boolean;
+  readonly setAdding: (open: boolean) => void;
 }
 
 const ShellContext = createContext<ShellData | undefined>(undefined);
@@ -85,6 +91,8 @@ function useShellData(): ShellData {
   const { error, fail, clear } = useServerError();
   const poll = usePollError();
   const [slim, toggleSlim] = useSlim();
+  const [jumping, setJumping] = useState(false);
+  const [adding, setAdding] = useState(false);
   const pathname = usePathname();
   const { failed, worked } = poll;
 
@@ -103,6 +111,12 @@ function useShellData(): ShellData {
     serverApi.projects().then(setProjects, failed);
   }, [failed, pathname]);
 
+  // The New card form belongs to the Board: leaving it (say, through Jump while the form is open) closes the form, so
+  // it does not pop up on the next visit.
+  useEffect(() => {
+    if (pathname !== '/') setAdding(false);
+  }, [pathname]);
+
   return {
     cards,
     capacity,
@@ -117,6 +131,10 @@ function useShellData(): ShellData {
     setProject,
     slim,
     toggleSlim,
+    jumping,
+    setJumping,
+    adding,
+    setAdding,
   };
 }
 

@@ -1,0 +1,112 @@
+/* Jump, the ⌘K box: one query over the page, what it finds grouped by kind, and the keys at the foot. */
+.jump {
+  width: min(620px, 92vw);
+  margin: 12vh auto auto;
+  padding: 0;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  overflow: hidden;
+}
+
+.jump::backdrop {
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.ui .jump-query {
+  width: 100%;
+  padding: 14px 16px;
+  font-size: 16px;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  outline: none;
+}
+
+.jump-list {
+  max-height: 50vh;
+  overflow: auto;
+  padding: 4px;
+}
+
+.jump-group {
+  padding: 6px 8px 2px;
+  color: var(--dim);
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.jump-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.jump-option.active {
+  background: var(--quiet-bg);
+  outline: 1px solid var(--accent);
+}
+
+.jump-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.jump-label mark {
+  color: inherit;
+  background: none;
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.jump-detail {
+  min-width: 0;
+  margin-left: auto;
+  overflow: hidden;
+  color: var(--dim);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.jump-empty {
+  margin: 0;
+  padding: 10px 8px;
+  color: var(--dim);
+}
+
+.ui .jump-error {
+  margin: 0;
+  padding: 6px 12px;
+}
+
+.jump-foot {
+  display: flex;
+  gap: 12px;
+  padding: 6px 12px;
+  color: var(--dim);
+  font-size: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.ui kbd {
+  padding: 0 5px;
+  font:
+    11px ui-monospace,
+    monospace;
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+}
+
+.ui .jump-button {
+  color: var(--dim);
+}

@@ -40,11 +40,10 @@ export interface CardGroup {
   readonly cards: readonly CardTileView[];
 }
 
-/** The cards the filter and search keep, grouped under their column in list order; empty groups are left out. */
-export function listGroups(cards: readonly CardTileView[], filter: BoardFilter, search: string): CardGroup[] {
+/** The cards the filter keeps, grouped under their column in list order; empty groups are left out. */
+export function listGroups(cards: readonly CardTileView[], filter: BoardFilter): CardGroup[] {
   const keeps = BOARD_FILTERS.find((f) => f.id === filter)?.keeps ?? (() => true);
-  const words = search.trim().toLowerCase();
-  const shown = cards.filter((c) => keeps(c) && c.title.toLowerCase().includes(words));
+  const shown = cards.filter(keeps);
   return LIST_ORDER.map((column) => ({
     column,
     label: columnLabel(column),
