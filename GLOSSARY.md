@@ -80,6 +80,10 @@ _Avoid_: Summary, final message
 The user's approve-or-reject decision on a finished card, or on a plan edit.
 _Avoid_: Approval, sign-off, check (and do not confuse with the work of the reviewer agent)
 
+**Update from main**:
+Bringing a Done card's open pull request up to date with the branch it merges into. A clean merge is pushed; conflicts reopen the card with a task that resolves them.
+_Avoid_: Rebase, sync, refresh
+
 **Pause**:
 The user stopping a running task to continue it later in the same session. A paused task gives up its slot, and its time limit counts only the time it ran.
 _Avoid_: Suspend, hold

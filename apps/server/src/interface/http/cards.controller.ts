@@ -14,9 +14,11 @@ import {
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { Observable } from 'rxjs';
 import type {
+  BranchUpdateView,
   CardDetailView,
   CardSummaryView,
   CardWork,
+  PullRequestView,
   TraceEntryView,
   WorkFileContentView,
   WorkFileView,
@@ -27,6 +29,7 @@ import { KillTaskCommand, PauseTaskCommand, ResumeTaskCommand } from '../../appl
 import { CreateCardCommand } from '../../application/create-card.js';
 import { MoveCardToReadyCommand } from '../../application/move-card-to-ready.js';
 import { MergePullRequestCommand } from '../../application/merge-pull-request.js';
+import { GetPullRequestQuery, UpdatePullRequestCommand } from '../../application/update-pull-request.js';
 import { RaiseCostLimitCommand } from '../../application/raise-cost-limit.js';
 import {
   ApproveCardCommand,
@@ -114,6 +117,22 @@ export class CardsController {
   @HttpCode(200)
   merge(@Param('id') id: string): Promise<CardSummaryView> {
     return this.commands.execute(new MergePullRequestCommand(id));
+  }
+
+  /** A Done card's pull request as GitHub sees it now: whether it can merge, and into which branch. */
+  @Get(':id/pull-request')
+  pullRequest(@Param('id') id: string): Promise<PullRequestView> {
+    return this.queries.execute(new GetPullRequestQuery(id));
+  }
+
+  /**
+   * Merges the base into a Done card's pull request: pushed when clean, or, on conflicts, the card goes back to
+   * Running with a task that resolves them.
+   */
+  @Post(':id/update-branch')
+  @HttpCode(200)
+  updateBranch(@Param('id') id: string): Promise<BranchUpdateView> {
+    return this.commands.execute(new UpdatePullRequestCommand(id));
   }
 
   /** Stops the card at its checkpoint with the body's note: its work is kept and the rest of the chain cancelled. */

@@ -1,6 +1,7 @@
 import { Catch, HttpStatus, type ArgumentsHost, type ExceptionFilter } from '@nestjs/common';
 import { CardNotFoundError, LessonNotFoundError } from '../../application/card-access.js';
 import {
+  GitHubError,
   MergeRefusedError,
   PushFailedError,
   UnknownAgentError,
@@ -15,8 +16,8 @@ interface JsonResponse {
 }
 
 /**
- * A missing card, lesson, project or folder file is 404; an agent that does not exist is 400; a push git refused is
- * 502; a move the rules forbid, or a merge GitHub refused, is 409.
+ * A missing card, lesson, project or folder file is 404; an agent that does not exist is 400; a push git refused, or
+ * git or gh failing on GitHub's side, is 502; a move the rules forbid, or a merge GitHub refused, is 409.
  */
 @Catch(
   CardNotFoundError,
@@ -28,6 +29,7 @@ interface JsonResponse {
   DomainError,
   PushFailedError,
   MergeRefusedError,
+  GitHubError,
 )
 export class BoardErrorFilter implements ExceptionFilter {
   catch(error: Error, host: ArgumentsHost): void {
@@ -41,7 +43,7 @@ function statusOf(error: Error): HttpStatus {
     (type) => error instanceof type,
   );
   if (missing) return HttpStatus.NOT_FOUND;
-  if (error instanceof PushFailedError) return HttpStatus.BAD_GATEWAY;
+  if (error instanceof PushFailedError || error instanceof GitHubError) return HttpStatus.BAD_GATEWAY;
   const unknown = error instanceof UnknownAgentError || error instanceof UnknownTemplateError;
   return unknown ? HttpStatus.BAD_REQUEST : HttpStatus.CONFLICT;
 }

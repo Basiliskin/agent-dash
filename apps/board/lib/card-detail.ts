@@ -88,11 +88,15 @@ export function lessonLabel(card: CardDetailView): string | undefined {
 }
 
 /** Approving applies a proposal, or publishes: a repo card's branch becomes a draft pull request. */
-function approveLabels(card: Pick<CardDetailView, 'proposal' | 'work'>): {
+function approveLabels(card: Pick<CardDetailView, 'proposal' | 'work' | 'pullRequestUrl'>): {
   approveLabel: string;
   approvingLabel: string;
 } {
   if (card.proposal) return { approveLabel: 'Approve plan edits', approvingLabel: 'Applying plan edits…' };
+  // Reopened to resolve conflicts: approving pushes to the pull request it opened before.
+  if (card.pullRequestUrl !== undefined) {
+    return { approveLabel: 'Approve & update PR', approvingLabel: 'Pushing to the PR…' };
+  }
   return card.work === 'repo'
     ? { approveLabel: 'Approve & open PR', approvingLabel: 'Pushing & opening PR…' }
     : { approveLabel: 'Approve', approvingLabel: 'Approving…' };
@@ -150,21 +154,31 @@ export function workPlace(card: CardDetailView): { label: string; path: string }
   return undefined;
 }
 
+/** Failures whose words carry no details. */
+const PLAIN_FAILURES = {
+  time_limit: 'it ran out of time',
+  stopped_by_user: 'you stopped it',
+  no_report: 'the chain ended without a report: REPORT.md is missing or empty',
+} as const;
+
+function isPlainFailure(
+  reason: TaskFailureReason,
+): reason is Extract<TaskFailureReason, { kind: keyof typeof PLAIN_FAILURES }> {
+  return reason.kind in PLAIN_FAILURES;
+}
+
 /** Why a task failed, in words. */
 export function failureText(failure: TaskFailureReason): string {
+  if (isPlainFailure(failure)) return PLAIN_FAILURES[failure.kind];
   switch (failure.kind) {
     case 'turn_limit':
       return `it reached its turn limit (${String(failure.limit)})`;
-    case 'time_limit':
-      return 'it ran out of time';
     case 'handoff_note_incomplete':
       return `its handoff note lacks ${failure.missing.join(', ')}`;
     case 'cost_limit':
       return `the card reached its cost limit (${failure.limitUsd.toFixed(2)} USD)`;
-    case 'stopped_by_user':
-      return 'you stopped it';
-    case 'no_report':
-      return 'the chain ended without a report: REPORT.md is missing or empty';
+    case 'merge_unfinished':
+      return `it did not finish merging ${failure.base}: the merge is not committed on its branch`;
     case 'resume_failed':
     case 'plan_edit_invalid':
     case 'session_error':

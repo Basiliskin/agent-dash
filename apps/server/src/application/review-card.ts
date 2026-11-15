@@ -87,6 +87,8 @@ export class ApproveCardHandler implements ICommandHandler<ApproveCardCommand, C
             repoPath: card.work.repoPath,
             branch: branchOf(task),
             ...pullRequestText(card),
+            // Approved again after resolving conflicts: the work goes to the pull request it opened.
+            ...(card.pullRequestUrl === undefined ? {} : { pullRequestUrl: card.pullRequestUrl }),
           })
         : {};
     const done = this.cards.save(approveCard(card, published, this.cards.context()));

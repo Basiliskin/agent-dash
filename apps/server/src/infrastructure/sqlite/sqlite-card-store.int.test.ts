@@ -108,6 +108,16 @@ describe(SqliteCardStore.name, () => {
     expect(store.get(made.card.id)?.pullRequestMergedAt).toBe('2026-11-15T10:00:00.000Z');
   });
 
+  it('keeps which base a task resolving conflicts merges in', () => {
+    const store = new SqliteCardStore(openDatabase(':memory:'));
+    const made = newChange();
+    store.save(made);
+    expect(store.get(made.card.id)?.tasks[0]).not.toHaveProperty('updatesFrom');
+    const tasks = made.card.tasks.map((t) => ({ ...t, updatesFrom: 'main' }));
+    store.save({ card: { ...made.card, tasks }, events: [] });
+    expect(store.get(made.card.id)?.tasks[0]?.updatesFrom).toBe('main');
+  });
+
   it('keeps which webhook call made a card', () => {
     const store = new SqliteCardStore(openDatabase(':memory:'));
     const webhookCall = { webhook: 'build-failed', calledAt: '2026-11-14T09:00:00.000Z' };

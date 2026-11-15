@@ -19,8 +19,11 @@ import { CardCost, ChainPolicy } from './chain-policy.js';
 import { WorkPlaces } from './work-places.js';
 import type {
   AgentProfile,
+  BranchUpdate,
   DraftAnswer,
   PublishInput,
+  PullRequestRef,
+  PullRequestStatus,
   RunListener,
   RunSpec,
   SessionLineInput,
@@ -46,6 +49,7 @@ import {
   IdGenerator,
   LessonDrafter,
   LiveFeed,
+  GitHubError,
   MergeRefusedError,
   Publisher,
   PushFailedError,
@@ -173,6 +177,11 @@ export class FakeWorkspaces extends Workspaces {
     this.prepared.push(spec);
     return Promise.resolve();
   }
+  /** What `hasMerged` answers. */
+  merged = true;
+  hasMerged(): Promise<boolean> {
+    return Promise.resolve(this.merged);
+  }
   remove(spec: WorktreeSpec): Promise<void> {
     if (this.failRemove) return Promise.reject(new Error('git worktree remove failed'));
     this.removed.push(spec);
@@ -197,6 +206,18 @@ export class FakePublisher extends Publisher {
     }
     this.merged.push(input.pullRequestUrl);
     return Promise.resolve();
+  }
+  /** What `status` answers. */
+  pullRequest: PullRequestStatus = { state: 'open', mergeable: 'clean', base: 'main', head: 'task/pr' };
+  status(): Promise<PullRequestStatus> {
+    return Promise.resolve(this.pullRequest);
+  }
+  readonly updated: (PullRequestRef & { branch: string })[] = [];
+  updateOutcome: BranchUpdate['outcome'] = 'updated';
+  update(input: PullRequestRef & { branch: string }): Promise<BranchUpdate> {
+    if (this.fail) return Promise.reject(new GitHubError('Could not fetch main: no network'));
+    this.updated.push(input);
+    return Promise.resolve({ base: this.pullRequest.base, outcome: this.updateOutcome });
   }
   readonly kept: { repoPath: string; branch: string }[] = [];
   keep(input: { repoPath: string; branch: string }): Promise<{ recordUrl?: string }> {

@@ -17,6 +17,10 @@ describe('agentCanFix and whatToFix', () => {
       'Your handoff note lacks left, risks.',
     );
     expect(whatToFix({ kind: 'no_report' })).toContain('REPORT.md is missing or empty');
+    expect(agentCanFix({ kind: 'merge_unfinished', base: 'main' })).toBe(true);
+    expect(whatToFix({ kind: 'merge_unfinished', base: 'main' })).toBe(
+      'origin/main is not merged and committed on your branch yet.',
+    );
   });
 });
 

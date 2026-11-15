@@ -4,7 +4,7 @@ import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { addGitHubLikeOrigin, makeTestRepo } from '../test-support/test-repo.test.js';
-import { MergeRefusedError, PushFailedError } from '../application/ports.js';
+import { GitHubError, MergeRefusedError, PushFailedError } from '../application/ports.js';
 import { GitHubPublisher } from './github-publisher.js';
 
 const FAKE_GH = join(import.meta.dirname, '../test-support/fake-gh.mjs');
@@ -25,6 +25,71 @@ const input = (repoPath: string) => ({ repoPath, branch: 'task/t1', title: 'Add 
 afterEach(() => {
   vi.unstubAllEnvs();
 });
+
+const PR = 'https://github.com/owner/repo/pull/7';
+
+/** What `gh pr view --json` prints for the pull request. */
+function prJson(fields: { state?: string; mergeable?: string } = {}): string {
+  return JSON.stringify({
+    state: fields.state ?? 'OPEN',
+    mergeable: fields.mergeable ?? 'MERGEABLE',
+    baseRefName: 'main',
+    headRefName: 'task/t1',
+  });
+}
+
+const OPEN = prJson();
+
+/** Makes the fake gh answer as given; returns a reader for every call's arguments. */
+function ghAnswers(answers: Record<string, unknown>): () => string[][] {
+  const dir = mkdtempSync(join(tmpdir(), 'gh-'));
+  writeFileSync(join(dir, 'answers.json'), JSON.stringify(answers));
+  vi.stubEnv('FAKE_GH_ANSWERS', join(dir, 'answers.json'));
+  vi.stubEnv('FAKE_GH_LOG', join(dir, 'log'));
+  return () =>
+    readFileSync(join(dir, 'log'), 'utf8')
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line) as string[]);
+}
+
+const AS_TESTER = ['-c', 'user.name=t', '-c', 'user.email=t@example.com'];
+
+/**
+ * A repo whose branch task/t1, pushed to its GitHub-like origin, changed a.txt, while main on GitHub moved on in
+ * `file`: a.txt makes the two conflict.
+ */
+function diverged(file: 'a.txt' | 'b.txt'): { repo: string; remote: string } {
+  const repo = makeTestRepo({ 'a.txt': 'one\n' });
+  const remote = addGitHubLikeOrigin(repo);
+  const git = (cwd: string, ...args: string[]) =>
+    execFileSync('git', [...AS_TESTER, ...args], { cwd, stdio: 'ignore' });
+  git(repo, 'checkout', '-q', '-b', 'task/t1');
+  writeFileSync(join(repo, 'a.txt'), 'branch\n');
+  git(repo, 'commit', '-qam', 'work');
+  git(repo, 'push', '-q', 'origin', 'task/t1');
+  git(repo, 'checkout', '-q', 'main');
+  const clone = join(mkdtempSync(join(tmpdir(), 'clone-')), 'c');
+  git(tmpdir(), 'clone', '-q', remote, clone);
+  writeFileSync(join(clone, file), 'main\n');
+  git(clone, 'add', '.');
+  git(clone, 'commit', '-qm', 'main moved on');
+  git(clone, 'push', '-q', 'origin', 'main');
+  return { repo, remote };
+}
+
+/** The commit a branch points at. */
+function tip(cwd: string, ref: string): string {
+  return execFileSync('git', ['rev-parse', ref], { cwd, encoding: 'utf8' }).trim();
+}
+
+/** Who git says made the merge commits the publisher writes. */
+function asTester(): void {
+  for (const who of ['AUTHOR', 'COMMITTER']) {
+    vi.stubEnv(`GIT_${who}_NAME`, 't');
+    vi.stubEnv(`GIT_${who}_EMAIL`, 't@example.com');
+  }
+}
 
 describe(GitHubPublisher.name, () => {
   it('pushes the branch to a GitHub origin and opens a draft pull request against the default branch', async () => {
@@ -149,44 +214,144 @@ describe(GitHubPublisher.name, () => {
   });
 
   describe('merge', () => {
-    const PR = 'https://github.com/owner/repo/pull/7';
-
-    /** Makes the fake gh answer as given; returns a reader for every call's arguments. */
-    function ghAnswers(answers: Record<string, unknown>): () => string[][] {
-      const dir = mkdtempSync(join(tmpdir(), 'gh-'));
-      writeFileSync(join(dir, 'answers.json'), JSON.stringify(answers));
-      vi.stubEnv('FAKE_GH_ANSWERS', join(dir, 'answers.json'));
-      vi.stubEnv('FAKE_GH_LOG', join(dir, 'log'));
-      return () =>
-        readFileSync(join(dir, 'log'), 'utf8')
-          .trim()
-          .split('\n')
-          .map((line) => JSON.parse(line) as string[]);
-    }
-
     it('marks the draft ready, then squash-merges it and deletes its branch, from the repo', async () => {
-      const calls = ghAnswers({ 'pr ready': 'ready', 'pr merge': 'merged' });
+      const calls = ghAnswers({ 'pr view': OPEN, 'pr ready': 'ready', 'pr merge': 'merged' });
       await new GitHubPublisher(FAKE_GH).merge({ repoPath: makeTestRepo(), pullRequestUrl: PR });
-      expect(calls()).toEqual([
+      expect(calls().slice(1)).toEqual([
         ['pr', 'ready', PR],
         ['pr', 'merge', '--squash', '--delete-branch', PR],
       ]);
     });
 
+    it('refuses a pull request that conflicts with its base, or was closed, without touching it', async () => {
+      const calls = ghAnswers({ 'pr view': prJson({ mergeable: 'CONFLICTING' }) });
+      const refused = new GitHubPublisher(FAKE_GH).merge({ repoPath: makeTestRepo(), pullRequestUrl: PR });
+      await expect(refused).rejects.toThrow(MergeRefusedError);
+      await expect(refused).rejects.toThrow('it conflicts with main. Update it from main first');
+      expect(calls().map((args) => args[1])).toEqual(['view']);
+
+      ghAnswers({ 'pr view': prJson({ state: 'CLOSED' }) });
+      const closed = new GitHubPublisher(FAKE_GH).merge({ repoPath: makeTestRepo(), pullRequestUrl: PR });
+      await expect(closed).rejects.toThrow('it was closed on GitHub');
+    });
+
+    it('does nothing for a pull request merged on GitHub already', async () => {
+      const calls = ghAnswers({ 'pr view': prJson({ state: 'MERGED', mergeable: 'UNKNOWN' }) });
+      await new GitHubPublisher(FAKE_GH).merge({ repoPath: makeTestRepo(), pullRequestUrl: PR });
+      expect(calls()).toHaveLength(1);
+    });
+
     it('merges a pull request someone already marked ready', async () => {
-      const calls = ghAnswers({ 'pr ready': { fail: 'Pull request #7 is already "ready for review"' } });
+      const calls = ghAnswers({
+        'pr view': OPEN,
+        'pr ready': { fail: 'Pull request #7 is already "ready for review"' },
+      });
       await new GitHubPublisher(FAKE_GH).merge({ repoPath: makeTestRepo(), pullRequestUrl: PR });
       expect(calls().at(-1)?.[1]).toBe('merge');
     });
 
     it('fails with GitHub’s reason when it will not merge, and counts one merged already as merged', async () => {
-      ghAnswers({ 'pr merge': { fail: 'X Pull request #7 is not mergeable: required status checks have failed.' } });
+      ghAnswers({
+        'pr view': OPEN,
+        'pr merge': { fail: 'X Pull request #7 is not mergeable: required status checks have failed.' },
+      });
       const refused = new GitHubPublisher(FAKE_GH).merge({ repoPath: makeTestRepo(), pullRequestUrl: PR });
       await expect(refused).rejects.toThrow(MergeRefusedError);
       await expect(refused).rejects.toThrow('required status checks have failed');
 
-      ghAnswers({ 'pr merge': { fail: 'X Pull request #7 was already merged' } });
+      ghAnswers({ 'pr view': OPEN, 'pr merge': { fail: 'X Pull request #7 was already merged' } });
       await new GitHubPublisher(FAKE_GH).merge({ repoPath: makeTestRepo(), pullRequestUrl: PR });
     });
+  });
+
+  describe('status', () => {
+    it('reads the state, whether it can merge, and its branches, from the repo', async () => {
+      const calls = ghAnswers({ 'pr view': prJson({ mergeable: 'CONFLICTING' }) });
+      expect(await new GitHubPublisher(FAKE_GH).status({ repoPath: makeTestRepo(), pullRequestUrl: PR })).toEqual({
+        state: 'open',
+        mergeable: 'conflicts',
+        base: 'main',
+        head: 'task/t1',
+      });
+      expect(calls()).toEqual([['pr', 'view', PR, '--json', 'state,mergeable,baseRefName,headRefName']]);
+      ghAnswers({ 'pr view': prJson({ state: 'DRAFT?', mergeable: 'UNKNOWN' }) });
+      expect(await new GitHubPublisher(FAKE_GH).status({ repoPath: makeTestRepo(), pullRequestUrl: PR })).toMatchObject(
+        {
+          state: 'open',
+          mergeable: 'unknown',
+        },
+      );
+    });
+
+    it('fails with a GitHubError when gh fails or answers something else', async () => {
+      ghAnswers({ 'pr view': null });
+      const failed = new GitHubPublisher(FAKE_GH).status({ repoPath: makeTestRepo(), pullRequestUrl: PR });
+      await expect(failed).rejects.toThrow(GitHubError);
+      ghAnswers({ 'pr view': 'not json' });
+      const odd = new GitHubPublisher(FAKE_GH).status({ repoPath: makeTestRepo(), pullRequestUrl: PR });
+      await expect(odd).rejects.toThrow('gh answered not json');
+    });
+  });
+
+  describe('update', () => {
+    const update = (repo: string) =>
+      new GitHubPublisher(FAKE_GH).update({ repoPath: repo, pullRequestUrl: PR, branch: 'task/t1' });
+
+    it('merges the base in and pushes the merge to the pull request, when it merges cleanly', async () => {
+      const { repo, remote } = diverged('b.txt');
+      ghAnswers({ 'pr view': OPEN });
+      asTester();
+      expect(await update(repo)).toEqual({ base: 'main', outcome: 'updated' });
+      expect(tip(remote, 'task/t1')).toBe(tip(repo, 'task/t1'));
+      execFileSync('git', ['merge-base', '--is-ancestor', 'origin/main', 'task/t1'], { cwd: repo });
+      expect(await update(repo)).toEqual({ base: 'main', outcome: 'up_to_date' });
+    });
+
+    it('leaves the branch as it was when the base conflicts with it', async () => {
+      const { repo, remote } = diverged('a.txt');
+      ghAnswers({ 'pr view': OPEN });
+      asTester();
+      const before = tip(repo, 'task/t1');
+      expect(await update(repo)).toEqual({ base: 'main', outcome: 'conflicts' });
+      expect(tip(repo, 'task/t1')).toBe(before);
+      expect(tip(remote, 'task/t1')).toBe(before);
+      expect(
+        execFileSync('git', ['worktree', 'list'], { cwd: repo, encoding: 'utf8' }).trim().split('\n'),
+      ).toHaveLength(1);
+    });
+
+    it('fails with a GitHubError when the base cannot be fetched or the branch checked out', async () => {
+      const { repo } = diverged('b.txt');
+      ghAnswers({ 'pr view': prJson().replace('"main"', '"gone"') });
+      await expect(update(repo)).rejects.toThrow('Could not fetch gone');
+      ghAnswers({ 'pr view': OPEN });
+      execFileSync('git', ['checkout', '-q', 'task/t1'], { cwd: repo });
+      await expect(update(repo)).rejects.toThrow('Could not check out task/t1');
+    });
+
+    it('fails with a GitHubError when git cannot merge for another reason than conflicts', async () => {
+      const { repo } = diverged('b.txt');
+      ghAnswers({ 'pr view': OPEN });
+      const hook = join(repo, '.git', 'hooks', 'post-checkout');
+      // A worktree whose checkout leaves an untracked b.txt makes git refuse the merge before it starts.
+      writeFileSync(hook, '#!/bin/sh\necho stray > b.txt\n');
+      chmodSync(hook, 0o755);
+      asTester();
+      await expect(update(repo)).rejects.toThrow(/Could not merge origin\/main into task\/t1/);
+    });
+  });
+
+  it('pushes an approved-again branch to the pull request it opened before, opening none', async () => {
+    const { repo, remote } = diverged('b.txt');
+    const calls = ghAnswers({ 'pr view': OPEN });
+    execFileSync('git', [...AS_TESTER, 'branch', 'task/t2', 'task/t1'], { cwd: repo });
+    const result = await new GitHubPublisher(FAKE_GH).publish({
+      ...input(repo),
+      branch: 'task/t2',
+      pullRequestUrl: PR,
+    });
+    expect(result).toEqual({ pullRequestUrl: PR });
+    expect(tip(remote, 'task/t1')).toBe(tip(repo, 'task/t2'));
+    expect(calls().map((args) => args[1])).toEqual(['view']);
   });
 });

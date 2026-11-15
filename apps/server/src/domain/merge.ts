@@ -1,4 +1,14 @@
-import { DomainError, USER, type Card, type Change, type EventContext } from './card.js';
+import {
+  DomainError,
+  USER,
+  taskStarted,
+  type Card,
+  type Change,
+  type EventContext,
+  type Task,
+  type Workspace,
+} from './card.js';
+import { branchOf, reviewedTask } from './review.js';
 
 /**
  * The pull request a Done card may merge from the board: the one the server opened when the card was approved, and
@@ -19,6 +29,74 @@ export function pullRequestMerged(card: Card, ctx: EventContext): Change {
     card: { ...card, pullRequestMergedAt: ctx.at },
     events: [
       { id: ctx.nextId(), type: 'card.pull_request_merged', at: ctx.at, cardId: card.id, actor: USER, pullRequestUrl },
+    ],
+  };
+}
+
+/**
+ * The open pull request of a Done card with the local branch it was published from: the last task's, which approve
+ * pushed.
+ */
+export function pullRequestToUpdate(card: Card): { repoPath: string; pullRequestUrl: string; branch: string } {
+  return { ...pullRequestToMerge(card), branch: branchOf(reviewedTask(card)) };
+}
+
+/** Records that the base branch merged cleanly into the pull request's branch, which the server pushed. */
+export function branchUpdated(card: Card, base: string, ctx: EventContext): Change {
+  const { pullRequestUrl } = pullRequestToMerge(card);
+  return {
+    card,
+    events: [
+      {
+        id: ctx.nextId(),
+        type: 'card.branch_updated',
+        at: ctx.at,
+        cardId: card.id,
+        actor: USER,
+        pullRequestUrl,
+        base,
+      },
+    ],
+  };
+}
+
+/** A task that merges `base` into the card's approved work and resolves the conflicts, for `agent`. */
+export type ConflictTask = Task & { readonly updatesFrom: string };
+
+export function conflictTask(id: string, agent: string, base: string): ConflictTask {
+  return {
+    id,
+    agent,
+    title: `Merge ${base} into the approved work and resolve the conflicts`,
+    status: 'pending',
+    updatesFrom: base,
+  };
+}
+
+/**
+ * Done → Running: the base branch conflicts with the pull request's branch, so `task` is added to the end of the chain
+ * and starts on top of the approved work. Approving the card again pushes to the same pull request.
+ */
+export function reopenForConflicts(card: Card, task: ConflictTask, workspace: Workspace, ctx: EventContext): Change {
+  const { pullRequestUrl } = pullRequestToMerge(card);
+  return {
+    card: { ...card, column: 'running', tasks: [...card.tasks, { ...task, status: 'running', ...workspace }] },
+    events: [
+      {
+        id: ctx.nextId(),
+        type: 'card.reopened_for_conflicts',
+        at: ctx.at,
+        cardId: card.id,
+        actor: USER,
+        from: 'done',
+        to: 'running',
+        pullRequestUrl,
+        base: task.updatesFrom,
+        addedTaskId: task.id,
+        agent: task.agent,
+        title: task.title,
+      },
+      taskStarted(card.id, task, workspace, ctx),
     ],
   };
 }

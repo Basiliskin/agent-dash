@@ -120,6 +120,7 @@ A card in Needs review shows the result, the diff, the handoff notes and the tra
 
 - **Approve** on a GitHub repo pushes the branch and opens a draft pull request; on other repos it marks the card Done and leaves the branch for me to merge.
 - **Merge PR** on a Done card lands that pull request when I click it: the server marks the draft ready and squash-merges it, deleting its branch. If GitHub refuses (failing checks, conflicts, required reviews), the board shows why and records nothing. I can still merge on GitHub instead.
+- A Done card with an open pull request shows whether GitHub can merge it. When it conflicts with its base, Merge PR is off and **Update from main** (the pull request's base) brings it up to date: a clean merge is pushed straight to the pull request; conflicts send the card back to Running with one more task, for the builder, that merges the base in and resolves them. I review and approve it again, which pushes to the same pull request.
 - **Reject** with a comment sends the card back to the last task's agent with the comment as input.
 - A rejection comment can become a proposed diff to that agent's files. I accept or discard it; nothing changes an agent silently.
 - The reviewer agent runs before I do, so obvious failures never reach my queue.

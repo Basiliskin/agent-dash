@@ -6,7 +6,7 @@ How to set up, run, test and debug the Agent Board on this machine. What the boa
 
 1. Node 24 or newer (`engines` in `package.json`), then `npm ci` at the repo root. It also installs the git hooks.
 2. The `claude` CLI on your `PATH`, logged in. Agents run on your Claude plan, and the board reads plan usage from their sessions.
-3. For pull requests: `gh` on your `PATH` and `gh auth login`. Without it, approving still works on repos whose `origin` is not on GitHub. **Merge PR** on a Done card squash-merges its pull request with the same `gh` login; when GitHub refuses, the reason shows under the button.
+3. For pull requests: `gh` on your `PATH` and `gh auth login`. Without it, approving still works on repos whose `origin` is not on GitHub. **Merge PR** on a Done card squash-merges its pull request with the same `gh` login; when GitHub refuses, the reason shows under the button. **Update from main** fetches the base into your repo's `origin/<base>` and merges it in a temporary worktree beside the task worktrees (`<repo>-worktrees/update-…`), so git needs your name and email set for the merge commit.
 4. macOS, or anything else where Claude Code's sandbox runs. Every session is started with `failIfUnavailable`, so a missing sandbox fails the task instead of running it unsandboxed.
 
 The server keeps everything in `.agent-board/` (git-ignored): `board.db`, per-task `settings/`, and the agents' own `npm-cache/` and `agent-config/`. Deleting the folder starts an empty board.

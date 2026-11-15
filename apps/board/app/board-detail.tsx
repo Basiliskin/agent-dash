@@ -8,7 +8,7 @@ import { columnLabel } from '../lib/board-columns';
 import { controlActions, costRoom, lessonLabel } from '../lib/card-detail';
 import { ActButton } from './act-button';
 import { ApproveButton } from './approve-button';
-import { MergeButton } from './merge-button';
+import { PullRequestActions } from './pull-request-actions';
 import { CheckpointDecision } from './checkpoint-decision';
 import { CostLimit } from './cost-limit';
 import { FixButton } from './fix-button';
@@ -98,7 +98,7 @@ function DetailActions({
   if (card.column === 'done') {
     return (
       <div className="detail-actions">
-        <MergeButton card={card} server={server} />
+        <PullRequestActions key={card.id} card={card} server={server} />
       </div>
     );
   }

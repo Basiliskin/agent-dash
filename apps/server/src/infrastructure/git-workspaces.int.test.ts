@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { makeTestRepo } from '../test-support/test-repo.test.js';
@@ -12,6 +12,60 @@ function planned(repo: string) {
   const workspaces = new GitWorkspaces(cache);
   return { workspaces, spec: { repoPath: repo, ...workspaces.plan({ repoPath: repo, taskId: 't1' }) } };
 }
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
+/**
+ * A repo whose branch `side` changed `file` one way while main changed a.txt another: a.txt makes them conflict.
+ * Git makes the merge commits as a tester.
+ */
+function divergedRepo(file: string, files: Record<string, string> = {}): string {
+  const repo = makeTestRepo({ 'a.txt': 'one\n', ...files });
+  for (const who of ['AUTHOR', 'COMMITTER']) {
+    vi.stubEnv(`GIT_${who}_NAME`, 't');
+    vi.stubEnv(`GIT_${who}_EMAIL`, 't@example.com');
+  }
+  const git = (...args: string[]) => execFileSync('git', args, { cwd: repo, stdio: 'ignore' });
+  git('checkout', '-q', '-b', 'side');
+  writeFileSync(join(repo, file), 'side\n');
+  git('add', '.');
+  git('commit', '-qm', 'side');
+  git('checkout', '-q', 'main');
+  writeFileSync(join(repo, 'a.txt'), 'main\n');
+  git('commit', '-qam', 'main');
+  return repo;
+}
+
+describe('GitWorkspaces merging a base in', () => {
+  it('commits a clean merge before the agent starts', async () => {
+    const { workspaces, spec } = planned(divergedRepo('b.txt'));
+    await workspaces.prepare({ ...spec, base: 'main', merge: 'side' });
+    expect(readFileSync(join(spec.worktreePath, 'b.txt'), 'utf8')).toBe('side\n');
+    expect(await workspaces.hasMerged(spec.worktreePath, 'side')).toBe(true);
+  });
+
+  it('leaves conflicts in the worktree for the agent, uncommitted', async () => {
+    const { workspaces, spec } = planned(divergedRepo('a.txt'));
+    await workspaces.prepare({ ...spec, base: 'main', merge: 'side' });
+    expect(readFileSync(join(spec.worktreePath, 'a.txt'), 'utf8')).toContain('<<<<<<<');
+    expect(await workspaces.hasMerged(spec.worktreePath, 'side')).toBe(false);
+  });
+
+  it('skips installing when the lock file itself conflicts', async () => {
+    const { workspaces, spec } = planned(divergedRepo('package-lock.json', { 'package-lock.json': 'one\n' }));
+    writeFileSync(join(spec.repoPath, 'package-lock.json'), 'main lock\n');
+    execFileSync('git', ['commit', '-qam', 'lock on main'], { cwd: spec.repoPath, stdio: 'ignore' });
+    await workspaces.prepare({ ...spec, base: 'main', merge: 'side' });
+    expect(existsSync(join(spec.worktreePath, 'node_modules'))).toBe(false);
+  });
+
+  it('fails when git cannot merge for another reason than conflicts', async () => {
+    const { workspaces, spec } = planned(divergedRepo('b.txt'));
+    await expect(workspaces.prepare({ ...spec, base: 'main', merge: 'no-such-ref' })).rejects.toThrow();
+  });
+});
 
 describe(GitWorkspaces.name, () => {
   it('plans a worktree beside the repo on the task’s own branch', () => {

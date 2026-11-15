@@ -211,3 +211,31 @@ body {
   display: flex;
   gap: 8px;
 }
+
+/* A Done card's pull request: whether GitHub can merge it, Merge PR and Update from its base */
+.ui .pull-request-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ui .pull-request-actions .pr-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ui .pr-status,
+.ui .pr-note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--dim);
+}
+
+.ui .pr-status.tone-ok {
+  color: var(--ok);
+}
+
+.ui .pr-status.tone-bad {
+  color: var(--bad);
+}

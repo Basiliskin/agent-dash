@@ -13,6 +13,7 @@ import {
   generalRunningCard,
   laterContext,
   runningCard,
+  WORKSPACE,
 } from './fixtures.test.js';
 
 const succeeded = (resultText: string) => ({ kind: 'succeeded', resultText }) as const;
@@ -153,12 +154,43 @@ describe('finishTask', () => {
   });
 });
 
+describe('finishTask for a task resolving conflicts', () => {
+  it('fails it when its branch does not hold the base merged and committed, and finishes it when it does', () => {
+    const card = finished(runningCard());
+    const running = {
+      ...card,
+      column: 'running',
+      tasks: [
+        ...card.tasks,
+        { id: 't-fix', agent: 'builder', title: 'Merge', status: 'running', updatesFrom: 'main', ...WORKSPACE },
+      ],
+    } as const;
+    const unmerged = finishTask(running, succeeded(HANDOFF), laterContext(), { ...RULES, baseMerged: false });
+    expect(unmerged.events[0]).toMatchObject({
+      type: 'task.fix_requested',
+      reason: { kind: 'merge_unfinished', base: 'main' },
+    });
+    const merged = finishTask(running, succeeded(HANDOFF), laterContext(), { ...RULES, baseMerged: true });
+    expect(merged.card.tasks.at(-1)?.status).toBe('done');
+    expect(merged.card.column).toBe('needs_review');
+  });
+});
+
 describe('baseBranch', () => {
   it('is the branch of the last finished task before the task, or none for the first', () => {
     const card = finished(runningCard(BUILD));
     const [builder, reviewer] = card.tasks;
     expect(reviewer && baseBranch(card, reviewer)).toBe(builder?.branch);
     expect(builder && baseBranch(card, builder)).toBeUndefined();
+  });
+
+  it('is the approved branch for a task resolving conflicts, even after a fresh checkpoint', () => {
+    const card = finished(runningCard([{ agent: 'builder', title: 'Build', checkpoint: 'fresh' }]));
+    const [builder] = card.tasks;
+    const plain = { id: 't-fix', agent: 'builder', title: 'Merge', status: 'pending' } as const;
+    const fixing = { ...plain, updatesFrom: 'main' };
+    expect(baseBranch({ ...card, tasks: [...card.tasks, fixing] }, fixing)).toBe(builder?.branch);
+    expect(baseBranch({ ...card, tasks: [...card.tasks, plain] }, plain)).toBeUndefined();
   });
 });
 

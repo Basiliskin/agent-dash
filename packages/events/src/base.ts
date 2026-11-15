@@ -78,6 +78,8 @@ export type TaskFailureReason =
   | { kind: 'stopped_by_user' }
   /** General work's chain ended without a non-empty REPORT.md in the card's folder. */
   | { kind: 'no_report' }
+  /** A task resolving a pull request's conflicts ended without the base merged and committed on its branch. */
+  | { kind: 'merge_unfinished'; base: string }
   /** The session exited with an error. */
   | { kind: 'session_error'; message: string; exitCode?: number };
 

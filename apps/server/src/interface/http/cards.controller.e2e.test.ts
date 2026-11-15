@@ -32,6 +32,11 @@ function recordClaudeArgs(): () => string[] {
 const flagValue = (args: string[], flag: string): string | undefined =>
   args.includes(flag) ? args[args.indexOf(flag) + 1] : undefined;
 
+/** What `gh pr view --json` prints for an open pull request from `head` into main that GitHub can merge. */
+function prView(head: string): string {
+  return JSON.stringify({ state: 'OPEN', mergeable: 'MERGEABLE', baseRefName: 'main', headRefName: head });
+}
+
 async function send(method: string, path: string, body?: unknown): Promise<Response> {
   return fetch(`${booted.url}${path}`, {
     method,
@@ -185,9 +190,10 @@ describe(CardsController.name, () => {
     expect((await send('POST', `/cards/${card.id}/merge`)).status).toBe(409);
     expect((await send('POST', `/cards/${card.id}/approve`)).status).toBe(200);
     const answers = join(mkdtempSync(join(tmpdir(), 'gh-')), 'answers.json');
+    const view = prView(card.tasks[0]?.branch ?? '');
     writeFileSync(
       answers,
-      JSON.stringify({ 'pr merge': { fail: 'X Pull request #7 is not mergeable: checks failed' } }),
+      JSON.stringify({ 'pr view': view, 'pr merge': { fail: 'X Pull request #7 is not mergeable: checks failed' } }),
     );
     vi.stubEnv('FAKE_GH_ANSWERS', answers);
 
@@ -196,10 +202,34 @@ describe(CardsController.name, () => {
     expect(refused.status).toBe(409);
     expect(await refused.json()).toMatchObject({ message: expect.stringContaining('checks failed') as unknown });
     expect(await getCard(card.id)).not.toHaveProperty('pullRequestMerged');
-    vi.stubEnv('FAKE_GH_ANSWERS', '');
+    writeFileSync(answers, JSON.stringify({ 'pr view': view }));
     expect((await send('POST', `/cards/${card.id}/merge`)).status).toBe(200);
     expect(await getCard(card.id)).toMatchObject({ column: 'done', pullRequestMerged: true });
     expect((await send('POST', `/cards/${card.id}/merge`)).status).toBe(409);
+  });
+
+  it('reads an approved card’s pull request from GitHub, and updates it from its base', async () => {
+    // The origin from the tests above is still there.
+    vi.stubEnv('FAKE_CLAUDE_COMMIT', '1');
+    const card = await cardInReview();
+    expect((await send('GET', `/cards/${card.id}/pull-request`)).status).toBe(409);
+    expect((await send('POST', `/cards/${card.id}/approve`)).status).toBe(200);
+    const answers = join(mkdtempSync(join(tmpdir(), 'gh-')), 'answers.json');
+    writeFileSync(answers, JSON.stringify({ 'pr view': prView(card.tasks[0]?.branch ?? '') }));
+    vi.stubEnv('FAKE_GH_ANSWERS', answers);
+
+    expect(await (await send('GET', `/cards/${card.id}/pull-request`)).json()).toEqual({
+      url: 'https://github.com/owner/repo/pull/7',
+      state: 'open',
+      mergeable: 'clean',
+      base: 'main',
+    });
+    const updated = await send('POST', `/cards/${card.id}/update-branch`);
+    expect(updated.status).toBe(200);
+    expect(await updated.json()).toMatchObject({ outcome: 'up_to_date', base: 'main', card: { column: 'done' } });
+
+    writeFileSync(answers, JSON.stringify({ 'pr view': null }));
+    expect((await send('GET', `/cards/${card.id}/pull-request`)).status).toBe(502);
   });
 
   it('approves a card whose branch has no commits straight to Done, with no pull request', async () => {

@@ -135,6 +135,13 @@ describe('reviewActions', () => {
     });
   });
 
+  it('says the work goes to the pull request the card opened before, once reopened for conflicts', () => {
+    expect(reviewActions({ ...inReview('done'), pullRequestUrl: 'https://github.com/o/r/pull/1' })).toMatchObject({
+      approveLabel: 'Approve & update PR',
+      approvingLabel: 'Pushing to the PR…',
+    });
+  });
+
   it('offers to approve plan edits while later tasks wait', () => {
     const proposal = { taskId: 'done', agent: 'builder', edits: [] };
     expect(reviewActions({ ...inReview('done', 'pending'), proposal })).toMatchObject({
@@ -208,6 +215,9 @@ describe('failureText', () => {
     expect(failureText({ kind: 'stopped_by_user' })).toBe('you stopped it');
     expect(failureText({ kind: 'no_report' })).toBe('the chain ended without a report: REPORT.md is missing or empty');
     expect(failureText({ kind: 'session_error', message: 'boom' })).toBe('boom');
+    expect(failureText({ kind: 'merge_unfinished', base: 'main' })).toBe(
+      'it did not finish merging main: the merge is not committed on its branch',
+    );
     expect(failureText({ kind: 'resume_failed', message: 'again' })).toBe('again');
     expect(failureText({ kind: 'plan_edit_invalid', message: 'bad edit' })).toBe('bad edit');
   });

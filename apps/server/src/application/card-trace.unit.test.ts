@@ -229,6 +229,33 @@ const EVENTS: [BoardEvent, string][] = [
   ],
   [
     {
+      ...base,
+      at: '1103',
+      type: 'card.branch_updated',
+      actor: user,
+      pullRequestUrl: 'https://github.com/o/r/pull/1',
+      base: 'main',
+    },
+    'Merged main into pull request https://github.com/o/r/pull/1 cleanly and pushed it',
+  ],
+  [
+    {
+      ...base,
+      at: '1104',
+      type: 'card.reopened_for_conflicts',
+      actor: user,
+      from: 'done',
+      to: 'running',
+      pullRequestUrl: 'https://github.com/o/r/pull/1',
+      base: 'main',
+      addedTaskId: 'm',
+      agent: 'builder',
+      title: 'Merge main',
+    },
+    'Reopened: pull request https://github.com/o/r/pull/1 conflicts with main, so the builder resolves them',
+  ],
+  [
+    {
       ...task('b', 'builder'),
       at: '12',
       type: 'task.reopened',
@@ -665,5 +692,7 @@ describe('describeFailure', () => {
   it('says why a task failed in a few words', () => {
     expect(describeFailure({ kind: 'turn_limit', turns: 40, limit: 40 })).toBe('turn limit (40)');
     expect(describeFailure({ kind: 'session_error', message: 'boom' })).toBe('boom');
+    expect(describeFailure({ kind: 'time_limit', elapsedMs: 2, limitMs: 1 })).toBe('time limit');
+    expect(describeFailure({ kind: 'merge_unfinished', base: 'main' })).toBe('origin/main is not merged and committed');
   });
 });

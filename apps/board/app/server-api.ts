@@ -1,5 +1,6 @@
 import type {
   AgentView,
+  BranchUpdateView,
   CapacityView,
   CardDetailView,
   CardSummaryView,
@@ -9,6 +10,7 @@ import type {
   LessonView,
   ProjectFields,
   ProjectView,
+  PullRequestView,
   ScheduleView,
   WebhookView,
   TemplateView,
@@ -38,6 +40,10 @@ interface ServerApi {
   /** Gives the card its own, higher cost limit. */
   raiseCostLimit(id: string, limitUsd: number): Promise<CardSummaryView>;
   mergePullRequest(id: string): Promise<CardSummaryView>;
+  /** A Done card's pull request as GitHub sees it now. */
+  pullRequest(id: string): Promise<PullRequestView>;
+  /** Merges the pull request's base into it; on conflicts the card goes back to Running to resolve them. */
+  updateBranch(id: string): Promise<BranchUpdateView>;
   agents(): Promise<AgentView[]>;
   templates(): Promise<TemplateView[]>;
   trace(id: string): Promise<TraceEntryView[]>;
@@ -74,6 +80,8 @@ export const serverApi: ServerApi = {
   moveToReady: (id) => call(`/cards/${id}/ready`, { method: 'POST' }),
   askToFix: (id) => call(`/cards/${id}/fix`, { method: 'POST' }),
   mergePullRequest: (id) => call(`/cards/${id}/merge`, { method: 'POST' }),
+  pullRequest: (id) => call(`/cards/${id}/pull-request`),
+  updateBranch: (id) => call(`/cards/${id}/update-branch`, { method: 'POST' }),
   raiseCostLimit: (id, limitUsd) =>
     call(`/cards/${id}/cost-limit`, { method: 'POST', body: JSON.stringify({ limitUsd }) }),
   approve: (id, note) =>

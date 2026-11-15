@@ -9,7 +9,7 @@ import { controlActions, costRoom, lessonLabel, reviewActions } from '../lib/car
 import { originText } from '../lib/card-page';
 import { ActButton } from './act-button';
 import { ApproveButton } from './approve-button';
-import { MergeButton } from './merge-button';
+import { PullRequestActions } from './pull-request-actions';
 import { CostLimit } from './cost-limit';
 import { ReviewComment } from './review-comment';
 import { FixButton } from './fix-button';
@@ -50,7 +50,7 @@ function ColumnAction({ card }: { card: CardDetailView }): ReactElement | null {
   return (
     <div className="card-actions">
       {card.column === 'done' ? (
-        <MergeButton card={card} server={server} />
+        <PullRequestActions key={card.id} card={card} server={server} />
       ) : (
         <ActButton
           server={server}

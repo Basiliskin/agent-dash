@@ -30,6 +30,11 @@ export interface ChainRules {
   readonly workspaceFor: (task: Task) => Workspace;
   /** For general work: whether the card's folder holds a non-empty REPORT.md. */
   readonly reportWritten: boolean;
+  /**
+   * For a task resolving a pull request's conflicts: whether its branch holds the base, merged and committed. False
+   * fails the task; absent for every other task.
+   */
+  readonly baseMerged?: boolean;
 }
 
 /**
@@ -84,6 +89,9 @@ function settle(card: Card, outcome: TaskOutcome, rules: ChainRules & { ctx: Eve
   if (!resolved.ok) return fail({ kind: 'plan_edit_invalid', message: resolved.message });
   if (endsChain(card, task, resolved.edits.length) && card.work.kind === 'general' && !rules.reportWritten) {
     return fail({ kind: 'no_report' });
+  }
+  if (task.updatesFrom !== undefined && rules.baseMerged === false) {
+    return fail({ kind: 'merge_unfinished', base: task.updatesFrom });
   }
   return {
     settled: {
@@ -151,5 +159,7 @@ export function baseBranch(card: Card, task: Task): string | undefined {
     card.tasks.findIndex((t) => t.id === task.id),
   );
   const last = before.reverse().find((t) => t.status === 'done');
+  // A task resolving conflicts works on the approved branch, whatever checkpoint came before it.
+  if (task.updatesFrom !== undefined) return last?.branch;
   return last && checkpointThen(card, last) === 'fresh' ? undefined : last?.branch;
 }

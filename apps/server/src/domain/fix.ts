@@ -8,13 +8,18 @@ import { rejectCard } from './review.js';
  */
 export type FixableFailure = Extract<
   TaskFailureReason,
-  { kind: 'plan_edit_invalid' | 'handoff_note_incomplete' | 'no_report' }
+  { kind: 'plan_edit_invalid' | 'handoff_note_incomplete' | 'no_report' | 'merge_unfinished' }
 >;
 
+const FIXABLE: ReadonlySet<TaskFailureReason['kind']> = new Set([
+  'plan_edit_invalid',
+  'handoff_note_incomplete',
+  'no_report',
+  'merge_unfinished',
+]);
+
 export function agentCanFix(reason: TaskFailureReason | undefined): reason is FixableFailure {
-  return (
-    reason?.kind === 'plan_edit_invalid' || reason?.kind === 'handoff_note_incomplete' || reason?.kind === 'no_report'
-  );
+  return reason !== undefined && FIXABLE.has(reason.kind);
 }
 
 /** What the agent has to fix, in one sentence for it and for the card's history. */
@@ -26,6 +31,8 @@ export function whatToFix(reason: FixableFailure): string {
       return `Your handoff note lacks ${reason.missing.join(', ')}.`;
     case 'no_report':
       return 'REPORT.md is missing or empty in the card’s folder.';
+    case 'merge_unfinished':
+      return `origin/${reason.base} is not merged and committed on your branch yet.`;
   }
 }
 

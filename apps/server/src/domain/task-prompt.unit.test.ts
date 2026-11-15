@@ -22,6 +22,19 @@ describe('buildTaskPrompt', () => {
   });
 });
 
+describe('buildTaskPrompt for a task resolving conflicts', () => {
+  it('asks to merge the base in and resolve the conflicts, not to redo the work', () => {
+    const done = { ...task, status: 'done', branch: 'task/t1' } as const;
+    const fixing = { id: 't2', agent: 'builder', title: 'Merge', status: 'running', updatesFrom: 'main' } as const;
+    const prompt = buildTaskPrompt({ card: { ...card, tasks: [done, fixing] }, task: fixing, role: 'Role.' });
+    expect(prompt).toContain('it now conflicts with main');
+    expect(prompt).toContain('The server has already started `git merge origin/main` in your worktree');
+    expect(prompt).toContain('`git commit --no-edit`');
+    expect(prompt).toContain('Never push.');
+    expect(prompt).not.toContain('Your branch starts');
+  });
+});
+
 describe('buildTaskPrompt in a project', () => {
   it('names the project before the card, with its description as background when it has one', () => {
     const project = { name: 'tiny-shop', description: 'A cart service; tests use node --test.', folder: '/r' };
@@ -101,6 +114,7 @@ describe('buildFixPrompt', () => {
     expect(prompt.endsWith('## Risks')).toBe(true);
     expect(buildFixPrompt({ kind: 'handoff_note_incomplete', missing: ['risks'] })).not.toContain('Plan edits');
     expect(buildFixPrompt({ kind: 'no_report' })).toContain('Write REPORT.md in this folder');
+    expect(buildFixPrompt({ kind: 'merge_unfinished', base: 'main' })).toContain('`git commit --no-edit`');
   });
 });
 

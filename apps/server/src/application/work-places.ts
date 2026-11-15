@@ -33,7 +33,18 @@ export class WorkPlaces {
       worktreePath: task.worktreePath,
       branch: branchOf(task),
       ...(base === undefined ? {} : { base }),
+      ...(task.updatesFrom === undefined ? {} : { merge: `origin/${task.updatesFrom}` }),
     });
+  }
+
+  /**
+   * For a card whose running task resolves its pull request's conflicts: whether that task committed the merge of
+   * the base. Nothing for any other card, which has no merge to check.
+   */
+  async baseMerged(card: Card): Promise<boolean | undefined> {
+    const task = card.tasks.find((t) => t.status === 'running');
+    if (task?.updatesFrom === undefined || task.worktreePath === undefined) return undefined;
+    return this.workspaces.hasMerged(task.worktreePath, `origin/${task.updatesFrom}`);
   }
 
   /**

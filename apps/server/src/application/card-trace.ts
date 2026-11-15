@@ -104,56 +104,41 @@ function describeCheckpointEvent(event: CheckpointEvent): string {
   return `${verb}: ${event.note}${kept === undefined ? '' : `. Its work is kept on ${kept}`}`;
 }
 
-/** Card events that record something without moving the card: what the server noticed, or a change the user made. */
-type NoteEvent = Extract<
-  CardEvent,
-  {
-    type:
-      | 'card.schedule_skipped'
-      | 'card.webhook_skipped'
-      | 'card.issue_changed'
-      | 'card.issue_left'
-      | 'card.issue_commented'
-      | 'card.project_assigned'
-      | 'card.cost_limit_raised'
-      | 'card.pull_request_merged';
-  }
->;
+/**
+ * Card events described by a line of their own: what the server noticed, a change the user made, and what the user
+ * did to the card's pull request once it was Done.
+ */
+type NoteEvent = Extract<CardEvent, { type: keyof typeof NOTES }>;
 
-const NOTE_EVENTS: ReadonlySet<CardEvent['type']> = new Set([
-  'card.schedule_skipped',
-  'card.webhook_skipped',
-  'card.issue_changed',
-  'card.issue_left',
-  'card.issue_commented',
-  'card.project_assigned',
-  'card.cost_limit_raised',
-  'card.pull_request_merged',
-]);
+/** Each note event's line. */
+const NOTES = {
+  'card.schedule_skipped': (event: Extract<CardEvent, { type: 'card.schedule_skipped' }>) =>
+    `Skipped the ${event.schedule} run due ${event.dueAt}: this card is not Done yet`,
+  'card.webhook_skipped': (event: Extract<CardEvent, { type: 'card.webhook_skipped' }>) =>
+    `Skipped a call to webhook ${event.webhook} at ${event.calledAt}: this card is not Done yet`,
+  'card.issue_changed': (event: Extract<CardEvent, { type: 'card.issue_changed' }>) =>
+    `Took the issue's new title and text: ${event.title}`,
+  'card.issue_left': (event: Extract<CardEvent, { type: 'card.issue_left' }>) =>
+    event.reason === 'closed' ? 'The issue was closed' : `The issue lost the agent-board label`,
+  'card.issue_commented': (event: Extract<CardEvent, { type: 'card.issue_commented' }>) =>
+    `Commented on the issue with the pull request: ${event.commentUrl}`,
+  'card.project_assigned': () => "Joined its repo's project",
+  'card.cost_limit_raised': (event: Extract<CardEvent, { type: 'card.cost_limit_raised' }>) =>
+    `Raised the card's cost limit from ${usd(event.fromUsd)} to ${usd(event.toUsd)}`,
+  'card.pull_request_merged': (event: Extract<CardEvent, { type: 'card.pull_request_merged' }>) =>
+    `Merged pull request ${event.pullRequestUrl} into the default branch`,
+  'card.branch_updated': (event: Extract<CardEvent, { type: 'card.branch_updated' }>) =>
+    `Merged ${event.base} into pull request ${event.pullRequestUrl} cleanly and pushed it`,
+  'card.reopened_for_conflicts': (event: Extract<CardEvent, { type: 'card.reopened_for_conflicts' }>) =>
+    `Reopened: pull request ${event.pullRequestUrl} conflicts with ${event.base}, so the ${event.agent} resolves them`,
+} as const;
 
 function isNoteEvent(event: CardEvent): event is NoteEvent {
-  return NOTE_EVENTS.has(event.type);
+  return event.type in NOTES;
 }
 
 function describeNoteEvent(event: NoteEvent): string {
-  if (event.type === 'card.webhook_skipped') {
-    return `Skipped a call to webhook ${event.webhook} at ${event.calledAt}: this card is not Done yet`;
-  }
-  if (event.type === 'card.schedule_skipped') {
-    return `Skipped the ${event.schedule} run due ${event.dueAt}: this card is not Done yet`;
-  }
-  if (event.type === 'card.project_assigned') return "Joined its repo's project";
-  if (event.type === 'card.pull_request_merged') {
-    return `Merged pull request ${event.pullRequestUrl} into the default branch`;
-  }
-  if (event.type === 'card.cost_limit_raised') {
-    return `Raised the card's cost limit from ${usd(event.fromUsd)} to ${usd(event.toUsd)}`;
-  }
-  if (event.type === 'card.issue_changed') return `Took the issue's new title and text: ${event.title}`;
-  if (event.type === 'card.issue_left') {
-    return event.reason === 'closed' ? 'The issue was closed' : `The issue lost the agent-board label`;
-  }
-  return `Commented on the issue with the pull request: ${event.commentUrl}`;
+  return (NOTES[event.type] as (e: NoteEvent) => string)(event);
 }
 
 function describeCardEvent(event: Exclude<CardEvent, CheckpointEvent>): string {
@@ -239,17 +224,14 @@ function reviewReason(reason: ReviewRequestReason): string {
 
 /** Why a task failed, in words: "turn limit (40)". */
 export function describeFailure(reason: TaskFailureReason): string {
+  if (isPlainFailure(reason)) return PLAIN_FAILURES[reason.kind];
   switch (reason.kind) {
     case 'handoff_note_incomplete':
       return `the handoff note lacks ${reason.missing.join(', ')}`;
     case 'turn_limit':
       return `turn limit (${String(reason.limit)})`;
-    case 'time_limit':
-      return 'time limit';
-    case 'stopped_by_user':
-      return 'stopped by you';
-    case 'no_report':
-      return 'no report: REPORT.md is missing or empty';
+    case 'merge_unfinished':
+      return `origin/${reason.base} is not merged and committed`;
     case 'cost_limit':
       return `card cost limit (${usd(reason.costUsd)} of ${usd(reason.limitUsd)})`;
     case 'resume_failed':
@@ -257,4 +239,17 @@ export function describeFailure(reason: TaskFailureReason): string {
     case 'plan_edit_invalid':
       return reason.message;
   }
+}
+
+/** Failures whose words carry no details. */
+const PLAIN_FAILURES = {
+  time_limit: 'time limit',
+  stopped_by_user: 'stopped by you',
+  no_report: 'no report: REPORT.md is missing or empty',
+} as const;
+
+function isPlainFailure(
+  reason: TaskFailureReason,
+): reason is Extract<TaskFailureReason, { kind: keyof typeof PLAIN_FAILURES }> {
+  return reason.kind in PLAIN_FAILURES;
 }

@@ -46,6 +46,8 @@ export interface Task {
   readonly checkpoint?: CheckpointThen;
   /** The user's note when they passed or stopped at this checkpoint, and the record of its work. */
   readonly checkpointPassed?: CheckpointPassed;
+  /** The branch this task merges into the card's approved work, resolving its conflicts, such as "main". */
+  readonly updatesFrom?: string;
 }
 
 /** A checkpoint the user decided on: what they said, and where its work is kept. */

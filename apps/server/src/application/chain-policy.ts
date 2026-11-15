@@ -76,10 +76,12 @@ export class ChainPolicy {
   async rules(card: Card): Promise<ChainRules> {
     const names = new Set((await this.profiles()).map((p) => p.name));
     const reportWritten = await this.places.reportWritten(card);
+    const baseMerged = await this.places.baseMerged(card);
     return {
       isAgent: (name) => names.has(name),
       workspaceFor: (task) => this.workspace(card, task),
       reportWritten,
+      ...(baseMerged === undefined ? {} : { baseMerged }),
     };
   }
 

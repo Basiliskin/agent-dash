@@ -93,6 +93,7 @@ function checkpointLines(card: Card, task: Task): string[] {
       ]
     : [];
   if (card.work.kind === 'general') return stop;
+  if (task.updatesFrom !== undefined) return conflictLines(task.updatesFrom);
   const last = card.tasks
     .slice(
       0,
@@ -113,6 +114,23 @@ function checkpointLines(card: Card, task: Task): string[] {
 }
 
 const COMMIT = 'Commit your work to it when done. Never push.';
+
+/**
+ * The job of a task added to a Done card whose pull request conflicts with its base: merge the base in and resolve
+ * the conflicts, keeping both sides, without redoing the card's work.
+ */
+function conflictLines(base: string): string[] {
+  return [
+    `The card's work was approved and its pull request opened, but it now conflicts with ${base}. Your branch holds`,
+    'that approved work. Do not redo or extend it: your only job is to bring it up to date.',
+    `The server has already started \`git merge origin/${base}\` in your worktree; do not fetch, pull or merge again.`,
+    `Run \`git status\`. Resolve every conflicted file so that both the card's change and what landed on ${base}`,
+    'keep working, `git add` it, then finish the merge with `git commit --no-edit`. If no merge is in progress, it',
+    "merged cleanly. Then run the project's checks and commit fixes for what the merge broke. Never push.",
+    'Some files, such as those under .claude/, may be read-only to you: if one of them conflicts, say so in the',
+    'Left part of your handoff note.',
+  ];
+}
 
 /** How to keep the work after a rejection or an interruption. */
 const KEEP_WORK: Record<CardWork['kind'], { reject: string; resume: string }> = {
@@ -153,13 +171,19 @@ export function buildRejectionPrompt(comment: string, work: CardWork['kind']): s
  * the message, or for general work REPORT.md, is written again.
  */
 export function buildFixPrompt(reason: FixableFailure): string {
-  const redo =
-    reason.kind === 'no_report'
-      ? 'Write REPORT.md in this folder from the work you already did, then end with your handoff note again.'
-      : 'Your work stands; do not redo it. Write your whole final message again.';
+  const redo = FIX_REDO[reason.kind] ?? 'Your work stands; do not redo it. Write your whole final message again.';
   const planEdits = reason.kind === 'plan_edit_invalid' ? ['', ...PLAN_EDIT_INSTRUCTIONS] : [];
   return [whatToFix(reason), redo, ...planEdits, '', ...HANDOFF_INSTRUCTIONS].join('\n');
 }
+
+/** What to do again for a failure that needs more than the final message written again. */
+const FIX_REDO: Partial<Record<FixableFailure['kind'], string>> = {
+  no_report: 'Write REPORT.md in this folder from the work you already did, then end with your handoff note again.',
+  merge_unfinished:
+    'Check `git status`: resolve every conflicted file, `git add` it, and `git commit --no-edit` to finish the ' +
+    'merge. If git cannot write a file, say which in the Left part of your handoff note. Then end with your ' +
+    'handoff note again.',
+};
 
 /** The input an interrupted task's session continues with. A cut-off tool call is not run again. */
 export function buildResumePrompt(work: CardWork['kind']): string {

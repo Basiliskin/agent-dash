@@ -122,14 +122,14 @@ export class SqliteCardStore extends CardStore {
     this.db
       .prepare(
         `INSERT INTO tasks (id, card_id, position, agent, title, status, session_id, worktree_path, branch, handoff_note,
-           failure, resumed, ran_ms, resume_requested_at, checkpoint, checkpoint_passed, fix_asked)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           failure, resumed, ran_ms, resume_requested_at, checkpoint, checkpoint_passed, fix_asked, updates_from)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET position = excluded.position, status = excluded.status,
            session_id = excluded.session_id, worktree_path = excluded.worktree_path, branch = excluded.branch,
            handoff_note = excluded.handoff_note, failure = excluded.failure, resumed = excluded.resumed,
            ran_ms = excluded.ran_ms, resume_requested_at = excluded.resume_requested_at,
            checkpoint = excluded.checkpoint, checkpoint_passed = excluded.checkpoint_passed,
-           fix_asked = excluded.fix_asked`,
+           fix_asked = excluded.fix_asked, updates_from = excluded.updates_from`,
       )
       .run(
         task.id,
@@ -149,6 +149,7 @@ export class SqliteCardStore extends CardStore {
         task.checkpoint ?? null,
         jsonOrNull(task.checkpointPassed),
         task.fixAsked ? 1 : 0,
+        task.updatesFrom ?? null,
       );
   }
 
@@ -192,6 +193,7 @@ function toTask(row: Row): Task {
     ...(row['checkpoint'] === 'fresh' || row['checkpoint'] === 'continue' ? { checkpoint: row['checkpoint'] } : {}),
     ...optionalJson<CheckpointPassed>('checkpointPassed', row['checkpoint_passed']),
     ...(row['fix_asked'] === 1 ? { fixAsked: true } : {}),
+    ...optional('updatesFrom', row['updates_from']),
   };
 }
 

@@ -256,9 +256,40 @@ export interface CardPullRequestMerged extends EventBase<'card.pull_request_merg
   pullRequestUrl: string;
 }
 
+/**
+ * The user updated a Done card's pull request from its base branch, and git merged it in cleanly: the server
+ * committed the merge on the pull request's branch and pushed it.
+ */
+export interface CardBranchUpdated extends EventBase<'card.branch_updated', UserActor> {
+  pullRequestUrl: string;
+  /** The branch merged in, such as "main". */
+  base: string;
+}
+
+/**
+ * Done → Running. The user updated a Done card's pull request from its base branch and git could not merge it
+ * cleanly: a new task, the last one, merges the base in and resolves the conflicts. Approving the card again
+ * pushes its work to the same pull request.
+ */
+export interface CardReopenedForConflicts extends CardTransition<
+  'card.reopened_for_conflicts',
+  'done',
+  'running',
+  UserActor
+> {
+  pullRequestUrl: string;
+  base: string;
+  /** The task added to resolve the conflicts. */
+  addedTaskId: TaskId;
+  agent: AgentName;
+  title: string;
+}
+
 export type CardEvent =
   | CardCreated
   | CardPullRequestMerged
+  | CardBranchUpdated
+  | CardReopenedForConflicts
   | CardProjectAssigned
   | CardCostLimitRaised
   | CardMovedToReady

@@ -9,6 +9,7 @@ import type {
   CardWork,
   IsoTimestamp,
   LiveItem,
+  PullRequestView,
   SessionLineSummary,
   SessionLineView,
   TaskId,
@@ -81,6 +82,11 @@ export interface WorktreeSpec {
   readonly branch: string;
   /** The branch the new one starts from: the previous task's in a chain. The repo's HEAD when absent. */
   readonly base?: string;
+  /**
+   * A ref to merge into the new branch before the agent starts, such as "origin/main". Conflicts are left in the
+   * worktree for the agent to resolve.
+   */
+  readonly merge?: string;
 }
 
 export abstract class Workspaces {
@@ -93,6 +99,8 @@ export abstract class Workspaces {
   abstract prepare(spec: WorktreeSpec): Promise<void>;
   /** Removes the worktree. The branch stays. */
   abstract remove(spec: WorktreeSpec): Promise<void>;
+  /** Whether `ref` is merged into the worktree's committed HEAD. */
+  abstract hasMerged(worktreePath: string, ref: string): Promise<boolean>;
 }
 
 export interface PublishInput {
@@ -100,6 +108,8 @@ export interface PublishInput {
   readonly branch: string;
   readonly title: string;
   readonly body: string;
+  /** The pull request the card opened already, when approved before: the branch is pushed to it, none is opened. */
+  readonly pullRequestUrl?: string;
 }
 
 /** Git refused to push a branch; the message keeps only git's last lines, not the output of any hook. */
@@ -118,6 +128,29 @@ export class MergeRefusedError extends Error {
   }
 }
 
+/** git or gh could not do what the server asked, such as fetching from GitHub; the message says why. */
+export class GitHubError extends Error {
+  override readonly name = 'GitHubError';
+}
+
+/** A pull request as GitHub sees it now, with the branch it comes from. */
+export interface PullRequestStatus extends Omit<PullRequestView, 'url'> {
+  /** The branch on GitHub the pull request comes from. */
+  readonly head: string;
+}
+
+/** What updating a pull request's branch from its base did. */
+export interface BranchUpdate {
+  readonly base: string;
+  /** Merged in and pushed; nothing to merge; or git could not merge it cleanly, so nothing was pushed. */
+  readonly outcome: 'updated' | 'up_to_date' | 'conflicts';
+}
+
+export interface PullRequestRef {
+  readonly repoPath: string;
+  readonly pullRequestUrl: string;
+}
+
 export abstract class Publisher {
   /** Pushes the branch and opens a draft pull request, when the repo is on GitHub. */
   abstract publish(input: PublishInput): Promise<{ pullRequestUrl?: string }>;
@@ -125,7 +158,14 @@ export abstract class Publisher {
    * Marks the pull request ready, squash-merges it into its base and deletes its branch. A pull request merged already
    * counts as merged; anything else GitHub refuses throws `MergeRefusedError`.
    */
-  abstract merge(input: { readonly repoPath: string; readonly pullRequestUrl: string }): Promise<void>;
+  abstract merge(input: PullRequestRef): Promise<void>;
+  /** The pull request's state, whether it can merge, and its base and head branches. */
+  abstract status(input: PullRequestRef): Promise<PullRequestStatus>;
+  /**
+   * Merges the pull request's base, fresh from GitHub, into `branch` and pushes it to the pull request. When git
+   * cannot merge it cleanly, nothing changes and the outcome says so.
+   */
+  abstract update(input: PullRequestRef & { readonly branch: string }): Promise<BranchUpdate>;
   /** Pushes a checkpoint's branch as a record, with no pull request, when the repo is on GitHub: its link, if so. */
   abstract keep(input: { readonly repoPath: string; readonly branch: string }): Promise<{ recordUrl?: string }>;
 }
