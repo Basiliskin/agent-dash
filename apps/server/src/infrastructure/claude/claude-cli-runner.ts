@@ -18,6 +18,8 @@ export interface ClaudeCliRunnerOptions {
   readonly dataDir: string;
   /** The length of a minute for agents' time limits; tests shorten it. */
   readonly minuteMs?: number;
+  /** How long a session may keep running after its `result` before it is stopped; default 5 seconds. */
+  readonly afterResultMs?: number;
 }
 
 /** A running session, and whether its exit should be reported. */
@@ -32,6 +34,9 @@ interface Session {
 /**
  * Runs each task as a headless `claude` session and reports every stdout line, then how it exited.
  * A session still running at its agent's time limit is stopped and reported as timed out.
+ * A session's first `result` line ends it: `claude -p` stays alive while a background task the agent
+ * started is running, and starts a new turn on each of its notifications. So the runner reports no
+ * line after that `result`, and stops a session still running shortly after it as one that exited cleanly.
  * When the server shuts down it stops its sessions without reporting them as exited, so they stay
  * running in the store and are resumed when the server starts again. `stop` does the same for one task.
  */
@@ -122,18 +127,29 @@ export class ClaudeCliRunner extends TaskRunner implements OnApplicationShutdown
       },
       Math.max(0, time.limitMs - time.usedMs),
     );
+    let resultSeen = false;
+    let afterResult: NodeJS.Timeout | undefined;
+    let stoppedAfterResult = false;
     let exited = false;
     const exit = (code: number | null) => {
       clearTimeout(timer);
+      clearTimeout(afterResult);
       if (session.port !== undefined) void stopListeners(session.port);
       if (this.sessions.get(taskId) === session) this.sessions.delete(taskId);
       if (exited || this.stopping || session.silenced) return;
       exited = true;
-      listener.onExit({ code, ...(timedOut ? { timedOut } : {}) });
+      listener.onExit({ code: stoppedAfterResult ? 0 : code, ...(timedOut ? { timedOut } : {}) });
     };
     if (child.stdout)
       createInterface({ input: child.stdout }).on('line', (line) => {
+        if (resultSeen) return;
         listener.onLine(line);
+        if (!isResult(line)) return;
+        resultSeen = true;
+        afterResult = setTimeout(() => {
+          stoppedAfterResult = true;
+          killGroup(child);
+        }, this.options.afterResultMs ?? 5_000);
       });
     child.on('error', (error) => {
       if (!this.stopping) listener.onLine(JSON.stringify({ type: 'runner_error', message: error.message }));
@@ -162,6 +178,15 @@ export class ClaudeCliRunner extends TaskRunner implements OnApplicationShutdown
     await mkdir(folders.npmCache, { recursive: true });
     await mkdir(folders.configHome, { recursive: true });
     return folders;
+  }
+}
+
+/** Whether a stream-json line is the session's final `result`. */
+function isResult(line: string): boolean {
+  try {
+    return (JSON.parse(line) as { type?: unknown }).type === 'result';
+  } catch {
+    return false;
   }
 }
 
