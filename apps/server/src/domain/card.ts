@@ -62,8 +62,9 @@ export interface Card {
   readonly projectId?: ProjectId;
   readonly column: CardColumn;
   readonly tasks: readonly Task[];
-  /** The draft pull request opened when the card was approved. */
+  /** The draft pull request opened when the card was approved, and when the user merged it from the board. */
   readonly pullRequestUrl?: string;
+  readonly pullRequestMergedAt?: IsoTimestamp;
   /** When the card was moved to Ready: cards waiting there start in this order. */
   readonly readyAt?: IsoTimestamp;
   /** Plan edits the last task proposed, waiting for the user's review. */
@@ -364,10 +365,4 @@ export function requireColumn(card: Card, column: CardColumn, action: string): v
 
 export function replaceTask(tasks: readonly Task[], next: Task): readonly Task[] {
   return tasks.map((t) => (t.id === next.id ? next : t));
-}
-
-/** The repository a card works on. Only repo work has one; general work never reaches git. */
-export function repoPathOf(card: Card): string {
-  if (card.work.kind === 'repo') return card.work.repoPath;
-  throw new DomainError(`Card ${card.id} is general work and has no repo`);
 }

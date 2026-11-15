@@ -13,10 +13,19 @@ interface NewCardFormProps {
   /** The project the form starts on: the one the board is filtered to, else the first. */
   readonly startProject: string;
   readonly onCreate: (input: NewCardInput) => void;
+  /** The card is being added: the form takes no second submit. */
+  readonly busy: boolean;
 }
 
 /** A new card in Backlog: its title and goal, its chain, and where it works. Repo work needs an active project. */
-export function NewCardForm({ agents, templates, projects, startProject, onCreate }: NewCardFormProps): ReactElement {
+export function NewCardForm({
+  agents,
+  templates,
+  projects,
+  startProject,
+  onCreate,
+  busy,
+}: NewCardFormProps): ReactElement {
   const [title, setTitle] = useState('');
   const [goal, setGoal] = useState('');
   const [choice, setChoice] = useState('agent:builder');
@@ -27,9 +36,8 @@ export function NewCardForm({ agents, templates, projects, startProject, onCreat
       className="new-card"
       onSubmit={(event) => {
         event.preventDefault();
+        // The form closes once the card is added; on an error it keeps what was typed.
         onCreate(newCardInput(title, goal, choice, { general, projectId: project }));
-        setTitle('');
-        setGoal('');
       }}
     >
       <input
@@ -52,8 +60,8 @@ export function NewCardForm({ agents, templates, projects, startProject, onCreat
       />
       <ChoiceSelect label="Chain" value={choice} onChange={setChoice} options={chainChoices(templates, agents)} />
       <PlaceSelects place={place} />
-      <button type="submit" className="primary" disabled={noProject}>
-        Add to Backlog
+      <button type="submit" className="primary" disabled={noProject || busy} aria-busy={busy}>
+        {busy ? 'Adding…' : 'Add to Backlog'}
       </button>
     </form>
   );

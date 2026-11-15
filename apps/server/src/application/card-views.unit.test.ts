@@ -238,5 +238,8 @@ describe('toDetailView with a pull request', () => {
   it('includes the pull request link once the card has one', () => {
     expect(toDetailView({ ...card, pullRequestUrl: 'https://pr/1' }, []).pullRequestUrl).toBe('https://pr/1');
     expect(toDetailView(card, [])).not.toHaveProperty('pullRequestUrl');
+    const merged = { ...card, pullRequestUrl: 'https://pr/1', pullRequestMergedAt: '2026-11-15T10:00:00.000Z' };
+    expect(toDetailView(merged, [])).toMatchObject({ pullRequestUrl: 'https://pr/1', pullRequestMerged: true });
+    expect(toDetailView(card, [])).not.toHaveProperty('pullRequestMerged');
   });
 });

@@ -119,6 +119,7 @@ Sessions run on the Mac until Docker arrives, so Claude Code's built-in sandbox 
 A card in Needs review shows the result, the diff, the handoff notes and the trace on one screen.
 
 - **Approve** on a GitHub repo pushes the branch and opens a draft pull request; on other repos it marks the card Done and leaves the branch for me to merge.
+- **Merge PR** on a Done card lands that pull request when I click it: the server marks the draft ready and squash-merges it, deleting its branch. If GitHub refuses (failing checks, conflicts, required reviews), the board shows why and records nothing. I can still merge on GitHub instead.
 - **Reject** with a comment sends the card back to the last task's agent with the comment as input.
 - A rejection comment can become a proposed diff to that agent's files. I accept or discard it; nothing changes an agent silently.
 - The reviewer agent runs before I do, so obvious failures never reach my queue.

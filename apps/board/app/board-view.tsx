@@ -4,21 +4,21 @@ import { useEffect, useState, type ReactElement } from 'react';
 import type { AgentView, CardTileView, TemplateView } from '@agent-board/events';
 import {
   BOARD_FILTERS,
-  cardAction,
   filterCounts,
   initialFilter,
   listGroups,
   moveSelection,
   type BoardFilter,
-  type CardAction,
   type CardGroup,
 } from '../lib/board';
 import { ANY_PROJECT, defaultProjectId, keepsProject, pickedProjectName, projectNames } from '../lib/projects';
+import type { NewCardInput } from '../lib/new-card';
 import { BoardDetail } from './board-detail';
 import { BoardTile } from './board-tile';
 import { NewCardForm } from './new-card-form';
 import { serverApi } from './server-api';
 import { useShell } from './shell-data';
+import { useServerAction, type ServerAction } from './use-server-action';
 import './board.css';
 
 /** The shared cards and projects, and the agents and templates, read once. */
@@ -33,14 +33,11 @@ function useBoardData() {
     serverApi.templates().then(setTemplates, fail);
   }, [fail]);
 
-  const act = (action: () => Promise<unknown>, done?: () => void) => {
+  const server = useServerAction(() => {
     clearError();
-    action().then(() => {
-      done?.();
-      refresh();
-    }, fail);
-  };
-  return { ...shell, agents, templates, act };
+    refresh();
+  });
+  return { ...shell, agents, templates, server };
 }
 
 /** The ↑ and ↓ keys move the selection through the list, except while typing. */
@@ -91,19 +88,10 @@ function useBoardList(allCards: readonly CardTileView[] | undefined, project: st
   };
 }
 
-/** The server call behind each tile's quick action. */
-const QUICK_CALLS: Record<CardAction['kind'], ((id: string) => Promise<unknown>) | undefined> = {
-  ready: (id) => serverApi.moveToReady(id),
-  approve: (id) => serverApi.approve(id),
-  kill: (id) => serverApi.kill(id),
-  none: undefined,
-};
-
-/** Runs a tile's quick action, if it has one. */
-function quickAction(act: (action: () => Promise<unknown>) => void): (card: CardTileView) => void {
-  return (card) => {
-    const call = QUICK_CALLS[cardAction(card).kind];
-    if (call) act(() => call(card.id));
+/** Adds a card to Backlog, closing the form once the server has it. */
+function addCard(server: ServerAction, close: () => void): (input: NewCardInput) => void {
+  return (input) => {
+    server.act(() => serverApi.createCard(input), { key: 'create', done: close });
   };
 }
 
@@ -131,18 +119,14 @@ export function BoardView(): ReactElement {
           agents={data.agents}
           templates={data.templates}
           projects={data.projects}
+          busy={data.server.pending === 'create'}
           startProject={defaultProjectId(data.projects, list.project)}
-          onCreate={(input) => {
-            data.act(
-              () => serverApi.createCard(input),
-              () => {
-                setAdding(false);
-              },
-            );
-          }}
+          onCreate={addCard(data.server, () => {
+            setAdding(false);
+          })}
         />
       )}
-      {data.error && <p className="error">{data.error}</p>}
+      {(data.server.error ?? data.error) !== undefined && <p className="error">{data.server.error ?? data.error}</p>}
       <main className="board-split">
         <CardList
           groups={list.groups}
@@ -151,9 +135,9 @@ export function BoardView(): ReactElement {
           now={data.now}
           loaded={data.cards !== undefined}
           onSelect={list.setSelected}
-          onAction={quickAction(data.act)}
+          server={data.server}
         />
-        {selected && <BoardDetail tile={selected} now={data.now} act={data.act} />}
+        {selected && <BoardDetail tile={selected} now={data.now} server={data.server} />}
       </main>
     </div>
   );
@@ -166,11 +150,12 @@ interface CardListProps {
   readonly now: Date;
   readonly loaded: boolean;
   readonly onSelect: (id: string) => void;
-  readonly onAction: (card: CardTileView) => void;
+  /** Runs the tiles' quick actions, one call at a time across the page. */
+  readonly server: ServerAction;
 }
 
 /** The kept cards as tiles, under a heading for each column. */
-function CardList({ groups, names, selectedId, now, loaded, onSelect, onAction }: CardListProps): ReactElement {
+function CardList({ groups, names, selectedId, now, loaded, onSelect, server }: CardListProps): ReactElement {
   return (
     <div className="board-list">
       {groups.map((group) => (
@@ -186,7 +171,7 @@ function CardList({ groups, names, selectedId, now, loaded, onSelect, onAction }
               selected={card.id === selectedId}
               now={now}
               onSelect={onSelect}
-              onAction={onAction}
+              server={server}
             />
           ))}
         </section>

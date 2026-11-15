@@ -3,10 +3,13 @@
 import Link from 'next/link';
 import { useState, type ReactElement } from 'react';
 import type { CardDetailView } from '@agent-board/events';
-import { cardTone, money, reviewLabel } from '../lib/board';
+import { canMerge, cardTone, money, reviewLabel } from '../lib/board';
 import { columnLabel } from '../lib/board-columns';
 import { controlActions, costRoom, lessonLabel, reviewActions } from '../lib/card-detail';
 import { originText } from '../lib/card-page';
+import { ActButton } from './act-button';
+import { ApproveButton } from './approve-button';
+import { MergeButton } from './merge-button';
 import { CostLimit } from './cost-limit';
 import { ReviewComment } from './review-comment';
 import { FixButton } from './fix-button';
@@ -30,30 +33,35 @@ export function CardHeader({ card }: { card: CardDetailView }): ReactElement {
           {card.costUsd > 0 && <span>{money(card.costUsd)}</span>}
         </p>
       </div>
-      <ReadyButton card={card} />
+      <ColumnAction card={card} />
       <ControlButtons card={card} />
       <ReviewButtons card={card} />
     </header>
   );
 }
 
-/** Move to Ready, for a card in Backlog: it starts once a slot is free and plan usage allows. */
-function ReadyButton({ card }: { card: CardDetailView }): ReactElement | null {
-  const { busy, error, act } = useServerAction();
-  if (card.column !== 'backlog') return null;
+/**
+ * The one action Backlog and Done have: Move to Ready, which starts the card once a slot is free and plan usage
+ * allows, and Merge PR, which lands the pull request an approved card opened.
+ */
+function ColumnAction({ card }: { card: CardDetailView }): ReactElement | null {
+  const server = useServerAction();
+  if (card.column !== 'backlog' && !canMerge(card)) return null;
   return (
     <div className="card-actions">
-      <button
-        type="button"
-        className="primary"
-        disabled={busy}
-        onClick={() => {
-          act(() => serverApi.moveToReady(card.id));
-        }}
-      >
-        Move to Ready
-      </button>
-      {error && <p className="error">{error}</p>}
+      {card.column === 'done' ? (
+        <MergeButton card={card} server={server} />
+      ) : (
+        <ActButton
+          server={server}
+          id="ready"
+          label="Move to Ready"
+          busyLabel="Moving…"
+          className="primary"
+          call={() => serverApi.moveToReady(card.id)}
+        />
+      )}
+      {server.error && <p className="error">{server.error}</p>}
     </div>
   );
 }
@@ -70,28 +78,39 @@ function Origin({ card }: { card: CardDetailView }): ReactElement | null {
 /** Pause, resume or kill the card's task while it runs. Pausing frees its slot; killing sends the card to review. */
 /** Pause, Resume and Kill for the card's running or paused task, with a note while it waits to resume. */
 export function ControlButtons({ card }: { card: CardDetailView }): ReactElement | null {
-  const { busy, error, act } = useServerAction();
+  const server = useServerAction();
   const { canPause, canResume, canKill, note } = controlActions(card);
   if (!canKill) return null;
-  const button = (label: string, call: () => Promise<unknown>, className?: string) => (
-    <button
-      type="button"
-      className={className}
-      disabled={busy}
-      onClick={() => {
-        act(call);
-      }}
-    >
-      {label}
-    </button>
-  );
   return (
     <div className="card-actions">
       {note && <span className="dim">{note}</span>}
-      {canPause && button('Pause', () => serverApi.pause(card.id))}
-      {canResume && button('Resume', () => serverApi.resume(card.id))}
-      {button('Kill', () => serverApi.kill(card.id), 'danger')}
-      {error && <p className="error">{error}</p>}
+      {canPause && (
+        <ActButton
+          server={server}
+          id="pause"
+          label="Pause"
+          busyLabel="Pausing…"
+          call={() => serverApi.pause(card.id)}
+        />
+      )}
+      {canResume && (
+        <ActButton
+          server={server}
+          id="resume"
+          label="Resume"
+          busyLabel="Resuming…"
+          call={() => serverApi.resume(card.id)}
+        />
+      )}
+      <ActButton
+        server={server}
+        id="kill"
+        label="Kill"
+        busyLabel="Killing…"
+        className="danger"
+        call={() => serverApi.kill(card.id)}
+      />
+      {server.error && <p className="error">{server.error}</p>}
     </div>
   );
 }
@@ -99,8 +118,8 @@ export function ControlButtons({ card }: { card: CardDetailView }): ReactElement
 /** Send back and Approve, for a card in Needs review. Sending back opens a box for the comment it needs. */
 function ReviewButtons({ card }: { card: CardDetailView }): ReactElement | null {
   const [sendingBack, setSendingBack] = useState(false);
-  const { busy, error, act } = useServerAction();
-  const { canApprove, canReject, approveLabel } = reviewActions(card);
+  const server = useServerAction();
+  const { canReject } = reviewActions(card);
   if (!canReject) return null;
   return (
     <div className="card-actions">
@@ -114,20 +133,9 @@ function ReviewButtons({ card }: { card: CardDetailView }): ReactElement | null 
       >
         Send back…
       </button>
-      {canApprove && (
-        <button
-          type="button"
-          className="primary"
-          disabled={busy}
-          onClick={() => {
-            act(() => serverApi.approve(card.id));
-          }}
-        >
-          {approveLabel}
-        </button>
-      )}
-      {error && <p className="error">{error}</p>}
-      {(sendingBack || costRoom(card).over) && <CostLimit key={card.costLimitUsd} card={card} act={act} />}
+      <ApproveButton card={card} server={server} />
+      {server.error && <p className="error">{server.error}</p>}
+      {(sendingBack || costRoom(card).over) && <CostLimit key={card.costLimitUsd} card={card} server={server} />}
       {sendingBack && (
         <SendBack
           card={card}
@@ -144,7 +152,7 @@ function ReviewButtons({ card }: { card: CardDetailView }): ReactElement | null 
 function SendBack({ card, onClose }: { card: CardDetailView; onClose: () => void }): ReactElement {
   const [comment, setComment] = useState('');
   const [lesson, setLesson] = useState(false);
-  const { busy, error, act } = useServerAction(onClose);
+  const server = useServerAction(onClose);
   return (
     <div className="send-back" role="dialog" aria-label="Send back">
       <p>Goes back to {card.rejectsTo ?? 'the agent'}, who continues its session with your comment.</p>
@@ -160,18 +168,17 @@ function SendBack({ card, onClose }: { card: CardDetailView; onClose: () => void
         <button type="button" onClick={onClose}>
           Cancel
         </button>
-        <button
-          type="button"
+        <ActButton
+          server={server}
+          id="reject"
+          label="Send back"
+          busyLabel="Sending back…"
           className="primary"
-          disabled={busy || costRoom(card).over || comment.trim() === ''}
-          onClick={() => {
-            act(() => serverApi.reject(card.id, comment, lesson));
-          }}
-        >
-          Send back
-        </button>
+          disabled={costRoom(card).over || comment.trim() === ''}
+          call={() => serverApi.reject(card.id, comment, lesson)}
+        />
       </div>
-      {error && <p className="error">{error}</p>}
+      {server.error && <p className="error">{server.error}</p>}
     </div>
   );
 }

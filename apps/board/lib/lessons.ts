@@ -106,6 +106,14 @@ export const ACTION_LABELS: Record<LessonAction, string> = {
   redraft: 'Draft again',
 };
 
+/** What each button says while the server takes the choice. */
+export const BUSY_LABELS: Record<LessonAction, string> = {
+  accept: 'Accepting…',
+  discard: 'Discarding…',
+  dismiss: 'Dismissing…',
+  redraft: 'Drafting again…',
+};
+
 /** What the drafting session said, its note, cost and the line counts, for the lesson's header. */
 export function lessonSummary(lesson: LessonView): { said?: string; note?: string; cost?: string; lines?: string } {
   const { draft } = lesson;

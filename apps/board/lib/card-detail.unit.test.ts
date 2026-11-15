@@ -124,11 +124,15 @@ describe('reviewActions', () => {
       canReject: true,
       canApprove: true,
       approveLabel: 'Approve & open PR',
+      approvingLabel: 'Pushing & opening PR…',
     });
   });
 
   it('says only Approve for general work, which opens no pull request', () => {
-    expect(reviewActions({ ...inReview('done'), work: 'general' }).approveLabel).toBe('Approve');
+    expect(reviewActions({ ...inReview('done'), work: 'general' })).toMatchObject({
+      approveLabel: 'Approve',
+      approvingLabel: 'Approving…',
+    });
   });
 
   it('offers to approve plan edits while later tasks wait', () => {
@@ -136,6 +140,7 @@ describe('reviewActions', () => {
     expect(reviewActions({ ...inReview('done', 'pending'), proposal })).toMatchObject({
       canApprove: true,
       approveLabel: 'Approve plan edits',
+      approvingLabel: 'Applying plan edits…',
     });
   });
 

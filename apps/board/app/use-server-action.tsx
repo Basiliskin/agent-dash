@@ -2,26 +2,50 @@
 
 import { useState } from 'react';
 
+interface ActOptions {
+  /** Which button started the call, so that button alone says it is working. */
+  readonly key?: string;
+  /** Runs after the call succeeds, before the hook's own `onDone`. */
+  readonly done?: () => void;
+}
+
+type Act = (action: () => Promise<unknown>, options?: ActOptions) => void;
+
 export interface ServerAction {
+  /** A call is running: every button using this hook takes no second click until the server answers. */
   readonly busy: boolean;
+  /** The key of the button whose call is running. */
+  readonly pending?: string;
   readonly error?: string;
-  readonly act: (action: () => Promise<unknown>) => void;
+  readonly act: Act;
 }
 
 /** Runs one server call at a time, keeping its error to show. The live feed shows what the call changed. */
 export function useServerAction(onDone: () => void = () => undefined): ServerAction {
-  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<string>();
   const [error, setError] = useState<string>();
-  const act = (action: () => Promise<unknown>) => {
-    setBusy(true);
+  const act: Act = (action, options = {}) => {
+    if (pending !== undefined) return;
+    setPending(options.key ?? 'action');
     setError(undefined);
     action()
-      .then(onDone, (e: unknown) => {
-        setError(String(e));
-      })
+      .then(
+        () => {
+          options.done?.();
+          onDone();
+        },
+        (e: unknown) => {
+          setError(e instanceof Error ? e.message : String(e));
+        },
+      )
       .finally(() => {
-        setBusy(false);
+        setPending(undefined);
       });
   };
-  return { busy, ...(error === undefined ? {} : { error }), act };
+  return {
+    busy: pending !== undefined,
+    ...(pending === undefined ? {} : { pending }),
+    ...(error === undefined ? {} : { error }),
+    act,
+  };
 }

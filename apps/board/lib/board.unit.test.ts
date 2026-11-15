@@ -3,6 +3,7 @@ import type { CardTileView } from '@agent-board/events';
 import {
   BOARD_FILTERS,
   ago,
+  canMerge,
   cardAction,
   cardBadges,
   cardFacts,
@@ -108,6 +109,8 @@ describe('a card’s look', () => {
       { text: 'Pull request', tone: 'quiet' },
     ]);
     expect(cardBadges(tile('x', 'backlog'))).toEqual([]);
+    const merged = tile('x', 'done', { pullRequestUrl: 'https://github.com/o/r/pull/1', pullRequestMerged: true });
+    expect(cardBadges(merged)).toEqual([{ text: 'Merged', tone: 'quiet' }]);
   });
 
   it('puts run time, cost and age at its foot', () => {
@@ -125,12 +128,27 @@ describe('a card’s look', () => {
   });
 });
 
+describe('canMerge', () => {
+  it('is a Done card with a pull request not yet merged from the board', () => {
+    const pr = { pullRequestUrl: 'https://github.com/o/r/pull/1' };
+    expect(canMerge(tile('x', 'done', pr))).toBe(true);
+    expect(canMerge(tile('x', 'done', { ...pr, pullRequestMerged: true }))).toBe(false);
+    expect(canMerge(tile('x', 'needs_review', pr))).toBe(false);
+    expect(canMerge(tile('x', 'done'))).toBe(false);
+  });
+});
+
 describe('cardAction', () => {
   it('offers Move to Ready, Approve, Approve plan or Kill, and nothing for a failed task', () => {
-    expect(cardAction(tile('x', 'backlog'))).toEqual({ kind: 'ready', label: 'Move to Ready' });
+    expect(cardAction(tile('x', 'backlog'))).toEqual({
+      kind: 'ready',
+      label: 'Move to Ready',
+      busyLabel: 'Moving…',
+    });
     expect(cardAction(tile('x', 'needs_review', { review: review('chain_finished') }))).toEqual({
       kind: 'approve',
       label: 'Approve',
+      busyLabel: 'Approving…',
     });
     expect(cardAction(tile('x', 'needs_review', { review: review('plan_edit') })).kind).toBe('approve');
     expect(cardAction(tile('x', 'needs_review', { review: review('task_failed') }))).toEqual({ kind: 'none' });
@@ -138,8 +156,16 @@ describe('cardAction', () => {
     const checkpoint = { taskId: 't', worktreePath: '/wt', then: 'fresh' } as const;
     const atCheckpoint = { ...review('plan_edit'), checkpoint };
     expect(cardAction(tile('x', 'needs_review', { review: atCheckpoint }))).toEqual({ kind: 'none' });
-    expect(cardAction(tile('x', 'running', { flag: 'looks_stuck' }))).toEqual({ kind: 'kill', label: 'Kill' });
+    expect(cardAction(tile('x', 'running', { flag: 'looks_stuck' }))).toEqual({
+      kind: 'kill',
+      label: 'Kill',
+      busyLabel: 'Killing…',
+    });
     expect(cardAction(tile('x', 'running'))).toEqual({ kind: 'none' });
+    const pr = { pullRequestUrl: 'https://github.com/o/r/pull/1' };
+    expect(cardAction(tile('x', 'done', pr))).toEqual({ kind: 'merge', label: 'Merge PR', busyLabel: 'Merging…' });
+    expect(cardAction(tile('x', 'done', { ...pr, pullRequestMerged: true }))).toEqual({ kind: 'none' });
+    expect(cardAction(tile('x', 'done'))).toEqual({ kind: 'none' });
   });
 });
 

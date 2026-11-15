@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { Publisher, PushFailedError, type PublishInput } from '../application/ports.js';
+import { MergeRefusedError, Publisher, PushFailedError, type PublishInput } from '../application/ports.js';
 
 const run = promisify(execFile);
 
@@ -26,6 +26,17 @@ export class GitHubPublisher extends Publisher {
       { cwd: input.repoPath },
     );
     return { pullRequestUrl: stdout.trim().split('\n').at(-1) ?? '' };
+  }
+
+  /** Marks the draft ready, then squash-merges it and deletes its branch, from the card's repo. */
+  async merge(input: { repoPath: string; pullRequestUrl: string }): Promise<void> {
+    const gh = (args: string[]) => run(this.ghBin, ['pr', ...args, input.pullRequestUrl], { cwd: input.repoPath });
+    // Already ready, or ready by hand, is fine: the merge below says what is really wrong.
+    await gh(['ready']).catch(() => undefined);
+    await gh(['merge', '--squash', '--delete-branch']).catch((error: unknown) => {
+      const reason = lastLines(error);
+      if (!/already merged/i.test(reason)) throw new MergeRefusedError(input.pullRequestUrl, reason);
+    });
   }
 
   /** Pushes a checkpoint's branch with no pull request; its page on GitHub, when it was pushed. */
@@ -62,7 +73,7 @@ async function pushed(input: { repoPath: string; branch: string }): Promise<stri
 const COLOUR_CODES = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, 'g');
 
 /**
- * What git said went wrong, such as "! [rejected] … (fetch first) error: failed to push some refs": its "!", "error:"
+ * What git or gh said went wrong, such as "! [rejected] … (fetch first) error: failed to push some refs": its "!", "error:"
  * and "fatal:" lines, or its last lines when it wrote none. Hints and hook output are left out.
  */
 function lastLines(error: unknown): string {
@@ -73,7 +84,7 @@ function lastLines(error: unknown): string {
     .split('\n')
     .map((line) => line.trim())
     .filter(Boolean);
-  const said = lines.filter((line) => /^(!|error:|fatal:)/.test(line));
+  const said = lines.filter((line) => /^(!|error:|fatal:|X )/.test(line));
   return (said.length > 0 ? said : lines.slice(-3)).join(' ');
 }
 

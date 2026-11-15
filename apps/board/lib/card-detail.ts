@@ -54,6 +54,8 @@ export interface ReviewActions {
   readonly canApprove: boolean;
   /** What the approve button says. */
   readonly approveLabel: string;
+  /** What it says while the server approves, which for a pull request means a push first and can take seconds. */
+  readonly approvingLabel: string;
 }
 
 /**
@@ -86,9 +88,14 @@ export function lessonLabel(card: CardDetailView): string | undefined {
 }
 
 /** Approving applies a proposal, or publishes: a repo card's branch becomes a draft pull request. */
-function approveLabel(card: Pick<CardDetailView, 'proposal' | 'work'>): string {
-  if (card.proposal) return 'Approve plan edits';
-  return card.work === 'repo' ? 'Approve & open PR' : 'Approve';
+function approveLabels(card: Pick<CardDetailView, 'proposal' | 'work'>): {
+  approveLabel: string;
+  approvingLabel: string;
+} {
+  if (card.proposal) return { approveLabel: 'Approve plan edits', approvingLabel: 'Applying plan edits…' };
+  return card.work === 'repo'
+    ? { approveLabel: 'Approve & open PR', approvingLabel: 'Pushing & opening PR…' }
+    : { approveLabel: 'Approve', approvingLabel: 'Approving…' };
 }
 
 export function reviewActions(card: CardDetailView): ReviewActions {
@@ -98,7 +105,7 @@ export function reviewActions(card: CardDetailView): ReviewActions {
     canReject: inReview,
     // At a checkpoint the card is passed or stopped at with a note, not approved.
     canApprove: inReview && lastRun?.status === 'done' && card.review?.checkpoint === undefined,
-    approveLabel: approveLabel(card),
+    ...approveLabels(card),
   };
 }
 

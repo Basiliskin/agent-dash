@@ -5,7 +5,8 @@
 //   FAKE_GH_RECORD   a file to write {args, cwd} into, so tests can check what the publisher passed
 //   FAKE_GH_FAIL     "1" makes it fail
 //   FAKE_GH_ANSWERS  a JSON file of {"<start of the arguments>": "<stdout>"}; the longest key the arguments start with
-//                    answers, and a key whose answer is null fails. Calls no key matches answer as `pr create` does.
+//                    answers, a key whose answer is null fails, and one whose answer is {"fail": "<stderr>"} fails
+//                    printing that. Calls no key matches answer as `pr create` does.
 //   FAKE_GH_LOG      a file each call's arguments are appended to, one JSON array per line
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 
@@ -25,6 +26,10 @@ if (process.env.FAKE_GH_ANSWERS) {
   if (key !== undefined) {
     if (answers[key] === null) {
       process.stderr.write(`HTTP 404: ${joined}\n`);
+      process.exit(1);
+    }
+    if (typeof answers[key] === 'object') {
+      process.stderr.write(`${answers[key].fail}\n`);
       process.exit(1);
     }
     process.stdout.write(`${answers[key]}\n`);

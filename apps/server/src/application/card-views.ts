@@ -45,7 +45,15 @@ export function toTileView(card: Card, facts: TileFacts): CardTileView {
     ...(facts.queuePlace === undefined ? {} : { queuePlace: facts.queuePlace }),
     ...(review ? { review } : {}),
     ...(origin ? { origin } : {}),
+    ...pullRequestOf(card),
+  };
+}
+
+/** The card's pull request, and whether the user merged it from the board. */
+function pullRequestOf(card: Card): Pick<CardTileView, 'pullRequestUrl' | 'pullRequestMerged'> {
+  return {
     ...(card.pullRequestUrl === undefined ? {} : { pullRequestUrl: card.pullRequestUrl }),
+    ...(card.pullRequestMergedAt === undefined ? {} : { pullRequestMerged: true }),
   };
 }
 
@@ -154,12 +162,14 @@ export function toDetailView(
 }
 
 /** Where the card came from, and the pull request it led to, for the fields it has. */
-function sourceAndResult(card: Card): Pick<CardDetailView, 'schedule' | 'issue' | 'webhook' | 'pullRequestUrl'> {
+function sourceAndResult(
+  card: Card,
+): Pick<CardDetailView, 'schedule' | 'issue' | 'webhook' | 'pullRequestUrl' | 'pullRequestMerged'> {
   return {
     ...(card.schedule ? { schedule: card.schedule.name } : {}),
     ...(card.issue ? { issue: { number: card.issue.number, url: card.issue.url } } : {}),
     ...(card.webhook ? { webhook: card.webhook.name } : {}),
-    ...(card.pullRequestUrl === undefined ? {} : { pullRequestUrl: card.pullRequestUrl }),
+    ...pullRequestOf(card),
   };
 }
 
