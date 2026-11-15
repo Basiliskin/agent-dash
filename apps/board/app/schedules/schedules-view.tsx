@@ -3,6 +3,7 @@
 import { useCallback, useState, type ReactElement } from 'react';
 import { KINDS, pickedSource, sources, span, type Kind, type Source } from '../../lib/schedules';
 import { newTriggerForm, type TriggerForm } from '../../lib/trigger-form';
+import { useHashPick } from '../use-hash-pick';
 import { SERVER_URL, serverApi } from '../server-api';
 import { usePolling, useServerError } from '../use-polling';
 import { SourceDetail } from './source-detail';
@@ -18,8 +19,7 @@ import './schedules.css';
  */
 export function SchedulesPage(): ReactElement {
   const { all, error, refresh } = useSources();
-  const [picked, setPicked] = useState<string>();
-  const [editing, setEditing] = useState<Editing>();
+  const { picked, setPicked, editing, setEditing } = usePickedSource();
   const source = all && pickedSource(all, picked);
   const trouble = all?.filter((s) => s.problems.length > 0).length ?? 0;
   const now = new Date();
@@ -62,6 +62,18 @@ export function SchedulesPage(): ReactElement {
       )}
     </main>
   );
+}
+
+/** The picked source and the form open on it, if any; a jump to `#schedule:<name>` picks that one. */
+function usePickedSource() {
+  const [picked, setPicked] = useState<string>();
+  const [editing, setEditing] = useState<Editing>();
+  const pickFromHash = useCallback((key: string) => {
+    setEditing(undefined);
+    setPicked(key);
+  }, []);
+  useHashPick(pickFromHash);
+  return { picked, setPicked, editing, setEditing };
 }
 
 /** Every source, read again every few seconds and after each change. */

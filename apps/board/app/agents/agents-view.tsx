@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type ReactElement } from 'react';
 import type { AgentView, LessonView } from '@agent-board/events';
 import { LESSONS, inboxLessons, initialPane, recordLine, recordShares, waitingCount } from '../../lib/agents-page';
 import { waitsForUser } from '../../lib/lessons';
+import { useHashPick } from '../use-hash-pick';
 import { serverApi } from '../server-api';
 import { usePolling, useServerError } from '../use-polling';
 import { AgentPane } from './agent-pane';
@@ -17,6 +18,7 @@ import './agents.css';
 export function AgentsView(): ReactElement {
   const { agents, lessons, error, decided } = useAgents();
   const [picked, setPicked] = useState<string>();
+  useHashPick(setPicked);
   const known = picked === LESSONS || agents.some((a) => a.name === picked);
   const pane = picked !== undefined && known ? picked : initialPane(agents, lessons);
   const agent = agents.find((a) => a.name === pane);
