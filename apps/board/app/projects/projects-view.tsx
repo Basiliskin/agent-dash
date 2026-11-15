@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useCallback, useEffect, useState, type ReactElement } from 'react';
 import type { ProjectView } from '@agent-board/events';
 import { NEW_PROJECT, initialProjectPane, projectLine, projectsHeadline } from '../../lib/projects';
@@ -22,9 +21,6 @@ export function ProjectsView(): ReactElement {
   return (
     <main className="ui projects-page">
       <header className="projects-head">
-        <Link className="projects-back" href="/" aria-label="Board">
-          ←
-        </Link>
         <h1>Projects</h1>
         <span className="dim">{projectsHeadline(projects)}</span>
       </header>

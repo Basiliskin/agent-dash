@@ -34,11 +34,12 @@ function notify(alert: Alert): void {
 /**
  * Sends a browser notification for each alert between refreshes of the board, while notifications are on:
  * cards that need the user, and lessons whose draft is ready.
- * Returns a button to switch them on (asking the browser's permission) or off.
+ * Returns a button to switch them on (asking the browser's permission) or off; when `slim`, only its icon.
  */
 export function useAlerts(
   cards: readonly CardSummaryView[] | undefined,
   lessons: readonly LessonView[] | undefined,
+  slim: boolean,
 ): ReactElement | null {
   // Read after mounting: the server render has no Notification, and both renders must match.
   const [supported, setSupported] = useState(false);
@@ -80,9 +81,28 @@ export function useAlerts(
     setSwitchedOff(false);
     void Notification.requestPermission().then(setPermission);
   };
+  return <AlertsSwitch on={on} slim={slim} onToggle={toggle} />;
+}
+
+interface SwitchProps {
+  readonly on: boolean;
+  readonly slim: boolean;
+  readonly onToggle: () => void;
+}
+
+/** The notifications switch: its state in words, or only a bell when the sidebar is slim. */
+function AlertsSwitch({ on, slim, onToggle }: SwitchProps): ReactElement {
+  const label = on ? 'Notifications on' : 'Notifications off';
   return (
-    <button type="button" className="link-button" onClick={toggle}>
-      {on ? 'Notifications on' : 'Notifications off'}
+    <button
+      type="button"
+      className={`link-button${slim ? ' sidebar-alerts-icon' : ''}`}
+      onClick={onToggle}
+      title={slim ? `${label}: click to switch ${on ? 'off' : 'on'}` : undefined}
+      aria-label={slim ? 'Notifications' : undefined}
+      aria-pressed={slim ? on : undefined}
+    >
+      {slim ? (on ? '🔔' : '🔕') : label}
     </button>
   );
 }

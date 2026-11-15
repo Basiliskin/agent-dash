@@ -2,7 +2,7 @@
 .projects-page {
   display: flex;
   flex-direction: column;
-  height: 100vh;
+  height: 100%;
 }
 
 .projects-head {
@@ -18,12 +18,6 @@
 .projects-head h1 {
   margin: 0;
   font-size: 18px;
-}
-
-.projects-back {
-  font-size: 18px;
-  text-decoration: none;
-  color: var(--dim) !important;
 }
 
 .projects-split {
@@ -109,7 +103,7 @@
 @media (max-width: 720px) {
   .projects-page {
     height: auto;
-    min-height: 100vh;
+    min-height: 100%;
   }
 
   .projects-split {

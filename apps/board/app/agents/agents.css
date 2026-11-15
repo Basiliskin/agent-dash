@@ -2,7 +2,7 @@
 .agents-page {
   display: flex;
   flex-direction: column;
-  height: 100vh;
+  height: 100%;
 }
 
 .agents-head {
@@ -18,12 +18,6 @@
 .agents-head h1 {
   margin: 0;
   font-size: 18px;
-}
-
-.agents-back {
-  font-size: 18px;
-  text-decoration: none;
-  color: var(--dim) !important;
 }
 
 .agents-page .error {
@@ -298,7 +292,7 @@
 @media (max-width: 720px) {
   .agents-page {
     height: auto;
-    min-height: 100vh;
+    min-height: 100%;
   }
 
   .agents-split {

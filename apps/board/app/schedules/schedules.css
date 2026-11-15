@@ -1,6 +1,6 @@
 /* The Schedules page: every schedule on a timeline, then the list of what makes cards and the picked one in detail. */
 .schedules-page {
-  min-height: 100vh;
+  min-height: 100%;
 }
 
 .schedules-head {
@@ -16,12 +16,6 @@
 .schedules-head h1 {
   margin: 0;
   font-size: 18px;
-}
-
-.schedules-back {
-  font-size: 18px;
-  text-decoration: none;
-  color: var(--dim) !important;
 }
 
 .schedules-page .dim {

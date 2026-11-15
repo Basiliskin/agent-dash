@@ -1,0 +1,126 @@
+'use client';
+
+import { createContext, useCallback, useContext, useEffect, useState, type ReactElement, type ReactNode } from 'react';
+import { usePathname } from 'next/navigation';
+import type { CapacityView, CardTileView, LessonView, ProjectView } from '@agent-board/events';
+import { ANY_PROJECT } from '../lib/projects';
+import { serverApi } from './server-api';
+import { usePolling, useServerError } from './use-polling';
+
+/** What every page shares: the cards, capacity and lessons polled every two seconds, the projects, and the picked project. */
+export interface ShellData {
+  readonly cards: CardTileView[] | undefined;
+  readonly capacity: CapacityView | undefined;
+  readonly lessons: LessonView[] | undefined;
+  readonly projects: ProjectView[];
+  readonly now: Date;
+  readonly error: string | undefined;
+  readonly clearError: () => void;
+  readonly fail: (e: unknown) => void;
+  readonly refresh: () => void;
+  readonly project: string;
+  readonly setProject: (project: string) => void;
+  /** Whether the sidebar shows only icons. */
+  readonly slim: boolean;
+  readonly toggleSlim: () => void;
+}
+
+const ShellContext = createContext<ShellData | undefined>(undefined);
+
+/** The shared data, for a page inside the shell. */
+export function useShell(): ShellData {
+  const data = useContext(ShellContext);
+  if (!data) throw new Error('useShell is used outside AppShell');
+  return data;
+}
+
+const SLIM_KEY = 'agent-board:sidebar-slim';
+
+/** Whether the sidebar shows only icons, kept across visits. */
+function useSlim(): [boolean, () => void] {
+  const [slim, setSlim] = useState(false);
+  // Read after mounting: the server render has no localStorage, and both renders must match.
+  useEffect(() => {
+    try {
+      setSlim(localStorage.getItem(SLIM_KEY) === '1');
+    } catch {
+      // Storage blocked: the sidebar opens wide.
+    }
+  }, []);
+  const toggle = () => {
+    const next = !slim;
+    setSlim(next);
+    try {
+      if (next) localStorage.setItem(SLIM_KEY, '1');
+      else localStorage.removeItem(SLIM_KEY);
+    } catch {
+      // Storage blocked: the choice lasts until the tab closes.
+    }
+  };
+  return [slim, toggle];
+}
+
+/**
+ * The error from the shell's own reads. It is kept apart from the errors of actions, and the next read that works
+ * clears it, so a blip while on another page does not stay on the Board.
+ */
+function usePollError(): { error: string | undefined; failed: (e: unknown) => void; worked: () => void } {
+  const [error, setError] = useState<string>();
+  const failed = useCallback((e: unknown) => {
+    setError(String(e));
+  }, []);
+  const worked = useCallback(() => {
+    setError(undefined);
+  }, []);
+  return { error, failed, worked };
+}
+
+function useShellData(): ShellData {
+  const [cards, setCards] = useState<CardTileView[]>();
+  const [capacity, setCapacity] = useState<CapacityView>();
+  const [lessons, setLessons] = useState<LessonView[]>();
+  const [projects, setProjects] = useState<ProjectView[]>([]);
+  const [project, setProject] = useState(ANY_PROJECT);
+  const [now, setNow] = useState(() => new Date());
+  const { error, fail, clear } = useServerError();
+  const poll = usePollError();
+  const [slim, toggleSlim] = useSlim();
+  const pathname = usePathname();
+  const { failed, worked } = poll;
+
+  const refresh = useCallback(() => {
+    setNow(new Date());
+    Promise.all([
+      serverApi.board().then(setCards),
+      serverApi.capacity().then(setCapacity),
+      serverApi.lessons().then(setLessons),
+    ]).then(worked, failed);
+  }, [failed, worked]);
+  usePolling(refresh);
+
+  // Read again on each page change, so a project made on the Projects page shows on the Board.
+  useEffect(() => {
+    serverApi.projects().then(setProjects, failed);
+  }, [failed, pathname]);
+
+  return {
+    cards,
+    capacity,
+    lessons,
+    projects,
+    now,
+    error: error ?? poll.error,
+    clearError: clear,
+    fail,
+    refresh,
+    project,
+    setProject,
+    slim,
+    toggleSlim,
+  };
+}
+
+/** Gives the pages and the sidebar the shared data. */
+export function ShellProvider({ children }: { children: ReactNode }): ReactElement {
+  return <ShellContext.Provider value={useShellData()}>{children}</ShellContext.Provider>;
+}
