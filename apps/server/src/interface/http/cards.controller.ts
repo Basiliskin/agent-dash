@@ -23,6 +23,7 @@ import type {
   WorkFileContentView,
   WorkFileView,
 } from '@agent-board/events';
+import { AnswerQuestionsCommand } from '../../application/answer-questions.js';
 import { ListCardFilesQuery, ReadCardFileQuery } from '../../application/card-files.js';
 import { GetBoardQuery, GetCardQuery, GetCardTraceQuery } from '../../application/card-queries.js';
 import { KillTaskCommand, PauseTaskCommand, ResumeTaskCommand } from '../../application/control-task.js';
@@ -40,6 +41,7 @@ import {
 import { LiveFeed } from '../../application/ports.js';
 import { BoardErrorFilter } from './board-error.filter.js';
 import {
+  parseAnswersBody,
   parseCostLimitBody,
   parseCreateCardBody,
   parseNoteBody,
@@ -155,6 +157,13 @@ export class CardsController {
   @HttpCode(200)
   fix(@Param('id') id: string): Promise<CardSummaryView> {
     return this.commands.execute(new AskAgentToFixCommand(id));
+  }
+
+  /** Answers the questions the card's agent asked; its session continues with them. */
+  @Post(':id/answers')
+  @HttpCode(200)
+  answer(@Param('id') id: string, @Body() body: unknown): Promise<CardSummaryView> {
+    return this.commands.execute(new AnswerQuestionsCommand(id, parseAnswersBody(body)));
   }
 
   /** Lets the card spend more: the body's `limitUsd` becomes its own cost limit, above the one it has. */

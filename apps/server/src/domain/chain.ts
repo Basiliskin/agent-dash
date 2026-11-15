@@ -21,6 +21,7 @@ import { requestFix } from './fix.js';
 import { parseHandoffNote } from './handoff-note.js';
 import { readPlanEdits } from './plan-edits.js';
 import { resolvePlanEdits } from './plan.js';
+import { askQuestions, readQuestions } from './questions.js';
 
 /** What the chain asks of the world outside the domain when a task ends. */
 export interface ChainRules {
@@ -35,10 +36,13 @@ export interface ChainRules {
    * fails the task; absent for every other task.
    */
   readonly baseMerged?: boolean;
+  /** How long the task's current run lasted, which a task that asks questions adds to its running time. */
+  readonly runMs?: number;
 }
 
 /**
- * Ends the card's running task. A failed task stops the card for review, unless its agent can fix the failure and
+ * Ends the card's running task. A task whose agent asked questions waits on the user's answers, and the card stops
+ * for them. A failed task stops the card for review, unless its agent can fix the failure and
  * has not been asked to yet in this run: then the task keeps running and the server asks it to. A finished task with plan edits
  * stops it too, with the edits as a proposal, and so does a finished checkpoint. Otherwise the next pending task
  * starts, or, at the end of the chain, the card goes to Needs review.
@@ -54,6 +58,9 @@ export function finishTask(card: Card, outcome: TaskOutcome, ctx: EventContext, 
     const fix = settled.task.failure && requestFix(card, task, settled.task.failure, ctx);
     if (fix) return { card: { ...card, tasks: replaceTask(card.tasks, fix.task) }, events: [fix.event] };
     return stop({ ...card, tasks }, events, failureReason(settled.task), ctx);
+  }
+  if (settled.task.status === 'asking') {
+    return stop({ ...card, tasks }, events, { kind: 'questions', taskId: task.id }, ctx);
   }
   if (ending.edits.length > 0) return propose({ card: { ...card, tasks }, events }, settled.task, ending.edits, ctx);
   const next = tasks.find((t) => t.status === 'pending');
@@ -77,6 +84,8 @@ function settle(card: Card, outcome: TaskOutcome, rules: ChainRules & { ctx: Eve
   const ctx = rules.ctx;
   const fail = (reason: TaskFailureReason): Ending => ({ settled: failed(task, reason), edits: [] });
   if (outcome.kind === 'failed') return fail(outcome.reason);
+  const asking = asked(task, outcome.resultText, rules.runMs);
+  if (asking) return asking;
   const read = readPlanEdits(outcome.resultText);
   if (!read.ok) return fail({ kind: 'plan_edit_invalid', message: read.message });
   const note = parseHandoffNote(read.rest);
@@ -87,12 +96,8 @@ function settle(card: Card, outcome: TaskOutcome, rules: ChainRules & { ctx: Eve
     nextId: ctx.nextId,
   });
   if (!resolved.ok) return fail({ kind: 'plan_edit_invalid', message: resolved.message });
-  if (endsChain(card, task, resolved.edits.length) && card.work.kind === 'general' && !rules.reportWritten) {
-    return fail({ kind: 'no_report' });
-  }
-  if (task.updatesFrom !== undefined && rules.baseMerged === false) {
-    return fail({ kind: 'merge_unfinished', base: task.updatesFrom });
-  }
+  const missing = missingWork(card, task, resolved.edits.length, rules);
+  if (missing) return fail(missing);
   return {
     settled: {
       task: { ...task, status: 'done', handoffNote: note.note },
@@ -111,6 +116,29 @@ function settle(card: Card, outcome: TaskOutcome, rules: ChainRules & { ctx: Eve
     },
     edits: resolved.edits.map((edit, i) => ({ edit, reason: String(read.edits[i]?.reason) })),
   };
+}
+
+/**
+ * The task waiting on answers when its final message asks the user questions, or failed when the board cannot read
+ * them. Nothing when it asks none: then the message ends the task as usual.
+ */
+function asked(task: Task, resultText: string, runMs = 0): Ending | undefined {
+  const read = readQuestions(resultText);
+  if (!read.ok) return { settled: failed(task, { kind: 'questions_invalid', message: read.message }), edits: [] };
+  return read.questions.length > 0 ? { settled: askQuestions(task, read.questions, runMs), edits: [] } : undefined;
+}
+
+/**
+ * What a task that read well still left undone: for general work, the report a chain ends with; for a task
+ * resolving a pull request's conflicts, the merge. Nothing when the task is complete.
+ */
+function missingWork(card: Card, task: Task, edits: number, rules: ChainRules): TaskFailureReason | undefined {
+  if (endsChain(card, task, edits) && card.work.kind === 'general' && !rules.reportWritten)
+    return { kind: 'no_report' };
+  if (task.updatesFrom !== undefined && rules.baseMerged === false) {
+    return { kind: 'merge_unfinished', base: task.updatesFrom };
+  }
+  return undefined;
 }
 
 /** Whether finishing `task` with no plan edits ends the chain: no other task is waiting to run. */

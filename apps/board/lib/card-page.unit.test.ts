@@ -100,6 +100,10 @@ describe('initialPane', () => {
     expect(initialPane({ column: 'needs_review', tasks: [task('a', 'failed'), task('b', 'pending')] })).toBe('a');
   });
 
+  it('opens on the overview, with its questions, while a task asks', () => {
+    expect(initialPane({ column: 'needs_review', tasks: [task('a', 'failed'), task('b', 'asking')] })).toBe(OVERVIEW);
+  });
+
   it('opens on the overview otherwise', () => {
     expect(initialPane({ column: 'needs_review', tasks: [task('a', 'done')] })).toBe(OVERVIEW);
     expect(initialPane({ column: 'done', tasks: [task('a', 'failed')] })).toBe(OVERVIEW);

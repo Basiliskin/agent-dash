@@ -65,6 +65,19 @@ describe(SqliteCardStore.name, () => {
     expect(store.get(card.id)?.tasks[0]?.fixAsked).toBe(true);
   });
 
+  it('keeps the questions a task waits on answers to', () => {
+    const store = new SqliteCardStore(openDatabase(':memory:'));
+    const change = newChange();
+    store.save(change);
+    const { card } = change;
+    const [task] = card.tasks;
+    if (!task) throw new Error('no task');
+    expect(store.get(card.id)?.tasks[0]).not.toHaveProperty('questions');
+    const questions = [{ text: 'Slim sidebar?\nFor example icons only.', recommended: 'No' }];
+    store.save({ card: { ...card, tasks: [{ ...task, status: 'asking', questions }] }, events: [] });
+    expect(store.get(card.id)?.tasks[0]).toMatchObject({ status: 'asking', questions });
+  });
+
   it('keeps whether a card is repo work or general work', () => {
     const store = new SqliteCardStore(openDatabase(':memory:'));
     const repo = newChange();

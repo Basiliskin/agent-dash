@@ -29,7 +29,8 @@ export function atCheckpoint(card: Card): Task | undefined {
 
 /** The checkpoint the card waits at, with the task passing it starts. */
 function waiting(card: Card): { task: Task; next: Task } | undefined {
-  if (card.column !== 'needs_review') return undefined;
+  // A task waiting on answers to its questions comes first.
+  if (card.column !== 'needs_review' || card.tasks.some((t) => t.status === 'asking')) return undefined;
   const last = [...card.tasks].reverse().find((t) => t.status === 'done' || t.status === 'failed');
   if (last?.status !== 'done' || last.checkpoint === undefined || last.checkpointPassed) return undefined;
   const chain = card.proposal ? proposedChain(card) : card.tasks;

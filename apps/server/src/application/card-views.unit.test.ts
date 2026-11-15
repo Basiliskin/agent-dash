@@ -83,6 +83,16 @@ describe('reviewOf', () => {
     expect(fixable?.fixable).toBe(true);
     expect(reviewOf(card, requested({ kind: 'task_failed', taskId: 't2' }))).not.toHaveProperty('fixable');
     expect(reviewOf(card, requested({ kind: 'resume_failed', taskId: 'nope' }))?.summary).toBe('A task failed.');
+    const questions = [{ text: 'Slim?', recommended: 'No' }];
+    const asking = { ...done, status: 'asking', questions } as const;
+    const waits = { ...card, tasks: [asking] };
+    expect(reviewOf(waits, requested({ kind: 'questions', taskId: 't2' }))?.summary).toBe('builder asks 1 question');
+    const two = { ...card, tasks: [{ ...asking, questions: [...questions, ...questions] }] };
+    expect(reviewOf(two, requested({ kind: 'questions', taskId: 't2' }))?.summary).toBe('builder asks 2 questions');
+    expect(reviewOf(card, requested({ kind: 'questions', taskId: 'nope' }))?.summary).toBe(
+      'The agent asks 0 questions',
+    );
+    expect(toDetailView(waits, []).tasks[0]?.questions).toEqual(questions);
   });
 
   it('describes the first proposed plan edit with its reason', () => {

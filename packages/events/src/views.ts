@@ -15,6 +15,7 @@ import type {
   TaskFailureReason,
   TaskId,
   TaskStatus,
+  Question,
 } from './base.js';
 import type { ProjectId } from './projects.js';
 import type { SessionLineSummary } from './session.js';
@@ -93,7 +94,7 @@ export interface CardOriginView {
 
 /** Why a card waits for review. */
 export interface CardReviewView {
-  reason: 'chain_finished' | 'plan_edit' | 'task_failed' | 'resume_failed' | 'checkpoint';
+  reason: 'chain_finished' | 'plan_edit' | 'task_failed' | 'resume_failed' | 'checkpoint' | 'questions';
   /** One line: the last handoff note's "done", the failure, or the proposed plan edit. */
   summary: string;
   rejectsTo?: AgentName;
@@ -180,6 +181,8 @@ export interface TaskView {
   failure?: TaskFailureReason;
   /** A paused task the user asked to resume, waiting for a free slot. */
   resumeRequested?: true;
+  /** What an asking task's agent asked the user, each with the answer it recommends. */
+  questions?: Question[];
   /** The card stops for the user's review after this task; what the next one starts from. */
   checkpoint?: CheckpointThen;
   /** What the user said at this checkpoint, and where its work is kept. */

@@ -9,9 +9,10 @@ export type CardColumn = 'backlog' | 'ready' | 'running' | 'needs_review' | 'don
 
 /**
  * A task's status. Main path is pending → running → done;
- * interrupted, failed and cancelled sit beside it.
+ * interrupted, failed and cancelled sit beside it. `asking`: the agent asked the user questions and waits for the
+ * answers, its slot free and its time limit stopped.
  */
-export type TaskStatus = 'pending' | 'running' | 'paused' | 'done' | 'interrupted' | 'failed' | 'cancelled';
+export type TaskStatus = 'pending' | 'running' | 'paused' | 'asking' | 'done' | 'interrupted' | 'failed' | 'cancelled';
 
 export type CardId = string;
 export type TaskId = string;
@@ -78,10 +79,24 @@ export type TaskFailureReason =
   | { kind: 'stopped_by_user' }
   /** General work's chain ended without a non-empty REPORT.md in the card's folder. */
   | { kind: 'no_report' }
+  /** The task's final message asked questions the board cannot read, such as more than three at once. */
+  | { kind: 'questions_invalid'; message: string }
   /** A task resolving a pull request's conflicts ended without the base merged and committed on its branch. */
   | { kind: 'merge_unfinished'; base: string }
   /** The session exited with an error. */
   | { kind: 'session_error'; message: string; exitCode?: number };
+
+/** A question an agent asked the user in a question round, with the answer it recommends. */
+export interface Question {
+  text: string;
+  recommended: string;
+}
+
+/** A question of a round with the user's answer to it. */
+export interface AnsweredQuestion {
+  question: string;
+  answer: string;
+}
 
 /** A GitHub issue on the board's repo, as a card points at it. */
 export interface IssueLink {

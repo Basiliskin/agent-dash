@@ -4,6 +4,7 @@ import { cardTone, reviewLabel } from '../lib/board';
 import { workPlace } from '../lib/card-detail';
 import { cardVersion } from '../lib/card-files';
 import { CheckpointDecision } from './checkpoint-decision';
+import { QuestionRound } from './question-round';
 import { TraceTable } from './trace-view';
 import { WorkFiles } from './work-files';
 
@@ -24,6 +25,7 @@ export function CardOverview({
       )}
       {card.proposal && <Proposal proposal={card.proposal} />}
       <CheckpointDecision card={card} />
+      <QuestionRound card={card} />
       <h2>Goal</h2>
       <p className="pre">{card.goal}</p>
       <WorkPlace card={card} />

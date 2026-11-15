@@ -3,6 +3,7 @@ import type { Card, Task } from './card.js';
 import { checkpointThen } from './checkpoint.js';
 import { whatToFix, type FixableFailure } from './fix.js';
 import { PLAN_EDIT_INSTRUCTIONS } from './plan-edits.js';
+import { QUESTION_INSTRUCTIONS } from './questions.js';
 
 /**
  * The prompt a task's session starts with: the agent's role, the card's goal, the chain with this task's
@@ -23,6 +24,8 @@ export function buildTaskPrompt(input: { card: Card; task: Task; role: string; p
     `You are the ${task.agent} for this card.`,
     ...WORKPLACE[card.work.kind],
     ...checkpointLines(card, task),
+    '',
+    ...QUESTION_INSTRUCTIONS,
     '',
     ...HANDOFF_INSTRUCTIONS,
     ...(card.tasks.length > 1 ? ['', ...PLAN_EDIT_INSTRUCTIONS] : []),
@@ -173,7 +176,8 @@ export function buildRejectionPrompt(comment: string, work: CardWork['kind']): s
 export function buildFixPrompt(reason: FixableFailure): string {
   const redo = FIX_REDO[reason.kind] ?? 'Your work stands; do not redo it. Write your whole final message again.';
   const planEdits = reason.kind === 'plan_edit_invalid' ? ['', ...PLAN_EDIT_INSTRUCTIONS] : [];
-  return [whatToFix(reason), redo, ...planEdits, '', ...HANDOFF_INSTRUCTIONS].join('\n');
+  const questions = reason.kind === 'questions_invalid' ? ['', ...QUESTION_INSTRUCTIONS] : [];
+  return [whatToFix(reason), redo, ...planEdits, ...questions, '', ...HANDOFF_INSTRUCTIONS].join('\n');
 }
 
 /** What to do again for a failure that needs more than the final message written again. */

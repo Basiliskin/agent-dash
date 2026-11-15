@@ -52,11 +52,17 @@ function agentOf(card: Card, taskId: string): string {
 function describeEvent(card: Card, event: BoardEvent): string {
   if (isLessonEvent(event)) return describeLessonEvent(event);
   if (isCheckpointEvent(event)) return describeCheckpointEvent(event);
+  if (event.type === 'card.questions_answered') return `You answered: ${answers(event.answers)}`;
   if ('taskId' in event) return describeTaskEvent(event);
   if (event.type === 'chain.plan_edit_proposed') {
     return `Proposed: ${describePlanEdit(card, event.edit)}. Reason: ${event.reason}`;
   }
   return describeCardEvent(event);
+}
+
+/** A round's answers on one line each, numbered, after their questions. */
+function answers(answered: readonly { question: string; answer: string }[]): string {
+  return answered.map((a, i) => `${String(i + 1)}. ${firstLine(a.question)} ${a.answer}`).join('\n');
 }
 
 const LESSON_EVENTS: ReadonlySet<BoardEvent['type']> = new Set([
@@ -141,7 +147,7 @@ function describeNoteEvent(event: NoteEvent): string {
   return (NOTES[event.type] as (e: NoteEvent) => string)(event);
 }
 
-function describeCardEvent(event: Exclude<CardEvent, CheckpointEvent>): string {
+function describeCardEvent(event: Exclude<CardEvent, CheckpointEvent | { type: 'card.questions_answered' }>): string {
   if (isNoteEvent(event)) return describeNoteEvent(event);
   switch (event.type) {
     case 'card.created':
@@ -195,11 +201,16 @@ function describeTaskEvent(event: Exclude<TaskEvent, CheckpointEvent>): string {
   if (event.type === 'task.cancelled' && event.stopEventId !== undefined) {
     return 'Cancelled: the card stopped at the checkpoint';
   }
-  if (event.type === 'task.resumed') {
-    return event.from === 'paused' ? 'Resumed after the pause' : 'Resumed after the restart';
-  }
+  if (event.type === 'task.asked') return `Asked you: ${event.questions.map((q) => firstLine(q.text)).join(' · ')}`;
+  if (event.type === 'task.resumed') return RESUMED[event.from];
   return PLAIN_TASK[event.type];
 }
+
+const RESUMED = {
+  paused: 'Resumed after the pause',
+  interrupted: 'Resumed after the restart',
+  asking: 'Went on with your answers',
+} as const;
 
 /** The first line of a handoff note's part, without its list marker; the whole part is on the task. */
 function firstLine(text: string): string {
@@ -219,6 +230,8 @@ function reviewReason(reason: ReviewRequestReason): string {
       return 'a task failed after its resume';
     case 'checkpoint':
       return 'a checkpoint: try the work, then pass it or stop here';
+    case 'questions':
+      return 'questions for you to answer';
   }
 }
 
@@ -237,6 +250,7 @@ export function describeFailure(reason: TaskFailureReason): string {
     case 'resume_failed':
     case 'session_error':
     case 'plan_edit_invalid':
+    case 'questions_invalid':
       return reason.message;
   }
 }

@@ -65,6 +65,7 @@ const REVIEW_LABELS: Record<CardReviewView['reason'], string> = {
   task_failed: 'Task failed',
   resume_failed: 'Task failed',
   checkpoint: 'Try it: checkpoint',
+  questions: 'Questions for you',
 };
 
 /** The coloured label on a card that waits for review. */
@@ -85,6 +86,7 @@ const REVIEW_TONES: Record<CardReviewView['reason'], Tone> = {
   task_failed: 'bad',
   resume_failed: 'bad',
   checkpoint: 'plan',
+  questions: 'info',
 };
 
 /** The card's tone: what colours its top edge. Only cards that want attention have one. */

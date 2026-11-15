@@ -73,10 +73,14 @@ export function railNote(task: Pick<TaskView, 'status'>, run: TaskRun): string {
 /** What the page shows beside the rail: the card's overview, or one of its tasks by id. */
 export const OVERVIEW = 'overview';
 
-/** The pane a card opens on: the task that is running or paused, else the failed task it waits on, else the overview. */
+/**
+ * The pane a card opens on: the task that is running or paused, else the failed task it waits on, else the overview,
+ * which also holds the questions an asking task waits on.
+ */
 export function initialPane(card: Pick<CardDetailView, 'column' | 'tasks'>): string {
   const live = card.tasks.find((t) => t.status === 'running' || t.status === 'paused');
   if (live) return live.id;
+  if (card.tasks.some((t) => t.status === 'asking')) return OVERVIEW;
   const failed = card.column === 'needs_review' ? card.tasks.findLast((t) => t.status === 'failed') : undefined;
   return failed?.id ?? OVERVIEW;
 }

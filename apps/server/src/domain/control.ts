@@ -11,6 +11,7 @@ import {
   type EventContext,
   type Task,
 } from './card.js';
+import { askingTask, killAskingTask } from './questions.js';
 import { workedTask, type WorkedTask } from './review.js';
 
 // The user's controls over a task while its card is Running: pause it, resume it, or kill it.
@@ -90,8 +91,13 @@ export function continuePausedTask(card: Card, ctx: EventContext): Change & { ta
   };
 }
 
-/** running or paused → failed, stopped by the user. The card goes to Needs review, where a rejection restarts it. */
+/**
+ * running, paused or asking → failed, stopped by the user. The card goes to, or stays in, Needs review, where a
+ * rejection restarts the task.
+ */
 export function killTask(card: Card, ctx: EventContext): Change {
+  const asking = askingTask(card);
+  if (asking) return killAskingTask(card, asking, ctx);
   requireColumn(card, 'running', 'kill');
   const task = activeTask(card);
   if (!task) throw new DomainError(`Cannot kill card ${card.id}: no task is running or paused`);

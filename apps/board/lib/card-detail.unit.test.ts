@@ -12,6 +12,7 @@ import {
   costRoom,
   reviewActions,
   checkpointChoice,
+  questionRound,
 } from './card-detail';
 
 const line = (id: string, extra: Partial<SessionLineView> = {}): SessionLineView => ({
@@ -271,5 +272,34 @@ describe('checkpointChoice', () => {
 
   it('keeps Approve off a card waiting at a checkpoint', () => {
     expect(reviewActions(waiting('fresh')).canApprove).toBe(false);
+  });
+});
+
+describe('questionRound', () => {
+  const questions = [
+    { text: 'Slim sidebar?', recommended: 'No' },
+    { text: 'Dark mode?', recommended: 'Yes' },
+  ];
+  const asking: CardDetailView = {
+    ...card,
+    column: 'needs_review',
+    tasks: [{ id: 'a', agent: 'griller', title: 'Q', status: 'asking', questions }],
+  };
+
+  it('gives the questions the card waits on, the boxes starting on the recommended answers', () => {
+    expect(questionRound(asking)).toEqual({ agent: 'griller', questions, answers: ['No', 'Yes'] });
+    expect(questionRound({ ...asking, column: 'running' })).toBeUndefined();
+    expect(
+      questionRound({ ...asking, tasks: [{ id: 'a', agent: 'griller', title: 'Q', status: 'asking' }] }),
+    ).toBeUndefined();
+  });
+
+  it('offers Kill but neither approve nor send back while the agent waits on answers', () => {
+    expect(controlActions(asking)).toEqual({ canPause: false, canResume: false, canKill: true });
+    expect(reviewActions(asking)).toMatchObject({ canReject: false, canApprove: false });
+  });
+
+  it('shows why questions could not be read', () => {
+    expect(failureText({ kind: 'questions_invalid', message: 'too many' })).toBe('too many');
   });
 });

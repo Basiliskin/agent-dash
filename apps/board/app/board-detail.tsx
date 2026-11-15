@@ -5,13 +5,14 @@ import { useEffect, useState, type ReactElement } from 'react';
 import type { CardDetailView, CardTileView } from '@agent-board/events';
 import { ago, cardTone, money, reviewLabel, taskNote } from '../lib/board';
 import { columnLabel } from '../lib/board-columns';
-import { controlActions, costRoom, lessonLabel } from '../lib/card-detail';
+import { controlActions, costRoom, lessonLabel, questionRound } from '../lib/card-detail';
 import { ActButton } from './act-button';
 import { ApproveButton } from './approve-button';
 import { PullRequestActions } from './pull-request-actions';
 import { CheckpointDecision } from './checkpoint-decision';
 import { CostLimit } from './cost-limit';
 import { FixButton } from './fix-button';
+import { QuestionRound } from './question-round';
 import { ReviewComment } from './review-comment';
 import { serverApi } from './server-api';
 import type { ServerAction } from './use-server-action';
@@ -94,6 +95,16 @@ function DetailActions({
   readonly card: CardDetailView;
   readonly server: ServerAction;
 }): ReactElement | null {
+  if (questionRound(card)) {
+    return (
+      <>
+        <div className="detail-actions">
+          <QuestionRound card={card} />
+        </div>
+        <ControlActions card={card} server={server} />
+      </>
+    );
+  }
   if (card.column === 'needs_review') return <ReviewActions card={card} server={server} />;
   if (card.column === 'done') {
     return (

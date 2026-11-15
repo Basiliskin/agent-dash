@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { CardId, TaskId } from '@agent-board/events';
-import type { Card, TaskOutcome } from '../domain/card.js';
+import { runningTask, type Card, type TaskOutcome } from '../domain/card.js';
+import { currentRunMs } from '../domain/control.js';
 import { finishTask } from '../domain/chain.js';
 import { agentCanFix } from '../domain/fix.js';
 import { buildFixPrompt } from '../domain/task-prompt.js';
@@ -87,7 +88,10 @@ export class TaskSession {
   private async end(cardId: CardId, outcome: TaskOutcome): Promise<void> {
     const rules = await this.policy.rules(this.cards.load(cardId));
     // Loaded again after the wait, so the change applies to the card as it is now.
-    const change = finishTask(this.cards.load(cardId), outcome, this.cards.context(), rules);
+    const now = this.cards.load(cardId);
+    const ctx = this.cards.context();
+    const runMs = currentRunMs(this.cards.history(cardId), runningTask(now).id, ctx.at);
+    const change = finishTask(now, outcome, ctx, { ...rules, runMs });
     const card = this.cards.save(change);
     const next = card.tasks.find((t) => t.status === 'running');
     const fix = change.events.find((e) => e.type === 'task.fix_requested');

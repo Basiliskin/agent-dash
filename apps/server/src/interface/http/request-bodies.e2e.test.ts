@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
 import {
+  parseAnswersBody,
   parseCostLimitBody,
   parseCreateCardBody,
   parseNoteBody,
@@ -126,6 +127,15 @@ describe('requiredQuery', () => {
     expect(requiredQuery('a.md', 'path')).toBe('a.md');
     for (const value of [undefined, '', ['a', 'b']]) {
       expect(() => requiredQuery(value, 'path')).toThrow('path is required');
+    }
+  });
+});
+
+describe('parseAnswersBody', () => {
+  it('takes one text answer for each question, and nothing else', () => {
+    expect(parseAnswersBody({ answers: ['No', 'Yes'] })).toEqual(['No', 'Yes']);
+    for (const body of [{}, { answers: [] }, { answers: 'No' }, { answers: ['No', 3] }, null]) {
+      expect(() => parseAnswersBody(body)).toThrow(BadRequestException);
     }
   });
 });

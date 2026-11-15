@@ -1,0 +1,9 @@
+{
+  "summary": "Question the goal, then plan, build and review: for work whose goal is still vague",
+  "tasks": [
+    { "agent": "griller", "title": "Question the goal" },
+    { "agent": "planner", "title": "Plan from the decisions" },
+    { "agent": "builder", "title": "Build the change" },
+    { "agent": "reviewer", "title": "Review the change" }
+  ]
+}

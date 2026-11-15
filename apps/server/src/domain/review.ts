@@ -20,8 +20,14 @@ import { applyProposal, proposedChain, requireProposal } from './plan.js';
 /** A task that ran, with the workspace it ran in. */
 export type WorkedTask = Task & { readonly sessionId: string; readonly worktreePath: string };
 
-/** The task the user is reviewing: the last one that ran. */
+/** Whether a task of the card waits on the user's answers to its questions. */
+export function waitsOnAnswers(card: Card): boolean {
+  return card.tasks.some((t) => t.status === 'asking');
+}
+
+/** The task the user is reviewing: the last one that ran. None while a task waits on answers to its questions. */
 export function reviewedTask(card: Card): WorkedTask {
+  if (waitsOnAnswers(card)) throw new DomainError(`Card ${card.id} waits on your answers to its agent's questions`);
   const task = [...card.tasks].reverse().find((t) => t.status === 'done' || t.status === 'failed');
   if (!task) throw new DomainError(`Card ${card.id} has no finished task to review`);
   return workedTask(task);
@@ -189,7 +195,9 @@ export function rejectionTarget(card: Card, canChangeFiles: (agent: string) => b
 
 /** While the card waits for review: the agent a rejection would go back to. */
 export function rejectsTo(card: Card, canChangeFiles: (agent: string) => boolean): string | undefined {
-  return card.column === 'needs_review' ? rejectionTarget(card, canChangeFiles).agent : undefined;
+  return card.column === 'needs_review' && !waitsOnAnswers(card)
+    ? rejectionTarget(card, canChangeFiles).agent
+    : undefined;
 }
 
 /** Adds a lesson for the agent of `task`, the task the rejection reopened, to the rejection's change. */

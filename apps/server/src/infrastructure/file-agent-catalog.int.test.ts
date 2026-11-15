@@ -81,10 +81,17 @@ describe(FileAgentCatalog.name, () => {
     await expect(catalog.profile('e')).rejects.toThrow('needs "model"');
   });
 
-  it('reads the four starter agents committed in this repo', async () => {
+  it('reads the starter agents committed in this repo', async () => {
     const catalog = new FileAgentCatalog(join(import.meta.dirname, '../../../../agents'));
     const agents = await catalog.list();
-    expect(agents.map((a) => a.name)).toEqual(['builder', 'investigator', 'planner', 'prototyper', 'reviewer']);
+    expect(agents.map((a) => a.name)).toEqual([
+      'builder',
+      'griller',
+      'investigator',
+      'planner',
+      'prototyper',
+      'reviewer',
+    ]);
     const web = agents.filter((a) => a.tools.includes('WebFetch')).map((a) => a.name);
     expect(web).toEqual(['investigator', 'planner']);
   });

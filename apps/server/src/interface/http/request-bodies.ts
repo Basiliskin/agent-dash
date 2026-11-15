@@ -67,6 +67,15 @@ export function parseNoteBody(body: unknown): string | undefined {
   return optionalText(asObject(body), 'note').note;
 }
 
+/** Checks the body of `POST /cards/:id/answers`: one non-empty answer for each question, in order. */
+export function parseAnswersBody(body: unknown): string[] {
+  const answers = asObject(body)['answers'];
+  if (!Array.isArray(answers) || answers.length === 0 || answers.some((a) => typeof a !== 'string')) {
+    throw new BadRequestException('answers must be a list of text, one for each question');
+  }
+  return answers as string[];
+}
+
 /** Checks the body of `POST /cards/:id/cost-limit`: the card's new limit in US dollars, a number above zero. */
 export function parseCostLimitBody(body: unknown): number {
   const limit = asObject(body)['limitUsd'];

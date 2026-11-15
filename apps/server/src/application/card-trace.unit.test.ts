@@ -506,6 +506,62 @@ const EVENTS: [BoardEvent, string][] = [
     { ...base, at: '33', type: 'card.webhook_skipped', actor: server, webhook: 'build-failed', calledAt: 'C2' },
     'Skipped a call to webhook build-failed at C2: this card is not Done yet',
   ],
+  [
+    {
+      ...task('b', 'builder'),
+      at: '34',
+      type: 'task.asked',
+      actor: { kind: 'agent', agent: 'builder', taskId: 'b' },
+      from: 'running',
+      to: 'asking',
+      sessionId: 's',
+      questions: [
+        { text: 'Slim sidebar?\nFor example icons only.', recommended: 'No' },
+        { text: 'Dark mode?', recommended: 'Yes' },
+      ],
+      ranMs: 1,
+    },
+    'Asked you: Slim sidebar? · Dark mode?',
+  ],
+  [
+    {
+      ...base,
+      at: '35',
+      type: 'card.review_requested',
+      actor: server,
+      from: 'running',
+      to: 'needs_review',
+      reason: { kind: 'questions', taskId: 'b' },
+    },
+    'Stopped for review: questions for you to answer',
+  ],
+  [
+    {
+      ...task('b', 'builder'),
+      at: '36',
+      type: 'card.questions_answered',
+      actor: user,
+      from: 'needs_review',
+      to: 'running',
+      answers: [
+        { question: 'Slim sidebar?\nFor example icons only.', answer: 'No' },
+        { question: 'Dark mode?', answer: 'Yes' },
+      ],
+    },
+    'You answered: 1. Slim sidebar? No\n2. Dark mode? Yes',
+  ],
+  [
+    {
+      ...task('b', 'builder'),
+      at: '37',
+      type: 'task.resumed',
+      actor: server,
+      from: 'asking',
+      to: 'running',
+      sessionId: 's',
+    },
+    'Went on with your answers',
+  ],
 ];
 
 describe('cardTrace', () => {
@@ -694,5 +750,6 @@ describe('describeFailure', () => {
     expect(describeFailure({ kind: 'session_error', message: 'boom' })).toBe('boom');
     expect(describeFailure({ kind: 'time_limit', elapsedMs: 2, limitMs: 1 })).toBe('time limit');
     expect(describeFailure({ kind: 'merge_unfinished', base: 'main' })).toBe('origin/main is not merged and committed');
+    expect(describeFailure({ kind: 'questions_invalid', message: 'too many' })).toBe('too many');
   });
 });

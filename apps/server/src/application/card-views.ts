@@ -77,7 +77,9 @@ export function reviewOf(card: Card, history: readonly BoardEvent[], rejectsTo?:
       ? finishedSummary(card)
       : reason.kind === 'plan_edit'
         ? planSummary(card, card.proposal)
-        : failedSummary(card.tasks.find((t) => t.id === reason.taskId));
+        : reason.kind === 'questions'
+          ? questionsSummary(card.tasks.find((t) => t.id === reason.taskId))
+          : failedSummary(card.tasks.find((t) => t.id === reason.taskId));
   const checkpoint = checkpointWait(card);
   return {
     reason: reason.kind,
@@ -106,6 +108,11 @@ function planSummary(card: Card, proposal: Proposal | undefined): string {
   if (!proposal || !first) return 'Plan edits proposed.';
   const more = rest.length === 0 ? '' : ` (+${String(rest.length)} more)`;
   return `${proposal.agent} proposes: ${describePlanEdit(card, first.edit)}: ${first.reason}${more}`;
+}
+
+function questionsSummary(task: Task | undefined): string {
+  const count = task?.questions?.length ?? 0;
+  return `${task?.agent ?? 'The agent'} asks ${String(count)} question${count === 1 ? '' : 's'}`;
 }
 
 function failedSummary(task: Task | undefined): string {
@@ -183,6 +190,7 @@ function toTaskView(task: Task): TaskView {
     ...(task.handoffNote === undefined ? {} : { handoffNote: task.handoffNote }),
     ...(task.failure === undefined ? {} : { failure: task.failure }),
     ...(task.resumeRequestedAt === undefined ? {} : { resumeRequested: true }),
+    ...(task.questions === undefined ? {} : { questions: [...task.questions] }),
     ...(task.checkpoint === undefined ? {} : { checkpoint: task.checkpoint }),
     ...(task.checkpointPassed === undefined ? {} : { checkpointPassed: task.checkpointPassed }),
   };

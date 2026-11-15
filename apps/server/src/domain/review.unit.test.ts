@@ -31,6 +31,7 @@ import {
   reviewedTask,
   taskToApprove,
   taskToContinueWith,
+  waitsOnAnswers,
   workedTask,
   withLessonRequest,
 } from './review.js';
@@ -340,5 +341,13 @@ describe('reviewing at a checkpoint', () => {
     const { card } = rejectCard(reviewed, 'Fix', laterContext(), canChangeFiles);
     expect(card.tasks.map((t) => t.status)).toEqual(['done', 'running', 'pending']);
     expect(PROTOTYPE[0]?.checkpoint).toBe('fresh');
+  });
+});
+
+describe('waitsOnAnswers', () => {
+  it('is true only while a task of the card waits on answers to its questions', () => {
+    const ask = '## Questions\n1. Slim?\nRecommended: No';
+    expect(waitsOnAnswers(finished(runningCard(), ask))).toBe(true);
+    expect(waitsOnAnswers(finished(runningCard()))).toBe(false);
   });
 });

@@ -4,6 +4,7 @@
 //
 // Environment:
 //   FAKE_CLAUDE_FIXTURE   which recording to print (a file in ./fixtures), default "success.jsonl"
+//   FAKE_CLAUDE_RESUME_FIXTURE  what a resumed session (one with --resume) prints instead, default the same
 //   FAKE_CLAUDE_DELAY_MS  pause between lines, default 0
 //   FAKE_CLAUDE_EXIT      exit code after the last line, default 0
 //   FAKE_CLAUDE_HANG      "1" keeps running after the last line, until killed
@@ -37,7 +38,8 @@ if (args.includes('--no-session-persistence')) {
 if (process.env.FAKE_CLAUDE_REPORT !== undefined) writeFileSync('REPORT.md', process.env.FAKE_CLAUDE_REPORT);
 if (process.env.FAKE_CLAUDE_COMMIT === '1') execFileSync('git', ['commit', '-q', '--allow-empty', '-m', 'Fake work']);
 
-const fixture = join(import.meta.dirname, 'fixtures', process.env.FAKE_CLAUDE_FIXTURE ?? 'success.jsonl');
+const resumed = idFlag === '--resume' ? process.env.FAKE_CLAUDE_RESUME_FIXTURE : undefined;
+const fixture = join(import.meta.dirname, 'fixtures', resumed ?? process.env.FAKE_CLAUDE_FIXTURE ?? 'success.jsonl');
 const delay = Number(process.env.FAKE_CLAUDE_DELAY_MS ?? 0);
 for (const line of readFileSync(fixture, 'utf8').split('\n').filter(Boolean)) {
   process.stdout.write(line.replaceAll('{{SESSION_ID}}', sessionId) + '\n');

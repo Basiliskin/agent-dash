@@ -6,6 +6,7 @@ import type {
   HandoffNote,
   LessonDraft,
   LessonStatus,
+  Question,
   TaskFailureReason,
   TaskStatus,
 } from '@agent-board/events';
@@ -122,14 +123,15 @@ export class SqliteCardStore extends CardStore {
     this.db
       .prepare(
         `INSERT INTO tasks (id, card_id, position, agent, title, status, session_id, worktree_path, branch, handoff_note,
-           failure, resumed, ran_ms, resume_requested_at, checkpoint, checkpoint_passed, fix_asked, updates_from)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           failure, resumed, ran_ms, resume_requested_at, checkpoint, checkpoint_passed, fix_asked, updates_from,
+           questions)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET position = excluded.position, status = excluded.status,
            session_id = excluded.session_id, worktree_path = excluded.worktree_path, branch = excluded.branch,
            handoff_note = excluded.handoff_note, failure = excluded.failure, resumed = excluded.resumed,
            ran_ms = excluded.ran_ms, resume_requested_at = excluded.resume_requested_at,
            checkpoint = excluded.checkpoint, checkpoint_passed = excluded.checkpoint_passed,
-           fix_asked = excluded.fix_asked, updates_from = excluded.updates_from`,
+           fix_asked = excluded.fix_asked, updates_from = excluded.updates_from, questions = excluded.questions`,
       )
       .run(
         task.id,
@@ -150,6 +152,7 @@ export class SqliteCardStore extends CardStore {
         jsonOrNull(task.checkpointPassed),
         task.fixAsked ? 1 : 0,
         task.updatesFrom ?? null,
+        jsonOrNull(task.questions),
       );
   }
 
@@ -194,6 +197,7 @@ function toTask(row: Row): Task {
     ...optionalJson<CheckpointPassed>('checkpointPassed', row['checkpoint_passed']),
     ...(row['fix_asked'] === 1 ? { fixAsked: true } : {}),
     ...optional('updatesFrom', row['updates_from']),
+    ...optionalJson<readonly Question[]>('questions', row['questions']),
   };
 }
 

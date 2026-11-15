@@ -7,66 +7,23 @@
 
 import type { ProjectId } from './projects.js';
 import type {
-  Actor,
   AgentName,
-  CardColumn,
-  CardId,
   CheckpointRecord,
   CheckpointThen,
   EventId,
-  HandoffNote,
   IsoTimestamp,
   IssueLink,
   LessonDraft,
   LessonId,
   LessonStatus,
-  TaskFailureReason,
   TaskId,
-  TaskStatus,
+  AnsweredQuestion,
 } from './base.js';
 
 export type * from './base.js';
-
-// ---------------------------------------------------------------------------
-// Event envelope
-// ---------------------------------------------------------------------------
-
-/** Fields every event carries. `type` is the discriminant. */
-interface EventBase<TType extends string, TActor extends Actor> {
-  id: EventId;
-  type: TType;
-  at: IsoTimestamp;
-  cardId: CardId;
-  actor: TActor;
-}
-
-/** A card moving from one column to another. */
-interface CardTransition<
-  TType extends string,
-  TFrom extends CardColumn,
-  TTo extends CardColumn,
-  TActor extends Actor,
-> extends EventBase<TType, TActor> {
-  from: TFrom;
-  to: TTo;
-}
-
-/** A task changing status. */
-interface TaskTransition<
-  TType extends string,
-  TFrom extends TaskStatus,
-  TTo extends TaskStatus,
-  TActor extends Actor,
-> extends EventBase<TType, TActor> {
-  taskId: TaskId;
-  agent: AgentName;
-  from: TFrom;
-  to: TTo;
-}
-
-type UserActor = Extract<Actor, { kind: 'user' }>;
-type ServerActor = Extract<Actor, { kind: 'server' }>;
-type AgentActor = Extract<Actor, { kind: 'agent' }>;
+export type * from './task-events.js';
+import type { CardTransition, EventBase, ServerActor, UserActor, AgentActor } from './envelope.js';
+import type { TaskEvent } from './task-events.js';
 
 // ---------------------------------------------------------------------------
 // Card events
@@ -161,12 +118,17 @@ export type ReviewRequestReason =
   /** A task failed (limit reached, session error, incomplete handoff note); the user decides what next. */
   | { kind: 'task_failed'; taskId: TaskId }
   /** A checkpoint's task finished, and tasks remain: the user tries the work before the chain goes on. */
-  | { kind: 'checkpoint'; taskId: TaskId };
+  | { kind: 'checkpoint'; taskId: TaskId }
+  /** A task's agent asked the user questions; its task waits on the answers. */
+  | { kind: 'questions'; taskId: TaskId };
 
-/** Running → Needs review. */
+/**
+ * Running → Needs review. Needs review → Needs review when the user kills a task waiting on answers: the card
+ * then waits on the failed task instead.
+ */
 export interface CardReviewRequested extends CardTransition<
   'card.review_requested',
-  'running',
+  'running' | 'needs_review',
   'needs_review',
   ServerActor
 > {
@@ -228,6 +190,18 @@ export interface CardRejected extends CardTransition<'card.rejected', 'needs_rev
   comment: string;
   /** The task whose agent receives the comment. */
   returnedToTaskId: TaskId;
+}
+
+/** Needs review → Running. The user answered a question round; the asking task continues with the answers. */
+export interface CardQuestionsAnswered extends CardTransition<
+  'card.questions_answered',
+  'needs_review',
+  'running',
+  UserActor
+> {
+  taskId: TaskId;
+  agent: AgentName;
+  answers: AnsweredQuestion[];
 }
 
 /**
@@ -304,105 +278,8 @@ export type CardEvent =
   | CardChainContinued
   | CardCheckpointPassed
   | CardStoppedAtCheckpoint
-  | CardRejected;
-
-// ---------------------------------------------------------------------------
-// Task events
-// ---------------------------------------------------------------------------
-
-/** pending → running. Dependencies are done with complete handoff notes and a slot was free. */
-export interface TaskStarted extends TaskTransition<'task.started', 'pending', 'running', ServerActor> {
-  sessionId: string;
-  /** Where the task works: its worktree, or for general work the card's folder. */
-  worktreePath: string;
-  /** The task's branch; absent for general work, which has no git. */
-  branch?: string;
-}
-
-/** running → done, with a complete handoff note. */
-export interface TaskFinished extends TaskTransition<'task.finished', 'running', 'done', ServerActor> {
-  handoffNote: HandoffNote;
-}
-
-/** running → interrupted. The server restarted mid-run. */
-export interface TaskInterrupted extends TaskTransition<'task.interrupted', 'running', 'interrupted', ServerActor> {
-  sessionId: string;
-}
-
-/**
- * interrupted or paused → running, via `--resume <session-id>`. An interrupted task gets this once; a paused
- * one gets it when the user asked to resume it and a slot is free.
- */
-export interface TaskResumed extends TaskTransition<'task.resumed', 'interrupted' | 'paused', 'running', ServerActor> {
-  sessionId: string;
-}
-
-/** running → paused. The user stopped the session to continue it later; its slot is free meanwhile. */
-export interface TaskPaused extends TaskTransition<'task.paused', 'running', 'paused', UserActor> {
-  sessionId: string;
-  /** How long the task has run in all, so its time limit counts only time actually running. */
-  ranMs: number;
-}
-
-/** paused → paused. The user asked to continue the task; it resumes ahead of Ready cards once a slot is free. */
-export interface TaskResumeRequested extends TaskTransition<'task.resume_requested', 'paused', 'paused', UserActor> {}
-
-/** running or paused → failed. The user stopped the task for good; the card goes to Needs review. */
-export interface TaskKilled extends TaskTransition<'task.killed', 'running' | 'paused', 'failed', UserActor> {}
-
-/** running → failed, or interrupted → failed when the resume itself fails. */
-export interface TaskFailed extends TaskTransition<'task.failed', 'running' | 'interrupted', 'failed', ServerActor> {
-  reason: TaskFailureReason;
-}
-
-/**
- * running → running. The task's final message failed in a way its agent can fix, such as plan edits the board
- * could not read; the server sends the reason back into the same session instead of failing the task. Once per run.
- */
-export interface TaskFixRequested extends TaskTransition<'task.fix_requested', 'running', 'running', ServerActor> {
-  sessionId: string;
-  reason: TaskFailureReason;
-}
-
-/**
- * done or failed → running. The user rejected the card; the task's agent continues
- * in the same session, with the comment as its input.
- */
-export interface TaskReopened extends TaskTransition<'task.reopened', 'done' | 'failed', 'running', UserActor> {
-  sessionId: string;
-  comment: string;
-}
-
-/**
- * done or failed → pending. A task after the one a rejection went back to runs again, from the start,
- * once the reworked task finishes. Its earlier run stays in the log.
- */
-export interface TaskRequeued extends TaskTransition<'task.requeued', 'done' | 'failed', 'pending', UserActor> {
-  /** The rejected card's `card.rejected` event. */
-  rejectionEventId: EventId;
-}
-
-/** pending → cancelled. Only pending tasks are cancelled: by an approved `cancel_task` plan edit, or by Stop here. */
-export interface TaskCancelled extends TaskTransition<'task.cancelled', 'pending', 'cancelled', UserActor> {
-  /** The `cancel_task` edit's event; absent when the card was stopped at a checkpoint. */
-  planEditEventId?: EventId;
-  /** The `card.stopped_at_checkpoint` event, when that cancelled it. */
-  stopEventId?: EventId;
-}
-
-export type TaskEvent =
-  | TaskStarted
-  | TaskFinished
-  | TaskInterrupted
-  | TaskResumed
-  | TaskPaused
-  | TaskResumeRequested
-  | TaskKilled
-  | TaskReopened
-  | TaskFixRequested
-  | TaskRequeued
-  | TaskFailed
-  | TaskCancelled;
+  | CardRejected
+  | CardQuestionsAnswered;
 
 // ---------------------------------------------------------------------------
 // Plan edits

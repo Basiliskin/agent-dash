@@ -2,6 +2,7 @@ import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import type { CardId, CardSummaryView } from '@agent-board/events';
 import { activeTask, currentRunMs, killTask, pauseTask, requestResume } from '../domain/control.js';
 import { DomainError, type Card } from '../domain/card.js';
+import { askingTask } from '../domain/questions.js';
 import { CardAccess } from './card-access.js';
 import { toSummaryView } from './card-views.js';
 import { CardStore, TaskRunner } from './ports.js';
@@ -66,7 +67,7 @@ export class ResumeTaskHandler implements ICommandHandler<ResumeTaskCommand, Car
   }
 }
 
-/** Running or paused → failed: stops the session for good and sends the card to Needs review. */
+/** Running, paused or asking → failed: stops the session for good and sends the card to Needs review. */
 @CommandHandler(KillTaskCommand)
 export class KillTaskHandler implements ICommandHandler<KillTaskCommand, CardSummaryView> {
   constructor(
@@ -76,7 +77,9 @@ export class KillTaskHandler implements ICommandHandler<KillTaskCommand, CardSum
   ) {}
 
   async execute({ cardId }: KillTaskCommand): Promise<CardSummaryView> {
-    await this.runner.stop(taskToStop(this.cards.load(cardId), 'any', 'kill'));
+    const before = this.cards.load(cardId);
+    // A task waiting on answers to its questions has no session to stop.
+    if (!askingTask(before)) await this.runner.stop(taskToStop(before, 'any', 'kill'));
     const card = this.cards.save(killTask(this.cards.load(cardId), this.cards.context()));
     this.scheduler.fill();
     return toSummaryView(card);

@@ -115,6 +115,9 @@ describe('buildFixPrompt', () => {
     expect(buildFixPrompt({ kind: 'handoff_note_incomplete', missing: ['risks'] })).not.toContain('Plan edits');
     expect(buildFixPrompt({ kind: 'no_report' })).toContain('Write REPORT.md in this folder');
     expect(buildFixPrompt({ kind: 'merge_unfinished', base: 'main' })).toContain('`git commit --no-edit`');
+    const questions = buildFixPrompt({ kind: 'questions_invalid', message: 'Ask at most 3 questions at once, not 4' });
+    expect(questions.startsWith('The board could not read your questions: Ask at most 3')).toBe(true);
+    expect(questions).toContain('## Questions');
   });
 });
 

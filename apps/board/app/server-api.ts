@@ -37,6 +37,8 @@ interface ServerApi {
   reject(id: string, comment: string, lesson: boolean): Promise<CardSummaryView>;
   /** Sends a failed task back to its agent to fix what it left out. */
   askToFix(id: string): Promise<CardSummaryView>;
+  /** Answers the questions the card's agent asked, one answer for each, in order. */
+  answer(id: string, answers: readonly string[]): Promise<CardSummaryView>;
   /** Gives the card its own, higher cost limit. */
   raiseCostLimit(id: string, limitUsd: number): Promise<CardSummaryView>;
   mergePullRequest(id: string): Promise<CardSummaryView>;
@@ -79,6 +81,7 @@ export const serverApi: ServerApi = {
   createCard: (input) => call('/cards', { method: 'POST', body: JSON.stringify(input) }),
   moveToReady: (id) => call(`/cards/${id}/ready`, { method: 'POST' }),
   askToFix: (id) => call(`/cards/${id}/fix`, { method: 'POST' }),
+  answer: (id, answers) => call(`/cards/${id}/answers`, { method: 'POST', body: JSON.stringify({ answers }) }),
   mergePullRequest: (id) => call(`/cards/${id}/merge`, { method: 'POST' }),
   pullRequest: (id) => call(`/cards/${id}/pull-request`),
   updateBranch: (id) => call(`/cards/${id}/update-branch`, { method: 'POST' }),

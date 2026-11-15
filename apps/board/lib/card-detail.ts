@@ -1,6 +1,7 @@
 import type {
   CardDetailView,
   LiveItem,
+  Question,
   SessionLineKind,
   SessionLineView,
   TaskFailureReason,
@@ -77,7 +78,8 @@ export function controlActions(card: CardDetailView): ControlActions {
   return {
     canPause: task?.status === 'running',
     canResume: task?.status === 'paused' && !waiting,
-    canKill: task !== undefined,
+    // A task waiting on answers can be stopped too, from Needs review.
+    canKill: task !== undefined || questionRound(card) !== undefined,
     ...(waiting ? { note: 'Resumes when a slot is free' } : {}),
   };
 }
@@ -103,7 +105,8 @@ function approveLabels(card: Pick<CardDetailView, 'proposal' | 'work' | 'pullReq
 }
 
 export function reviewActions(card: CardDetailView): ReviewActions {
-  const inReview = card.column === 'needs_review';
+  // While the agent waits on answers there is nothing to approve or send back yet.
+  const inReview = card.column === 'needs_review' && questionRound(card) === undefined;
   const lastRun = card.tasks.findLast((t) => t.status === 'done' || t.status === 'failed');
   return {
     canReject: inReview,
@@ -111,6 +114,20 @@ export function reviewActions(card: CardDetailView): ReviewActions {
     canApprove: inReview && lastRun?.status === 'done' && card.review?.checkpoint === undefined,
     ...approveLabels(card),
   };
+}
+
+/** The questions a card's agent waits on, each with the answer it recommends, while the card waits on them. */
+export interface QuestionRound {
+  readonly agent: string;
+  readonly questions: readonly Question[];
+  /** The answers the boxes start with: the recommended ones. */
+  readonly answers: readonly string[];
+}
+
+export function questionRound(card: Pick<CardDetailView, 'column' | 'tasks'>): QuestionRound | undefined {
+  const task = card.column === 'needs_review' ? card.tasks.find((t) => t.status === 'asking') : undefined;
+  if (!task?.questions) return undefined;
+  return { agent: task.agent, questions: task.questions, answers: task.questions.map((q) => q.recommended) };
 }
 
 /** What a send-back may still spend before the card's cost limit, or that it is past it. */
@@ -181,6 +198,7 @@ export function failureText(failure: TaskFailureReason): string {
       return `it did not finish merging ${failure.base}: the merge is not committed on its branch`;
     case 'resume_failed':
     case 'plan_edit_invalid':
+    case 'questions_invalid':
     case 'session_error':
       return failure.message;
   }

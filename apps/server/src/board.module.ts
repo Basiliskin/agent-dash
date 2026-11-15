@@ -1,3 +1,4 @@
+import { AnswerQuestionsHandler } from './application/answer-questions.js';
 import { Module } from '@nestjs/common';
 import { CqrsModule } from '@nestjs/cqrs';
 import { join } from 'node:path';
@@ -215,6 +216,7 @@ const DATABASE = Symbol('DATABASE');
     StopAtCheckpointHandler,
     RejectCardHandler,
     AskAgentToFixHandler,
+    AnswerQuestionsHandler,
     RaiseCostLimitHandler,
     MergePullRequestHandler,
     UpdatePullRequestHandler,

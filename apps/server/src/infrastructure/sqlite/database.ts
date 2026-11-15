@@ -87,6 +87,7 @@ const ADDED_COLUMNS: readonly { table: string; column: string; definition: strin
   { table: 'cards', column: 'cost_limit_usd', definition: 'REAL' },
   { table: 'cards', column: 'pull_request_merged_at', definition: 'TEXT' },
   { table: 'tasks', column: 'updates_from', definition: 'TEXT' },
+  { table: 'tasks', column: 'questions', definition: 'TEXT' },
 ];
 
 function addMissingColumns(db: DatabaseSync): void {

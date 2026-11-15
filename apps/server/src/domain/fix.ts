@@ -1,6 +1,6 @@
 import type { BoardEvent, TaskFailureReason } from '@agent-board/events';
 import { DomainError, SERVER, requireColumn, type Card, type Change, type EventContext, type Task } from './card.js';
-import { rejectCard } from './review.js';
+import { rejectCard, waitsOnAnswers } from './review.js';
 
 /**
  * Failures an agent can fix by itself in the same session: its final message could not be read, or it left out
@@ -8,11 +8,12 @@ import { rejectCard } from './review.js';
  */
 export type FixableFailure = Extract<
   TaskFailureReason,
-  { kind: 'plan_edit_invalid' | 'handoff_note_incomplete' | 'no_report' | 'merge_unfinished' }
+  { kind: 'plan_edit_invalid' | 'questions_invalid' | 'handoff_note_incomplete' | 'no_report' | 'merge_unfinished' }
 >;
 
 const FIXABLE: ReadonlySet<TaskFailureReason['kind']> = new Set([
   'plan_edit_invalid',
+  'questions_invalid',
   'handoff_note_incomplete',
   'no_report',
   'merge_unfinished',
@@ -27,6 +28,8 @@ export function whatToFix(reason: FixableFailure): string {
   switch (reason.kind) {
     case 'plan_edit_invalid':
       return `The board could not read your plan edits: ${reason.message}.`;
+    case 'questions_invalid':
+      return `The board could not read your questions: ${reason.message}.`;
     case 'handoff_note_incomplete':
       return `Your handoff note lacks ${reason.missing.join(', ')}.`;
     case 'no_report':
@@ -67,7 +70,7 @@ export function requestFix(
 
 /** The failed task whose agent the user may ask to fix it, when the card stopped for one. */
 export function fixableTask(card: Card): (Task & { failure: FixableFailure }) | undefined {
-  if (card.column !== 'needs_review') return undefined;
+  if (card.column !== 'needs_review' || waitsOnAnswers(card)) return undefined;
   const task = [...card.tasks].reverse().find((t) => t.status === 'failed');
   return task && agentCanFix(task.failure) ? { ...task, failure: task.failure } : undefined;
 }

@@ -15,6 +15,7 @@ import type {
   LessonStatus,
   ProjectId,
   PlanEdit,
+  Question,
   ReviewRequestReason,
   ScheduledRun,
   IssueLink,
@@ -38,7 +39,9 @@ export interface Task {
   readonly fixAsked?: boolean;
   /** True once the task was resumed after an interruption. It gets only one resume. */
   readonly resumed?: boolean;
-  /** How long the task ran before it was last paused. Its time limit counts only running time. */
+  /** What an asking task's agent asked the user, waiting on the answers. */
+  readonly questions?: readonly Question[];
+  /** How long the task ran before it was last paused or asked. Its time limit counts only running time. */
   readonly ranMs?: number;
   /** When the user asked to resume the paused task. Paused tasks resume in this order, ahead of Ready cards. */
   readonly resumeRequestedAt?: IsoTimestamp;
