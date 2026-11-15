@@ -112,6 +112,9 @@ export function BoardView(): ReactElement {
   const data = useBoardData();
   const list = useBoardList(data.cards, data.project);
   const [adding, setAdding] = useState(false);
+  const stopAdding = () => {
+    setAdding(false);
+  };
   const selected = list.cards.find((c) => c.id === list.selectedId);
   return (
     <div className="ui board-page">
@@ -123,7 +126,7 @@ export function BoardView(): ReactElement {
           data.setProject(ANY_PROJECT);
         }}
         onAdd={() => {
-          setAdding((open) => !open);
+          setAdding(true);
         }}
       />
       {adding && (
@@ -132,14 +135,11 @@ export function BoardView(): ReactElement {
           templates={data.templates}
           projects={data.projects}
           startProject={defaultProjectId(data.projects, list.project)}
+          error={data.error}
           onCreate={(input) => {
-            data.act(
-              () => serverApi.createCard(input),
-              () => {
-                setAdding(false);
-              },
-            );
+            data.act(() => serverApi.createCard(input), stopAdding);
           }}
+          onClose={stopAdding}
         />
       )}
       {data.error && <p className="error">{data.error}</p>}
