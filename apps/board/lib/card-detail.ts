@@ -57,6 +57,8 @@ export interface ReviewActions {
   readonly approveLabel: string;
   /** What it says while the server approves, which for a pull request means a push first and can take seconds. */
   readonly approvingLabel: string;
+  /** The toast once the server has approved. */
+  readonly approvedToast: string;
 }
 
 /**
@@ -93,15 +95,30 @@ export function lessonLabel(card: CardDetailView): string | undefined {
 function approveLabels(card: Pick<CardDetailView, 'proposal' | 'work' | 'pullRequestUrl'>): {
   approveLabel: string;
   approvingLabel: string;
+  approvedToast: string;
 } {
-  if (card.proposal) return { approveLabel: 'Approve plan edits', approvingLabel: 'Applying plan edits…' };
+  if (card.proposal) {
+    return {
+      approveLabel: 'Approve plan edits',
+      approvingLabel: 'Applying plan edits…',
+      approvedToast: 'Plan edits applied',
+    };
+  }
   // Reopened to resolve conflicts: approving pushes to the pull request it opened before.
   if (card.pullRequestUrl !== undefined) {
-    return { approveLabel: 'Approve & update PR', approvingLabel: 'Pushing to the PR…' };
+    return {
+      approveLabel: 'Approve & update PR',
+      approvingLabel: 'Pushing to the PR…',
+      approvedToast: 'Pull request updated',
+    };
   }
   return card.work === 'repo'
-    ? { approveLabel: 'Approve & open PR', approvingLabel: 'Pushing & opening PR…' }
-    : { approveLabel: 'Approve', approvingLabel: 'Approving…' };
+    ? {
+        approveLabel: 'Approve & open PR',
+        approvingLabel: 'Pushing & opening PR…',
+        approvedToast: 'Pull request opened',
+      }
+    : { approveLabel: 'Approve', approvingLabel: 'Approving…', approvedToast: 'Approved' };
 }
 
 export function reviewActions(card: CardDetailView): ReviewActions {

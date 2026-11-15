@@ -8,7 +8,7 @@ type Show = (text: string, tone?: Toast['tone']) => void;
 const ToastContext = createContext<Show | undefined>(undefined);
 
 /** Shows a toast in the corner of every page. */
-function useToast(): Show {
+export function useToast(): Show {
   const show = useContext(ToastContext);
   if (!show) throw new Error('useToast is used outside ToastProvider');
   return show;

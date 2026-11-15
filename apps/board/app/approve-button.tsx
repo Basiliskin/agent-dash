@@ -12,7 +12,7 @@ import type { ServerAction } from './use-server-action';
  * seconds, so the button says so and takes no second click meanwhile.
  */
 export function ApproveButton({ card, server }: { card: CardDetailView; server: ServerAction }): ReactElement | null {
-  const { canApprove, approveLabel, approvingLabel } = reviewActions(card);
+  const { canApprove, approveLabel, approvingLabel, approvedToast } = reviewActions(card);
   if (!canApprove) return null;
   return (
     <ActButton
@@ -21,6 +21,7 @@ export function ApproveButton({ card, server }: { card: CardDetailView; server: 
       label={approveLabel}
       busyLabel={approvingLabel}
       className="primary"
+      toast={approvedToast}
       call={() => serverApi.approve(card.id)}
     />
   );

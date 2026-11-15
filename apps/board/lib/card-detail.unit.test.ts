@@ -127,6 +127,7 @@ describe('reviewActions', () => {
       canApprove: true,
       approveLabel: 'Approve & open PR',
       approvingLabel: 'Pushing & opening PR…',
+      approvedToast: 'Pull request opened',
     });
   });
 
@@ -134,6 +135,7 @@ describe('reviewActions', () => {
     expect(reviewActions({ ...inReview('done'), work: 'general' })).toMatchObject({
       approveLabel: 'Approve',
       approvingLabel: 'Approving…',
+      approvedToast: 'Approved',
     });
   });
 
@@ -141,6 +143,7 @@ describe('reviewActions', () => {
     expect(reviewActions({ ...inReview('done'), pullRequestUrl: 'https://github.com/o/r/pull/1' })).toMatchObject({
       approveLabel: 'Approve & update PR',
       approvingLabel: 'Pushing to the PR…',
+      approvedToast: 'Pull request updated',
     });
   });
 
@@ -150,6 +153,7 @@ describe('reviewActions', () => {
       canApprove: true,
       approveLabel: 'Approve plan edits',
       approvingLabel: 'Applying plan edits…',
+      approvedToast: 'Plan edits applied',
     });
   });
 

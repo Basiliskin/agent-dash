@@ -139,7 +139,14 @@ export function cardFacts(card: CardTileView, now: Date): string {
 
 /** The one action that sits on a card, besides opening it. */
 export type CardAction =
-  { kind: 'ready' | 'approve' | 'kill' | 'merge'; label: string; busyLabel: string } | { kind: 'none' };
+  | {
+      kind: 'ready' | 'approve' | 'kill' | 'merge';
+      label: string;
+      busyLabel: string;
+      /** The toast once the server has done it. */
+      toast: string;
+    }
+  | { kind: 'none' };
 
 /**
  * A card's quick action: Move to Ready in Backlog, Approve when the work can be approved, Kill when it looks stuck,
@@ -147,12 +154,15 @@ export type CardAction =
  * Sending a card back needs a comment, and a checkpoint needs a note, so those live in the card's panel.
  */
 export function cardAction(card: CardTileView): CardAction {
-  if (card.column === 'backlog') return { kind: 'ready', label: 'Move to Ready', busyLabel: 'Moving…' };
+  if (card.column === 'backlog')
+    return { kind: 'ready', label: 'Move to Ready', busyLabel: 'Moving…', toast: 'Moved to Ready' };
   const reason = card.review?.checkpoint ? 'checkpoint' : card.review?.reason;
-  if (reason === 'chain_finished') return { kind: 'approve', label: 'Approve', busyLabel: 'Approving…' };
-  if (reason === 'plan_edit') return { kind: 'approve', label: 'Approve plan', busyLabel: 'Approving…' };
-  if (card.flag === 'looks_stuck') return { kind: 'kill', label: 'Kill', busyLabel: 'Killing…' };
-  if (canMerge(card)) return { kind: 'merge', label: 'Merge PR', busyLabel: 'Merging…' };
+  if (reason === 'chain_finished')
+    return { kind: 'approve', label: 'Approve', busyLabel: 'Approving…', toast: 'Approved' };
+  if (reason === 'plan_edit')
+    return { kind: 'approve', label: 'Approve plan', busyLabel: 'Approving…', toast: 'Plan edits applied' };
+  if (card.flag === 'looks_stuck') return { kind: 'kill', label: 'Kill', busyLabel: 'Killing…', toast: 'Killed' };
+  if (canMerge(card)) return { kind: 'merge', label: 'Merge PR', busyLabel: 'Merging…', toast: 'Pull request merged' };
   return { kind: 'none' };
 }
 

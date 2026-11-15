@@ -1,4 +1,4 @@
-/** A short message that confirms a click the page shows no other sign of, such as copying to the clipboard. */
+/** A short message that confirms a click, such as copying to the clipboard or a server call that succeeded. */
 export interface Toast {
   readonly id: number;
   readonly text: string;

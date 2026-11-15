@@ -46,7 +46,7 @@ function Round({ card }: { readonly card: CardDetailView }): ReactElement | null
           className="primary"
           disabled={blocked}
           onClick={() => {
-            act(async () => serverApi.answer(card.id, answers, await draft.body()));
+            act(async () => serverApi.answer(card.id, answers, await draft.body()), { toast: 'Answers sent' });
           }}
         >
           {busy ? 'Sending…' : 'Send answers'}

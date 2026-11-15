@@ -58,6 +58,7 @@ function ColumnAction({ card }: { card: CardDetailView }): ReactElement | null {
           id="ready"
           label="Move to Ready"
           busyLabel="Moving…"
+          toast="Moved to Ready"
           className="primary"
           call={() => serverApi.moveToReady(card.id)}
         />
@@ -91,6 +92,7 @@ export function ControlButtons({ card }: { card: CardDetailView }): ReactElement
           id="pause"
           label="Pause"
           busyLabel="Pausing…"
+          toast="Paused"
           call={() => serverApi.pause(card.id)}
         />
       )}
@@ -100,6 +102,7 @@ export function ControlButtons({ card }: { card: CardDetailView }): ReactElement
           id="resume"
           label="Resume"
           busyLabel="Resuming…"
+          toast="Resume asked for"
           call={() => serverApi.resume(card.id)}
         />
       )}
@@ -108,6 +111,7 @@ export function ControlButtons({ card }: { card: CardDetailView }): ReactElement
         id="kill"
         label="Kill"
         busyLabel="Killing…"
+        toast="Killed"
         className="danger"
         call={() => serverApi.kill(card.id)}
       />
@@ -176,6 +180,7 @@ function SendBack({ card, onClose }: { card: CardDetailView; onClose: () => void
           id="reject"
           label="Send back"
           busyLabel="Sending back…"
+          toast={`Sent back to ${card.rejectsTo ?? 'the agent'}`}
           className="primary"
           disabled={costRoom(card).over || comment.trim() === ''}
           call={async () => serverApi.reject(card.id, comment, lesson, await draft.body())}
