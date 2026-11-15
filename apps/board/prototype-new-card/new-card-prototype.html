@@ -1,0 +1,383 @@
+<!doctype html>
+<!--
+  PROTOTYPE — throwaway. Answers one question: what should the New Card form look like?
+  Five versions of the same form over a fake board. Switch with the bar at the top or keys 1–5.
+  Nothing here is production code; the real form is apps/board/app/new-card-form.tsx.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>PROTOTYPE · New Card form</title>
+<style>
+  :root {
+    --bg: #f6f6f8; --panel: #ffffff; --ink: #18181b; --dim: #6b6b76; --line: #e4e4e7;
+    --accent: #4f46e5; --accent-ink: #ffffff; --accent-bg: #eef2ff;
+    --plan: #7c3aed; --plan-bg: #ede9fe; --quiet-bg: #f0f0f3; --warn: #b45309; --warn-bg: #fef3c7;
+  }
+  :root.dark {
+    --bg: #0f0f12; --panel: #18181d; --ink: #ececf1; --dim: #9a9aa6; --line: #2a2a32;
+    --accent: #818cf8; --accent-ink: #0f0f12; --accent-bg: #1e1f3a;
+    --plan: #a78bfa; --plan-bg: #2a1f45; --quiet-bg: #23232a; --warn: #fbbf24; --warn-bg: #3a2a0c;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; height: 100vh; display: flex; flex-direction: column; }
+  button { font: inherit; border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 7px; padding: 5px 11px; cursor: pointer; }
+  button:hover { border-color: var(--dim); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+  button.ghost { border-color: transparent; background: none; color: var(--dim); }
+  input, textarea, select { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 6px 8px; }
+  input:focus, textarea:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
+  .dim { color: var(--dim); } .hint { color: var(--dim); font-size: 13px; }
+  .chip { font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 4px; text-transform: uppercase; letter-spacing: .03em; background: var(--quiet-bg); color: var(--dim); }
+  kbd { font: 11px ui-monospace, monospace; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; color: var(--dim); }
+
+  /* Prototype switcher (not part of any version) */
+  .proto-bar { display: flex; gap: 6px; align-items: center; padding: 8px 20px; background: repeating-linear-gradient(45deg, var(--warn-bg), var(--warn-bg) 10px, transparent 10px, transparent 20px); border-bottom: 1px solid var(--line); font-size: 13px; }
+  .proto-bar b { color: var(--warn); margin-right: 6px; }
+  .proto-bar button[aria-pressed='true'] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .proto-bar .note { margin-left: 12px; color: var(--dim); }
+  .proto-bar .right { margin-left: auto; display: flex; gap: 6px; }
+
+  /* Fake board */
+  .board-header { display: flex; align-items: center; gap: 10px 16px; padding: 12px 20px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  .board-header .filters { display: flex; gap: 6px; }
+  .board-header .filters button { border-radius: 999px; }
+  .board-header .filters button.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .board-header .search { width: 200px; margin-left: auto; }
+  .board-split { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(380px, 1fr); position: relative; }
+  .board-list { overflow-y: auto; padding: 4px 20px 40px; }
+  .board-list h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--dim); margin: 18px 0 8px; }
+  .tile { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; margin-bottom: 6px; display: flex; gap: 8px; align-items: center; }
+  .tile.fresh { animation: flash 1.2s ease-out; }
+  @keyframes flash { from { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-bg); } }
+  .tile .t { font-weight: 600; } .tile .m { margin-left: auto; font-size: 12px; color: var(--dim); }
+  .detail { border-left: 1px solid var(--line); background: var(--panel); padding: 20px; overflow-y: auto; }
+  .detail pre { background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 10px; font-size: 12px; white-space: pre-wrap; }
+
+  /* Shared bits used by the new versions */
+  .pipe { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+  .pipe .ag { font-size: 12px; padding: 1px 7px; border-radius: 999px; background: var(--quiet-bg); color: var(--ink); }
+  .pipe .arr { color: var(--dim); font-size: 11px; }
+  .pipe .ag.cp { background: var(--plan-bg); color: var(--plan); }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; padding: 2px; background: var(--bg); }
+  .seg button { border: 0; background: none; padding: 4px 10px; border-radius: 6px; color: var(--dim); }
+  .seg button.on { background: var(--panel); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / .12); font-weight: 600; }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field > label, .lbl { font-size: 12px; font-weight: 600; color: var(--dim); }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .grow { flex: 1; }
+
+  /* V1 — current */
+  .v1 { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 20px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  .v1 input { flex: 0 0 240px; } .v1 textarea { flex: 1 1 280px; min-height: 2.4em; }
+
+  /* V2 — labelled panel */
+  .v2 { padding: 16px 20px; background: var(--panel); border-bottom: 1px solid var(--line); display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 20px; }
+  .v2 .left { display: flex; flex-direction: column; gap: 10px; }
+  .v2 .title-in { font-size: 16px; font-weight: 600; }
+  .v2 textarea { min-height: 96px; resize: vertical; }
+  .v2 .right { display: flex; flex-direction: column; gap: 10px; }
+  .v2 .chains { display: flex; flex-direction: column; gap: 4px; max-height: 210px; overflow-y: auto; }
+  .v2 .chains label { display: flex; gap: 8px; align-items: flex-start; padding: 6px 8px; border: 1px solid var(--line); border-radius: 7px; cursor: pointer; }
+  .v2 .chains label.on { border-color: var(--accent); background: var(--accent-bg); }
+  .v2 .chains input { margin-top: 3px; }
+  .v2 .chains .name { font-weight: 600; margin-right: 6px; }
+  .v2 .foot { grid-column: 1 / -1; display: flex; gap: 8px; justify-content: flex-end; align-items: center; border-top: 1px solid var(--line); padding-top: 12px; }
+
+  /* V3 — modal */
+  .scrim { position: fixed; inset: 0; background: rgb(0 0 0 / .35); display: grid; place-items: start center; padding-top: 9vh; z-index: 10; }
+  .v3 { width: min(640px, 92vw); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 20px 50px rgb(0 0 0 / .25); overflow: hidden; }
+  .v3 .body { padding: 18px 20px 6px; display: flex; flex-direction: column; gap: 6px; }
+  .v3 .proj { font-size: 12px; color: var(--dim); display: flex; gap: 6px; align-items: center; }
+  .v3 .proj select { padding: 1px 4px; font-size: 12px; background: var(--quiet-bg); border: 0; }
+  .v3 .title-in { border: 0; background: none; font-size: 20px; font-weight: 650; padding: 4px 0; outline: none; }
+  .v3 .goal-in { border: 0; background: none; padding: 0; min-height: 110px; resize: none; outline: none; }
+  .v3 .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 12px 20px; border-top: 1px solid var(--line); background: var(--bg); }
+  .v3 .tile-c { text-align: left; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; border-radius: 9px; }
+  .v3 .tile-c.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .v3 .tile-c .n { font-weight: 650; text-transform: capitalize; }
+  .v3 .tile-c .s { font-size: 12px; color: var(--dim); line-height: 1.3; }
+  .v3 .alone { padding: 0 20px 12px; background: var(--bg); font-size: 12px; color: var(--dim); display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .v3 .alone button { font-size: 12px; padding: 2px 8px; border-radius: 999px; }
+  .v3 .alone button.on { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  .v3 .foot { display: flex; align-items: center; gap: 8px; padding: 10px 20px; border-top: 1px solid var(--line); }
+
+  /* V4 — drawer in the detail column */
+  .v4 { position: absolute; top: 0; right: 0; bottom: 0; width: max(380px, 50%); background: var(--panel); border-left: 1px solid var(--line); box-shadow: -10px 0 30px rgb(0 0 0 / .08); display: flex; flex-direction: column; animation: slide .18s ease-out; z-index: 5; }
+  @keyframes slide { from { transform: translateX(30px); opacity: 0; } }
+  .v4 header { display: flex; align-items: center; gap: 8px; padding: 14px 20px; border-bottom: 1px solid var(--line); }
+  .v4 header h2 { font-size: 15px; margin: 0; }
+  .v4 .scroll { flex: 1; overflow-y: auto; padding: 16px 20px; display: flex; flex-direction: column; gap: 16px; }
+  .v4 textarea { min-height: 140px; resize: vertical; }
+  .v4 .steps { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .v4 .step { display: flex; gap: 10px; align-items: center; padding: 8px 12px; border-top: 1px solid var(--line); }
+  .v4 .step:first-child { border-top: 0; }
+  .v4 .step .num { width: 20px; height: 20px; border-radius: 50%; background: var(--quiet-bg); display: grid; place-items: center; font-size: 11px; font-weight: 700; color: var(--dim); }
+  .v4 .step .ag { font-weight: 600; } .v4 .step .tt { color: var(--dim); }
+  .v4 .step .cp { margin-left: auto; }
+  .v4 footer { padding: 12px 20px; border-top: 1px solid var(--line); display: flex; gap: 8px; justify-content: flex-end; }
+
+  /* V5 — quick add */
+  .v5 { margin: 10px 0 4px; background: var(--panel); border: 1px dashed var(--line); border-radius: 8px; transition: border-color .15s; }
+  .v5.open { border-style: solid; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-bg); }
+  .v5 .line { display: flex; align-items: center; gap: 8px; padding: 6px 10px; }
+  .v5 .line .plus { color: var(--accent); font-weight: 700; font-size: 16px; }
+  .v5 .line input { flex: 1; border: 0; background: none; padding: 4px 0; outline: none; font-weight: 600; }
+  .v5 .more { padding: 0 10px 10px; display: flex; flex-direction: column; gap: 8px; }
+  .v5 textarea { min-height: 70px; resize: vertical; }
+  .v5 .chips { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .v5 .chips button { font-size: 12px; padding: 2px 9px; border-radius: 999px; }
+  .v5 .chips button.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .v5 .bar { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+  .v5 .bar select { font-size: 12px; padding: 2px 4px; }
+</style>
+</head>
+<body>
+<div class="proto-bar">
+  <b>PROTOTYPE</b>
+  <span id="switch"></span>
+  <span class="note" id="note"></span>
+  <span class="right">
+    <label class="hint"><input type="checkbox" id="noproj" /> no active project</label>
+    <button id="dark">Dark</button>
+  </span>
+</div>
+
+<div class="board-header">
+  <div class="filters"><button class="on">All 4</button><button>Needs you 1</button><button>Running 1</button><button>Done 0</button></div>
+  <input class="search" placeholder="Search cards" />
+  <button class="primary" id="add">+ New card</button>
+</div>
+<div id="slot-top"></div>
+<main class="board-split">
+  <div class="board-list" id="list"></div>
+  <div class="detail" id="detail"></div>
+  <div id="slot-drawer"></div>
+</main>
+<div id="slot-modal"></div>
+
+<script>
+// ---- Data, mirroring templates/ and agents/ in the repo ----
+const TEMPLATES = [
+  { name: 'build', summary: 'Build, then review: for work that is already clear', tasks: [['builder', 'Build the change'], ['reviewer', 'Review the change']] },
+  { name: 'full', summary: 'Investigate, plan, build, then review: for work that needs understanding first', tasks: [['investigator', 'Investigate the code and the problem'], ['planner', 'Plan the change'], ['builder', 'Build the change'], ['reviewer', 'Review the change']] },
+  { name: 'prototype', summary: 'Prototype, try it, then build and review: for work whose shape is not clear yet', tasks: [['prototyper', 'Prototype it', true], ['builder', 'Build what was decided'], ['reviewer', 'Review the change']] },
+];
+const AGENTS = [
+  { name: 'builder', summary: 'Turns a goal into working, tested code' },
+  { name: 'investigator', summary: 'Finds out how things are and why; changes no files' },
+  { name: 'planner', summary: 'Turns a goal into a plan; changes no files' },
+  { name: 'prototyper', summary: 'Builds throwaway code that answers one question' },
+  { name: 'reviewer', summary: 'Checks a branch against the goal; changes no files' },
+];
+const PROJECTS = [{ id: 'p1', name: 'agent-dash' }, { id: 'p2', name: 'website' }];
+
+const VERSIONS = [
+  ['Current', 'Today\'s form: one wrapping row of unlabelled fields under the header.'],
+  ['Panel', 'Same place, but labelled: big title and goal on the left, chain as a list with its agents on the right.'],
+  ['Modal', 'A focused dialog: title as a heading, goal as plain text, chain as tiles. Esc closes, ⌘/Ctrl+Enter adds.'],
+  ['Drawer', 'Takes over the detail column; the chain is shown as numbered steps, the way a card shows it.'],
+  ['Quick add', 'A line at the top of Backlog: type a title, Enter opens goal and chain chips; defaults kept small.'],
+];
+
+// ---- In-memory state ----
+const S = {
+  version: +(location.hash.slice(1) || 1),
+  open: false,
+  title: '', goal: '', choice: 'agent:builder', work: 'repo', project: 'p1',
+  cards: [
+    { title: 'New Card UI', col: 'Running', chain: 'prototype' },
+    { title: 'Card cost limit', col: 'Needs you', chain: 'build' },
+    { title: 'Retry failed final message', col: 'Done', chain: 'builder alone' },
+  ],
+  last: null, fresh: -1,
+};
+const noProject = () => document.getElementById('noproj').checked && S.work === 'repo';
+const projects = () => (document.getElementById('noproj').checked ? [] : PROJECTS);
+
+function tasksOf(choice) {
+  const [kind, name] = choice.split(':');
+  if (kind === 'template') return TEMPLATES.find((t) => t.name === name).tasks;
+  const a = AGENTS.find((x) => x.name === name);
+  return [[a.name, 'Do the goal']];
+}
+function chainLabel(choice) { const [k, n] = choice.split(':'); return k === 'template' ? n : `${n} alone`; }
+function pipe(tasks) {
+  return `<span class="pipe">${tasks.map(([a, , cp]) => `<span class="ag${cp ? ' cp' : ''}" title="${cp ? 'stops for you to try' : ''}">${a}</span>`).join('<span class="arr">→</span>')}</span>`;
+}
+function input() {
+  const r = { title: S.title, goal: S.goal };
+  if (S.work === 'general') r.work = 'general';
+  if (projects().length) r.projectId = S.project;
+  const [k, n] = S.choice.split(':');
+  r[k] = n;
+  return r;
+}
+function create() {
+  if (!S.title.trim() || !S.goal.trim() || noProject()) return;
+  S.last = input();
+  S.cards.unshift({ title: S.title, col: 'Backlog', chain: chainLabel(S.choice) });
+  S.fresh = 0;
+  S.title = ''; S.goal = '';
+  S.open = false;
+  render();
+}
+const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const ready = () => S.title.trim() && S.goal.trim() && !noProject();
+
+// ---- Shared fragments ----
+function chainSelect() {
+  return `<select data-k="choice">${TEMPLATES.map((t) => `<option value="template:${t.name}" title="${t.summary}">${t.name}: ${t.tasks.map((x) => x[0]).join(' → ')}</option>`).join('')}${AGENTS.map((a) => `<option value="agent:${a.name}" title="${a.summary}">${a.name} alone</option>`).join('')}</select>`;
+}
+function projectSelect(extra = '') {
+  return `<select data-k="project" ${extra}>${projects().map((p) => `<option value="${p.id}">${p.name}</option>`).join('')}</select>`;
+}
+function workSeg() {
+  return `<span class="seg"><button type="button" data-work="repo" class="${S.work === 'repo' ? 'on' : ''}" title="Runs in the project's repo, on its own branch">Repo</button><button type="button" data-work="general" class="${S.work === 'general' ? 'on' : ''}" title="No repo: files and a report">No repo</button></span>`;
+}
+function noProjHint() { return noProject() ? `<span class="hint">Repo work needs a project. <a href="#">Add one</a></span>` : ''; }
+
+// ---- The five versions ----
+function v1() {
+  return `<form class="v1">
+    <input data-k="title" placeholder="Card title" required>
+    <textarea data-k="goal" placeholder="What should the agent do?" required></textarea>
+    ${chainSelect()}
+    <select data-k="work"><option value="repo">The project's repo</option><option value="general">No repo: files and a report</option></select>
+    ${noProject() ? noProjHint() : projectSelect()}
+    <button class="primary" type="submit" ${noProject() ? 'disabled' : ''}>Add to Backlog</button>
+  </form>`;
+}
+
+function v2() {
+  const choices = [
+    ...TEMPLATES.map((t) => ({ v: `template:${t.name}`, n: t.name, s: t.summary, tasks: t.tasks })),
+    ...AGENTS.map((a) => ({ v: `agent:${a.name}`, n: `${a.name} alone`, s: a.summary, tasks: [[a.name]] })),
+  ];
+  return `<form class="v2">
+    <div class="left">
+      <div class="field"><label>Title</label><input class="title-in" data-k="title" placeholder="A short name for the card"></div>
+      <div class="field grow"><label>Goal</label><textarea data-k="goal" placeholder="What should the agents do, and how will you know it is done?"></textarea></div>
+    </div>
+    <div class="right">
+      <div class="field"><label>Where it works</label><div class="row">${workSeg()} ${noProject() ? noProjHint() : projectSelect('class="grow"')}</div></div>
+      <div class="field"><label>Chain</label><div class="chains">
+        ${choices.map((c) => `<label class="${S.choice === c.v ? 'on' : ''}"><input type="radio" name="ch" value="${c.v}" ${S.choice === c.v ? 'checked' : ''}><span><span class="name">${c.n}</span>${c.tasks.length > 1 ? pipe(c.tasks) : ''}<br><span class="hint">${c.s}</span></span></label>`).join('')}
+      </div></div>
+    </div>
+    <div class="foot"><span class="hint">Goes to Backlog. Nothing runs until you move it to Ready.</span><button type="button" class="ghost" data-act="close">Cancel</button><button class="primary" type="submit" ${ready() ? '' : 'disabled'}>Add to Backlog</button></div>
+  </form>`;
+}
+
+function v3() {
+  return `<div class="scrim" data-act="scrim"><form class="v3">
+    <div class="body">
+      <div class="proj">${S.work === 'repo' ? (noProject() ? noProjHint() : `In ${projectSelect()}`) : '<span>No repo: files and a report</span>'}</div>
+      <input class="title-in" data-k="title" placeholder="Card title">
+      <textarea class="goal-in" data-k="goal" placeholder="What should the agents do?"></textarea>
+    </div>
+    <div class="tiles">
+      ${TEMPLATES.map((t) => `<button type="button" class="tile-c ${S.choice === 'template:' + t.name ? 'on' : ''}" data-choice="template:${t.name}"><span class="n">${t.name}</span>${pipe(t.tasks)}<span class="s">${t.summary.split(':')[1].trim()}</span></button>`).join('')}
+    </div>
+    <div class="alone">One agent alone: ${AGENTS.map((a) => `<button type="button" title="${a.summary}" class="${S.choice === 'agent:' + a.name ? 'on' : ''}" data-choice="agent:${a.name}">${a.name}</button>`).join('')}</div>
+    <div class="foot">${workSeg()}<span class="grow"></span><span class="hint"><kbd>esc</kbd> close · <kbd>⌘</kbd><kbd>↵</kbd> add</span><button class="primary" type="submit" ${ready() ? '' : 'disabled'}>Add to Backlog</button></div>
+  </form></div>`;
+}
+
+function v4() {
+  const tasks = tasksOf(S.choice);
+  return `<form class="v4">
+    <header><h2>New card</h2><span class="chip">Backlog</span><span class="grow"></span><button type="button" class="ghost" data-act="close">✕</button></header>
+    <div class="scroll">
+      <div class="field"><label>Title</label><input data-k="title" placeholder="A short name for the card"></div>
+      <div class="field"><label>Goal</label><textarea data-k="goal" placeholder="What should the agents do, and how will you know it is done?"></textarea></div>
+      <div class="field"><label>Chain</label>${chainSelect()}
+        <div class="steps">${tasks.map(([a, t, cp], i) => `<div class="step"><span class="num">${i + 1}</span><span class="ag">${a}</span><span class="tt">${t}</span>${cp ? '<span class="chip cp" style="background:var(--plan-bg);color:var(--plan)">try it</span>' : ''}</div>`).join('')}</div>
+      </div>
+      <div class="field"><label>Where it works</label><div class="row">${workSeg()} ${noProject() ? noProjHint() : projectSelect('class="grow"')}</div></div>
+    </div>
+    <footer><button type="button" data-act="close">Cancel</button><button class="primary" type="submit" ${ready() ? '' : 'disabled'}>Add to Backlog</button></footer>
+  </form>`;
+}
+
+function v5() {
+  const quick = [...TEMPLATES.map((t) => [`template:${t.name}`, t.name, t.summary]), ...AGENTS.map((a) => [`agent:${a.name}`, a.name, a.summary])];
+  return `<form class="v5 ${S.open ? 'open' : ''}">
+    <div class="line"><span class="plus">+</span><input data-k="title" placeholder="New card… type a title and press Enter"></div>
+    ${S.open ? `<div class="more">
+      <textarea data-k="goal" placeholder="Goal: what should the agents do?"></textarea>
+      <div class="chips"><span class="lbl">Chain</span>${quick.map(([v, n, s]) => `<button type="button" title="${s}" data-choice="${v}" class="${S.choice === v ? 'on' : ''}">${n}</button>`).join('')}</div>
+      <div class="bar">${pipe(tasksOf(S.choice))}<span class="grow"></span>${workSeg()}${S.work === 'repo' ? (noProject() ? noProjHint() : projectSelect()) : ''}
+        <button type="button" class="ghost" data-act="close">Cancel</button><button class="primary" type="submit" ${ready() ? '' : 'disabled'}>Add</button></div>
+    </div>` : ''}
+  </form>`;
+}
+
+// ---- Render ----
+function render() {
+  location.hash = S.version;
+  document.getElementById('switch').innerHTML = VERSIONS.map(([n], i) => `<button aria-pressed="${S.version === i + 1}" data-v="${i + 1}">${i + 1}. ${n}</button>`).join(' ');
+  document.getElementById('note').textContent = VERSIONS[S.version - 1][1];
+  document.getElementById('add').style.visibility = S.version === 5 ? 'hidden' : '';
+  const form = [v1, v2, v3, v4, v5][S.version - 1];
+  const show = S.open || S.version === 5;
+  document.getElementById('slot-top').innerHTML = show && S.version <= 2 ? form() : '';
+  document.getElementById('slot-modal').innerHTML = show && S.version === 3 ? form() : '';
+  document.getElementById('slot-drawer').innerHTML = show && S.version === 4 ? form() : '';
+
+  const cols = ['Backlog', 'Needs you', 'Running', 'Done'];
+  document.getElementById('list').innerHTML = cols.map((c) => `<h3>${c}</h3>${c === 'Backlog' && S.version === 5 ? v5() : ''}${S.cards.map((x, i) => x.col !== c ? '' : `<div class="tile ${i === S.fresh ? 'fresh' : ''}"><span class="t">${esc(x.title)}</span><span class="chip">${x.chain}</span><span class="m">${c}</span></div>`).join('') || (c === 'Backlog' ? '' : '<p class="hint">Nothing here</p>')}`).join('');
+  S.fresh = -1;
+  document.getElementById('detail').innerHTML = `<h3 style="margin-top:0">Card detail</h3><p class="hint">This column shows the selected card. In the prototype it shows what the last <b>Add</b> would send to <code>POST /cards</code>.</p>${S.last ? `<pre>${esc(JSON.stringify(S.last, null, 2))}</pre>` : '<p class="hint">Nothing added yet.</p>'}`;
+
+  // restore field values and focus
+  document.querySelectorAll('[data-k]').forEach((el) => { el.value = S[el.dataset.k]; });
+  const t = document.querySelector('[data-k="title"]');
+  if (t && S.open && !t.value) t.focus();
+  else if (S.open && S.version === 5 && S.title) document.querySelector('[data-k="goal"]')?.focus();
+}
+
+// ---- Events ----
+document.addEventListener('input', (e) => {
+  const k = e.target.dataset.k;
+  if (!k) { if (e.target.name === 'ch') { S.choice = e.target.value; render(); } return; }
+  S[k] = e.target.value;
+  if (k === 'work' || k === 'choice' || k === 'project') render();
+  else document.querySelectorAll('button[type=submit]').forEach((b) => { b.disabled = S.version === 1 ? noProject() : !ready(); });
+});
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('button, .scrim, a');
+  if (!b) return;
+  if (b.tagName === 'A') { e.preventDefault(); return; }
+  if (b.dataset.v) { S.version = +b.dataset.v; S.open = true; render(); }
+  else if (b.id === 'add') { S.open = !S.open; render(); }
+  else if (b.id === 'dark') document.documentElement.classList.toggle('dark');
+  else if (b.dataset.work) { S.work = b.dataset.work; render(); }
+  else if (b.dataset.choice) { S.choice = b.dataset.choice; render(); }
+  else if (b.dataset.act === 'close') { S.open = false; S.title = ''; S.goal = ''; render(); }
+  else if (b.dataset.act === 'scrim' && e.target === b) { S.open = false; render(); }
+});
+document.addEventListener('submit', (e) => {
+  e.preventDefault();
+  if (S.version === 1 && (!S.title.trim() || !S.goal.trim())) { e.target.reportValidity(); return; }
+  create();
+});
+document.addEventListener('keydown', (e) => {
+  const inField = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+  if (e.key === 'Escape' && S.open) { S.open = false; render(); return; }
+  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && S.open) { e.preventDefault(); create(); return; }
+  if (S.version === 5 && e.key === 'Enter' && e.target.dataset.k === 'title') {
+    e.preventDefault();
+    if (S.open && ready()) create(); else if (S.title.trim()) { S.open = true; render(); }
+    return;
+  }
+  if (!inField && /^[1-5]$/.test(e.key)) { S.version = +e.key; S.open = true; render(); }
+  if (!inField && e.key === 'n' && S.version !== 5) { S.open = true; render(); }
+});
+document.getElementById('noproj').addEventListener('change', render);
+S.open = true;
+render();
+</script>
+</body>
+</html>
