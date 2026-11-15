@@ -1,5 +1,6 @@
 // In-memory fakes for every port, shared by the application's unit tests. Not a test suite itself.
 import type {
+  Attachment,
   BoardEvent,
   CardId,
   LiveItem,
@@ -13,7 +14,9 @@ import type {
   WorkFileContentView,
   WorkFileView,
 } from '@agent-board/events';
+import { attachmentFileName } from '../domain/attachments.js';
 import type { Card, Change, Lesson } from '../domain/card.js';
+import { Attachments } from './attachments.js';
 import type { Project, ProjectChange } from '../domain/project.js';
 import type { PlanUsage } from '../domain/scheduling.js';
 import { Projects, StartRepo } from './projects.js';
@@ -50,6 +53,7 @@ import {
   type WebhookFile,
   WorkFileNotFoundError,
   WorkFolders,
+  AttachmentFiles,
   CardStore,
   ProjectStore,
   RepoCheck,
@@ -67,9 +71,10 @@ import {
   UnknownAgentError,
   UnknownTemplateError,
   Workspaces,
+  type NewAttachment,
 } from './ports.js';
 import { LessonDrafting } from './lesson-drafting.js';
-import { TaskBriefs, TaskLauncher } from './task-launcher.js';
+import { CardBackground, TaskBriefs, TaskLauncher } from './task-launcher.js';
 import { ChainPicker, NewCards } from './new-cards.js';
 import { ScheduleRunner } from './schedule-runner.js';
 import { IssueSync, IssueSyncSettings } from './issue-sync.js';
@@ -331,6 +336,25 @@ export class FakeWorkFolders extends WorkFolders {
   }
 }
 
+/** Attachment folders at `/attachments/<cardId>`, holding each saved file's contents by its kept name. */
+export class FakeAttachmentFiles extends AttachmentFiles {
+  readonly saved = new Map<string, Uint8Array>();
+  fail = false;
+  folder(cardId: string): string {
+    return `/attachments/${cardId}`;
+  }
+  save(cardId: string, files: readonly NewAttachment[]): Promise<void> {
+    if (this.fail) return Promise.reject(new Error('cannot write attachments'));
+    for (const file of files) this.saved.set(`${this.folder(cardId)}/${attachmentFileName(file)}`, file.bytes);
+    return Promise.resolve();
+  }
+  read(cardId: string, attachment: Attachment): Promise<Uint8Array> {
+    return Promise.resolve(
+      this.saved.get(`${this.folder(cardId)}/${attachmentFileName(attachment)}`) ?? new Uint8Array(),
+    );
+  }
+}
+
 /** Each agent's role.md in memory, as FakeAgents describes it until written. */
 export class FakeInstructions extends AgentInstructions {
   readonly roles = new Map<string, string>();
@@ -515,6 +539,8 @@ export interface FakeApp {
   readonly toolServers: FakeToolServers;
   readonly ports: FakeTaskPorts;
   readonly chains: ChainPicker;
+  readonly attachmentFiles: FakeAttachmentFiles;
+  readonly attachments: Attachments;
 }
 
 export function fakeApp(): FakeApp {
@@ -538,7 +564,9 @@ export function fakeApp(): FakeApp {
   const projects = new Projects(projectStore, cards, repos, new StartRepo('/repo'));
   const toolServers = new FakeToolServers();
   const ports = new FakeTaskPorts();
-  const briefs = new TaskBriefs(agents, projectStore, toolServers, ports);
+  const attachmentFiles = new FakeAttachmentFiles();
+  const attachments = new Attachments(attachmentFiles);
+  const briefs = new TaskBriefs(agents, new CardBackground(projectStore, attachmentFiles), toolServers, ports);
   const launcher = new TaskLauncher(policy, briefs, runner, session);
   const scheduler = new TaskScheduler(cards, log, launcher, new SchedulingSettings(2, 0.8));
   const watch = new TaskWatch(cards, log, new StuckSettings(5, 3), cost);
@@ -566,6 +594,8 @@ export function fakeApp(): FakeApp {
       toolServers,
       ports,
       chains,
+      attachmentFiles,
+      attachments,
     },
   };
 }

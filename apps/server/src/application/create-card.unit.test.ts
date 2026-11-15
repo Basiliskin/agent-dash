@@ -12,6 +12,7 @@ function handler(app = fakeApp()): { app: ReturnType<typeof fakeApp>; create: Cr
     create: new CreateCardHandler(
       app.cards,
       new NewCards(app.cards, new ChainPicker(app.agents, app.templates), app.folders, app.projects),
+      app.attachments,
     ),
   };
 }
@@ -25,6 +26,24 @@ describe(CreateCardHandler.name, () => {
       { agent: DEFAULT_AGENT, title: 'Add route', status: 'pending' },
     ]);
     expect(DEFAULT_AGENT).toBe('builder');
+  });
+
+  it('writes the goal’s files before saving the card, and records them on the card and its event', async () => {
+    const { app, create } = handler();
+    const shot = { number: 1, name: 'shot.png', mediaType: 'image/png', bytes: new Uint8Array([1, 2, 3]) };
+    await create.execute(new CreateCardCommand(input, [shot]));
+    const attachment = { number: 1, name: 'shot.png', mediaType: 'image/png', size: 3 };
+    expect(app.attachmentFiles.saved.get('/attachments/id-1/1-shot.png')).toEqual(shot.bytes);
+    expect(app.store.get('id-1')?.attachments).toEqual([attachment]);
+    expect(app.store.events[0]).toMatchObject({ type: 'card.created', attachments: [attachment] });
+  });
+
+  it('records no card when its files cannot be written', async () => {
+    const { app, create } = handler();
+    app.attachmentFiles.fail = true;
+    const file = { number: 1, name: 'a.txt', mediaType: 'text/plain', bytes: new Uint8Array([1]) };
+    await expect(create.execute(new CreateCardCommand(input, [file]))).rejects.toThrow('cannot write');
+    expect(app.store.events).toHaveLength(0);
   });
 
   it('gives the task the agent the user chose', async () => {

@@ -1,6 +1,7 @@
 // Ports: what the application needs from the outside world. Infrastructure implements them.
 // Abstract classes rather than interfaces, so each one is also Nest's injection token.
 import type {
+  Attachment,
   BoardEvent,
   CardId,
   ChainStep,
@@ -428,6 +429,21 @@ export abstract class WorkFolders {
   abstract list(cardId: string): Promise<WorkFileView[]>;
   /** One file of the card's folder, by its path inside it. Throws `WorkFileNotFoundError` for any other path. */
   abstract read(cardId: string, path: string): Promise<WorkFileContentView>;
+}
+
+/** A file the user sends with a message: its number, name and media type, and its contents, whose length is its size. */
+export interface NewAttachment extends Omit<Attachment, 'size'> {
+  readonly bytes: Uint8Array;
+}
+
+/** Where a card's attachments are kept, one folder per card, outside every worktree. Nothing is ever deleted. */
+export abstract class AttachmentFiles {
+  /** The card's attachment folder; agents may read it but not write it. */
+  abstract folder(cardId: CardId): string;
+  /** Writes each file into the card's folder under its kept name. */
+  abstract save(cardId: CardId, files: readonly NewAttachment[]): Promise<void>;
+  /** One attachment's contents. */
+  abstract read(cardId: CardId, attachment: Attachment): Promise<Uint8Array>;
 }
 
 /** The path names no file inside the card's folder. */

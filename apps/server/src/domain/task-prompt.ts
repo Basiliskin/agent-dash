@@ -1,4 +1,5 @@
 import type { CardWork, ProjectFields } from '@agent-board/events';
+import { attachmentLines, goalAttachments } from './attachments.js';
 import type { Card, Task } from './card.js';
 import { checkpointThen } from './checkpoint.js';
 import { whatToFix, type FixableFailure } from './fix.js';
@@ -16,8 +17,10 @@ export function buildTaskPrompt(input: {
   project?: ProjectFields;
   /** The task's own port, when its tool servers include a browser held to it. */
   port?: number;
+  /** The card's attachment folder, where the goal's files are kept. */
+  attachmentsFolder?: string;
 }): string {
-  const { card, task, role, project, port } = input;
+  const { card, task, role, project, port, attachmentsFolder } = input;
   const chain = card.tasks.length > 1 ? chainSection(card, task) : [];
   return [
     role.trim(),
@@ -27,6 +30,7 @@ export function buildTaskPrompt(input: {
     '',
     card.goal.trim(),
     '',
+    ...(attachmentsFolder === undefined ? [] : attachmentLines(goalAttachments(card), attachmentsFolder)),
     ...chain,
     `You are the ${task.agent} for this card.`,
     ...WORKPLACE[card.work.kind],
@@ -175,13 +179,18 @@ const HANDOFF_INSTRUCTIONS = [
   '## Risks',
 ];
 
-/** The input a rejected task's session continues with. */
-export function buildRejectionPrompt(comment: string, work: CardWork['kind']): string {
+/** The input a rejected task's session continues with; `attached` lists the comment's files, from `attachmentLines`. */
+export function buildRejectionPrompt(
+  comment: string,
+  work: CardWork['kind'],
+  attached: readonly string[] = [],
+): string {
   return [
     'The user reviewed your work and rejected it with this comment:',
     '',
     comment.trim(),
     '',
+    ...attached,
     KEEP_WORK[work].reject,
     'Your new handoff note replaces the last one, so it covers all the work on this task so far, not only this change.',
     '',

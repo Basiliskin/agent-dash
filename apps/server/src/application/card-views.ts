@@ -165,6 +165,7 @@ export function toDetailView(
     ...(review === undefined ? {} : { review }),
     costUsd: extra.costUsd ?? 0,
     costLimitUsd: extra.costLimitUsd ?? 0,
+    attachments: [...(card.attachments ?? [])],
   };
 }
 

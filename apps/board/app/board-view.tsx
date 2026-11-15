@@ -114,8 +114,8 @@ function NewCardDialog({ refresh, ...form }: NewCardDialogProps): ReactElement {
       {...form}
       busy={server.busy}
       error={server.error}
-      onCreate={(input) => {
-        server.act(() => serverApi.createCard(input), { done: form.onClose });
+      onCreate={(input, files) => {
+        server.act(async () => serverApi.createCard(input, await files()), { done: form.onClose });
       }}
     />
   );

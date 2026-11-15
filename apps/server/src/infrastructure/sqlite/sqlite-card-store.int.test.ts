@@ -112,6 +112,19 @@ describe(SqliteCardStore.name, () => {
     expect(store.get(made.card.id)?.costLimitUsd).toBe(9.5);
   });
 
+  it('keeps a card’s attachments, with the task each send-back’s files went to', () => {
+    const store = new SqliteCardStore(openDatabase(':memory:'));
+    const made = newChange();
+    store.save(made);
+    expect(store.get(made.card.id)).not.toHaveProperty('attachments');
+    const attachments = [
+      { number: 1, name: 'shot.png', mediaType: 'image/png', size: 10 },
+      { number: 2, name: 'log.txt', mediaType: 'text/plain', size: 3, taskId: 't1' },
+    ];
+    store.save({ card: { ...made.card, attachments }, events: [] });
+    expect(store.get(made.card.id)?.attachments).toEqual(attachments);
+  });
+
   it('keeps when the card’s pull request was merged from the board', () => {
     const store = new SqliteCardStore(openDatabase(':memory:'));
     const made = newChange();

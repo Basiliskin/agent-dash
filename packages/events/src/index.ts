@@ -18,6 +18,7 @@ import type {
   LessonStatus,
   TaskId,
   AnsweredQuestion,
+  Attachment,
 } from './base.js';
 
 export type * from './base.js';
@@ -70,6 +71,8 @@ export interface CardCreated extends EventBase<'card.created', UserActor | Serve
   issue?: IssueLink;
   /** The webhook call that created the card. */
   webhookCall?: WebhookCall;
+  /** Files the user added to the goal; every task gets them. */
+  attachments?: Attachment[];
 }
 
 /** Backlog → Ready. The user is ready for the chain to start, or a schedule's or webhook's card is. */
@@ -190,6 +193,8 @@ export interface CardRejected extends CardTransition<'card.rejected', 'needs_rev
   comment: string;
   /** The task whose agent receives the comment. */
   returnedToTaskId: TaskId;
+  /** Files the user added to the comment; that task gets them. */
+  attachments?: Attachment[];
 }
 
 /** Needs review → Running. The user answered a question round; the asking task continues with the answers. */
@@ -202,6 +207,8 @@ export interface CardQuestionsAnswered extends CardTransition<
   taskId: TaskId;
   agent: AgentName;
   answers: AnsweredQuestion[];
+  /** Files the user added to the answers; the asking task gets them. */
+  attachments?: Attachment[];
 }
 
 /**

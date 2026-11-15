@@ -26,7 +26,7 @@ function asking(app: FakeApp): Card {
   return cards.save(finishTask(running, { kind: 'succeeded', resultText: ASK }, cards.context(), RULES));
 }
 
-const handler = (app: FakeApp) => new AnswerQuestionsHandler(app.cards, app.launcher, app.policy);
+const handler = (app: FakeApp) => new AnswerQuestionsHandler(app.cards, app.launcher, app.policy, app.attachments);
 
 describe(AnswerQuestionsHandler.name, () => {
   it('continues the asking task’s own session with the answers', async () => {
@@ -38,6 +38,19 @@ describe(AnswerQuestionsHandler.name, () => {
     expect(app.store.events.slice(-2).map((e) => e.type)).toEqual(['card.questions_answered', 'task.resumed']);
     expect(app.runner.started[0]?.spec).toMatchObject({ sessionId: 'session-1', resume: true });
     expect(app.runner.started[0]?.spec.prompt).toContain('Answer: Yes, slim');
+  });
+
+  it('writes the answers’ files and lists them in the session’s next input', async () => {
+    const app = fakeApp();
+    const card = asking(app);
+    const file = { number: 1, name: 'menu.png', mediaType: 'image/png', bytes: new Uint8Array([7]) };
+    await handler(app).execute(new AnswerQuestionsCommand(card.id, ['Like [image 1]'], [file]));
+    await settle();
+    expect(app.attachmentFiles.saved.has(`/attachments/${card.id}/1-menu.png`)).toBe(true);
+    expect(app.store.get(card.id)?.attachments).toEqual([
+      { number: 1, name: 'menu.png', mediaType: 'image/png', size: 1, taskId: card.tasks[0]?.id },
+    ]);
+    expect(app.runner.started[0]?.spec.prompt).toContain(`[image 1] menu.png: /attachments/${card.id}/1-menu.png`);
   });
 
   it('refuses answers on a card past its cost limit', async () => {

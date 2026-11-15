@@ -1,10 +1,12 @@
 import { Injectable } from '@nestjs/common';
+import type { ProjectFields } from '@agent-board/events';
 import type { Card, Task, Workspace } from '../domain/card.js';
 import type { WorkedTask } from '../domain/review.js';
 import { buildTaskPrompt } from '../domain/task-prompt.js';
 import { ChainPolicy } from './chain-policy.js';
 import {
   AgentCatalog,
+  AttachmentFiles,
   ProjectStore,
   TaskPorts,
   TaskRunner,
@@ -23,6 +25,20 @@ export interface SessionKit {
   readonly port?: number;
 }
 
+/** What every task of a card is told about it beyond the card itself: its project, and where its files are kept. */
+@Injectable()
+export class CardBackground {
+  constructor(
+    private readonly projects: ProjectStore,
+    private readonly attachments: AttachmentFiles,
+  ) {}
+
+  of(card: Card): { project?: ProjectFields; attachmentsFolder: string } {
+    const project = card.projectId === undefined ? undefined : this.projects.get(card.projectId);
+    return { attachmentsFolder: this.attachments.folder(card.id), ...(project ? { project } : {}) };
+  }
+}
+
 /**
  * What a task's session is told: its agent's profile with its tool servers and port and, for a new session, the
  * prompt with the card's project.
@@ -31,7 +47,7 @@ export interface SessionKit {
 export class TaskBriefs {
   constructor(
     private readonly agents: AgentCatalog,
-    private readonly projects: ProjectStore,
+    private readonly background: CardBackground,
     private readonly toolServers: ToolServerCatalog,
     private readonly ports: TaskPorts,
   ) {}
@@ -46,9 +62,8 @@ export class TaskBriefs {
   }
 
   prompt(card: Card, task: Task, kit: SessionKit): string {
-    const project = card.projectId === undefined ? undefined : this.projects.get(card.projectId);
     const port = kit.port === undefined ? {} : { port: kit.port };
-    return buildTaskPrompt({ card, task, role: kit.profile.role, ...port, ...(project ? { project } : {}) });
+    return buildTaskPrompt({ card, task, role: kit.profile.role, ...port, ...this.background.of(card) });
   }
 }
 

@@ -179,6 +179,14 @@ describe('buildAnswersPrompt and QUESTION_INSTRUCTIONS', () => {
     expect(prompt).toContain('ask again the');
     expect(QUESTION_INSTRUCTIONS.join(' ')).toContain('"Recommended: <the answer you would pick>"');
   });
+
+  it('lists the answers’ files after the answers', () => {
+    const prompt = buildAnswersPrompt(
+      [{ question: 'Slim?', answer: 'Like [image 3]' }],
+      ['[image 3] a.png: /a/3-a.png'],
+    );
+    expect(prompt).toContain('Answer: Like [image 3]\n\n[image 3] a.png: /a/3-a.png\n');
+  });
 });
 
 describe('askQuestions and killAskingTask', () => {

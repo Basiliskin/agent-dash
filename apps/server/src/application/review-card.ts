@@ -1,6 +1,7 @@
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import type { CardId, CardSummaryView, CheckpointRecord } from '@agent-board/events';
-import type { Card } from '../domain/card.js';
+import { Injectable } from '@nestjs/common';
+import type { Card, Change, EventContext, Task } from '../domain/card.js';
 import { DomainError, runningTask } from '../domain/card.js';
 import {
   atCheckpoint,
@@ -23,11 +24,12 @@ import {
 } from '../domain/review.js';
 import { askAgentToFix } from '../domain/fix.js';
 import { buildFixPrompt, buildRejectionPrompt } from '../domain/task-prompt.js';
+import { Attachments } from './attachments.js';
 import { CardAccess } from './card-access.js';
 import { ChainPolicy } from './chain-policy.js';
 import { toSummaryView } from './card-views.js';
 import { LessonDrafting } from './lesson-drafting.js';
-import { Publisher } from './ports.js';
+import { Publisher, type NewAttachment } from './ports.js';
 import { TaskLauncher } from './task-launcher.js';
 
 /**
@@ -146,7 +148,34 @@ export class RejectCardCommand {
     readonly comment: string,
     /** Also ask for a lesson for the agent the comment goes back to. */
     readonly lesson = false,
+    /** Files the user added to the comment; the task it goes back to gets them. */
+    readonly attachments: readonly NewAttachment[] = [],
   ) {}
+}
+
+/** What a send-back carries besides its comment: files for the agent and, if the user asked, a lesson for it. */
+@Injectable()
+export class SendBackExtras {
+  constructor(
+    private readonly attachments: Attachments,
+    private readonly drafting: LessonDrafting,
+  ) {}
+
+  /** Adds the comment's files, written before the change is saved, and the lesson request to the rejection. */
+  async add(
+    rejection: Change,
+    command: RejectCardCommand,
+    to: { target: Task; ctx: EventContext },
+  ): Promise<{ change: Change; lines: string[] }> {
+    const { change: attached, lines } = await this.attachments.add(rejection, command.attachments);
+    if (!command.lesson) return { change: attached, lines };
+    return { change: withLessonRequest(attached, to.target, command.comment, to.ctx), lines };
+  }
+
+  /** Starts drafting the lessons a saved send-back asked for. */
+  draft(change: Change): void {
+    for (const lesson of change.lessons ?? []) void this.drafting.draft(lesson);
+  }
 }
 
 @CommandHandler(RejectCardCommand)
@@ -155,7 +184,7 @@ export class RejectCardHandler implements ICommandHandler<RejectCardCommand, Car
     private readonly cards: CardAccess,
     private readonly launcher: TaskLauncher,
     private readonly chain: ChainPolicy,
-    private readonly drafting: LessonDrafting,
+    private readonly extras: SendBackExtras,
   ) {}
 
   execute(command: RejectCardCommand): Promise<CardSummaryView> {
@@ -169,10 +198,10 @@ export class RejectCardHandler implements ICommandHandler<RejectCardCommand, Car
     const ctx = this.cards.context();
     const target = rejectionTarget(card, canChangeFiles);
     const rejection = rejectCard(card, command.comment, ctx, canChangeFiles);
-    const change = command.lesson ? withLessonRequest(rejection, target, command.comment, ctx) : rejection;
+    const { change, lines } = await this.extras.add(rejection, command, { target, ctx });
     const running = this.cards.save(change);
-    void this.launcher.resume(running, target, buildRejectionPrompt(command.comment, card.work.kind));
-    for (const lesson of change.lessons ?? []) void this.drafting.draft(lesson);
+    void this.launcher.resume(running, target, buildRejectionPrompt(command.comment, card.work.kind, lines));
+    this.extras.draft(change);
     return toSummaryView(running);
   }
 }

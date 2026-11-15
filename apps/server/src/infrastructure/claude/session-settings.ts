@@ -11,6 +11,8 @@ export interface SessionSettingsInput {
   readonly tools: readonly string[];
   /** The session's tool servers: only the tools each file lists are allowed. */
   readonly servers?: readonly ToolServer[];
+  /** The card's attachment folder, which the agent may read but not write. */
+  readonly attachments?: string;
 }
 
 const WEB_TOOLS = ['WebFetch', 'WebSearch'];
@@ -50,7 +52,8 @@ export function sessionTools(tools: readonly string[], work: 'repo' | 'general')
 export function sessionSettings(input: SessionSettingsInput): object {
   const writable = input.repoPath === undefined ? input.worktreePath : join(input.repoPath, '.git');
   const ownFolders = input.repoPath === undefined ? [input.worktreePath] : [input.worktreePath, writable];
-  const readable = [...ownFolders, input.npmCache, input.configHome];
+  const attachments = input.attachments === undefined ? [] : [input.attachments];
+  const readable = [...ownFolders, input.npmCache, input.configHome, ...attachments];
   return {
     sandbox: {
       enabled: true,

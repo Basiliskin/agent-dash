@@ -23,7 +23,9 @@ import type {
   TaskFailureReason,
   TaskId,
   TaskStatus,
+  CardAttachment,
 } from '@agent-board/events';
+import { DomainError } from './domain-error.js';
 
 export interface Task {
   readonly id: TaskId;
@@ -82,6 +84,8 @@ export interface Card {
   readonly webhook?: { readonly name: string; readonly calledAt: IsoTimestamp };
   /** The most the card's sessions may cost in all, once the user raised it; the server's default otherwise. */
   readonly costLimitUsd?: number;
+  /** Every file the user added to the card, in number order; those without a task came with the goal. */
+  readonly attachments?: readonly CardAttachment[];
 }
 
 /** The issue behind an issue card: whether it has left (closed or unlabelled), and the comment made on approve. */
@@ -140,10 +144,7 @@ export interface Lesson {
   readonly draft?: LessonDraft;
 }
 
-/** A rule of the task model was broken, such as starting a card that is not Ready. */
-export class DomainError extends Error {
-  override readonly name = 'DomainError';
-}
+export { DomainError };
 
 /** How a task's session ended, as far as the domain cares. */
 export type TaskOutcome = { kind: 'succeeded'; resultText: string } | { kind: 'failed'; reason: TaskFailureReason };
@@ -363,9 +364,8 @@ export function withoutProposal(card: Card): Card {
 }
 
 export function requireColumn(card: Card, column: CardColumn, action: string): void {
-  if (card.column !== column) {
-    throw new DomainError(`Cannot ${action} card ${card.id}: it is in ${card.column}, not ${column}`);
-  }
+  const where = `it is in ${card.column}, not ${column}`;
+  if (card.column !== column) throw new DomainError(`Cannot ${action} card ${card.id}: ${where}`);
 }
 
 export function replaceTask(tasks: readonly Task[], next: Task): readonly Task[] {

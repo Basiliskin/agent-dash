@@ -191,13 +191,17 @@ function withoutQuestions(task: Task): Task {
   return rest;
 }
 
-/** The input an asking task's session continues with: each question with the user's answer. */
-export function buildAnswersPrompt(answered: readonly AnsweredQuestion[]): string {
+/**
+ * The input an asking task's session continues with: each question with the user's answer. `attached` lists the
+ * answers' files, from `attachmentLines`.
+ */
+export function buildAnswersPrompt(answered: readonly AnsweredQuestion[], attached: readonly string[] = []): string {
   const pairs = answered.flatMap((a, i) => [`${String(i + 1)}. ${a.question}`, `Answer: ${a.answer}`, '']);
   return [
     'The user answered your questions:',
     '',
     ...pairs,
+    ...attached,
     'Go on with the task using these answers. If you still need a decision only the user can make, ask again the',
     'same way; otherwise end your final message as the task asks, with your handoff note.',
   ].join('\n');

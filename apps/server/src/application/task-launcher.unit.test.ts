@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createCard, moveCardToReady, nextTask, startCard, type Card } from '../domain/card.js';
 import { workedTask } from '../domain/review.js';
 import { fakeApp, type FakeApp } from './fakes.test.js';
-import { TaskBriefs, TaskLauncher } from './task-launcher.js';
+import { CardBackground, TaskBriefs, TaskLauncher } from './task-launcher.js';
 
 function runningCard(app: FakeApp): Card {
   const { cards, launcher } = app;
@@ -164,5 +164,17 @@ describe('a task whose agent has tool servers', () => {
       kind: 'session_error',
       message: "Could not start the task: Error: builder's tool server browser cannot be used: it is not JSON",
     });
+  });
+});
+
+describe(CardBackground.name, () => {
+  it('tells every task where the card’s files are kept, and the card’s project when it has one', () => {
+    const app = fakeApp();
+    const background = new CardBackground(app.projectStore, app.attachmentFiles);
+    const card = createCard(
+      { title: 'T', goal: 'G', work: { kind: 'general' }, tasks: [{ agent: 'builder', title: 'T' }] },
+      app.cards.context(),
+    ).card;
+    expect(background.of(card)).toEqual({ attachmentsFolder: `/attachments/${card.id}` });
   });
 });

@@ -1,4 +1,5 @@
 import { Catch, HttpStatus, type ArgumentsHost, type ExceptionFilter } from '@nestjs/common';
+import { AttachmentNotFoundError } from '../../application/attachments.js';
 import { CardNotFoundError, LessonNotFoundError } from '../../application/card-access.js';
 import {
   GitHubError,
@@ -17,10 +18,11 @@ interface JsonResponse {
 }
 
 /**
- * A missing card, lesson, project, folder file, schedule or webhook is 404; an agent that does not exist is 400; a push git refused, or
+ * A missing card, attachment, lesson, project, folder file, schedule or webhook is 404; an agent that does not exist is 400; a push git refused, or
  * git or gh failing on GitHub's side, is 502; a move the rules forbid, or a merge GitHub refused, is 409.
  */
 @Catch(
+  AttachmentNotFoundError,
   CardNotFoundError,
   LessonNotFoundError,
   ProjectNotFoundError,
@@ -42,6 +44,7 @@ export class BoardErrorFilter implements ExceptionFilter {
 
 function statusOf(error: Error): HttpStatus {
   const missing = [
+    AttachmentNotFoundError,
     CardNotFoundError,
     LessonNotFoundError,
     ProjectNotFoundError,

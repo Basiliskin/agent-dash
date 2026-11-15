@@ -1,6 +1,7 @@
 import type { DatabaseSync, SQLOutputValue } from 'node:sqlite';
 import type {
   BoardEvent,
+  CardAttachment,
   CardColumn,
   CardId,
   HandoffNote,
@@ -93,12 +94,13 @@ export class SqliteCardStore extends CardStore {
     this.db
       .prepare(
         `INSERT INTO cards (id, title, goal, work, repo_path, column_id, pull_request_url, ready_at, proposal, schedule,
-           issue, webhook, project_id, cost_limit_usd, pull_request_merged_at, created_seq)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COUNT(*) FROM cards))
+           issue, webhook, project_id, cost_limit_usd, pull_request_merged_at, attachments, created_seq)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COUNT(*) FROM cards))
          ON CONFLICT(id) DO UPDATE SET title = excluded.title, goal = excluded.goal, column_id = excluded.column_id,
            pull_request_url = excluded.pull_request_url, ready_at = excluded.ready_at, proposal = excluded.proposal,
            schedule = excluded.schedule, issue = excluded.issue, project_id = excluded.project_id,
-           cost_limit_usd = excluded.cost_limit_usd, pull_request_merged_at = excluded.pull_request_merged_at`,
+           cost_limit_usd = excluded.cost_limit_usd, pull_request_merged_at = excluded.pull_request_merged_at,
+           attachments = excluded.attachments`,
       )
       .run(
         card.id,
@@ -116,6 +118,7 @@ export class SqliteCardStore extends CardStore {
         card.projectId ?? null,
         card.costLimitUsd ?? null,
         card.pullRequestMergedAt ?? null,
+        jsonOrNull(card.attachments),
       );
   }
 
@@ -174,6 +177,7 @@ export class SqliteCardStore extends CardStore {
       ...optionalJson<CardIssue>('issue', row['issue']),
       ...optionalJson<NonNullable<Card['webhook']>>('webhook', row['webhook']),
       ...(typeof row['cost_limit_usd'] === 'number' ? { costLimitUsd: row['cost_limit_usd'] } : {}),
+      ...optionalJson<readonly CardAttachment[]>('attachments', row['attachments']),
       tasks,
     };
   }

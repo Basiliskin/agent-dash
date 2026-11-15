@@ -3,8 +3,10 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState, type MouseEvent, type ReactElement, type SyntheticEvent } from 'react';
 import type { AgentView, ProjectView, TemplateView } from '@agent-board/events';
+import { removePlaceholder, type AttachmentBody } from '../lib/attachments';
 import { WORK_CHOICES, chainChoices, needsProject, newCardInput, type NewCardInput } from '../lib/new-card';
 import { pickedProject, projectChoices } from '../lib/projects';
+import { AttachableTextarea, AttachmentTray, useAttachmentDraft, type AttachmentDraft } from './attachments';
 
 interface NewCardFormProps {
   readonly agents: readonly AgentView[];
@@ -14,7 +16,8 @@ interface NewCardFormProps {
   readonly startProject: string;
   /** Why this dialog's last add failed, shown inside it, since the page behind it is covered. */
   readonly error: string | undefined;
-  readonly onCreate: (input: NewCardInput) => void;
+  /** `files` reads the goal's attachments for the request. */
+  readonly onCreate: (input: NewCardInput, files: () => Promise<AttachmentBody[]>) => void;
   readonly onClose: () => void;
   /** The card is being added: the form takes no second submit. */
   readonly busy: boolean;
@@ -29,6 +32,7 @@ export function NewCardForm(props: NewCardFormProps): ReactElement {
   const [title, setTitle] = useState('');
   const [goal, setGoal] = useState('');
   const [choice, setChoice] = useState('agent:builder');
+  const draft = useAttachmentDraft();
   const place = useCardPlace(props.projects, props.startProject);
   const modal = useModal(onClose);
   return (
@@ -38,7 +42,7 @@ export function NewCardForm(props: NewCardFormProps): ReactElement {
           event.preventDefault();
           // ⌘/Ctrl+Enter submits past the disabled Add button, so the same rule is checked here.
           if (place.noProject || props.busy) return;
-          onCreate(newCardInput(title, goal, choice, { general: place.general, projectId: place.project }));
+          onCreate(newCardInput(title, goal, choice, { general: place.general, projectId: place.project }), draft.body);
         }}
         onKeyDown={(event) => {
           if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
@@ -49,7 +53,7 @@ export function NewCardForm(props: NewCardFormProps): ReactElement {
       >
         <div className="new-card-body">
           <PlaceLine place={place} />
-          <CardText title={title} goal={goal} setTitle={setTitle} setGoal={setGoal} />
+          <CardText title={title} goal={goal} setTitle={setTitle} setGoal={setGoal} draft={draft} />
         </div>
         <ChainPicker agents={props.agents} templates={props.templates} choice={choice} onChoose={setChoice} />
         {props.error !== undefined && <p className="error new-card-error">{props.error}</p>}
@@ -64,10 +68,11 @@ interface CardTextProps {
   readonly goal: string;
   readonly setTitle: (title: string) => void;
   readonly setGoal: (goal: string) => void;
+  readonly draft: AttachmentDraft;
 }
 
-/** The title, set like a heading, and the goal, set like plain text. */
-function CardText({ title, goal, setTitle, setGoal }: CardTextProps): ReactElement {
+/** The title, set like a heading, and the goal, set like plain text, with the files pasted or dropped into it. */
+function CardText({ title, goal, setTitle, setGoal, draft }: CardTextProps): ReactElement {
   return (
     <>
       <input
@@ -81,15 +86,20 @@ function CardText({ title, goal, setTitle, setGoal }: CardTextProps): ReactEleme
         autoFocus
         required
       />
-      <textarea
+      <AttachableTextarea
         className="new-card-goal"
         aria-label="Goal"
-        placeholder="What should the agents do?"
+        placeholder="What should the agents do? Paste or drop screenshots and files here."
         value={goal}
-        onChange={(e) => {
-          setGoal(e.target.value);
-        }}
+        onChange={setGoal}
+        draft={draft}
         required
+      />
+      <AttachmentTray
+        draft={draft}
+        onRemoved={(attachment) => {
+          setGoal(removePlaceholder(goal, attachment));
+        }}
       />
     </>
   );

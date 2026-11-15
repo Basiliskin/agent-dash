@@ -3,11 +3,13 @@
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import type { INestApplication } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { cpSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { AppModule } from '../../app.module.js';
 import { makeTestRepo } from '../../test-support/test-repo.test.js';
+import { allowAttachmentBodies } from './body-limit.js';
 
 export interface BootedApp {
   readonly app: INestApplication;
@@ -34,7 +36,8 @@ export async function bootApp(fakeEnv: Record<string, string> = {}): Promise<Boo
     GH_BIN: join(import.meta.dirname, '../../test-support/fake-gh.mjs'),
     ...fakeEnv,
   });
-  const app = await NestFactory.create(AppModule, { logger: false });
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { logger: false });
+  allowAttachmentBodies(app);
   // On loopback only, as main.ts listens.
   await app.listen(0, '127.0.0.1');
   const url = await app.getUrl();

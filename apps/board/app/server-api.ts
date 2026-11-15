@@ -20,6 +20,7 @@ import type {
   WorkFileView,
 } from '@agent-board/events';
 import type { TriggerBody } from '../lib/trigger-form';
+import type { AttachmentBody } from '../lib/attachments';
 import type { NewCardInput } from '../lib/new-card';
 
 /** The NestJS server. The board holds no rules: it only calls these endpoints. */
@@ -28,7 +29,7 @@ export const SERVER_URL = process.env['NEXT_PUBLIC_SERVER_URL'] ?? 'http://local
 interface ServerApi {
   board(): Promise<CardTileView[]>;
   card(id: string): Promise<CardDetailView>;
-  createCard(input: NewCardInput): Promise<CardSummaryView>;
+  createCard(input: NewCardInput, attachments?: readonly AttachmentBody[]): Promise<CardSummaryView>;
   moveToReady(id: string): Promise<CardSummaryView>;
   /** A note is needed at a checkpoint, where it says what the user decided. */
   approve(id: string, note?: string): Promise<CardSummaryView>;
@@ -36,11 +37,16 @@ interface ServerApi {
   pause(id: string): Promise<CardSummaryView>;
   resume(id: string): Promise<CardSummaryView>;
   kill(id: string): Promise<CardSummaryView>;
-  reject(id: string, comment: string, lesson: boolean): Promise<CardSummaryView>;
+  reject(
+    id: string,
+    comment: string,
+    lesson: boolean,
+    attachments?: readonly AttachmentBody[],
+  ): Promise<CardSummaryView>;
   /** Sends a failed task back to its agent to fix what it left out. */
   askToFix(id: string): Promise<CardSummaryView>;
   /** Answers the questions the card's agent asked, one answer for each, in order. */
-  answer(id: string, answers: readonly string[]): Promise<CardSummaryView>;
+  answer(id: string, answers: readonly string[], attachments?: readonly AttachmentBody[]): Promise<CardSummaryView>;
   /** Gives the card its own, higher cost limit. */
   raiseCostLimit(id: string, limitUsd: number): Promise<CardSummaryView>;
   mergePullRequest(id: string): Promise<CardSummaryView>;
@@ -85,10 +91,12 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 export const serverApi: ServerApi = {
   board: () => call('/cards'),
   card: (id) => call(`/cards/${id}`),
-  createCard: (input) => call('/cards', { method: 'POST', body: JSON.stringify(input) }),
+  createCard: (input, attachments = []) =>
+    call('/cards', { method: 'POST', body: JSON.stringify({ ...input, attachments }) }),
   moveToReady: (id) => call(`/cards/${id}/ready`, { method: 'POST' }),
   askToFix: (id) => call(`/cards/${id}/fix`, { method: 'POST' }),
-  answer: (id, answers) => call(`/cards/${id}/answers`, { method: 'POST', body: JSON.stringify({ answers }) }),
+  answer: (id, answers, attachments = []) =>
+    call(`/cards/${id}/answers`, { method: 'POST', body: JSON.stringify({ answers, attachments }) }),
   mergePullRequest: (id) => call(`/cards/${id}/merge`, { method: 'POST' }),
   pullRequest: (id) => call(`/cards/${id}/pull-request`),
   updateBranch: (id) => call(`/cards/${id}/update-branch`, { method: 'POST' }),
@@ -100,8 +108,8 @@ export const serverApi: ServerApi = {
   pause: (id) => call(`/cards/${id}/pause`, { method: 'POST' }),
   resume: (id) => call(`/cards/${id}/resume`, { method: 'POST' }),
   kill: (id) => call(`/cards/${id}/kill`, { method: 'POST' }),
-  reject: (id, comment, lesson) =>
-    call(`/cards/${id}/reject`, { method: 'POST', body: JSON.stringify({ comment, lesson }) }),
+  reject: (id, comment, lesson, attachments = []) =>
+    call(`/cards/${id}/reject`, { method: 'POST', body: JSON.stringify({ comment, lesson, attachments }) }),
   agents: () => call('/agents'),
   templates: () => call('/templates'),
   trace: (id) => call(`/cards/${id}/trace`),

@@ -1,8 +1,10 @@
 import type { ReactElement } from 'react';
 import type { CardDetailView, ProposalView, TraceEntryView } from '@agent-board/events';
+import { goalAttachments } from '../lib/attachments';
 import { cardTone, reviewLabel } from '../lib/board';
 import { workPlace } from '../lib/card-detail';
 import { cardVersion } from '../lib/card-files';
+import { AttachmentList } from './attachments';
 import { CheckpointDecision } from './checkpoint-decision';
 import { QuestionRound } from './question-round';
 import { TraceTable } from './trace-view';
@@ -28,6 +30,7 @@ export function CardOverview({
       <QuestionRound card={card} />
       <h2>Goal</h2>
       <p className="pre">{card.goal}</p>
+      <AttachmentList cardId={card.id} attachments={goalAttachments(card.attachments)} />
       <WorkPlace card={card} />
       {card.pullRequestUrl !== undefined && (
         <>
@@ -40,7 +43,7 @@ export function CardOverview({
       )}
       {card.work === 'general' && <WorkFiles id={card.id} version={cardVersion(card)} />}
       <h2>Trace</h2>
-      <TraceTable trace={trace} />
+      <TraceTable cardId={card.id} trace={trace} />
     </div>
   );
 }

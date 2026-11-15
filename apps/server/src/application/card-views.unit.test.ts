@@ -190,6 +190,7 @@ describe('toDetailView', () => {
       sessionLines: [line],
       costUsd: 0,
       costLimitUsd: 0,
+      attachments: [],
     });
   });
 

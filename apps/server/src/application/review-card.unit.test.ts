@@ -13,6 +13,7 @@ import {
   RejectCardHandler,
   StopAtCheckpointCommand,
   StopAtCheckpointHandler,
+  SendBackExtras,
 } from './review-card.js';
 
 const HANDOFF = '## Done\nA\n## Found\nB\n## Left\nC\n## Risks\nD';
@@ -51,7 +52,7 @@ function approve(app: FakeApp): ApproveCardHandler {
 }
 
 function reject(app: FakeApp): RejectCardHandler {
-  return new RejectCardHandler(app.cards, app.launcher, app.policy, app.drafting);
+  return new RejectCardHandler(app.cards, app.launcher, app.policy, new SendBackExtras(app.attachments, app.drafting));
 }
 
 describe(ApproveCardHandler.name, () => {
@@ -174,6 +175,22 @@ describe('rejecting a chain', () => {
 });
 
 describe(RejectCardHandler.name, () => {
+  it('writes the comment’s files, gives them to the task it goes back to and lists them in its input', async () => {
+    const app = fakeApp();
+    const card = cardInReview(app);
+    const file = { number: 1, name: 'still.png', mediaType: 'image/png', bytes: new Uint8Array([1, 2]) };
+    await reject(app).execute(new RejectCardCommand(card.id, 'Still off, see [image 1]', true, [file]));
+    await settle();
+    expect(app.store.get(card.id)?.attachments).toEqual([
+      { number: 1, name: 'still.png', mediaType: 'image/png', size: 2, taskId: card.tasks[0]?.id },
+    ]);
+    expect(app.store.events.find((e) => e.type === 'card.rejected')).toMatchObject({
+      attachments: [{ number: 1, name: 'still.png' }],
+    });
+    expect(app.runner.started[0]?.spec.prompt).toContain(`[image 1] still.png: /attachments/${card.id}/1-still.png`);
+    expect(app.store.lessons()).toHaveLength(1);
+  });
+
   it('sends the card back to Running and continues the task’s session with the comment', async () => {
     const app = fakeApp();
     const card = cardInReview(app);

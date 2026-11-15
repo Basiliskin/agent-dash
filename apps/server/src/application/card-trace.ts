@@ -29,7 +29,8 @@ export function cardTrace(
 
 function eventEntry(card: Card, event: BoardEvent): TraceEntryView {
   const task = 'taskId' in event ? { taskId: event.taskId, agent: agentOf(card, event.taskId) } : {};
-  return { at: event.at, type: event.type, text: describeEvent(card, event), ...task };
+  const attachments = 'attachments' in event ? { attachments: event.attachments } : {};
+  return { at: event.at, type: event.type, text: describeEvent(card, event), ...task, ...attachments };
 }
 
 function resultEntry(card: Card, line: SessionLineView): TraceEntryView {

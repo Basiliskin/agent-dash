@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState, type ReactElement } from 'react';
 import type { CardDetailView, CardTileView } from '@agent-board/events';
 import { ago, cardTone, money, reviewLabel, taskNote } from '../lib/board';
+import { goalAttachments } from '../lib/attachments';
 import { columnLabel } from '../lib/board-columns';
 import { controlActions, costRoom, lessonLabel, questionRound } from '../lib/card-detail';
 import { ActButton } from './act-button';
@@ -13,6 +14,7 @@ import { CheckpointDecision } from './checkpoint-decision';
 import { CostLimit } from './cost-limit';
 import { FixButton } from './fix-button';
 import { QuestionRound } from './question-round';
+import { AttachmentList, useAttachmentDraft } from './attachments';
 import { ReviewComment } from './review-comment';
 import { serverApi } from './server-api';
 import type { ServerAction } from './use-server-action';
@@ -36,6 +38,7 @@ export function BoardDetail({ tile, now, server }: DetailProps): ReactElement {
       </div>
       <h2>{tile.title}</h2>
       {card && <p className="detail-goal">{card.goal}</p>}
+      {card && <AttachmentList cardId={card.id} attachments={goalAttachments(card.attachments)} />}
       {tile.review && (
         <div className={`detail-review tone-${tone ?? 'quiet'}`}>
           <strong>{reviewLabel(tile.review)}</strong> {tile.review.summary}
@@ -140,6 +143,7 @@ function ReviewActions({
 }): ReactElement {
   const [comment, setComment] = useState('');
   const [lesson, setLesson] = useState(false);
+  const draft = useAttachmentDraft(card.attachments);
   const target = card.rejectsTo ?? 'the agent';
   const { over } = costRoom(card);
   return (
@@ -153,6 +157,7 @@ function ReviewActions({
         lessonLabel={lessonLabel(card)}
         lesson={lesson}
         onLesson={setLesson}
+        draft={draft}
       />
       <div className="row">
         <FixButton card={card} />
@@ -163,10 +168,11 @@ function ReviewActions({
           label={`Send back to ${target}`}
           busyLabel="Sending back…"
           disabled={over || comment.trim() === ''}
-          call={() => serverApi.reject(card.id, comment, lesson)}
+          call={async () => serverApi.reject(card.id, comment, lesson, await draft.body())}
           done={() => {
             setComment('');
             setLesson(false);
+            draft.clear();
           }}
         />
       </div>

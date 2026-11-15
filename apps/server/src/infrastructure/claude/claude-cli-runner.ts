@@ -9,6 +9,7 @@ import { TaskRunner, type RunListener, type RunSpec } from '../../application/po
 import type { SessionExit } from '../../domain/task-outcome.js';
 import { stopListeners } from '../file-task-ports.js';
 import { NO_SERVERS, agentEnv, mcpConfig, sessionArgs, sessionSettings, sessionTools } from './session-settings.js';
+import { attachmentFolder } from '../data-dir-attachment-files.js';
 
 export interface ClaudeCliRunnerOptions {
   /** The `claude` executable; tests point this at the fake. */
@@ -73,7 +74,12 @@ export class ClaudeCliRunner extends TaskRunner implements OnApplicationShutdown
     await mkdir(dirname(settingsPath), { recursive: true });
     await writeFile(
       settingsPath,
-      JSON.stringify(sessionSettings({ ...repo, worktreePath: spec.worktreePath, tools, servers, ...folders })),
+      JSON.stringify(
+        sessionSettings({
+          ...{ ...repo, worktreePath: spec.worktreePath, tools, servers, ...folders },
+          attachments: attachmentFolder(this.options.dataDir, spec.cardId),
+        }),
+      ),
     );
     const mcp = await this.mcpFile(spec);
     if (this.stopping) return;

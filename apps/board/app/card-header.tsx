@@ -11,6 +11,7 @@ import { ActButton } from './act-button';
 import { ApproveButton } from './approve-button';
 import { PullRequestActions } from './pull-request-actions';
 import { CostLimit } from './cost-limit';
+import { useAttachmentDraft } from './attachments';
 import { ReviewComment } from './review-comment';
 import { FixButton } from './fix-button';
 import { serverApi } from './server-api';
@@ -152,6 +153,7 @@ function ReviewButtons({ card }: { card: CardDetailView }): ReactElement | null 
 function SendBack({ card, onClose }: { card: CardDetailView; onClose: () => void }): ReactElement {
   const [comment, setComment] = useState('');
   const [lesson, setLesson] = useState(false);
+  const draft = useAttachmentDraft(card.attachments);
   const server = useServerAction(onClose);
   return (
     <div className="send-back" role="dialog" aria-label="Send back">
@@ -163,6 +165,7 @@ function SendBack({ card, onClose }: { card: CardDetailView; onClose: () => void
         lessonLabel={lessonLabel(card)}
         lesson={lesson}
         onLesson={setLesson}
+        draft={draft}
       />
       <div className="send-back-buttons">
         <button type="button" onClick={onClose}>
@@ -175,7 +178,7 @@ function SendBack({ card, onClose }: { card: CardDetailView; onClose: () => void
           busyLabel="Sending back…"
           className="primary"
           disabled={costRoom(card).over || comment.trim() === ''}
-          call={() => serverApi.reject(card.id, comment, lesson)}
+          call={async () => serverApi.reject(card.id, comment, lesson, await draft.body())}
         />
       </div>
       {server.error && <p className="error">{server.error}</p>}

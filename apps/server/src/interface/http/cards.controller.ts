@@ -2,18 +2,21 @@ import {
   Body,
   Controller,
   Get,
+  Header,
   HttpCode,
   Inject,
   Param,
   Post,
   Query,
   Sse,
+  StreamableFile,
   UseFilters,
   type MessageEvent,
 } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { Observable } from 'rxjs';
 import type {
+  Attachment,
   BranchUpdateView,
   CardDetailView,
   CardSummaryView,
@@ -24,6 +27,7 @@ import type {
   WorkFileView,
 } from '@agent-board/events';
 import { AnswerQuestionsCommand } from '../../application/answer-questions.js';
+import { ReadAttachmentQuery } from '../../application/attachments.js';
 import { ListCardFilesQuery, ReadCardFileQuery } from '../../application/card-files.js';
 import { GetBoardQuery, GetCardQuery, GetCardTraceQuery } from '../../application/card-queries.js';
 import { KillTaskCommand, PauseTaskCommand, ResumeTaskCommand } from '../../application/control-task.js';
@@ -39,6 +43,7 @@ import {
   StopAtCheckpointCommand,
 } from '../../application/review-card.js';
 import { LiveFeed } from '../../application/ports.js';
+import { parseAttachments } from './attachment-body.js';
 import { BoardErrorFilter } from './board-error.filter.js';
 import {
   parseAnswersBody,
@@ -73,7 +78,7 @@ export class CardsController {
     const { repoPath, work, ...rest } = parseCreateCardBody(body);
     const cardWork: CardWork =
       work === 'general' ? { kind: 'general' } : { kind: 'repo', repoPath: repoPath ?? this.defaultRepoPath };
-    return this.commands.execute(new CreateCardCommand({ ...rest, work: cardWork }));
+    return this.commands.execute(new CreateCardCommand({ ...rest, work: cardWork }, parseAttachments(body)));
   }
 
   @Get(':id')
@@ -96,6 +101,24 @@ export class CardsController {
   @Get(':id/file')
   file(@Param('id') id: string, @Query('path') path: unknown): Promise<WorkFileContentView> {
     return this.queries.execute(new ReadCardFileQuery(id, requiredQuery(path, 'path')));
+  }
+
+  /** One of the card's attachments, by its number: a picture shows in the page, any other file downloads. */
+  @Get(':id/attachments/:number')
+  // An SVG or HTML file opened on its own must not run scripts with the server's origin.
+  @Header('Content-Security-Policy', "sandbox; default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'")
+  @Header('X-Content-Type-Options', 'nosniff')
+  async attachment(@Param('id') id: string, @Param('number') number: string): Promise<StreamableFile> {
+    const { attachment, bytes } = await this.queries.execute<
+      ReadAttachmentQuery,
+      { attachment: Attachment; bytes: Uint8Array }
+    >(new ReadAttachmentQuery(id, Number(number)));
+    const disposition = attachment.mediaType.startsWith('image/') ? 'inline' : 'attachment';
+    return new StreamableFile(bytes, {
+      type: attachment.mediaType,
+      disposition: `${disposition}; filename*=UTF-8''${encodeURIComponent(attachment.name)}`,
+      length: bytes.byteLength,
+    });
   }
 
   @Post(':id/ready')
@@ -149,7 +172,8 @@ export class CardsController {
   @HttpCode(200)
   reject(@Param('id') id: string, @Body() body: unknown): Promise<CardSummaryView> {
     const { comment, lesson } = parseRejectCardBody(body);
-    return this.commands.execute(new RejectCardCommand(id, comment, lesson));
+    const attachments = parseAttachments(body);
+    return this.commands.execute(new RejectCardCommand(id, comment, lesson, attachments));
   }
 
   /** Sends a failed task back to its agent to fix what it left out, with no comment to write. */
@@ -163,7 +187,7 @@ export class CardsController {
   @Post(':id/answers')
   @HttpCode(200)
   answer(@Param('id') id: string, @Body() body: unknown): Promise<CardSummaryView> {
-    return this.commands.execute(new AnswerQuestionsCommand(id, parseAnswersBody(body)));
+    return this.commands.execute(new AnswerQuestionsCommand(id, parseAnswersBody(body), parseAttachments(body)));
   }
 
   /** Lets the card spend more: the body's `limitUsd` becomes its own cost limit, above the one it has. */

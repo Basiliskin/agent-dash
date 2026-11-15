@@ -16,6 +16,8 @@ import type {
   TaskId,
   TaskStatus,
   Question,
+  Attachment,
+  CardAttachment,
 } from './base.js';
 import type { ProjectId } from './projects.js';
 import type { SessionLineSummary } from './session.js';
@@ -224,6 +226,8 @@ export interface CardDetailView extends CardSummaryView {
   costUsd: number;
   /** The most the card's sessions may cost in all: its own limit once raised, else the server's default. */
   costLimitUsd: number;
+  /** Every file the user added to the card, in number order. */
+  attachments: CardAttachment[];
 }
 
 /** Plan edits a task proposed, each described in words with the agent's reason. */
@@ -253,6 +257,8 @@ export interface TraceEntryView {
   turns?: number;
   durationMs?: number;
   costUsd?: number;
+  /** The files the user added with this event's text: the goal, a send-back comment or answers. */
+  attachments?: Attachment[];
 }
 
 /** What the live endpoint pushes for one card. */

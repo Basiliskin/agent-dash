@@ -25,6 +25,21 @@ describe('sessionSettings', () => {
     });
   });
 
+  it('lets the session read the card’s attachment folder, with Bash and the read tools, but never write it', () => {
+    const settings = sessionSettings({
+      ...base,
+      tools: ['Bash', 'Read', 'Edit'],
+      attachments: '/data/attachments/c1',
+    }) as {
+      sandbox: { filesystem: { allowRead: string[]; allowWrite: string[] } };
+      permissions: { allow: string[] };
+    };
+    expect(settings.sandbox.filesystem.allowRead).toContain('/data/attachments/c1');
+    expect(settings.sandbox.filesystem.allowWrite).not.toContain('/data/attachments/c1');
+    expect(settings.permissions.allow).toContain('Read(//data/attachments/c1/**)');
+    expect(settings.permissions.allow).toContain('Edit(//wt/**)');
+  });
+
   it('allows the file tools only under the task’s own worktree, and the read tools only where Bash may read', () => {
     const settings = sessionSettings({ ...base, tools: ['Bash', 'Glob', 'Write', 'Edit'] }) as {
       permissions: { allow: string[] };

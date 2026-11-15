@@ -98,6 +98,26 @@ export interface AnsweredQuestion {
   answer: string;
 }
 
+/**
+ * A file the user added to a card's goal, a send-back comment or a question answer, for the agents to read. Its
+ * number counts across the whole card, and the text points at it as `[image 3]` or `[file 4]`.
+ */
+export interface Attachment {
+  number: number;
+  /** The file's name as the user gave it, such as "screenshot.png". */
+  name: string;
+  /** Its media type, such as "image/png"; a picture's starts with "image/". */
+  mediaType: string;
+  /** Its size in bytes. */
+  size: number;
+}
+
+/** An attachment as the card holds it: one without a task came with the goal, and every task gets it. */
+export interface CardAttachment extends Attachment {
+  /** The task the send-back comment or answers it came with went to. */
+  taskId?: TaskId;
+}
+
 /** A GitHub issue on the board's repo, as a card points at it. */
 export interface IssueLink {
   number: number;

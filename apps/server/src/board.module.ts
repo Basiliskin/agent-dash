@@ -16,11 +16,13 @@ import {
   RejectCardHandler,
   AskAgentToFixHandler,
   StopAtCheckpointHandler,
+  SendBackExtras,
 } from './application/review-card.js';
 import {
   AgentCatalog,
   AgentInstructions,
   WorkFolders,
+  AttachmentFiles,
   CardStore,
   ProjectStore,
   TriggerLog,
@@ -41,6 +43,7 @@ import {
   Workspaces,
 } from './application/ports.js';
 import { ChainPicker, NewCards } from './application/new-cards.js';
+import { Attachments, ReadAttachmentHandler } from './application/attachments.js';
 import { Projects, StartRepo } from './application/projects.js';
 import {
   ArchiveProjectHandler,
@@ -73,7 +76,7 @@ import {
   TriggerChecks,
 } from './application/trigger-commands.js';
 import { FileScheduleCatalog } from './infrastructure/file-schedule-catalog.js';
-import { TaskBriefs, TaskLauncher } from './application/task-launcher.js';
+import { CardBackground, TaskBriefs, TaskLauncher } from './application/task-launcher.js';
 import { TaskRecovery } from './application/task-recovery.js';
 import { TaskSession } from './application/task-session.js';
 import { SchedulingSettings, TaskScheduler } from './application/task-scheduler.js';
@@ -97,6 +100,7 @@ import { loadConfig, type ServerConfig } from './infrastructure/config.js';
 import { FileAgentCatalog } from './infrastructure/file-agent-catalog.js';
 import { FileAgentInstructions } from './infrastructure/file-agent-instructions.js';
 import { DataDirWorkFolders } from './infrastructure/data-dir-work-folders.js';
+import { DataDirAttachmentFiles } from './infrastructure/data-dir-attachment-files.js';
 import { FileTemplateCatalog } from './infrastructure/file-template-catalog.js';
 import { GitWorkspaces } from './infrastructure/git-workspaces.js';
 import { GitHubPublisher } from './infrastructure/github-publisher.js';
@@ -157,6 +161,11 @@ const DATABASE = Symbol('DATABASE');
     {
       provide: WorkFolders,
       useFactory: (c: ServerConfig) => new DataDirWorkFolders(join(c.dataDir, 'work')),
+      inject: [CONFIG],
+    },
+    {
+      provide: AttachmentFiles,
+      useFactory: (c: ServerConfig) => new DataDirAttachmentFiles(c.dataDir),
       inject: [CONFIG],
     },
     {
@@ -233,6 +242,8 @@ const DATABASE = Symbol('DATABASE');
     CallWebhookHandler,
     GetWebhooksHandler,
     NewCards,
+    Attachments,
+    SendBackExtras,
     ChainPicker,
     ScheduleRunner,
     GetSchedulesHandler,
@@ -243,6 +254,7 @@ const DATABASE = Symbol('DATABASE');
     TaskSession,
     TaskLauncher,
     TaskBriefs,
+    CardBackground,
     TaskScheduler,
     TaskRecovery,
     LessonDrafting,
@@ -265,6 +277,7 @@ const DATABASE = Symbol('DATABASE');
     GetCardTraceHandler,
     ListCardFilesHandler,
     ReadCardFileHandler,
+    ReadAttachmentHandler,
     GetTemplatesHandler,
     GetAgentsHandler,
     GetCapacityHandler,

@@ -22,6 +22,28 @@ describe('buildTaskPrompt', () => {
   });
 });
 
+describe('buildTaskPrompt with attachments', () => {
+  const shot = { number: 1, name: 'shot.png', mediaType: 'image/png', size: 10 };
+  const sent = { number: 2, name: 'log.txt', mediaType: 'text/plain', size: 5, taskId: 't1' };
+
+  it('lists the goal’s files after the goal, and leaves out those sent back to a task', () => {
+    const withFiles = { ...card, attachments: [shot, sent] };
+    const prompt = buildTaskPrompt({ card: withFiles, task, role: 'Role.', attachmentsFolder: '/a/c1' });
+    expect(prompt).toContain('Add GET /health.\n\n# Attachments\n');
+    expect(prompt).toContain('[image 1] shot.png: /a/c1/1-shot.png');
+    expect(prompt).not.toContain('log.txt');
+  });
+
+  it('adds no section when the goal has no files', () => {
+    expect(buildTaskPrompt({ card, task, role: 'Role.', attachmentsFolder: '/a/c1' })).not.toContain('# Attachments');
+  });
+
+  it('puts a send-back’s file lines after its comment', () => {
+    const prompt = buildRejectionPrompt('See [file 2]', 'repo', ['# Attachments', '[file 2] log.txt: /a/2-log.txt']);
+    expect(prompt).toContain('See [file 2]\n\n# Attachments\n[file 2] log.txt: /a/2-log.txt\n');
+  });
+});
+
 describe('buildTaskPrompt for a task resolving conflicts', () => {
   it('asks to merge the base in and resolve the conflicts, not to redo the work', () => {
     const done = { ...task, status: 'done', branch: 'task/t1' } as const;

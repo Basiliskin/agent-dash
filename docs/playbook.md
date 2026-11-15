@@ -10,7 +10,7 @@ How to set up, run, test and debug the Agent Board on this machine. What the boa
 4. For the `checker` agent: `npx playwright install chromium`, so the Playwright tool server's browser is there before an agent needs it.
 5. macOS, or anything else where Claude Code's sandbox runs. Every session is started with `failIfUnavailable`, so a missing sandbox fails the task instead of running it unsandboxed.
 
-The server keeps everything in `.agent-board/` (git-ignored): `board.db`, per-task `settings/`, `ports/` and `tool-output/` (a checker's screenshots), and the agents' own `npm-cache/` and `agent-config/`. Deleting the folder starts an empty board.
+The server keeps everything in `.agent-board/` (git-ignored): `board.db`, per-task `settings/`, `ports/` and `tool-output/` (a checker's screenshots), each card's `attachments/<cardId>/` (files the user sent, read-only, never deleted), and the agents' own `npm-cache/` and `agent-config/`. Deleting the folder starts an empty board.
 
 ## Run
 

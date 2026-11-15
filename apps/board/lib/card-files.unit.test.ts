@@ -39,6 +39,7 @@ describe('cardVersion', () => {
       id: 'c',
       costUsd: 0,
       costLimitUsd: 5,
+      attachments: [],
       title: 'T',
       column: 'running',
       work: 'general',

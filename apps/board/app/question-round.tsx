@@ -2,7 +2,9 @@
 
 import { useState, type ReactElement } from 'react';
 import type { CardDetailView } from '@agent-board/events';
+import { removePlaceholder } from '../lib/attachments';
 import { costRoom, questionRound } from '../lib/card-detail';
+import { AttachableTextarea, AttachmentTray, useAttachmentDraft, type AttachmentDraft } from './attachments';
 import { serverApi } from './server-api';
 import { useServerAction } from './use-server-action';
 
@@ -19,6 +21,7 @@ export function QuestionRound({ card }: { readonly card: CardDetailView }): Reac
 function Round({ card }: { readonly card: CardDetailView }): ReactElement | null {
   const round = questionRound(card);
   const [answers, setAnswers] = useState<readonly string[]>(round?.answers ?? []);
+  const draft = useAttachmentDraft(card.attachments);
   const { busy, error, act } = useServerAction();
   if (!round) return null;
   const { over } = costRoom(card);
@@ -29,29 +32,21 @@ function Round({ card }: { readonly card: CardDetailView }): ReactElement | null
         <strong>{round.agent}</strong> asks before going on. Each box holds its recommended answer; change any you
         disagree with.
       </p>
-      <ol>
-        {round.questions.map((q, i) => (
-          <li key={q.text}>
-            <p className="pre">{q.text}</p>
-            <textarea
-              aria-label={`Answer ${String(i + 1)}`}
-              rows={2}
-              value={answers[i] ?? ''}
-              disabled={busy}
-              onChange={(e) => {
-                setAnswers(answers.map((a, j) => (j === i ? e.target.value : a)));
-              }}
-            />
-          </li>
-        ))}
-      </ol>
+      <AnswerBoxes questions={round.questions} answers={answers} setAnswers={setAnswers} draft={draft} busy={busy} />
+      <AttachmentTray
+        draft={draft}
+        disabled={busy}
+        onRemoved={(attachment) => {
+          setAnswers((now) => now.map((a) => removePlaceholder(a, attachment)));
+        }}
+      />
       <div className="row">
         <button
           type="button"
           className="primary"
           disabled={blocked}
           onClick={() => {
-            act(() => serverApi.answer(card.id, answers));
+            act(async () => serverApi.answer(card.id, answers, await draft.body()));
           }}
         >
           {busy ? 'Sending…' : 'Send answers'}
@@ -60,5 +55,36 @@ function Round({ card }: { readonly card: CardDetailView }): ReactElement | null
       </div>
       {error !== undefined && <p className="error">{error}</p>}
     </section>
+  );
+}
+
+interface AnswerBoxesProps {
+  readonly questions: readonly { readonly text: string }[];
+  readonly answers: readonly string[];
+  readonly setAnswers: (change: (answers: readonly string[]) => readonly string[]) => void;
+  readonly draft: AttachmentDraft;
+  readonly busy: boolean;
+}
+
+/** Each question with its answer box; files pasted or dropped into any box go with the answers. */
+function AnswerBoxes({ questions, answers, setAnswers, draft, busy }: AnswerBoxesProps): ReactElement {
+  return (
+    <ol>
+      {questions.map((q, i) => (
+        <li key={q.text}>
+          <p className="pre">{q.text}</p>
+          <AttachableTextarea
+            aria-label={`Answer ${String(i + 1)}`}
+            rows={2}
+            value={answers[i] ?? ''}
+            disabled={busy}
+            draft={draft}
+            onChange={(value) => {
+              setAnswers((now) => now.map((a, j) => (j === i ? value : a)));
+            }}
+          />
+        </li>
+      ))}
+    </ol>
   );
 }
