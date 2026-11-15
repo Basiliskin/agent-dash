@@ -18,6 +18,7 @@
   --info: #2563eb;
   --info-bg: #dbeafe;
   --quiet-bg: #f0f0f3;
+  --sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
 
 body {
@@ -28,12 +29,7 @@ body {
 .ui {
   background: var(--bg);
   color: var(--ink);
-  font:
-    14px/1.45 ui-sans-serif,
-    system-ui,
-    -apple-system,
-    'Segoe UI',
-    sans-serif;
+  font: 14px/1.45 var(--sans);
 }
 
 @media (prefers-color-scheme: dark) {

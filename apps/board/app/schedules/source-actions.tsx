@@ -4,6 +4,7 @@ import { useState, type ReactElement } from 'react';
 import type { Source } from '../../lib/schedules';
 import type { TriggerForm } from '../../lib/trigger-form';
 import { serverApi } from '../server-api';
+import { useCopy } from '../toast';
 import { ChainSelect, useChains, useRun } from './trigger-form';
 
 interface ActionsProps {
@@ -101,17 +102,15 @@ function Confirm(props: {
 }
 
 function CopyButton({ text }: { readonly text: string }): ReactElement {
-  const [copied, setCopied] = useState(false);
+  const copy = useCopy();
   return (
     <button
       type="button"
       onClick={() => {
-        void navigator.clipboard.writeText(text).then(() => {
-          setCopied(true);
-        });
+        copy(text, 'Call');
       }}
     >
-      {copied ? 'Copied' : 'Copy call'}
+      Copy call
     </button>
   );
 }

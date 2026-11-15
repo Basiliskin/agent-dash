@@ -4,6 +4,7 @@ import { useState, type ReactElement } from 'react';
 import type { CardDetailView } from '@agent-board/events';
 import { checkpointChoice, type CheckpointChoice } from '../lib/card-detail';
 import { serverApi } from './server-api';
+import { useCopy } from './toast';
 import { useServerAction } from './use-server-action';
 
 /**
@@ -92,12 +93,13 @@ function Decide(props: DecideProps): ReactElement {
 }
 
 function CopyCommand({ command }: { readonly command: string }): ReactElement {
+  const copy = useCopy();
   return (
     <button
       type="button"
       className="link"
       onClick={() => {
-        void navigator.clipboard.writeText(command);
+        copy(command, 'Command');
       }}
     >
       Copy command

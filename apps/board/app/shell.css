@@ -1,4 +1,11 @@
 /* Every page: the sidebar on the left, which can shrink to icons, and the page beside it. */
+/* The sidebar and the toasts sit outside each page's `.ui`, so they take its type and ink themselves. */
+.sidebar,
+.toasts {
+  color: var(--ink);
+  font: 14px/1.45 var(--sans);
+}
+
 .app-shell {
   display: flex;
   height: 100vh;
@@ -165,4 +172,34 @@
 .sidebar.slim .sidebar-foot {
   align-items: center;
   padding: 0;
+}
+
+/* Toasts: short confirmations in the bottom-right corner of every page, above everything else. */
+.toasts {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.toast {
+  padding: 8px 14px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 12%);
+  font-size: 13px;
+}
+
+.toast.ok {
+  color: var(--ok);
+  background: var(--ok-bg);
+}
+
+.toast.bad {
+  color: var(--bad);
+  background: var(--bad-bg);
 }
