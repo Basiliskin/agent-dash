@@ -21,7 +21,7 @@ export function FixButton({ card }: { readonly card: CardDetailView }): ReactEle
         className="primary"
         disabled={busy}
         onClick={() => {
-          act(() => serverApi.askToFix(card.id));
+          act(() => serverApi.askToFix(card.id), { toast: 'Sent back to fix' });
         }}
       >
         {busy ? 'Asking…' : label}

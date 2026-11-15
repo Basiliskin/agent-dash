@@ -143,13 +143,18 @@ describe('cardAction', () => {
       kind: 'ready',
       label: 'Move to Ready',
       busyLabel: 'Moving…',
+      toast: 'Moved to Ready',
     });
     expect(cardAction(tile('x', 'needs_review', { review: review('chain_finished') }))).toEqual({
       kind: 'approve',
       label: 'Approve',
       busyLabel: 'Approving…',
+      toast: 'Approved',
     });
-    expect(cardAction(tile('x', 'needs_review', { review: review('plan_edit') })).kind).toBe('approve');
+    expect(cardAction(tile('x', 'needs_review', { review: review('plan_edit') }))).toMatchObject({
+      kind: 'approve',
+      toast: 'Plan edits applied',
+    });
     expect(cardAction(tile('x', 'needs_review', { review: review('task_failed') }))).toEqual({ kind: 'none' });
     // A checkpoint needs a note, even when it also proposed plan edits.
     const checkpoint = { taskId: 't', worktreePath: '/wt', then: 'fresh' } as const;
@@ -159,10 +164,16 @@ describe('cardAction', () => {
       kind: 'kill',
       label: 'Kill',
       busyLabel: 'Killing…',
+      toast: 'Killed',
     });
     expect(cardAction(tile('x', 'running'))).toEqual({ kind: 'none' });
     const pr = { pullRequestUrl: 'https://github.com/o/r/pull/1' };
-    expect(cardAction(tile('x', 'done', pr))).toEqual({ kind: 'merge', label: 'Merge PR', busyLabel: 'Merging…' });
+    expect(cardAction(tile('x', 'done', pr))).toEqual({
+      kind: 'merge',
+      label: 'Merge PR',
+      busyLabel: 'Merging…',
+      toast: 'Pull request merged',
+    });
     expect(cardAction(tile('x', 'done', { ...pr, pullRequestMerged: true }))).toEqual({ kind: 'none' });
     expect(cardAction(tile('x', 'done'))).toEqual({ kind: 'none' });
   });

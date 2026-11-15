@@ -124,6 +124,7 @@ function DetailActions({
           id={`ready:${card.id}`}
           label="Move to Ready"
           busyLabel="Moving…"
+          toast="Moved to Ready"
           className="primary"
           call={() => serverApi.moveToReady(card.id)}
         />
@@ -167,6 +168,7 @@ function ReviewActions({
           id={`reject:${card.id}`}
           label={`Send back to ${target}`}
           busyLabel="Sending back…"
+          toast={`Sent back to ${target}`}
           disabled={over || comment.trim() === ''}
           call={async () => serverApi.reject(card.id, comment, lesson, await draft.body())}
           done={() => {
@@ -198,6 +200,7 @@ function ControlActions({
           id={`pause:${card.id}`}
           label="Pause"
           busyLabel="Pausing…"
+          toast="Paused"
           call={() => serverApi.pause(card.id)}
         />
       )}
@@ -207,6 +210,7 @@ function ControlActions({
           id={`resume:${card.id}`}
           label="Resume"
           busyLabel="Resuming…"
+          toast="Resume asked for"
           call={() => serverApi.resume(card.id)}
         />
       )}
@@ -215,6 +219,7 @@ function ControlActions({
         id={`kill:${card.id}`}
         label="Kill"
         busyLabel="Killing…"
+        toast="Killed"
         className="danger"
         call={() => serverApi.kill(card.id)}
       />

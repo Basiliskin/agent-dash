@@ -53,7 +53,7 @@ A file the user adds to a card's goal, a send-back comment or a question answer,
 _Avoid_: Upload, asset, file (alone)
 
 **Toast**:
-A short message in the corner of the page that confirms a click with no other visible result, such as copying a command, and goes by itself after a moment.
+A short message in the corner of the page that confirms a click, such as copying a command or approving a card, and goes by itself after a moment. A button that calls the server can set one to show when the call succeeds.
 _Avoid_: Snackbar, flash message, notification (that word is the browser's alert)
 
 **Question round**:

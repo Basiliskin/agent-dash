@@ -42,6 +42,7 @@ export function CostLimit({ card, server }: CostLimitProps): ReactElement {
         id={`raise:${card.id}`}
         label="Raise limit"
         busyLabel="Raising…"
+        toast="Cost limit raised"
         className="primary"
         disabled={!(raised > card.costLimitUsd)}
         call={() => serverApi.raiseCostLimit(card.id, raised)}

@@ -83,6 +83,7 @@ export function PullRequestActions({
           id={`merge:${card.id}`}
           label="Merge PR"
           busyLabel="Merging…"
+          toast="Pull request merged"
           className="primary"
           disabled={mergeBlocked(pr)}
           call={() => serverApi.mergePullRequest(card.id)}

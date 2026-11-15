@@ -60,6 +60,7 @@ export function BoardTile({ card, project, selected, now, onSelect, server }: Ti
           label={action.label}
           busyLabel={action.busyLabel}
           className={action.kind === 'kill' ? 'danger' : 'primary'}
+          toast={action.toast}
           call={() => QUICK_CALLS[action.kind](card.id)}
         />
       )}

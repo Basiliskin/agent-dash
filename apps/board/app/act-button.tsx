@@ -12,6 +12,8 @@ interface ActButtonProps {
   readonly busyLabel: string;
   readonly call: () => Promise<unknown>;
   readonly done?: () => void;
+  /** Shown in a toast once the call succeeds. */
+  readonly toast?: string;
   readonly className?: string;
   readonly disabled?: boolean;
 }
@@ -31,7 +33,11 @@ export function ActButton(props: ActButtonProps): ReactElement {
       aria-busy={mine}
       onClick={(event: MouseEvent) => {
         event.stopPropagation();
-        server.act(props.call, { key: props.id, ...(props.done ? { done: props.done } : {}) });
+        server.act(props.call, {
+          key: props.id,
+          ...(props.done ? { done: props.done } : {}),
+          ...(props.toast === undefined ? {} : { toast: props.toast }),
+        });
       }}
     >
       {mine ? props.busyLabel : props.label}

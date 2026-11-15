@@ -23,7 +23,9 @@ export function CheckpointDecision({ card }: { readonly card: CardDetailView }):
   const blocked = busy || note.trim() === '';
   const decide = (stop: boolean) => () => {
     setStopping(stop);
-    act(() => (stop ? serverApi.stopAtCheckpoint(card.id, note) : serverApi.approve(card.id, note)));
+    act(() => (stop ? serverApi.stopAtCheckpoint(card.id, note) : serverApi.approve(card.id, note)), {
+      toast: stop ? 'Stopped at the checkpoint' : 'Checkpoint passed',
+    });
   };
   return (
     <section className="checkpoint" aria-label="Checkpoint" aria-busy={busy}>
