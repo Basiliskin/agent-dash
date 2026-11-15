@@ -112,7 +112,8 @@ describe('sources', () => {
     expect(all[0]?.detail).toBeUndefined();
     expect(all[1]).toMatchObject({
       name: 'shop',
-      makes: 'a card for each new issue labelled agent-board, builder, project shop',
+      makes:
+        'a card for each new issue labelled agent-board, template build unless a second label picks the chain, project shop',
       when: 'Every 5 minutes',
       problems: [{ text: 'no GitHub origin' }, { text: '#4 Dark mode: comment failed', url: 'u4' }],
       detail: 'Issues labelled agent-board on o/r, last read Mon 16 Nov, 09:05',
@@ -130,6 +131,8 @@ describe('sources', () => {
     expect(pickedSource(all, 'issues')?.key).toBe('issues');
     expect(pickedSource(all, 'gone')?.key).toBe('schedule:nightly');
     expect(KINDS.map((k) => k.kind)).toEqual(['schedule', 'webhook', 'issues']);
+    for (const { example } of KINDS) if (example !== undefined) expect(JSON.parse(example)).toHaveProperty('title');
+    expect(KINDS.map((k) => k.example === undefined)).toEqual([false, false, true]);
   });
 });
 

@@ -62,10 +62,43 @@ interface SourceProblem {
   readonly url?: string;
 }
 
-export const KINDS: readonly { kind: Source['kind']; title: string }[] = [
-  { kind: 'schedule', title: 'Schedules' },
-  { kind: 'webhook', title: 'Webhooks' },
-  { kind: 'issues', title: 'GitHub issues' },
+/** Each kind of source, with how the user adds one and, for files, an example to copy. */
+export interface Kind {
+  readonly kind: Source['kind'];
+  readonly title: string;
+  readonly how: string;
+  readonly example?: string;
+}
+
+export const KINDS: readonly Kind[] = [
+  {
+    kind: 'schedule',
+    title: 'Schedules',
+    how: 'Add a file schedules/<name>.json in the board’s repo. At each cron time (minute hour day month weekday, your local time) it puts a card in Ready. Pick the work with "agent" or "template"; without either, builder does it. The board reads the folder every minute.',
+    example: `{
+  "cron": "0 9 * * 1",
+  "title": "Check outdated packages",
+  "goal": "List outdated npm packages and what upgrading each would break",
+  "agent": "investigator",
+  "project": "agent-dash"
+}`,
+  },
+  {
+    kind: 'webhook',
+    title: 'Webhooks',
+    how: 'Add a file webhooks/<name>.json, then start the board with its secret variable set. A program on this machine calls it to put a card in Ready, and can add text to the goal. Once it is here, this page shows the call to make.',
+    example: `{
+  "secretEnv": "BUILD_HOOK_SECRET",
+  "title": "Build failed",
+  "goal": "Find why the build failed and fix it",
+  "template": "build"
+}`,
+  },
+  {
+    kind: 'issues',
+    title: 'GitHub issues',
+    how: 'On a project whose repo is on GitHub, add the label agent-board to an issue, from an account with write access. It becomes a Backlog card with the build template; a second label such as agent-board:build-check picks another chain, and agent-board:general makes it work outside the repo.',
+  },
 ];
 
 const problemsOf = (problem: string | undefined): SourceProblem[] => (problem === undefined ? [] : [{ text: problem }]);
@@ -105,7 +138,7 @@ function issueSource(view: IssueSyncView): Source {
     key: view.project === undefined ? 'issues' : `issues:${view.project}`,
     name: view.project ?? 'GitHub issues',
     when: view.everyMinutes > 0 ? `Every ${String(view.everyMinutes)} minutes` : 'Off',
-    makes: `a card for each new issue labelled agent-board, builder, ${view.project === undefined ? 'this repo' : `project ${view.project}`}`,
+    makes: `a card for each new issue labelled agent-board, template build unless a second label picks the chain, ${view.project === undefined ? 'this repo' : `project ${view.project}`}`,
     nextRuns: [],
     // Turned off is a setting, not a problem: the page says Off.
     problems: [...problemsOf(view.everyMinutes > 0 ? view.error : undefined), ...issues],

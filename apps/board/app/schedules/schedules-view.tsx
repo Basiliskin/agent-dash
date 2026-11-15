@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useState, type ReactElement } from 'react';
-import { KINDS, pickedSource, sources, span, type Source } from '../../lib/schedules';
+import { KINDS, pickedSource, sources, span, type Kind, type Source } from '../../lib/schedules';
 import { SERVER_URL, serverApi } from '../server-api';
 import { usePolling, useServerError } from '../use-polling';
 import { SourceDetail } from './source-detail';
@@ -41,21 +41,34 @@ export function SchedulesPage(): ReactElement {
       {all && (
         <div className="schedules-split">
           <nav className="schedules-rail">
-            {KINDS.map(({ kind, title }) => (
-              <section key={kind}>
-                <h2>{title}</h2>
-                {all
-                  .filter((s) => s.kind === kind)
-                  .map((s) => (
+            {KINDS.map((kind) => {
+              const listed = all.filter((s) => s.kind === kind.kind);
+              return (
+                <section key={kind.kind}>
+                  <h2>{kind.title}</h2>
+                  {listed.map((s) => (
                     <Pick key={s.key} source={s} on={s === source} now={now} onPick={setPicked} />
                   ))}
-              </section>
-            ))}
+                  <HowToAdd kind={kind} open={listed.length === 0} />
+                </section>
+              );
+            })}
           </nav>
           <section className="schedules-pane">{source && <SourceDetail source={source} now={now} />}</section>
         </div>
       )}
     </main>
+  );
+}
+
+/** How to add a source of this kind, open while there is none. */
+function HowToAdd({ kind, open }: { readonly kind: Kind; readonly open: boolean }): ReactElement {
+  return (
+    <details className="schedules-how" open={open}>
+      <summary>{open ? 'None yet. How to add one' : 'How to add one'}</summary>
+      <p>{kind.how}</p>
+      {kind.example !== undefined && <pre>{kind.example}</pre>}
+    </details>
   );
 }
 
