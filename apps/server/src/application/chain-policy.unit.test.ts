@@ -82,12 +82,33 @@ describe(ChainPolicy.name, () => {
 });
 
 describe('ChainPolicy cost limit', () => {
-  it('gives the most one card may spend, from the cost settings', () => {
+  it('gives the most a card may spend: its own limit once raised, else the default from the cost settings', () => {
     const app = fakeApp();
-    expect(app.policy.cardCostLimitUsd).toBe(5);
-    expect(
-      new ChainPolicy(app.agents, new WorkPlaces(app.workspaces, app.folders), app.cards, new CardCost(12, app.log))
-        .cardCostLimitUsd,
-    ).toBe(12);
+    expect(app.policy.costLimitUsd({})).toBe(5);
+    expect(app.policy.costLimitUsd({ costLimitUsd: 9 })).toBe(9);
+    const policy = new ChainPolicy(
+      app.agents,
+      new WorkPlaces(app.workspaces, app.folders),
+      app.cards,
+      new CardCost(12, app.log),
+    );
+    expect(policy.costLimitUsd({})).toBe(12);
+  });
+
+  it('refuses another session past the card’s own limit, not past the default once raised', () => {
+    const { app, card } = cardWithTwoRuns();
+    app.log.append({
+      cardId: card.id,
+      taskId: 't',
+      at: '2026-11-13T10:00:00.000Z',
+      raw: '{}',
+      summaries: [{ kind: 'result', text: 'ok', costUsd: 6 }],
+    });
+    expect(() => {
+      app.policy.requireCostRoom(card);
+    }).toThrow("raise the card's limit to go on");
+    expect(() => {
+      app.policy.requireCostRoom({ ...card, costLimitUsd: 8 });
+    }).not.toThrow();
   });
 });

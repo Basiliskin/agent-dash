@@ -114,14 +114,23 @@ type NoteEvent = Extract<
       | 'card.issue_changed'
       | 'card.issue_left'
       | 'card.issue_commented'
-      | 'card.project_assigned';
+      | 'card.project_assigned'
+      | 'card.cost_limit_raised';
   }
 >;
 
+const NOTE_EVENTS: ReadonlySet<CardEvent['type']> = new Set([
+  'card.schedule_skipped',
+  'card.webhook_skipped',
+  'card.issue_changed',
+  'card.issue_left',
+  'card.issue_commented',
+  'card.project_assigned',
+  'card.cost_limit_raised',
+]);
+
 function isNoteEvent(event: CardEvent): event is NoteEvent {
-  return (
-    event.type.endsWith('_skipped') || event.type.startsWith('card.issue_') || event.type === 'card.project_assigned'
-  );
+  return NOTE_EVENTS.has(event.type);
 }
 
 function describeNoteEvent(event: NoteEvent): string {
@@ -132,6 +141,9 @@ function describeNoteEvent(event: NoteEvent): string {
     return `Skipped the ${event.schedule} run due ${event.dueAt}: this card is not Done yet`;
   }
   if (event.type === 'card.project_assigned') return "Joined its repo's project";
+  if (event.type === 'card.cost_limit_raised') {
+    return `Raised the card's cost limit from ${usd(event.fromUsd)} to ${usd(event.toUsd)}`;
+  }
   if (event.type === 'card.issue_changed') return `Took the issue's new title and text: ${event.title}`;
   if (event.type === 'card.issue_left') {
     return event.reason === 'closed' ? 'The issue was closed' : `The issue lost the agent-board label`;

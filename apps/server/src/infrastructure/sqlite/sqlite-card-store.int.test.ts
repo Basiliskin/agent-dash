@@ -90,6 +90,15 @@ describe(SqliteCardStore.name, () => {
     expect(store.get(made.card.id)?.issue).toEqual({ ...issue, left: 'closed', commentUrl: 'https://c/1' });
   });
 
+  it('keeps a card’s own cost limit once the user raised it', () => {
+    const store = new SqliteCardStore(openDatabase(':memory:'));
+    const made = newChange();
+    store.save(made);
+    expect(store.get(made.card.id)).not.toHaveProperty('costLimitUsd');
+    store.save({ card: { ...made.card, costLimitUsd: 9.5 }, events: [] });
+    expect(store.get(made.card.id)?.costLimitUsd).toBe(9.5);
+  });
+
   it('keeps which webhook call made a card', () => {
     const store = new SqliteCardStore(openDatabase(':memory:'));
     const webhookCall = { webhook: 'build-failed', calledAt: '2026-11-14T09:00:00.000Z' };

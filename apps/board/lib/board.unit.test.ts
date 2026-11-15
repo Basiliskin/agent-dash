@@ -27,6 +27,7 @@ function tile(id: string, column: CardTileView['column'], extra: Partial<CardTil
     work: 'repo',
     chain: [],
     costUsd: 0,
+    costLimitUsd: 5,
     updatedAt: NOW.toISOString(),
     ...extra,
   };

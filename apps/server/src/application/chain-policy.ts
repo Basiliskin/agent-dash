@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { Card, Task, Workspace } from '../domain/card.js';
 import type { ChainRules } from '../domain/chain.js';
-import { cardSpendUsd, requireCostRoom } from '../domain/cost.js';
+import { cardSpendUsd, costLimitOf, requireCostRoom } from '../domain/cost.js';
 import type { WorkedTask } from '../domain/review.js';
 import { CardAccess } from './card-access.js';
 import { AgentCatalog, SessionLog, type AgentProfile } from './ports.js';
@@ -15,16 +15,22 @@ export function changesFiles(profile: AgentProfile): boolean {
   return profile.tools.some((tool) => FILE_TOOLS.includes(tool));
 }
 
-/** How much one card's sessions may cost in all, in US dollars, and how much they cost so far. */
+/** How much a card's sessions may cost in all, in US dollars, and how much they cost so far. */
 export class CardCost {
   constructor(
-    readonly limitUsd: number,
+    /** The limit of a card whose own limit the user has not raised. */
+    readonly defaultLimitUsd: number,
     private readonly log: SessionLog,
   ) {}
 
-  /** Refuses another session on a card whose sessions already cost more than the limit. */
-  requireRoom(cardId: string): void {
-    requireCostRoom(cardId, cardSpendUsd(this.log.listForCard(cardId)), this.limitUsd);
+  /** The most this card's sessions may cost in all. */
+  limitFor(card: Pick<Card, 'costLimitUsd'>): number {
+    return costLimitOf(card, this.defaultLimitUsd);
+  }
+
+  /** Refuses another session on a card whose sessions already cost more than its limit. */
+  requireRoom(card: Card): void {
+    requireCostRoom(card.id, cardSpendUsd(this.log.listForCard(card.id)), this.limitFor(card));
   }
 }
 
@@ -41,14 +47,14 @@ export class ChainPolicy {
     private readonly cost: CardCost,
   ) {}
 
-  /** The most one card's sessions may cost in all. */
-  get cardCostLimitUsd(): number {
-    return this.cost.limitUsd;
+  /** The most this card's sessions may cost in all. */
+  costLimitUsd(card: Pick<Card, 'costLimitUsd'>): number {
+    return this.cost.limitFor(card);
   }
 
-  /** Refuses another session on a card whose sessions already cost more than the limit. */
-  requireCostRoom(cardId: string): void {
-    this.cost.requireRoom(cardId);
+  /** Refuses another session on a card whose sessions already cost more than its limit. */
+  requireCostRoom(card: Card): void {
+    this.cost.requireRoom(card);
   }
 
   /** Where the task will work, in a new session. Nothing is created until the task is launched. */

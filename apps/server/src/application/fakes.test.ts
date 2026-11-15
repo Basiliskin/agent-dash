@@ -420,14 +420,15 @@ export function fakeApp(): FakeApp {
   const templates = new FakeTemplates();
   const folders = new FakeWorkFolders();
   const places = new WorkPlaces(workspaces, folders);
-  const policy = new ChainPolicy(agents, places, cards, new CardCost(5, log));
+  const cost = new CardCost(5, log);
+  const policy = new ChainPolicy(agents, places, cards, cost);
   const session = new TaskSession(cards, log, feed, policy);
   const projectStore = new InMemoryProjectStore();
   const repos = new FakeRepoCheck();
   const projects = new Projects(projectStore, cards, repos, new StartRepo('/repo'));
   const launcher = new TaskLauncher(policy, new TaskBriefs(agents, projectStore), runner, session);
   const scheduler = new TaskScheduler(cards, log, launcher, new SchedulingSettings(2, 0.8));
-  const watch = new TaskWatch(cards, store, log, new StuckSettings(5, 3));
+  const watch = new TaskWatch(cards, log, new StuckSettings(5, 3), cost);
   const drafter = new FakeDrafter();
   const drafting = new LessonDrafting(cards, store, agents, drafter);
   const instructions = new FakeInstructions(agents);

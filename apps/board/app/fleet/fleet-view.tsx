@@ -27,7 +27,7 @@ export function FleetPage(): ReactElement {
   usePolling(refresh);
   const tasks = fleet?.tasks ?? [];
   const known = tasks.some((t) => t.taskId === picked);
-  const shown = known ? picked : initialTask(tasks, fleet?.cardCostLimitUsd ?? Infinity);
+  const shown = known ? picked : initialTask(tasks);
   const task = tasks.find((t) => t.taskId === shown);
   return (
     <main className="ui fleet-page">
@@ -44,7 +44,7 @@ export function FleetPage(): ReactElement {
           <FleetLanes fleet={fleet} picked={shown} onPick={setPicked} />
           <section className="fleet-pane">
             {task ? (
-              <FleetTaskPane key={task.taskId} task={task} costLimitUsd={fleet.cardCostLimitUsd} />
+              <FleetTaskPane key={task.taskId} task={task} />
             ) : (
               <p className="dim">No task is running or paused.</p>
             )}

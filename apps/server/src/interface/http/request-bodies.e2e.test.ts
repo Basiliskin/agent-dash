@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
 import {
+  parseCostLimitBody,
   parseCreateCardBody,
   parseNoteBody,
   parseProjectBody,
@@ -108,6 +109,15 @@ describe('parseRejectCardBody', () => {
   it('keeps whether a lesson was asked for, and refuses anything but true or false', () => {
     expect(parseRejectCardBody({ comment: 'Fix it', lesson: true })).toEqual({ comment: 'Fix it', lesson: true });
     expect(() => parseRejectCardBody({ comment: 'Fix it', lesson: 'yes' })).toThrow('lesson must be true or false');
+  });
+});
+
+describe('parseCostLimitBody', () => {
+  it('keeps a number of dollars above zero and refuses anything else', () => {
+    expect(parseCostLimitBody({ limitUsd: 9.5 })).toBe(9.5);
+    for (const body of [{}, { limitUsd: '9' }, { limitUsd: 0 }, { limitUsd: -1 }, undefined]) {
+      expect(() => parseCostLimitBody(body)).toThrow('limitUsd must be a number of dollars above zero');
+    }
   });
 });
 

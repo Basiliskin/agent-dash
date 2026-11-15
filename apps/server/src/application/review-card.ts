@@ -163,7 +163,7 @@ export class RejectCardHandler implements ICommandHandler<RejectCardCommand, Car
   private async reject(command: RejectCardCommand): Promise<CardSummaryView> {
     const canChangeFiles = await this.chain.canChangeFiles();
     const card = this.cards.load(command.cardId);
-    this.chain.requireCostRoom(card.id);
+    this.chain.requireCostRoom(card);
     const ctx = this.cards.context();
     const target = rejectionTarget(card, canChangeFiles);
     const rejection = rejectCard(card, command.comment, ctx, canChangeFiles);
@@ -198,7 +198,7 @@ export class AskAgentToFixHandler implements ICommandHandler<AskAgentToFixComman
   private async ask(cardId: CardId): Promise<CardSummaryView> {
     const canChangeFiles = await this.chain.canChangeFiles();
     const card = this.cards.load(cardId);
-    this.chain.requireCostRoom(card.id);
+    this.chain.requireCostRoom(card);
     const { change, failure } = askAgentToFix(card, this.cards.context(), canChangeFiles);
     const running = this.cards.save(change);
     void this.launcher.resume(running, workedTask(runningTask(running)), buildFixPrompt(failure));

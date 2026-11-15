@@ -22,6 +22,8 @@ import { describeFailure } from './card-trace.js';
 export interface TileFacts {
   readonly history: readonly BoardEvent[];
   readonly costUsd: number;
+  /** The most the card's sessions may cost in all. */
+  readonly costLimitUsd: number;
   /** The agent a rejection would go back to. */
   readonly rejectsTo: string | undefined;
   /** The running or paused task's badge, run time and last tool call. */
@@ -37,6 +39,7 @@ export function toTileView(card: Card, facts: TileFacts): CardTileView {
   return {
     ...toSummaryView(card),
     costUsd: facts.costUsd,
+    costLimitUsd: facts.costLimitUsd,
     updatedAt,
     ...facts.glance,
     ...(facts.queuePlace === undefined ? {} : { queuePlace: facts.queuePlace }),
@@ -131,7 +134,7 @@ export function toSummaryView(card: Card): CardSummaryView {
 export function toDetailView(
   card: Card,
   sessionLines: SessionLineView[],
-  extra: { rejectsTo?: string; folder?: string; review?: CardReviewView; costUsd?: number } = {},
+  extra: { rejectsTo?: string; folder?: string; review?: CardReviewView; costUsd?: number; costLimitUsd?: number } = {},
 ): CardDetailView {
   const { rejectsTo, folder, review } = extra;
   return {
@@ -146,6 +149,7 @@ export function toDetailView(
     ...(rejectsTo === undefined ? {} : { rejectsTo }),
     ...(review === undefined ? {} : { review }),
     costUsd: extra.costUsd ?? 0,
+    costLimitUsd: extra.costLimitUsd ?? 0,
   };
 }
 

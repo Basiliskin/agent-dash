@@ -10,6 +10,14 @@ A personal board where moving a card starts agents working on it, and every step
 A named role, such as investigator, planner, builder or reviewer, that a task is assigned to.
 _Avoid_: Bot, worker, persona
 
+**Checker agent**:
+The agent that runs a card's app and looks at it in a browser, reporting what it saw without changing files.
+_Avoid_: Tester, QA agent
+
+**Tool server**:
+An MCP server the user lets chosen agents use, such as a headless browser. Agents get none unless their files name it.
+_Avoid_: Plugin, integration, connector
+
 **Reviewer agent**:
 The agent that checks a card's work before the user's review.
 _Avoid_: Review (that word is reserved for the user's decision)
@@ -39,6 +47,10 @@ _Avoid_: Preset, recipe, workflow
 **Checkpoint**:
 A step in a template after which the card stops for the user's review although tasks remain. The next task either continues from the checkpoint's work or starts fresh, carrying forward only what was said.
 _Avoid_: Gate, pause point, approval step
+
+**Question round**:
+A pause in a task where its agent asks the user a few questions, each with a recommended answer, and continues with the answers. It is not a review: nothing is approved or sent back.
+_Avoid_: Interview, clarification, prompt
 
 **Plan edit**:
 A change an agent proposes to its own card's chain, such as adding, splitting or cancelling a task. It applies only when the user approves it.

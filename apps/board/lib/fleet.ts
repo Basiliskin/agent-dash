@@ -21,7 +21,7 @@ export interface Trouble {
 }
 
 /** Why a task needs a look: it looks stuck, or it is close to its time, turn or card cost limit. */
-export function troubles(task: FleetTaskView, costLimitUsd: number): Trouble[] {
+export function troubles(task: FleetTaskView): Trouble[] {
   const found: Trouble[] = [];
   if (task.stuck === 'looping') found.push({ kind: 'looping', text: 'Same tool call again and again', tone: 'bad' });
   if (task.stuck === 'quiet') found.push({ kind: 'quiet', text: `Quiet for ${duration(task.quietMs)}`, tone: 'bad' });
@@ -33,8 +33,9 @@ export function troubles(task: FleetTaskView, costLimitUsd: number): Trouble[] {
   if (task.turns >= maxTurns * NEAR) {
     found.push({ kind: 'turns', text: `${String(maxTurns - task.turns)} turns left`, tone: 'warn' });
   }
-  if (task.cardCostUsd >= costLimitUsd * NEAR) {
-    found.push({ kind: 'cost', text: `Card at ${usd(task.cardCostUsd)} of ${usd(costLimitUsd)}`, tone: 'warn' });
+  const { cardCostUsd: spent, cardCostLimitUsd: limit } = task;
+  if (spent >= limit * NEAR) {
+    found.push({ kind: 'cost', text: `Card at ${usd(spent)} of ${usd(limit)}`, tone: 'warn' });
   }
   return found;
 }
@@ -44,9 +45,9 @@ function usd(amount: number): string {
 }
 
 /** Tasks that need a look first, then running ones, then paused ones; otherwise in the order given. */
-export function byUrgency(tasks: readonly FleetTaskView[], costLimitUsd: number): FleetTaskView[] {
+export function byUrgency(tasks: readonly FleetTaskView[]): FleetTaskView[] {
   const rank = (t: FleetTaskView) => {
-    if (troubles(t, costLimitUsd).length > 0) return 0;
+    if (troubles(t).length > 0) return 0;
     return t.status === 'running' ? 1 : 2;
   };
   return [...tasks].sort((a, b) => rank(a) - rank(b));
@@ -73,8 +74,8 @@ function meter(label: string, used: number, limit: number, text: string): Meter 
 }
 
 /** The task's time, turns and card cost against their limits; time and turns only when the agent's limits are known. */
-export function meters(task: FleetTaskView, costLimitUsd: number): Meter[] {
-  const { timeLimitMinutes, maxTurns } = task;
+export function meters(task: FleetTaskView): Meter[] {
+  const { timeLimitMinutes, maxTurns, cardCostUsd: spent, cardCostLimitUsd: limit } = task;
   return [
     ...(timeLimitMinutes === undefined
       ? []
@@ -89,7 +90,7 @@ export function meters(task: FleetTaskView, costLimitUsd: number): Meter[] {
     ...(maxTurns === undefined
       ? []
       : [meter('Turns', task.turns, maxTurns, `${String(task.turns)} / ${String(maxTurns)}`)]),
-    meter('Card cost', task.cardCostUsd, costLimitUsd, `${usd(task.cardCostUsd)} / ${usd(costLimitUsd)}`),
+    meter('Card cost', spent, limit, `${usd(spent)} / ${usd(limit)}`),
   ];
 }
 
@@ -111,8 +112,8 @@ export function queueNote(card: QueuedCardView, now: Date): string {
 }
 
 /** The task the page opens on: the one most in need of a look. */
-export function initialTask(tasks: readonly FleetTaskView[], costLimitUsd: number): string | undefined {
-  return byUrgency(tasks, costLimitUsd)[0]?.taskId;
+export function initialTask(tasks: readonly FleetTaskView[]): string | undefined {
+  return byUrgency(tasks)[0]?.taskId;
 }
 
 /** What the user can do to a task on the Fleet page. */

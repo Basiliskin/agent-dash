@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { createCard, moveCardToReady } from '../domain/card.js';
-import { CardCost } from './chain-policy.js';
 import {
   GetAgentsHandler,
   GetAgentsQuery,
@@ -70,14 +69,13 @@ describe(GetCapacityHandler.name, () => {
 });
 
 describe(GetFleetHandler.name, () => {
-  it('answers with the capacity, the queue, the cost limit and no tasks on an empty board', async () => {
+  it('answers with the capacity, the queue and no tasks on an empty board', async () => {
     const { scheduler, watch, agents } = fakeApp();
     expect(new GetFleetQuery()).toBeInstanceOf(GetFleetQuery);
-    expect(await new GetFleetHandler(watch, scheduler, agents, new CardCost(5, fakeApp().log)).execute()).toEqual({
+    expect(await new GetFleetHandler(watch, scheduler, agents).execute()).toEqual({
       capacity: { running: 0, limit: 2, usageHold: 0.8, heldForUsage: false },
       tasks: [],
       queue: [],
-      cardCostLimitUsd: 5,
     });
   });
 
@@ -96,8 +94,8 @@ describe(GetFleetHandler.name, () => {
     app.scheduler.fill();
     await settle();
     app.agents.names.splice(app.agents.names.indexOf('reviewer'), 1);
-    const fleet = await new GetFleetHandler(app.watch, app.scheduler, app.agents, new CardCost(5, app.log)).execute();
-    expect(fleet.tasks[0]).toMatchObject({ agent: 'builder', timeLimitMinutes: 20, maxTurns: 40 });
+    const fleet = await new GetFleetHandler(app.watch, app.scheduler, app.agents).execute();
+    expect(fleet.tasks[0]).toMatchObject({ agent: 'builder', timeLimitMinutes: 20, maxTurns: 40, cardCostLimitUsd: 5 });
     expect(fleet.tasks[1]).not.toHaveProperty('maxTurns');
     expect(fleet.queue).toMatchObject([{ cardTitle: 'C', agent: 'investigator', waitsFor: 'slot' }]);
   });

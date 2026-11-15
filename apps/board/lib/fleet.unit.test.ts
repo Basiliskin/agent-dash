@@ -22,6 +22,7 @@ const task: FleetTaskView = {
   runMs: 245_000,
   turns: 12,
   cardCostUsd: 0.5,
+  cardCostLimitUsd: 5,
   quietMs: 8_000,
   taskTitle: 'Build',
   step: 1,
@@ -43,25 +44,25 @@ describe('duration', () => {
 
 describe('troubles', () => {
   it('finds nothing wrong with a task well inside its limits', () => {
-    expect(troubles(task, 5)).toEqual([]);
+    expect(troubles(task)).toEqual([]);
   });
 
   it('says why a task looks stuck, and which limits are close', () => {
     const near = { ...task, stuck: 'looping' as const, runMs: 17 * 60_000, turns: 36, cardCostUsd: 4.31 };
-    expect(troubles(near, 5)).toEqual([
+    expect(troubles(near)).toEqual([
       { kind: 'looping', text: 'Same tool call again and again', tone: 'bad' },
       { kind: 'time', text: '3m 00s left of its time', tone: 'warn' },
       { kind: 'turns', text: '4 turns left', tone: 'warn' },
       { kind: 'cost', text: 'Card at $4.31 of $5.00', tone: 'warn' },
     ]);
-    expect(troubles({ ...task, stuck: 'quiet', quietMs: 420_000 }, 5)[0]?.text).toBe('Quiet for 7m 00s');
+    expect(troubles({ ...task, stuck: 'quiet', quietMs: 420_000 })[0]?.text).toBe('Quiet for 7m 00s');
   });
 
   it('skips the time and turn checks when the agent’s limits are unknown', () => {
     const unknown: FleetTaskView = { ...task };
     delete unknown.timeLimitMinutes;
     delete unknown.maxTurns;
-    expect(troubles({ ...unknown, runMs: 1e9, turns: 1e6 }, 5)).toEqual([]);
+    expect(troubles({ ...unknown, runMs: 1e9, turns: 1e6 })).toEqual([]);
   });
 });
 
@@ -69,9 +70,9 @@ describe('order and opening task', () => {
   it('puts tasks that need a look first, then running, then paused', () => {
     const paused = { ...task, taskId: 'p', status: 'paused' as const };
     const stuck = { ...task, taskId: 's', stuck: 'quiet' as const };
-    expect(byUrgency([paused, task, stuck], 5).map((t) => t.taskId)).toEqual(['s', 't', 'p']);
-    expect(initialTask([paused, task], 5)).toBe('t');
-    expect(initialTask([], 5)).toBeUndefined();
+    expect(byUrgency([paused, task, stuck]).map((t) => t.taskId)).toEqual(['s', 't', 'p']);
+    expect(initialTask([paused, task])).toBe('t');
+    expect(initialTask([])).toBeUndefined();
   });
 });
 
@@ -85,7 +86,7 @@ describe('statusText', () => {
 
 describe('meters', () => {
   it('measures time, turns and card cost against their limits', () => {
-    expect(meters({ ...task, runMs: 20 * 60_000, turns: 32 }, 5)).toEqual([
+    expect(meters({ ...task, runMs: 20 * 60_000, turns: 32 })).toEqual([
       { label: 'Time', percent: 100, text: '20m 00s / 20m', tone: 'bad' },
       { label: 'Turns', percent: 80, text: '32 / 40', tone: 'warn' },
       { label: 'Card cost', percent: 10, text: '$0.50 / $5.00', tone: 'ok' },
@@ -96,7 +97,7 @@ describe('meters', () => {
     const unknown: FleetTaskView = { ...task };
     delete unknown.timeLimitMinutes;
     delete unknown.maxTurns;
-    expect(meters(unknown, 5).map((m) => m.label)).toEqual(['Card cost']);
+    expect(meters(unknown).map((m) => m.label)).toEqual(['Card cost']);
   });
 });
 

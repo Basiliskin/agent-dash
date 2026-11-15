@@ -35,6 +35,7 @@ export class GetBoardHandler implements IQueryHandler<GetBoardQuery, CardTileVie
       ...(queuePlace > 0 ? { queuePlace } : {}),
       history: this.store.history(card.id),
       costUsd: cardSpendUsd(this.log.resultsForCard(card.id)),
+      costLimitUsd: this.chain.costLimitUsd(card),
       rejectsTo: rejectsTo(card, canChangeFiles),
       glance: this.watch.glance(card),
     });
@@ -61,6 +62,7 @@ export class GetCardHandler implements IQueryHandler<GetCardQuery, CardDetailVie
     const review = reviewOf(card, this.cards.history(card.id), to);
     return toDetailView(card, this.log.listForCard(card.id), {
       costUsd: cardSpendUsd(this.log.resultsForCard(card.id)),
+      costLimitUsd: this.chain.costLimitUsd(card),
       ...(review ? { review } : {}),
       ...(to === undefined ? {} : { rejectsTo: to }),
       ...(card.work.kind === 'general' ? { folder: this.folders.pathFor(card.id) } : {}),

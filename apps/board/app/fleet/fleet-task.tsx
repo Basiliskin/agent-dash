@@ -12,11 +12,10 @@ import '../card.css';
 
 interface PaneProps {
   readonly task: FleetTaskView;
-  readonly costLimitUsd: number;
 }
 
 /** The picked task: its card and step, Pause/Resume/Kill, what is wrong, its limits as meters, and its live session. */
-export function FleetTaskPane({ task, costLimitUsd }: PaneProps): ReactElement {
+export function FleetTaskPane({ task }: PaneProps): ReactElement {
   const { card, error } = useLiveCard(task.cardId);
   return (
     <>
@@ -32,14 +31,14 @@ export function FleetTaskPane({ task, costLimitUsd }: PaneProps): ReactElement {
         {card && <ControlButtons card={card} />}
       </div>
       <div className="fleet-chips">
-        {troubles(task, costLimitUsd).map((t) => (
+        {troubles(task).map((t) => (
           <span key={t.kind} className={`chip tone-${t.tone}`}>
             {t.text}
           </span>
         ))}
       </div>
       <div className="fleet-meters">
-        {meters(task, costLimitUsd).map((m) => (
+        {meters(task).map((m) => (
           <span key={m.label} className="fleet-meter">
             <small>{m.label}</small>
             <span className="fleet-meter-track">

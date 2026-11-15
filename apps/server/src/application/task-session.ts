@@ -80,7 +80,8 @@ export class TaskSession {
   finish(cardId: CardId, taskId: TaskId, exit: SessionExit, maxTurns: number): Promise<void> {
     const outcome = taskOutcome(exit, this.log.lastResult(taskId), maxTurns);
     const spent = cardSpendUsd(this.log.listForCard(cardId));
-    return this.end(cardId, withinCostLimit(outcome, spent, this.policy.cardCostLimitUsd));
+    const limit = this.policy.costLimitUsd(this.cards.load(cardId));
+    return this.end(cardId, withinCostLimit(outcome, spent, limit));
   }
 
   private async end(cardId: CardId, outcome: TaskOutcome): Promise<void> {

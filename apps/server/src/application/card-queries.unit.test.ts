@@ -69,6 +69,7 @@ describe(GetBoardHandler.name, () => {
         work: 'repo',
         chain: [{ taskId: card.tasks[0]?.id, agent: 'builder', status: 'pending' }],
         costUsd: 0.5,
+        costLimitUsd: 5,
         updatedAt: clock.at,
       },
     ]);

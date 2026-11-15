@@ -9,6 +9,7 @@ import {
   mergeSessionLines,
   lessonLabel,
   fixLabel,
+  costRoom,
   reviewActions,
   checkpointChoice,
 } from './card-detail';
@@ -25,6 +26,7 @@ const line = (id: string, extra: Partial<SessionLineView> = {}): SessionLineView
 const card: CardDetailView = {
   id: 'c',
   costUsd: 0,
+  costLimitUsd: 5,
   title: 'T',
   work: 'repo',
   column: 'running',
@@ -82,6 +84,30 @@ describe('fixLabel', () => {
     expect(fixLabel({ ...card, column: 'needs_review', review })).toBe('Ask the agent to fix it');
     expect(fixLabel({ ...card, review: { reason: 'task_failed', summary: 'x' } })).toBeUndefined();
     expect(fixLabel(card)).toBeUndefined();
+  });
+
+  it('offers nothing while the card is past its cost limit, which the server would refuse', () => {
+    const review = { reason: 'task_failed', summary: 'reviewer failed', fixable: true } as const;
+    expect(fixLabel({ ...card, column: 'needs_review', review, costUsd: 5.5 })).toBeUndefined();
+  });
+});
+
+describe('costRoom', () => {
+  it('says what is left under the limit', () => {
+    expect(costRoom({ costUsd: 1.25, costLimitUsd: 5 })).toEqual({
+      over: false,
+      text: '$3.75 left of its $5.00 limit',
+      suggestedLimitUsd: 8,
+    });
+    expect(costRoom({ costUsd: 5, costLimitUsd: 5 }).over).toBe(false);
+  });
+
+  it('says the card is past its limit and suggests half the limit again on top of what it spent', () => {
+    expect(costRoom({ costUsd: 6.44, costLimitUsd: 5 })).toEqual({
+      over: true,
+      text: 'Spent $6.44 of its $5.00 limit. Raise the limit to send it back.',
+      suggestedLimitUsd: 9,
+    });
   });
 });
 
@@ -151,6 +177,7 @@ describe('workPlace', () => {
     const bare: CardDetailView = {
       id: 'c',
       costUsd: 0,
+      costLimitUsd: 5,
       title: 'T',
       column: 'running',
       work: 'repo',

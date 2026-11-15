@@ -24,11 +24,11 @@ const card: Card = {
   tasks: [pending, done],
 };
 
-const facts = { history: [], costUsd: 1.5, rejectsTo: undefined, glance: {} };
+const facts = { history: [], costUsd: 1.5, costLimitUsd: 5, rejectsTo: undefined, glance: {} };
 
 describe('toTileView', () => {
   it('adds the facts and where a server-made card came from', () => {
-    expect(toTileView(card, facts)).toMatchObject({ id: 'c1', costUsd: 1.5, updatedAt: '' });
+    expect(toTileView(card, facts)).toMatchObject({ id: 'c1', costUsd: 1.5, costLimitUsd: 5, updatedAt: '' });
     expect(toTileView(card, facts)).not.toHaveProperty('origin');
     expect(toTileView(card, facts)).not.toHaveProperty('review');
     const failed = requested({ kind: 'task_failed', taskId: 't2' });
@@ -179,12 +179,17 @@ describe('toDetailView', () => {
       ],
       sessionLines: [line],
       costUsd: 0,
+      costLimitUsd: 0,
     });
   });
 
   it('carries why the card waits and what it cost', () => {
     const review = { reason: 'task_failed', summary: 'builder failed' } as const;
-    expect(toDetailView(card, [], { review, costUsd: 1.5 })).toMatchObject({ review, costUsd: 1.5 });
+    expect(toDetailView(card, [], { review, costUsd: 1.5, costLimitUsd: 9 })).toMatchObject({
+      review,
+      costUsd: 1.5,
+      costLimitUsd: 9,
+    });
   });
 });
 

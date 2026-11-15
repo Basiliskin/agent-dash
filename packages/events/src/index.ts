@@ -238,9 +238,20 @@ export interface CardProjectAssigned extends EventBase<'card.project_assigned', 
   projectId: ProjectId;
 }
 
+/**
+ * The user let this card spend more than it may now: its own limit replaces the server's default. Allowed until the
+ * card is Done, and only upwards.
+ */
+export interface CardCostLimitRaised extends EventBase<'card.cost_limit_raised', UserActor> {
+  /** The limit before, in US dollars: the card's own, or the server's default. */
+  fromUsd: number;
+  toUsd: number;
+}
+
 export type CardEvent =
   | CardCreated
   | CardProjectAssigned
+  | CardCostLimitRaised
   | CardMovedToReady
   | CardScheduleSkipped
   | CardWebhookSkipped

@@ -102,9 +102,37 @@ export function reviewActions(card: CardDetailView): ReviewActions {
   };
 }
 
-/** The button that asks a failed task's agent to fix what it left out, when the card stopped for that. */
+/** What a send-back may still spend before the card's cost limit, or that it is past it. */
+export interface CostRoom {
+  /** The card spent more than its limit: no session can run until the user raises it. */
+  readonly over: boolean;
+  readonly text: string;
+  /** The limit the raise box starts with: half the current limit again on top of what is spent, in whole dollars. */
+  readonly suggestedLimitUsd: number;
+}
+
+export function costRoom(card: Pick<CardDetailView, 'costUsd' | 'costLimitUsd'>): CostRoom {
+  const { costUsd: spent, costLimitUsd: limit } = card;
+  const over = spent > limit;
+  return {
+    over,
+    text: over
+      ? `Spent ${dollars(spent)} of its ${dollars(limit)} limit. Raise the limit to send it back.`
+      : `${dollars(limit - spent)} left of its ${dollars(limit)} limit`,
+    suggestedLimitUsd: Math.ceil(Math.max(spent, limit) + limit / 2),
+  };
+}
+
+function dollars(amount: number): string {
+  return `$${amount.toFixed(2)}`;
+}
+
+/**
+ * The button that asks a failed task's agent to fix what it left out, when the card stopped for that. Not while the
+ * card is past its cost limit, since the server would refuse it.
+ */
 export function fixLabel(card: CardDetailView): string | undefined {
-  if (card.review?.fixable !== true) return undefined;
+  if (card.review?.fixable !== true || costRoom(card).over) return undefined;
   return `Ask ${card.rejectsTo ?? 'the agent'} to fix it`;
 }
 

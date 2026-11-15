@@ -5,7 +5,8 @@ import { activeTask, currentRunMs } from '../domain/control.js';
 import { cardSpendUsd } from '../domain/cost.js';
 import { latestActivity, quietMs, stuckReason, turnCount } from '../domain/stuck.js';
 import { CardAccess } from './card-access.js';
-import { CardStore, SessionLog } from './ports.js';
+import { CardCost } from './chain-policy.js';
+import { SessionLog } from './ports.js';
 
 /** When a running task looks stuck: after this many quiet minutes, or this many identical tool calls in a row. */
 export class StuckSettings {
@@ -20,14 +21,14 @@ export class StuckSettings {
 export class TaskWatch {
   constructor(
     private readonly cards: CardAccess,
-    private readonly store: CardStore,
     private readonly log: SessionLog,
     private readonly settings: StuckSettings,
+    private readonly cost: CardCost,
   ) {}
 
   /** Every running and paused task, oldest card first. */
   fleet(): FleetTaskView[] {
-    return this.store.list().flatMap((card) => {
+    return this.cards.all().flatMap((card) => {
       const row = this.row(card);
       return row ? [row] : [];
     });
@@ -48,7 +49,7 @@ export class TaskWatch {
     const { at } = this.cards.context();
     const cardLines = this.log.listForCard(card.id);
     const lines = cardLines.filter((l) => l.taskId === task.id);
-    const run = task.status === 'running' ? currentRunMs(this.store.history(card.id), task.id, at) : 0;
+    const run = task.status === 'running' ? currentRunMs(this.cards.history(card.id), task.id, at) : 0;
     const quiet = quietMs(lines, run, at);
     const stuck = task.status === 'running' ? this.stuck(lines, quiet) : undefined;
     return {
@@ -60,6 +61,7 @@ export class TaskWatch {
         runMs: (task.ranMs ?? 0) + run,
         turns: turnCount(lines),
         cardCostUsd: cardSpendUsd(cardLines),
+        cardCostLimitUsd: this.cost.limitFor(card),
         quietMs: quiet,
       },
       ...(stuck === undefined ? {} : { stuck }),

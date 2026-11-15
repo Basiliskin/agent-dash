@@ -5,8 +5,9 @@ import { useState, type ReactElement } from 'react';
 import type { CardDetailView } from '@agent-board/events';
 import { cardTone, money, reviewLabel } from '../lib/board';
 import { columnLabel } from '../lib/board-columns';
-import { controlActions, lessonLabel, reviewActions } from '../lib/card-detail';
+import { controlActions, costRoom, lessonLabel, reviewActions } from '../lib/card-detail';
 import { originText } from '../lib/card-page';
+import { CostLimit } from './cost-limit';
 import { ReviewComment } from './review-comment';
 import { FixButton } from './fix-button';
 import { serverApi } from './server-api';
@@ -126,6 +127,7 @@ function ReviewButtons({ card }: { card: CardDetailView }): ReactElement | null 
         </button>
       )}
       {error && <p className="error">{error}</p>}
+      {(sendingBack || costRoom(card).over) && <CostLimit key={card.costLimitUsd} card={card} act={act} />}
       {sendingBack && (
         <SendBack
           card={card}
@@ -161,7 +163,7 @@ function SendBack({ card, onClose }: { card: CardDetailView; onClose: () => void
         <button
           type="button"
           className="primary"
-          disabled={busy || comment.trim() === ''}
+          disabled={busy || costRoom(card).over || comment.trim() === ''}
           onClick={() => {
             act(() => serverApi.reject(card.id, comment, lesson));
           }}

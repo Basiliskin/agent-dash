@@ -67,6 +67,15 @@ export function parseNoteBody(body: unknown): string | undefined {
   return optionalText(asObject(body), 'note').note;
 }
 
+/** Checks the body of `POST /cards/:id/cost-limit`: the card's new limit in US dollars, a number above zero. */
+export function parseCostLimitBody(body: unknown): number {
+  const limit = asObject(body)['limitUsd'];
+  if (typeof limit !== 'number' || !Number.isFinite(limit) || limit <= 0) {
+    throw new BadRequestException('limitUsd must be a number of dollars above zero');
+  }
+  return limit;
+}
+
 function asObject(body: unknown): Record<string, unknown> {
   return (typeof body === 'object' && body !== null ? body : {}) as Record<string, unknown>;
 }

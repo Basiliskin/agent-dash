@@ -13,14 +13,12 @@ interface LanesProps {
 
 /** The tasks in lanes: Running in its slots, Paused, and the Ready cards up next with what each waits for. */
 export function FleetLanes({ fleet, picked, onPick }: LanesProps): ReactElement {
-  const ordered = byUrgency(fleet.tasks, fleet.cardCostLimitUsd);
+  const ordered = byUrgency(fleet.tasks);
   const running = ordered.filter((t) => t.status === 'running');
   const paused = ordered.filter((t) => t.status === 'paused');
   const free = Math.max(0, fleet.capacity.limit - running.length);
   const now = new Date();
-  const pick = (t: FleetTaskView) => (
-    <Pick key={t.taskId} task={t} costLimitUsd={fleet.cardCostLimitUsd} on={t.taskId === picked} onPick={onPick} />
-  );
+  const pick = (t: FleetTaskView) => <Pick key={t.taskId} task={t} on={t.taskId === picked} onPick={onPick} />;
   return (
     <nav className="fleet-lanes">
       <Lane title={`Running · ${String(running.length)} of ${String(fleet.capacity.limit)} slots`}>
@@ -55,14 +53,13 @@ function Lane({ title, children }: { readonly title: string; readonly children: 
 
 interface PickProps {
   readonly task: FleetTaskView;
-  readonly costLimitUsd: number;
   readonly on: boolean;
   readonly onPick: (taskId: string) => void;
 }
 
 /** One task in a lane: its card, agent, run time and latest tool call, and its worst trouble. */
-function Pick({ task, costLimitUsd, on, onPick }: PickProps): ReactElement {
-  const [trouble] = troubles(task, costLimitUsd);
+function Pick({ task, on, onPick }: PickProps): ReactElement {
+  const [trouble] = troubles(task);
   return (
     <button
       type="button"

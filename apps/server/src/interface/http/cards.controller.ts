@@ -26,6 +26,7 @@ import { GetBoardQuery, GetCardQuery, GetCardTraceQuery } from '../../applicatio
 import { KillTaskCommand, PauseTaskCommand, ResumeTaskCommand } from '../../application/control-task.js';
 import { CreateCardCommand } from '../../application/create-card.js';
 import { MoveCardToReadyCommand } from '../../application/move-card-to-ready.js';
+import { RaiseCostLimitCommand } from '../../application/raise-cost-limit.js';
 import {
   ApproveCardCommand,
   AskAgentToFixCommand,
@@ -34,7 +35,13 @@ import {
 } from '../../application/review-card.js';
 import { LiveFeed } from '../../application/ports.js';
 import { BoardErrorFilter } from './board-error.filter.js';
-import { parseCreateCardBody, parseNoteBody, parseRejectCardBody, requiredQuery } from './request-bodies.js';
+import {
+  parseCostLimitBody,
+  parseCreateCardBody,
+  parseNoteBody,
+  parseRejectCardBody,
+  requiredQuery,
+} from './request-bodies.js';
 
 /** The repo a card works on when the request names none. */
 export const DEFAULT_REPO_PATH = Symbol('DEFAULT_REPO_PATH');
@@ -121,6 +128,13 @@ export class CardsController {
   @HttpCode(200)
   fix(@Param('id') id: string): Promise<CardSummaryView> {
     return this.commands.execute(new AskAgentToFixCommand(id));
+  }
+
+  /** Lets the card spend more: the body's `limitUsd` becomes its own cost limit, above the one it has. */
+  @Post(':id/cost-limit')
+  @HttpCode(200)
+  raiseCostLimit(@Param('id') id: string, @Body() body: unknown): Promise<CardSummaryView> {
+    return this.commands.execute(new RaiseCostLimitCommand(id, parseCostLimitBody(body)));
   }
 
   /** Stops the running task's session to continue it later; its slot goes to a waiting card meanwhile. */

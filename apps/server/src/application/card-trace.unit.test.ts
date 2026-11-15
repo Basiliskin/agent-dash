@@ -214,6 +214,10 @@ const EVENTS: [BoardEvent, string][] = [
     'Rejected: Redo',
   ],
   [
+    { ...base, at: '1101', type: 'card.cost_limit_raised', actor: user, fromUsd: 5, toUsd: 9 },
+    "Raised the card's cost limit from $5.00 to $9.00",
+  ],
+  [
     {
       ...task('b', 'builder'),
       at: '12',

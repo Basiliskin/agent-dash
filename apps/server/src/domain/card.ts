@@ -74,6 +74,8 @@ export interface Card {
   readonly issue?: CardIssue;
   /** The webhook whose call made the card, and when. */
   readonly webhook?: { readonly name: string; readonly calledAt: IsoTimestamp };
+  /** The most the card's sessions may cost in all, once the user raised it; the server's default otherwise. */
+  readonly costLimitUsd?: number;
 }
 
 /** The issue behind an issue card: whether it has left (closed or unlabelled), and the comment made on approve. */

@@ -108,7 +108,12 @@ describe(CardsController.name, () => {
     const card = await createCard('Listed card');
     expect(card.column).toBe('backlog');
     const board = (await (await send('GET', '/cards')).json()) as CardTileView[];
-    expect(board).toContainEqual({ ...card, costUsd: 0, updatedAt: expect.any(String) as string });
+    expect(board).toContainEqual({
+      ...card,
+      costUsd: 0,
+      costLimitUsd: 5,
+      updatedAt: expect.any(String) as string,
+    });
     const detail = (await (await send('GET', `/cards/${card.id}`)).json()) as CardDetailView;
     expect(detail.repoPath).toBe(booted.app.get<string>(DEFAULT_REPO_PATH));
     expect(detail.tasks).toMatchObject([{ agent: 'builder', status: 'pending' }]);

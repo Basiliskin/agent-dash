@@ -38,7 +38,25 @@ describe('card cost limit', () => {
     const card = await inReview(id);
 
     expect(card.tasks[0]).toMatchObject({ status: 'failed', failure: { kind: 'cost_limit', limitUsd: 0.001 } });
+    expect(card).toMatchObject({ costLimitUsd: 0.001 });
     const rejected = await post(`/cards/${id}/reject`, { comment: 'Try again' });
     expect(rejected.status).toBe(409);
+  });
+
+  it('lets a send-back run again once the user raises the card’s own limit, and records it', async () => {
+    const { id } = (await (await post('/cards', { title: 'Raised', goal: 'Spend' })).json()) as CardSummaryView;
+    await post(`/cards/${id}/ready`);
+    await inReview(id);
+
+    expect((await post(`/cards/${id}/cost-limit`, { limitUsd: 'lots' })).status).toBe(400);
+    expect((await post(`/cards/${id}/cost-limit`, { limitUsd: 0.0005 })).status).toBe(409);
+    expect((await post(`/cards/${id}/cost-limit`, { limitUsd: 100 })).status).toBe(200);
+    const card = (await (await fetch(`${booted.url}/cards/${id}`)).json()) as CardDetailView;
+    expect(card.costLimitUsd).toBe(100);
+    expect((await post(`/cards/${id}/reject`, { comment: 'Try again' })).status).toBe(200);
+    const trace = (await (await fetch(`${booted.url}/cards/${id}/trace`)).json()) as { type: string; text: string }[];
+    expect(trace.find((e) => e.type === 'card.cost_limit_raised')?.text).toBe(
+      "Raised the card's cost limit from $0.00 to $100.00",
+    );
   });
 });

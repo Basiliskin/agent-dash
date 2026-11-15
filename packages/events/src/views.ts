@@ -47,6 +47,8 @@ export type CardFlag = 'paused' | 'looks_stuck';
 export interface CardTileView extends CardSummaryView {
   /** What the card's sessions have cost so far, reruns included. */
   costUsd: number;
+  /** The most the card's sessions may cost in all: its own limit once raised, else the server's default. */
+  costLimitUsd: number;
   /** When anything last happened on the card: its newest event. */
   updatedAt: IsoTimestamp;
   /** How long the running or paused task has run, pauses left out. */
@@ -113,6 +115,8 @@ export interface FleetTaskView {
   turns: number;
   /** What the card's finished sessions cost; a running session's cost is known only when it ends. */
   cardCostUsd: number;
+  /** The most the card's sessions may cost in all. */
+  cardCostLimitUsd: number;
   /** How long ago the task's last session line arrived, or its current run began if later. */
   quietMs: number;
   stuck?: StuckReason;
@@ -144,7 +148,6 @@ export interface FleetView {
   capacity: CapacityView;
   tasks: FleetTaskView[];
   queue: QueuedCardView[];
-  cardCostLimitUsd: number;
 }
 
 export interface TaskView {
@@ -194,6 +197,8 @@ export interface CardDetailView extends CardSummaryView {
   review?: CardReviewView;
   /** The dollar estimate the card's sessions reported, summed. */
   costUsd: number;
+  /** The most the card's sessions may cost in all: its own limit once raised, else the server's default. */
+  costLimitUsd: number;
 }
 
 /** Plan edits a task proposed, each described in words with the agent's reason. */

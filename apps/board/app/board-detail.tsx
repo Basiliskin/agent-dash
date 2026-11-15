@@ -5,8 +5,9 @@ import { useEffect, useState, type ReactElement } from 'react';
 import type { CardDetailView, CardTileView } from '@agent-board/events';
 import { ago, cardTone, money, reviewLabel, taskNote } from '../lib/board';
 import { columnLabel } from '../lib/board-columns';
-import { controlActions, lessonLabel, reviewActions } from '../lib/card-detail';
+import { controlActions, costRoom, lessonLabel, reviewActions } from '../lib/card-detail';
 import { CheckpointDecision } from './checkpoint-decision';
+import { CostLimit } from './cost-limit';
 import { FixButton } from './fix-button';
 import { ReviewComment } from './review-comment';
 import { serverApi } from './server-api';
@@ -109,9 +110,11 @@ function ReviewActions({ card, act }: { readonly card: CardDetailView; readonly 
   const [lesson, setLesson] = useState(false);
   const { canApprove, approveLabel } = reviewActions(card);
   const target = card.rejectsTo ?? 'the agent';
+  const { over } = costRoom(card);
   return (
     <div className="detail-actions">
       <CheckpointDecision card={card} />
+      <CostLimit key={card.costLimitUsd} card={card} act={act} />
       <ReviewComment
         placeholder={`Comment for ${target} (needed to send it back)`}
         comment={comment}
@@ -135,7 +138,7 @@ function ReviewActions({ card, act }: { readonly card: CardDetailView; readonly 
         )}
         <button
           type="button"
-          disabled={comment.trim() === ''}
+          disabled={over || comment.trim() === ''}
           onClick={() => {
             act(
               () => serverApi.reject(card.id, comment, lesson),

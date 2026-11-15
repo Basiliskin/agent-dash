@@ -50,6 +50,7 @@ describe(TaskWatch.name, () => {
       runMs: 180_000,
       turns: 1,
       cardCostUsd: 0.25,
+      cardCostLimitUsd: 5,
       quietMs: 60_000,
       taskTitle: 'Build',
       step: 1,

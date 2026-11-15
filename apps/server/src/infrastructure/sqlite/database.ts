@@ -84,6 +84,7 @@ const ADDED_COLUMNS: readonly { table: string; column: string; definition: strin
   { table: 'tasks', column: 'checkpoint', definition: 'TEXT' },
   { table: 'tasks', column: 'checkpoint_passed', definition: 'TEXT' },
   { table: 'tasks', column: 'fix_asked', definition: 'INTEGER NOT NULL DEFAULT 0' },
+  { table: 'cards', column: 'cost_limit_usd', definition: 'REAL' },
 ];
 
 function addMissingColumns(db: DatabaseSync): void {
