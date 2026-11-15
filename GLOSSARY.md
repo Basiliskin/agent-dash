@@ -52,6 +52,10 @@ _Avoid_: Gate, pause point, approval step
 A file the user adds to a card's goal, a send-back comment or a question answer, such as a pasted screenshot, for the agents to read. It never changes once sent. Goal attachments reach every task in the card; the others reach the task they answer.
 _Avoid_: Upload, asset, file (alone)
 
+**Toast**:
+A short message in the corner of the page that confirms a click with no other visible result, such as copying a command, and goes by itself after a moment.
+_Avoid_: Snackbar, flash message, notification (that word is the browser's alert)
+
 **Question round**:
 A pause in a task where its agent asks the user a few questions, each with a recommended answer, and continues with the answers. It is not a review: nothing is approved or sent back.
 _Avoid_: Interview, clarification, prompt
