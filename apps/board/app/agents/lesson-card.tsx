@@ -4,7 +4,14 @@ import Link from 'next/link';
 import { useState, type ReactElement } from 'react';
 import type { LessonView } from '@agent-board/events';
 import { LESSON_STATE, diffCounts, focusedDiff, type Hunk } from '../../lib/agents-page';
-import { ACTION_LABELS, lessonActions, lessonSummary, lineDiff, type LessonAction } from '../../lib/lessons';
+import {
+  ACTION_LABELS,
+  BUSY_LABELS,
+  lessonActions,
+  lessonSummary,
+  lineDiff,
+  type LessonAction,
+} from '../../lib/lessons';
 import { serverApi } from '../server-api';
 
 interface LessonProps {
@@ -18,7 +25,7 @@ interface LessonProps {
  * user's choices. The server decides; a refused accept shows its reason and offers to draft again.
  */
 export function LessonCard({ lesson, showAgent = false, onChange }: LessonProps): ReactElement {
-  const { error, acceptRefused, act } = useLessonAction(lesson.id, onChange);
+  const { error, acceptRefused, pending, act } = useLessonAction(lesson.id, onChange);
   const summary = lessonSummary(lesson);
   const state = LESSON_STATE[lesson.status];
   return (
@@ -44,11 +51,13 @@ export function LessonCard({ lesson, showAgent = false, onChange }: LessonProps)
             key={action}
             type="button"
             className={action === 'accept' || action === 'redraft' ? 'primary' : ''}
+            disabled={pending !== undefined}
+            aria-busy={pending === action}
             onClick={() => {
               act(action);
             }}
           >
-            {ACTION_LABELS[action]}
+            {pending === action ? BUSY_LABELS[action] : ACTION_LABELS[action]}
           </button>
         ))}
       </div>
@@ -60,20 +69,28 @@ export function LessonCard({ lesson, showAgent = false, onChange }: LessonProps)
 function useLessonAction(id: string, onChange: () => void) {
   const [error, setError] = useState<string>();
   const [acceptRefused, setAcceptRefused] = useState(false);
+  const [pending, setPending] = useState<LessonAction>();
   const act = (action: LessonAction) => {
+    if (pending !== undefined) return;
+    setPending(action);
     setError(undefined);
-    serverApi.lessonAction(id, action === 'dismiss' ? 'discard' : action).then(
-      () => {
-        setAcceptRefused(false);
-        onChange();
-      },
-      (e: unknown) => {
-        setError(e instanceof Error ? e.message : String(e));
-        if (action === 'accept') setAcceptRefused(true);
-      },
-    );
+    serverApi
+      .lessonAction(id, action === 'dismiss' ? 'discard' : action)
+      .then(
+        () => {
+          setAcceptRefused(false);
+          onChange();
+        },
+        (e: unknown) => {
+          setError(e instanceof Error ? e.message : String(e));
+          if (action === 'accept') setAcceptRefused(true);
+        },
+      )
+      .finally(() => {
+        setPending(undefined);
+      });
   };
-  return { error, acceptRefused, act };
+  return { error, acceptRefused, pending, act };
 }
 
 const MARKS = { same: ' ', added: '+', removed: '−' } as const;

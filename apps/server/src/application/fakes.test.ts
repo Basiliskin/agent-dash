@@ -46,6 +46,7 @@ import {
   IdGenerator,
   LessonDrafter,
   LiveFeed,
+  MergeRefusedError,
   Publisher,
   PushFailedError,
   SessionLog,
@@ -187,6 +188,15 @@ export class FakePublisher extends Publisher {
     if (this.fail) return Promise.reject(new PushFailedError(input.branch, 'push rejected'));
     this.published.push(input);
     return Promise.resolve(this.result);
+  }
+  readonly merged: string[] = [];
+  mergeRefusal: string | undefined;
+  merge(input: { repoPath: string; pullRequestUrl: string }): Promise<void> {
+    if (this.mergeRefusal !== undefined) {
+      return Promise.reject(new MergeRefusedError(input.pullRequestUrl, this.mergeRefusal));
+    }
+    this.merged.push(input.pullRequestUrl);
+    return Promise.resolve();
   }
   readonly kept: { repoPath: string; branch: string }[] = [];
   keep(input: { repoPath: string; branch: string }): Promise<{ recordUrl?: string }> {

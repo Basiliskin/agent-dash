@@ -104,7 +104,7 @@ function describeCheckpointEvent(event: CheckpointEvent): string {
   return `${verb}: ${event.note}${kept === undefined ? '' : `. Its work is kept on ${kept}`}`;
 }
 
-/** Card events that record something the server noticed, without moving the card. */
+/** Card events that record something without moving the card: what the server noticed, or a change the user made. */
 type NoteEvent = Extract<
   CardEvent,
   {
@@ -115,7 +115,8 @@ type NoteEvent = Extract<
       | 'card.issue_left'
       | 'card.issue_commented'
       | 'card.project_assigned'
-      | 'card.cost_limit_raised';
+      | 'card.cost_limit_raised'
+      | 'card.pull_request_merged';
   }
 >;
 
@@ -127,6 +128,7 @@ const NOTE_EVENTS: ReadonlySet<CardEvent['type']> = new Set([
   'card.issue_commented',
   'card.project_assigned',
   'card.cost_limit_raised',
+  'card.pull_request_merged',
 ]);
 
 function isNoteEvent(event: CardEvent): event is NoteEvent {
@@ -141,6 +143,9 @@ function describeNoteEvent(event: NoteEvent): string {
     return `Skipped the ${event.schedule} run due ${event.dueAt}: this card is not Done yet`;
   }
   if (event.type === 'card.project_assigned') return "Joined its repo's project";
+  if (event.type === 'card.pull_request_merged') {
+    return `Merged pull request ${event.pullRequestUrl} into the default branch`;
+  }
   if (event.type === 'card.cost_limit_raised') {
     return `Raised the card's cost limit from ${usd(event.fromUsd)} to ${usd(event.toUsd)}`;
   }

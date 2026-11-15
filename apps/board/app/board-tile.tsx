@@ -3,6 +3,17 @@
 import type { ReactElement } from 'react';
 import type { CardTileView, ChainStepView } from '@agent-board/events';
 import { cardAction, cardBadges, cardFacts, cardTone } from '../lib/board';
+import { ActButton } from './act-button';
+import { serverApi } from './server-api';
+import type { ServerAction } from './use-server-action';
+
+/** The server call behind each tile's quick action. */
+const QUICK_CALLS = {
+  ready: (id: string) => serverApi.moveToReady(id),
+  approve: (id: string) => serverApi.approve(id),
+  kill: (id: string) => serverApi.kill(id),
+  merge: (id: string) => serverApi.mergePullRequest(id),
+};
 
 interface TileProps {
   readonly card: CardTileView;
@@ -11,11 +22,12 @@ interface TileProps {
   readonly selected: boolean;
   readonly now: Date;
   readonly onSelect: (id: string) => void;
-  readonly onAction: (card: CardTileView) => void;
+  /** Runs the tile's quick action; shared with the page, so a second click waits for the first call. */
+  readonly server: ServerAction;
 }
 
 /** One card in the list: why it waits, what it is doing, its chain, and its one quick action. */
-export function BoardTile({ card, project, selected, now, onSelect, onAction }: TileProps): ReactElement {
+export function BoardTile({ card, project, selected, now, onSelect, server }: TileProps): ReactElement {
   const tone = cardTone(card);
   const action = cardAction(card);
   return (
@@ -42,16 +54,14 @@ export function BoardTile({ card, project, selected, now, onSelect, onAction }: 
         <span className="tile-facts">{cardFacts(card, now)}</span>
       </div>
       {action.kind !== 'none' && (
-        <button
-          type="button"
+        <ActButton
+          server={server}
+          id={`${action.kind}:${card.id}`}
+          label={action.label}
+          busyLabel={action.busyLabel}
           className={action.kind === 'kill' ? 'danger' : 'primary'}
-          onClick={(event) => {
-            event.stopPropagation();
-            onAction(card);
-          }}
-        >
-          {action.label}
-        </button>
+          call={() => QUICK_CALLS[action.kind](card.id)}
+        />
       )}
     </article>
   );

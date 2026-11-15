@@ -63,6 +63,8 @@ export interface CardTileView extends CardSummaryView {
   review?: CardReviewView;
   /** The draft pull request opened when the card was approved. */
   pullRequestUrl?: string;
+  /** The user merged that pull request from the board. */
+  pullRequestMerged?: true;
 }
 
 /** Where a card the server made came from: "nightly-deps", "#5", "build-failed". */
@@ -187,6 +189,8 @@ export interface CardDetailView extends CardSummaryView {
   webhook?: string;
   /** The draft pull request the server opened when the user approved the card. */
   pullRequestUrl?: string;
+  /** The user merged that pull request from the board. */
+  pullRequestMerged?: true;
   tasks: TaskView[];
   /** Plan edits the last task proposed, waiting for the user's review. */
   proposal?: ProposalView;

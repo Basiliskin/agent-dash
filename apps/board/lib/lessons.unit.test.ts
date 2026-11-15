@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { LessonView } from '@agent-board/events';
 import {
   ACTION_LABELS,
+  BUSY_LABELS,
   isOpen,
   lessonActions,
   lessonSummary,
@@ -120,5 +121,12 @@ describe('lessonSummary', () => {
     expect(lessonSummary(failed)).toEqual({ said: 'The draft failed: timed out' });
     expect(lessonSummary(lesson('drafting'))).toEqual({ said: 'Drafting…' });
     expect(lessonSummary(lesson('proposed'))).toEqual({ said: 'Drafting…' });
+  });
+});
+
+describe('BUSY_LABELS', () => {
+  it('gives every lesson choice a label for while the server takes it', () => {
+    expect(Object.keys(BUSY_LABELS).sort()).toEqual(Object.keys(ACTION_LABELS).sort());
+    expect(BUSY_LABELS.accept).toBe('Accepting…');
   });
 });

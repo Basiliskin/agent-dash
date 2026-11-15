@@ -5,23 +5,26 @@ import { useEffect, useState, type ReactElement } from 'react';
 import type { CardDetailView, CardTileView } from '@agent-board/events';
 import { ago, cardTone, money, reviewLabel, taskNote } from '../lib/board';
 import { columnLabel } from '../lib/board-columns';
-import { controlActions, costRoom, lessonLabel, reviewActions } from '../lib/card-detail';
+import { controlActions, costRoom, lessonLabel } from '../lib/card-detail';
+import { ActButton } from './act-button';
+import { ApproveButton } from './approve-button';
+import { MergeButton } from './merge-button';
 import { CheckpointDecision } from './checkpoint-decision';
 import { CostLimit } from './cost-limit';
 import { FixButton } from './fix-button';
 import { ReviewComment } from './review-comment';
 import { serverApi } from './server-api';
-
-type Act = (action: () => Promise<unknown>, done?: () => void) => void;
+import type { ServerAction } from './use-server-action';
 
 interface DetailProps {
   readonly tile: CardTileView;
   readonly now: Date;
-  readonly act: Act;
+  /** Runs the panel's buttons, shared with the page, so one call runs at a time and says it is working. */
+  readonly server: ServerAction;
 }
 
 /** The selected card beside the list: its goal, why it waits, its chain with what each task did, and its actions. */
-export function BoardDetail({ tile, now, act }: DetailProps): ReactElement {
+export function BoardDetail({ tile, now, server }: DetailProps): ReactElement {
   const card = useCardDetail(tile);
   const tone = cardTone(tile);
   return (
@@ -47,7 +50,7 @@ export function BoardDetail({ tile, now, act }: DetailProps): ReactElement {
           </>
         )}
       </p>
-      {card && <DetailActions key={card.id} card={card} act={act} />}
+      {card && <DetailActions key={card.id} card={card} server={server} />}
     </aside>
   );
 }
@@ -84,37 +87,54 @@ function Chain({ card }: { readonly card: CardDetailView }): ReactElement {
   );
 }
 
-function DetailActions({ card, act }: { readonly card: CardDetailView; readonly act: Act }): ReactElement | null {
-  if (card.column === 'needs_review') return <ReviewActions card={card} act={act} />;
-  if (card.column === 'backlog') {
+function DetailActions({
+  card,
+  server,
+}: {
+  readonly card: CardDetailView;
+  readonly server: ServerAction;
+}): ReactElement | null {
+  if (card.column === 'needs_review') return <ReviewActions card={card} server={server} />;
+  if (card.column === 'done') {
     return (
       <div className="detail-actions">
-        <button
-          type="button"
-          className="primary"
-          onClick={() => {
-            act(() => serverApi.moveToReady(card.id));
-          }}
-        >
-          Move to Ready
-        </button>
+        <MergeButton card={card} server={server} />
       </div>
     );
   }
-  return <ControlActions card={card} act={act} />;
+  if (card.column === 'backlog') {
+    return (
+      <div className="detail-actions">
+        <ActButton
+          server={server}
+          id={`ready:${card.id}`}
+          label="Move to Ready"
+          busyLabel="Moving…"
+          className="primary"
+          call={() => serverApi.moveToReady(card.id)}
+        />
+      </div>
+    );
+  }
+  return <ControlActions card={card} server={server} />;
 }
 
 /** Approve, or send the card back with a comment, and a lesson if the user asks for one. */
-function ReviewActions({ card, act }: { readonly card: CardDetailView; readonly act: Act }): ReactElement {
+function ReviewActions({
+  card,
+  server,
+}: {
+  readonly card: CardDetailView;
+  readonly server: ServerAction;
+}): ReactElement {
   const [comment, setComment] = useState('');
   const [lesson, setLesson] = useState(false);
-  const { canApprove, approveLabel } = reviewActions(card);
   const target = card.rejectsTo ?? 'the agent';
   const { over } = costRoom(card);
   return (
     <div className="detail-actions">
       <CheckpointDecision card={card} />
-      <CostLimit key={card.costLimitUsd} card={card} act={act} />
+      <CostLimit key={card.costLimitUsd} card={card} server={server} />
       <ReviewComment
         placeholder={`Comment for ${target} (needed to send it back)`}
         comment={comment}
@@ -125,72 +145,62 @@ function ReviewActions({ card, act }: { readonly card: CardDetailView; readonly 
       />
       <div className="row">
         <FixButton card={card} />
-        {canApprove && (
-          <button
-            type="button"
-            className="primary"
-            onClick={() => {
-              act(() => serverApi.approve(card.id));
-            }}
-          >
-            {approveLabel}
-          </button>
-        )}
-        <button
-          type="button"
+        <ApproveButton card={card} server={server} />
+        <ActButton
+          server={server}
+          id={`reject:${card.id}`}
+          label={`Send back to ${target}`}
+          busyLabel="Sending back…"
           disabled={over || comment.trim() === ''}
-          onClick={() => {
-            act(
-              () => serverApi.reject(card.id, comment, lesson),
-              () => {
-                setComment('');
-                setLesson(false);
-              },
-            );
+          call={() => serverApi.reject(card.id, comment, lesson)}
+          done={() => {
+            setComment('');
+            setLesson(false);
           }}
-        >
-          Send back to {target}
-        </button>
+        />
       </div>
     </div>
   );
 }
 
 /** Pause, resume or kill the card's running task. */
-function ControlActions({ card, act }: { readonly card: CardDetailView; readonly act: Act }): ReactElement | null {
+function ControlActions({
+  card,
+  server,
+}: {
+  readonly card: CardDetailView;
+  readonly server: ServerAction;
+}): ReactElement | null {
   const { canPause, canResume, canKill, note } = controlActions(card);
   if (!canKill) return null;
   return (
     <div className="detail-actions row">
       {canPause && (
-        <button
-          type="button"
-          onClick={() => {
-            act(() => serverApi.pause(card.id));
-          }}
-        >
-          Pause
-        </button>
+        <ActButton
+          server={server}
+          id={`pause:${card.id}`}
+          label="Pause"
+          busyLabel="Pausing…"
+          call={() => serverApi.pause(card.id)}
+        />
       )}
       {canResume && (
-        <button
-          type="button"
-          onClick={() => {
-            act(() => serverApi.resume(card.id));
-          }}
-        >
-          Resume
-        </button>
+        <ActButton
+          server={server}
+          id={`resume:${card.id}`}
+          label="Resume"
+          busyLabel="Resuming…"
+          call={() => serverApi.resume(card.id)}
+        />
       )}
-      <button
-        type="button"
+      <ActButton
+        server={server}
+        id={`kill:${card.id}`}
+        label="Kill"
+        busyLabel="Killing…"
         className="danger"
-        onClick={() => {
-          act(() => serverApi.kill(card.id));
-        }}
-      >
-        Kill
-      </button>
+        call={() => serverApi.kill(card.id)}
+      />
       {note !== undefined && <span className="dim">{note}</span>}
     </div>
   );

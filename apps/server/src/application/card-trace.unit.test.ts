@@ -219,6 +219,16 @@ const EVENTS: [BoardEvent, string][] = [
   ],
   [
     {
+      ...base,
+      at: '1102',
+      type: 'card.pull_request_merged',
+      actor: user,
+      pullRequestUrl: 'https://github.com/o/r/pull/1',
+    },
+    'Merged pull request https://github.com/o/r/pull/1 into the default branch',
+  ],
+  [
+    {
       ...task('b', 'builder'),
       at: '12',
       type: 'task.reopened',

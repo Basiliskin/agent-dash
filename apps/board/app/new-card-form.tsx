@@ -16,6 +16,8 @@ interface NewCardFormProps {
   readonly error: string | undefined;
   readonly onCreate: (input: NewCardInput) => void;
   readonly onClose: () => void;
+  /** The card is being added: the form takes no second submit. */
+  readonly busy: boolean;
 }
 
 /**
@@ -35,7 +37,7 @@ export function NewCardForm(props: NewCardFormProps): ReactElement {
         onSubmit={(event) => {
           event.preventDefault();
           // ⌘/Ctrl+Enter submits past the disabled Add button, so the same rule is checked here.
-          if (place.noProject) return;
+          if (place.noProject || props.busy) return;
           onCreate(newCardInput(title, goal, choice, { general: place.general, projectId: place.project }));
         }}
         onKeyDown={(event) => {
@@ -51,7 +53,7 @@ export function NewCardForm(props: NewCardFormProps): ReactElement {
         </div>
         <ChainPicker agents={props.agents} templates={props.templates} choice={choice} onChoose={setChoice} />
         {props.error !== undefined && <p className="error new-card-error">{props.error}</p>}
-        <FormFoot place={place} />
+        <FormFoot place={place} busy={props.busy} />
       </form>
     </dialog>
   );
@@ -93,8 +95,8 @@ function CardText({ title, goal, setTitle, setGoal }: CardTextProps): ReactEleme
   );
 }
 
-/** The kind of work, the keys, and the add button. */
-function FormFoot({ place }: { readonly place: CardPlace }): ReactElement {
+/** The kind of work, the keys, and the add button, which takes no second click while the card is being added. */
+function FormFoot({ place, busy }: { readonly place: CardPlace; readonly busy: boolean }): ReactElement {
   return (
     <div className="new-card-foot">
       <WorkToggle place={place} />
@@ -102,8 +104,8 @@ function FormFoot({ place }: { readonly place: CardPlace }): ReactElement {
         <kbd>esc</kbd> close · <kbd>⌘</kbd>
         <kbd>↵</kbd> add
       </span>
-      <button type="submit" className="primary" disabled={place.noProject}>
-        Add to Backlog
+      <button type="submit" className="primary" disabled={place.noProject || busy} aria-busy={busy}>
+        {busy ? 'Adding…' : 'Add to Backlog'}
       </button>
     </div>
   );

@@ -93,6 +93,11 @@ export function cardTone(card: Pick<CardTileView, 'review' | 'flag'>): Tone | un
   return card.flag === undefined ? undefined : 'warn';
 }
 
+/** A Done card whose pull request the user has not merged from the board yet: Merge squash-merges it on GitHub. */
+export function canMerge(card: Pick<CardTileView, 'column' | 'pullRequestUrl' | 'pullRequestMerged'>): boolean {
+  return card.column === 'done' && card.pullRequestUrl !== undefined && card.pullRequestMerged !== true;
+}
+
 /** The labels across a card's top: why it waits, its badge, where it came from, and what kind of work it is. */
 export function cardBadges(card: CardTileView): Badge[] {
   const badges: Badge[] = [];
@@ -102,7 +107,9 @@ export function cardBadges(card: CardTileView): Badge[] {
   if (card.queuePlace !== undefined) badges.push({ text: `#${String(card.queuePlace)} in line`, tone: 'info' });
   if (card.origin) badges.push({ text: `${originNames[card.origin.kind]} ${card.origin.label}`, tone: 'quiet' });
   if (card.work === 'general') badges.push({ text: 'No repo', tone: 'quiet' });
-  if (card.pullRequestUrl !== undefined) badges.push({ text: 'Pull request', tone: 'quiet' });
+  if (card.pullRequestUrl !== undefined) {
+    badges.push({ text: card.pullRequestMerged === true ? 'Merged' : 'Pull request', tone: 'quiet' });
+  }
   return badges;
 }
 
@@ -131,21 +138,20 @@ export function cardFacts(card: CardTileView, now: Date): string {
 
 /** The one action that sits on a card, besides opening it. */
 export type CardAction =
-  | { kind: 'ready'; label: string }
-  | { kind: 'approve'; label: string }
-  | { kind: 'kill'; label: string }
-  | { kind: 'none' };
+  { kind: 'ready' | 'approve' | 'kill' | 'merge'; label: string; busyLabel: string } | { kind: 'none' };
 
 /**
- * A card's quick action: Move to Ready in Backlog, Approve when the work can be approved, Kill when it looks stuck.
+ * A card's quick action: Move to Ready in Backlog, Approve when the work can be approved, Kill when it looks stuck,
+ * Merge PR once it is Done with a pull request still open.
  * Sending a card back needs a comment, and a checkpoint needs a note, so those live in the card's panel.
  */
 export function cardAction(card: CardTileView): CardAction {
-  if (card.column === 'backlog') return { kind: 'ready', label: 'Move to Ready' };
+  if (card.column === 'backlog') return { kind: 'ready', label: 'Move to Ready', busyLabel: 'Moving…' };
   const reason = card.review?.checkpoint ? 'checkpoint' : card.review?.reason;
-  if (reason === 'chain_finished') return { kind: 'approve', label: 'Approve' };
-  if (reason === 'plan_edit') return { kind: 'approve', label: 'Approve plan' };
-  if (card.flag === 'looks_stuck') return { kind: 'kill', label: 'Kill' };
+  if (reason === 'chain_finished') return { kind: 'approve', label: 'Approve', busyLabel: 'Approving…' };
+  if (reason === 'plan_edit') return { kind: 'approve', label: 'Approve plan', busyLabel: 'Approving…' };
+  if (card.flag === 'looks_stuck') return { kind: 'kill', label: 'Kill', busyLabel: 'Killing…' };
+  if (canMerge(card)) return { kind: 'merge', label: 'Merge PR', busyLabel: 'Merging…' };
   return { kind: 'none' };
 }
 

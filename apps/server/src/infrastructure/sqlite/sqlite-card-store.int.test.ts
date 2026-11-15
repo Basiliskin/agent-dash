@@ -99,6 +99,15 @@ describe(SqliteCardStore.name, () => {
     expect(store.get(made.card.id)?.costLimitUsd).toBe(9.5);
   });
 
+  it('keeps when the card’s pull request was merged from the board', () => {
+    const store = new SqliteCardStore(openDatabase(':memory:'));
+    const made = newChange();
+    store.save(made);
+    expect(store.get(made.card.id)).not.toHaveProperty('pullRequestMergedAt');
+    store.save({ card: { ...made.card, pullRequestMergedAt: '2026-11-15T10:00:00.000Z' }, events: [] });
+    expect(store.get(made.card.id)?.pullRequestMergedAt).toBe('2026-11-15T10:00:00.000Z');
+  });
+
   it('keeps which webhook call made a card', () => {
     const store = new SqliteCardStore(openDatabase(':memory:'));
     const webhookCall = { webhook: 'build-failed', calledAt: '2026-11-14T09:00:00.000Z' };

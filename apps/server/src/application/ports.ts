@@ -110,9 +110,22 @@ export class PushFailedError extends Error {
   }
 }
 
+/** GitHub would not merge a pull request, such as for failing checks or conflicts; the message says why. */
+export class MergeRefusedError extends Error {
+  override readonly name = 'MergeRefusedError';
+  constructor(pullRequestUrl: string, reason: string) {
+    super(`GitHub did not merge ${pullRequestUrl}: ${reason}`);
+  }
+}
+
 export abstract class Publisher {
   /** Pushes the branch and opens a draft pull request, when the repo is on GitHub. */
   abstract publish(input: PublishInput): Promise<{ pullRequestUrl?: string }>;
+  /**
+   * Marks the pull request ready, squash-merges it into its base and deletes its branch. A pull request merged already
+   * counts as merged; anything else GitHub refuses throws `MergeRefusedError`.
+   */
+  abstract merge(input: { readonly repoPath: string; readonly pullRequestUrl: string }): Promise<void>;
   /** Pushes a checkpoint's branch as a record, with no pull request, when the repo is on GitHub: its link, if so. */
   abstract keep(input: { readonly repoPath: string; readonly branch: string }): Promise<{ recordUrl?: string }>;
 }

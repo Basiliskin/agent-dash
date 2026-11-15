@@ -68,6 +68,7 @@ import {
   GetTemplatesHandler,
 } from './application/board-queries.js';
 import { StuckSettings, TaskWatch } from './application/task-watch.js';
+import { MergePullRequestHandler } from './application/merge-pull-request.js';
 import { RaiseCostLimitHandler } from './application/raise-cost-limit.js';
 import { LessonDrafting } from './application/lesson-drafting.js';
 import { GetLessonsHandler } from './application/lesson-queries.js';
@@ -214,6 +215,7 @@ const DATABASE = Symbol('DATABASE');
     RejectCardHandler,
     AskAgentToFixHandler,
     RaiseCostLimitHandler,
+    MergePullRequestHandler,
     PauseTaskHandler,
     ResumeTaskHandler,
     KillTaskHandler,

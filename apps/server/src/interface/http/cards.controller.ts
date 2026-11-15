@@ -26,6 +26,7 @@ import { GetBoardQuery, GetCardQuery, GetCardTraceQuery } from '../../applicatio
 import { KillTaskCommand, PauseTaskCommand, ResumeTaskCommand } from '../../application/control-task.js';
 import { CreateCardCommand } from '../../application/create-card.js';
 import { MoveCardToReadyCommand } from '../../application/move-card-to-ready.js';
+import { MergePullRequestCommand } from '../../application/merge-pull-request.js';
 import { RaiseCostLimitCommand } from '../../application/raise-cost-limit.js';
 import {
   ApproveCardCommand,
@@ -106,6 +107,13 @@ export class CardsController {
   @HttpCode(200)
   approve(@Param('id') id: string, @Body() body: unknown): Promise<CardSummaryView> {
     return this.commands.execute(new ApproveCardCommand(id, parseNoteBody(body)));
+  }
+
+  /** Squash-merges a Done card's pull request into the default branch; 409 with GitHub's reason when it refuses. */
+  @Post(':id/merge')
+  @HttpCode(200)
+  merge(@Param('id') id: string): Promise<CardSummaryView> {
+    return this.commands.execute(new MergePullRequestCommand(id));
   }
 
   /** Stops the card at its checkpoint with the body's note: its work is kept and the rest of the chain cancelled. */

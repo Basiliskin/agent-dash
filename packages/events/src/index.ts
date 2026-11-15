@@ -248,8 +248,17 @@ export interface CardCostLimitRaised extends EventBase<'card.cost_limit_raised',
   toUsd: number;
 }
 
+/**
+ * The user merged a Done card's pull request from the board: the server marked the draft ready, squash-merged it into
+ * the default branch and deleted its branch. GitHub refusing (failing checks, conflicts) records nothing.
+ */
+export interface CardPullRequestMerged extends EventBase<'card.pull_request_merged', UserActor> {
+  pullRequestUrl: string;
+}
+
 export type CardEvent =
   | CardCreated
+  | CardPullRequestMerged
   | CardProjectAssigned
   | CardCostLimitRaised
   | CardMovedToReady

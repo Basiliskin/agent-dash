@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { CardDetailView, CardSummaryView, CardTileView, LiveItem } from '@agent-board/events';
@@ -176,6 +176,30 @@ describe(CardsController.name, () => {
     const worktrees = execFileSync('git', ['worktree', 'list'], { cwd: booted.repo, encoding: 'utf8' });
     expect(worktrees).not.toContain(task?.id ?? '?');
     expect((await send('POST', `/cards/${card.id}/approve`)).status).toBe(409);
+  });
+
+  it('merges an approved card’s pull request, and answers 409 with GitHub’s reason when it refuses', async () => {
+    // The origin from the test above is still there.
+    vi.stubEnv('FAKE_CLAUDE_COMMIT', '1');
+    const card = await cardInReview();
+    expect((await send('POST', `/cards/${card.id}/merge`)).status).toBe(409);
+    expect((await send('POST', `/cards/${card.id}/approve`)).status).toBe(200);
+    const answers = join(mkdtempSync(join(tmpdir(), 'gh-')), 'answers.json');
+    writeFileSync(
+      answers,
+      JSON.stringify({ 'pr merge': { fail: 'X Pull request #7 is not mergeable: checks failed' } }),
+    );
+    vi.stubEnv('FAKE_GH_ANSWERS', answers);
+
+    const refused = await send('POST', `/cards/${card.id}/merge`);
+
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toMatchObject({ message: expect.stringContaining('checks failed') as unknown });
+    expect(await getCard(card.id)).not.toHaveProperty('pullRequestMerged');
+    vi.stubEnv('FAKE_GH_ANSWERS', '');
+    expect((await send('POST', `/cards/${card.id}/merge`)).status).toBe(200);
+    expect(await getCard(card.id)).toMatchObject({ column: 'done', pullRequestMerged: true });
+    expect((await send('POST', `/cards/${card.id}/merge`)).status).toBe(409);
   });
 
   it('approves a card whose branch has no commits straight to Done, with no pull request', async () => {

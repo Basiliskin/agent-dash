@@ -37,6 +37,7 @@ interface ServerApi {
   askToFix(id: string): Promise<CardSummaryView>;
   /** Gives the card its own, higher cost limit. */
   raiseCostLimit(id: string, limitUsd: number): Promise<CardSummaryView>;
+  mergePullRequest(id: string): Promise<CardSummaryView>;
   agents(): Promise<AgentView[]>;
   templates(): Promise<TemplateView[]>;
   trace(id: string): Promise<TraceEntryView[]>;
@@ -72,6 +73,7 @@ export const serverApi: ServerApi = {
   createCard: (input) => call('/cards', { method: 'POST', body: JSON.stringify(input) }),
   moveToReady: (id) => call(`/cards/${id}/ready`, { method: 'POST' }),
   askToFix: (id) => call(`/cards/${id}/fix`, { method: 'POST' }),
+  mergePullRequest: (id) => call(`/cards/${id}/merge`, { method: 'POST' }),
   raiseCostLimit: (id, limitUsd) =>
     call(`/cards/${id}/cost-limit`, { method: 'POST', body: JSON.stringify({ limitUsd }) }),
   approve: (id, note) =>

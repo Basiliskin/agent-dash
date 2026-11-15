@@ -4,7 +4,7 @@ import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { addGitHubLikeOrigin, makeTestRepo } from '../test-support/test-repo.test.js';
-import { PushFailedError } from '../application/ports.js';
+import { MergeRefusedError, PushFailedError } from '../application/ports.js';
 import { GitHubPublisher } from './github-publisher.js';
 
 const FAKE_GH = join(import.meta.dirname, '../test-support/fake-gh.mjs');
@@ -146,5 +146,47 @@ describe(GitHubPublisher.name, () => {
     const empty = repoWithBranch(true);
     addGitHubLikeOrigin(empty);
     expect(await new GitHubPublisher(FAKE_GH).keep({ repoPath: empty, branch: 'task/t1' })).toEqual({});
+  });
+
+  describe('merge', () => {
+    const PR = 'https://github.com/owner/repo/pull/7';
+
+    /** Makes the fake gh answer as given; returns a reader for every call's arguments. */
+    function ghAnswers(answers: Record<string, unknown>): () => string[][] {
+      const dir = mkdtempSync(join(tmpdir(), 'gh-'));
+      writeFileSync(join(dir, 'answers.json'), JSON.stringify(answers));
+      vi.stubEnv('FAKE_GH_ANSWERS', join(dir, 'answers.json'));
+      vi.stubEnv('FAKE_GH_LOG', join(dir, 'log'));
+      return () =>
+        readFileSync(join(dir, 'log'), 'utf8')
+          .trim()
+          .split('\n')
+          .map((line) => JSON.parse(line) as string[]);
+    }
+
+    it('marks the draft ready, then squash-merges it and deletes its branch, from the repo', async () => {
+      const calls = ghAnswers({ 'pr ready': 'ready', 'pr merge': 'merged' });
+      await new GitHubPublisher(FAKE_GH).merge({ repoPath: makeTestRepo(), pullRequestUrl: PR });
+      expect(calls()).toEqual([
+        ['pr', 'ready', PR],
+        ['pr', 'merge', '--squash', '--delete-branch', PR],
+      ]);
+    });
+
+    it('merges a pull request someone already marked ready', async () => {
+      const calls = ghAnswers({ 'pr ready': { fail: 'Pull request #7 is already "ready for review"' } });
+      await new GitHubPublisher(FAKE_GH).merge({ repoPath: makeTestRepo(), pullRequestUrl: PR });
+      expect(calls().at(-1)?.[1]).toBe('merge');
+    });
+
+    it('fails with GitHub’s reason when it will not merge, and counts one merged already as merged', async () => {
+      ghAnswers({ 'pr merge': { fail: 'X Pull request #7 is not mergeable: required status checks have failed.' } });
+      const refused = new GitHubPublisher(FAKE_GH).merge({ repoPath: makeTestRepo(), pullRequestUrl: PR });
+      await expect(refused).rejects.toThrow(MergeRefusedError);
+      await expect(refused).rejects.toThrow('required status checks have failed');
+
+      ghAnswers({ 'pr merge': { fail: 'X Pull request #7 was already merged' } });
+      await new GitHubPublisher(FAKE_GH).merge({ repoPath: makeTestRepo(), pullRequestUrl: PR });
+    });
   });
 });

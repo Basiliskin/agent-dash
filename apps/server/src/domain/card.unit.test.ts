@@ -12,7 +12,6 @@ import {
   moveCardToReady,
   nextTask,
   replaceTask,
-  repoPathOf,
   requireColumn,
   reviewRequested,
   runningTask,
@@ -146,14 +145,6 @@ describe('createCard for general work', () => {
     );
     expect(card.work).toEqual({ kind: 'general' });
     expect(events[0]).not.toHaveProperty('repoPath');
-  });
-});
-
-describe('repoPathOf', () => {
-  it('gives repo work its repository and refuses general work', () => {
-    expect(repoPathOf(newCard())).toBe('/repo');
-    const general: Card = { ...newCard(), id: 'c1', work: { kind: 'general' } };
-    expect(() => repoPathOf(general)).toThrow('Card c1 is general work and has no repo');
   });
 });
 
