@@ -12,7 +12,6 @@ import {
   type CardGroup,
 } from '../lib/board';
 import { ANY_PROJECT, defaultProjectId, keepsProject, pickedProjectName, projectNames } from '../lib/projects';
-import type { NewCardInput } from '../lib/new-card';
 import { BoardDetail } from './board-detail';
 import { BoardTile } from './board-tile';
 import { NewCardForm } from './new-card-form';
@@ -88,18 +87,45 @@ function useBoardList(allCards: readonly CardTileView[] | undefined, project: st
   };
 }
 
-/** Adds a card to Backlog, closing the form once the server has it. */
-function addCard(server: ServerAction, close: () => void): (input: NewCardInput) => void {
-  return (input) => {
-    server.act(() => serverApi.createCard(input), { key: 'create', done: close });
+/** Whether the New Card dialog is shown. */
+function useAdding() {
+  const [shown, setShown] = useState(false);
+  const open = () => {
+    setShown(true);
   };
+  const close = () => {
+    setShown(false);
+  };
+  return { shown, open, close };
+}
+
+type NewCardDialogProps = Omit<Parameters<typeof NewCardForm>[0], 'busy' | 'error' | 'onCreate'> & {
+  readonly refresh: () => void;
+};
+
+/**
+ * The New Card form with its own server call, mounted only while the dialog is open: it shows only its add's error,
+ * fresh each time it opens, never polling or older errors from the page behind it.
+ */
+function NewCardDialog({ refresh, ...form }: NewCardDialogProps): ReactElement {
+  const server = useServerAction(refresh);
+  return (
+    <NewCardForm
+      {...form}
+      busy={server.busy}
+      error={server.error}
+      onCreate={(input) => {
+        server.act(() => serverApi.createCard(input), { done: form.onClose });
+      }}
+    />
+  );
 }
 
 /** The board: what needs the user first, every card as a tile grouped by column, and the selected card beside it. */
 export function BoardView(): ReactElement {
   const data = useBoardData();
   const list = useBoardList(data.cards, data.project);
-  const [adding, setAdding] = useState(false);
+  const adding = useAdding();
   const selected = list.cards.find((c) => c.id === list.selectedId);
   return (
     <div className="ui board-page">
@@ -110,20 +136,16 @@ export function BoardView(): ReactElement {
         onShowAllProjects={() => {
           data.setProject(ANY_PROJECT);
         }}
-        onAdd={() => {
-          setAdding((open) => !open);
-        }}
+        onAdd={adding.open}
       />
-      {adding && (
-        <NewCardForm
+      {adding.shown && (
+        <NewCardDialog
           agents={data.agents}
           templates={data.templates}
           projects={data.projects}
-          busy={data.server.pending === 'create'}
           startProject={defaultProjectId(data.projects, list.project)}
-          onCreate={addCard(data.server, () => {
-            setAdding(false);
-          })}
+          refresh={data.refresh}
+          onClose={adding.close}
         />
       )}
       {(data.server.error ?? data.error) !== undefined && <p className="error">{data.server.error ?? data.error}</p>}

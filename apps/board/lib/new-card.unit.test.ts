@@ -1,23 +1,33 @@
 import { describe, expect, it } from 'vitest';
-import { chainChoices, newCardInput, WORK_CHOICES } from './new-card';
+import { chainChoices, needsProject, newCardInput, WORK_CHOICES } from './new-card';
 
 describe('chainChoices', () => {
-  it('offers each template as its chain, then each agent alone', () => {
+  it('offers each template as a tile of its agents, then each agent alone', () => {
     const templates = [
       {
         name: 'build',
-        summary: 'Build, then review',
+        summary: 'Build, then review: for work that is already clear',
         tasks: [
           { agent: 'builder', title: 'Build' },
           { agent: 'reviewer', title: 'Review' },
         ],
       },
+      { name: 'solo', summary: 'Just build', tasks: [{ agent: 'builder', title: 'Build' }] },
     ];
     const agents = [{ name: 'builder', summary: 'Builds', tools: [], web: false, maxTurns: 1, timeLimitMinutes: 1 }];
-    expect(chainChoices(templates, agents)).toEqual([
-      { value: 'template:build', label: 'build: builder → reviewer', hint: 'Build, then review' },
-      { value: 'agent:builder', label: 'builder alone', hint: 'Builds' },
-    ]);
+    expect(chainChoices(templates, agents)).toEqual({
+      chains: [
+        {
+          value: 'template:build',
+          name: 'build',
+          agents: ['builder', 'reviewer'],
+          when: 'for work that is already clear',
+          summary: 'Build, then review: for work that is already clear',
+        },
+        { value: 'template:solo', name: 'solo', agents: ['builder'], when: 'Just build', summary: 'Just build' },
+      ],
+      agents: [{ value: 'agent:builder', name: 'builder', summary: 'Builds' }],
+    });
   });
 });
 
@@ -45,6 +55,17 @@ describe('newCardInput', () => {
       agent: 'planner',
     });
     expect(newCardInput('T', 'G', '', { general: true })).toEqual({ title: 'T', goal: 'G', work: 'general' });
-    expect(WORK_CHOICES.map((w) => w.label)).toEqual(["The project's repo", 'No repo: files and a report']);
+    expect(WORK_CHOICES.map((w) => w.label)).toEqual(['Repo', 'No repo']);
+  });
+});
+
+describe('needsProject', () => {
+  it('blocks repo work when there is no project to pick', () => {
+    expect(needsProject(false, 0)).toBe(true);
+    expect(needsProject(false, 1)).toBe(false);
+  });
+
+  it('lets general work through without a project', () => {
+    expect(needsProject(true, 0)).toBe(false);
   });
 });

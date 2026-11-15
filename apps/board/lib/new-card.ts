@@ -1,25 +1,37 @@
 import type { AgentView, TemplateView } from '@agent-board/events';
 
-/** A choice in the create form: a chain template, or a single agent. */
-export interface ChainChoice {
+/** A chain template as a tile in the create form: its name, its agents in order, and when to pick it. */
+export interface ChainTile {
   readonly value: string;
-  readonly label: string;
-  readonly hint: string;
+  readonly name: string;
+  readonly agents: readonly string[];
+  /** The summary's words after its colon, such as "for work that is already clear"; all of it if it has none. */
+  readonly when: string;
+  readonly summary: string;
 }
 
-/** The create form's choices: templates first, as their chain of agents, then each agent alone. */
+/** An agent the create form offers to run alone. */
+export interface AgentChoice {
+  readonly value: string;
+  readonly name: string;
+  readonly summary: string;
+}
+
+/** The create form's choices: each template as a tile, and each agent alone. */
 export function chainChoices(
   templates: readonly TemplateView[],
   agents: readonly Pick<AgentView, 'name' | 'summary'>[],
-): ChainChoice[] {
-  return [
-    ...templates.map((t) => ({
+): { readonly chains: ChainTile[]; readonly agents: AgentChoice[] } {
+  return {
+    chains: templates.map((t) => ({
       value: `template:${t.name}`,
-      label: `${t.name}: ${t.tasks.map((task) => task.agent).join(' → ')}`,
-      hint: t.summary,
+      name: t.name,
+      agents: t.tasks.map((task) => task.agent),
+      when: t.summary.includes(':') ? t.summary.slice(t.summary.indexOf(':') + 1).trim() : t.summary,
+      summary: t.summary,
     })),
-    ...agents.map((a) => ({ value: `agent:${a.name}`, label: `${a.name} alone`, hint: a.summary })),
-  ];
+    agents: agents.map((a) => ({ value: `agent:${a.name}`, name: a.name, summary: a.summary })),
+  };
 }
 
 export interface NewCardInput {
@@ -55,8 +67,13 @@ export function newCardInput(title: string, goal: string, choice: string, place:
   return base;
 }
 
-/** The form's choice between the two kinds of work. */
+/** The form's choice between the two kinds of work, with what each means. */
 export const WORK_CHOICES = [
-  { value: 'repo', label: "The project's repo" },
-  { value: 'general', label: 'No repo: files and a report' },
+  { value: 'repo', label: 'Repo', hint: "Works in the project's repo, on its own branch" },
+  { value: 'general', label: 'No repo', hint: 'No repo: files and a report' },
 ] as const;
+
+/** Repo work with no active project to pick cannot be added; general work needs none. */
+export function needsProject(general: boolean, projectCount: number): boolean {
+  return !general && projectCount === 0;
+}
