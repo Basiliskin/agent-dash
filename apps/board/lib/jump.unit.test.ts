@@ -6,6 +6,7 @@ import {
   jumpGroups,
   jumpItems,
   markedPieces,
+  onMac,
   opensJump,
   pickHref,
   type JumpSources,
@@ -134,12 +135,12 @@ describe('jumpItems', () => {
       [
         'Approve: Fix flaky e2e for schedules',
         'Approves the card',
-        { to: 'quick', action: 'approve', cardId: 'f', busyLabel: 'Approving…' },
+        { to: 'quick', action: 'approve', cardId: 'f', busyLabel: 'Approving…', titleAt: 9 },
       ],
       [
         'Move to Ready: Dark mode toggle',
         'Starts its chain',
-        { to: 'quick', action: 'ready', cardId: 'b', busyLabel: 'Moving…' },
+        { to: 'quick', action: 'ready', cardId: 'b', busyLabel: 'Moving…', titleAt: 15 },
       ],
     ]);
   });
@@ -148,6 +149,12 @@ describe('jumpItems', () => {
     const merging = tile('m', 'Ship it', 'done', { pullRequestUrl: 'https://github.com/o/r/pull/1' });
     const merge = jumpItems({ ...sources, cards: [merging] }).find((i) => i.key === 'merge:m');
     expect([merge?.label, merge?.detail]).toEqual(['Merge PR: Ship it', 'Merges its pull request']);
+  });
+
+  it('says that approving a plan edit accepts the edit, not the card', () => {
+    const editing = tile('e', 'Plan it', 'needs_review', { review: review('plan_edit') });
+    const approve = jumpItems({ ...sources, cards: [editing] }).find((i) => i.key === 'approve:e');
+    expect([approve?.label, approve?.detail]).toEqual(['Approve plan: Plan it', 'Accepts its plan edits']);
   });
 });
 
@@ -167,13 +174,31 @@ describe('jumpGroups', () => {
       ['Actions', ['approve:f']],
     ]);
     expect(keys('sched')).toEqual([
-      ['Cards', ['card:f']],
       ['Pages', ['page:schedules']],
+      ['Cards', ['card:f']],
       ['Actions', ['approve:f']],
     ]);
     expect(keys('build')[0]).toEqual(['Agents', ['agent:builder']]);
     expect(keys('nightly')).toEqual([['Schedules', ['schedule:nightly-deps']]]);
     expect(keys('zzzz')).toEqual([]);
+  });
+
+  it('puts the kind holding the best match first, so the first row is the best match', () => {
+    const loose = {
+      ...sources,
+      cards: [tile('l', 'Show agents list in sidebar', 'done'), tile('n', 'Add new card form templates', 'done')],
+    };
+    expect(jumpGroups(loose, 'agents')[0]?.items[0]?.key).toBe('page:agents');
+    expect(jumpGroups(loose, 'new card')[0]?.items[0]?.key).toBe('new_card');
+  });
+
+  it("offers a card's action only when the query names the card, not for an action word alone", () => {
+    const backlog = { ...sources, cards: [tile('a', 'Dark mode', 'backlog'), tile('b', 'Light mode', 'backlog')] };
+    const actions = (query: string) => jumpGroups(backlog, query).find((g) => g.label === 'Actions')?.items;
+    expect(actions('move')).toBeUndefined();
+    expect(actions('move to ready')).toBeUndefined();
+    expect(actions('move light')?.map((i) => i.key)).toEqual(['ready:b']);
+    expect(actions('dark')?.map((i) => i.key)).toEqual(['ready:a']);
   });
 
   it('keeps a few of each kind', () => {
@@ -229,10 +254,20 @@ describe('hash picks', () => {
 });
 
 describe('opensJump', () => {
-  it('opens on ⌘K or Ctrl+K only', () => {
-    expect(opensJump({ key: 'k', metaKey: true, ctrlKey: false })).toBe(true);
-    expect(opensJump({ key: 'K', metaKey: false, ctrlKey: true })).toBe(true);
-    expect(opensJump({ key: 'k', metaKey: false, ctrlKey: false })).toBe(false);
-    expect(opensJump({ key: 'j', metaKey: true, ctrlKey: false })).toBe(false);
+  it('opens on ⌘K on a Mac, leaving Ctrl+K to its text boxes', () => {
+    expect(opensJump({ key: 'k', metaKey: true, ctrlKey: false }, true)).toBe(true);
+    expect(opensJump({ key: 'k', metaKey: false, ctrlKey: true }, true)).toBe(false);
+    expect(opensJump({ key: 'j', metaKey: true, ctrlKey: false }, true)).toBe(false);
+  });
+
+  it('opens on Ctrl+K elsewhere', () => {
+    expect(opensJump({ key: 'K', metaKey: false, ctrlKey: true }, false)).toBe(true);
+    expect(opensJump({ key: 'k', metaKey: true, ctrlKey: false }, false)).toBe(false);
+    expect(opensJump({ key: 'k', metaKey: false, ctrlKey: false }, false)).toBe(false);
+  });
+
+  it('tells an Apple system from its user agent', () => {
+    expect(onMac('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)')).toBe(true);
+    expect(onMac('Mozilla/5.0 (Windows NT 10.0; Win64; x64)')).toBe(false);
   });
 });

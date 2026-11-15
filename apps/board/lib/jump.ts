@@ -9,7 +9,14 @@ type JumpTarget =
   | { readonly to: 'page'; readonly href: string }
   | { readonly to: 'project'; readonly projectId: string }
   | { readonly to: 'new_card' }
-  | { readonly to: 'quick'; readonly action: QuickAction; readonly cardId: string; readonly busyLabel: string };
+  | {
+      readonly to: 'quick';
+      readonly action: QuickAction;
+      readonly cardId: string;
+      readonly busyLabel: string;
+      /** Where the card's title starts in the label; the query must reach it, so an action word alone acts on nothing. */
+      readonly titleAt: number;
+    };
 
 /** The tile's quick actions Jump offers. Kill is left out: a slip of the keys must not end a task. */
 export type QuickAction = 'ready' | 'approve' | 'merge';
@@ -69,17 +76,29 @@ const QUICK_DETAIL: Record<QuickAction, string> = {
   merge: 'Merges its pull request',
 };
 
+/** What a quick action does; approving a plan edit accepts the edit, it does not approve the card. */
+function quickDetail(card: CardTileView, action: QuickAction): string {
+  return action === 'approve' && card.review?.reason === 'plan_edit' ? 'Accepts its plan edits' : QUICK_DETAIL[action];
+}
+
 function actionItems(cards: readonly CardTileView[]): JumpItem[] {
   const quick = cards.flatMap((card): JumpItem[] => {
     const action = cardAction(card);
     if (action.kind === 'none' || action.kind === 'kill') return [];
+    const prefix = `${action.label}: `;
     return [
       {
         key: `${action.kind}:${card.id}`,
         kind: 'action',
-        label: `${action.label}: ${card.title}`,
-        detail: QUICK_DETAIL[action.kind],
-        target: { to: 'quick', action: action.kind, cardId: card.id, busyLabel: action.busyLabel },
+        label: prefix + card.title,
+        detail: quickDetail(card, action.kind),
+        target: {
+          to: 'quick',
+          action: action.kind,
+          cardId: card.id,
+          busyLabel: action.busyLabel,
+          titleAt: prefix.length,
+        },
       },
     ];
   });
@@ -190,9 +209,16 @@ export interface JumpGroup {
   readonly items: readonly JumpHit[];
 }
 
+/** Whether a match counts: a card's quick action needs the query to reach the card's title, not just the action's words. */
+function counts(item: JumpItem, match: Match): boolean {
+  const target = item.target;
+  return target.to !== 'quick' || match.marks.some((at) => at >= target.titleAt);
+}
+
 /**
  * What Jump lists for the query. With no query: the cards that need the user, then the pages and New card. Otherwise
- * the matching items by kind, best match first, a few of each.
+ * the matching items by kind, best match first, a few of each, the kind holding the best match first, so ↵ on the
+ * first row picks the best match.
  */
 export function jumpGroups(sources: JumpSources, query: string): JumpGroup[] {
   if (query.trim() === '') {
@@ -206,16 +232,19 @@ export function jumpGroups(sources: JumpSources, query: string): JumpGroup[] {
   const hits = jumpItems(sources)
     .flatMap((item) => {
       const match = fuzzyMatch(item.label, query);
-      return match ? [{ item, match }] : [];
+      return match && counts(item, match) ? [{ item, match }] : [];
     })
     .sort((a, b) => b.match.score - a.match.score);
-  return GROUPS.map((group) => ({
-    label: group.label,
-    items: hits
-      .filter((hit) => hit.item.kind === group.kind)
-      .slice(0, group.most)
-      .map((hit) => ({ ...hit.item, marks: hit.match.marks })),
-  })).filter((group) => group.items.length > 0);
+  const best = (kind: JumpKind) => hits.findIndex((hit) => hit.item.kind === kind);
+  return GROUPS.filter((group) => best(group.kind) !== -1)
+    .sort((a, b) => best(a.kind) - best(b.kind))
+    .map((group) => ({
+      label: group.label,
+      items: hits
+        .filter((hit) => hit.item.kind === group.kind)
+        .slice(0, group.most)
+        .map((hit) => ({ ...hit.item, marks: hit.match.marks })),
+    }));
 }
 
 const unmarked = (item: JumpItem): JumpHit => ({ ...item, marks: [] });
@@ -232,7 +261,15 @@ export function markedPieces(label: string, marks: readonly number[]): { text: s
   return pieces;
 }
 
-/** Whether a key press opens Jump: ⌘K on a Mac, Ctrl+K elsewhere. */
-export function opensJump(event: Pick<KeyboardEvent, 'key' | 'metaKey' | 'ctrlKey'>): boolean {
-  return (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k';
+/** Whether the browser runs on an Apple system, from its user agent. */
+export function onMac(userAgent: string): boolean {
+  return /Mac|iPhone|iPad/.test(userAgent);
+}
+
+/**
+ * Whether a key press opens Jump: ⌘K on a Mac, Ctrl+K elsewhere. Ctrl+K on a Mac is left alone, since text boxes
+ * there use it to delete to the end of the line.
+ */
+export function opensJump(event: Pick<KeyboardEvent, 'key' | 'metaKey' | 'ctrlKey'>, mac: boolean): boolean {
+  return (mac ? event.metaKey : event.ctrlKey) && event.key.toLowerCase() === 'k';
 }

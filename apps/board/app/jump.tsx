@@ -7,6 +7,7 @@ import { moveSelection } from '../lib/board';
 import {
   jumpGroups,
   markedPieces,
+  onMac,
   opensJump,
   type JumpGroup,
   type JumpHit,
@@ -27,11 +28,12 @@ const QUICK_CALLS: Record<QuickAction, (id: string) => Promise<unknown>> = {
   merge: (id) => serverApi.mergePullRequest(id),
 };
 
-/** ⌘K (Ctrl+K) opens Jump from any page, even while typing in a box. */
+/** ⌘K on a Mac (Ctrl+K elsewhere) opens Jump from any page, even while typing in a box. */
 function useJumpKey(setJumping: (open: boolean) => void): void {
   useEffect(() => {
+    const mac = onMac(navigator.userAgent);
     const onKey = (event: globalThis.KeyboardEvent) => {
-      if (!opensJump(event)) return;
+      if (!opensJump(event, mac)) return;
       event.preventDefault();
       setJumping(true);
     };

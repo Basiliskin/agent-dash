@@ -111,6 +111,12 @@ function useShellData(): ShellData {
     serverApi.projects().then(setProjects, failed);
   }, [failed, pathname]);
 
+  // The New card form belongs to the Board: leaving it (say, through Jump while the form is open) closes the form, so
+  // it does not pop up on the next visit.
+  useEffect(() => {
+    if (pathname !== '/') setAdding(false);
+  }, [pathname]);
+
   return {
     cards,
     capacity,
