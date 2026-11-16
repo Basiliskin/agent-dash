@@ -1,0 +1,269 @@
+<!doctype html>
+<!-- PROTOTYPE, throwaway. Question: where should cards that are approved but not merged yet live on the Board? -->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>PROTOTYPE · Waiting for merge</title>
+<style>
+  :root {
+    --bg: #0f0f12; --panel: #18181d; --ink: #ececf1; --dim: #9a9aa6; --line: #2a2a32;
+    --accent: #818cf8; --ok: #4ade80; --ok-bg: #12301f; --bad: #f87171; --bad-bg: #3a1616;
+    --warn: #fbbf24; --warn-bg: #3a2a0c; --plan: #a78bfa; --plan-bg: #2a1f45;
+    --info: #60a5fa; --info-bg: #14254a; --quiet-bg: #23232a; --merge: #2dd4bf; --merge-bg: #0f2f2c;
+    font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; font-size: 14px;
+  }
+  body { margin: 0; background: var(--bg); color: var(--ink); }
+  button { font: inherit; color: var(--ink); background: var(--quiet-bg); border: 1px solid var(--line);
+    border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+  button.primary { background: var(--accent); color: #0f0f12; border-color: var(--accent); }
+  button.merge { background: var(--merge); color: #0f0f12; border-color: var(--merge); }
+  .proto-bar { background: #3a2a0c; color: var(--warn); padding: 8px 20px; display: flex; gap: 10px;
+    align-items: center; flex-wrap: wrap; }
+  .proto-bar b { margin-right: 6px; }
+  .proto-bar button[aria-pressed='true'] { background: var(--warn); color: #0f0f12; }
+  .proto-note { padding: 8px 20px; color: var(--dim); border-bottom: 1px solid var(--line); line-height: 1.5; }
+  .layout { display: grid; grid-template-columns: 1fr 360px; min-height: calc(100vh - 90px); }
+  header { display: flex; gap: 6px; padding: 12px 20px; background: var(--panel); border-bottom: 1px solid var(--line);
+    flex-wrap: wrap; }
+  header button { border-radius: 999px; }
+  header button[aria-pressed='true'] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  header button span { opacity: 0.6; margin-left: 3px; }
+  header button.merge-chip span.dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%;
+    background: var(--merge); margin-right: 5px; opacity: 1; }
+  .list { padding: 8px 20px 40px; max-width: 760px; }
+  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); margin: 18px 0 8px;
+    display: flex; gap: 8px; align-items: center; }
+  h2 .extra { margin-left: auto; text-transform: none; letter-spacing: 0; }
+  h2.merge-heading { color: var(--merge); }
+  .tile { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px;
+    margin-bottom: 8px; border-top-width: 3px; }
+  .tile.tone-ok { border-top-color: var(--ok); } .tile.tone-bad { border-top-color: var(--bad); }
+  .tile.tone-merge { border-top-color: var(--merge); }
+  .tile.dim { opacity: .65; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 4px; }
+  .chip { font-size: 11px; padding: 1px 7px; border-radius: 999px; background: var(--quiet-bg); color: var(--dim); }
+  .chip.ok { background: var(--ok-bg); color: var(--ok); } .chip.bad { background: var(--bad-bg); color: var(--bad); }
+  .chip.warn { background: var(--warn-bg); color: var(--warn); } .chip.info { background: var(--info-bg); color: var(--info); }
+  .chip.merge { background: var(--merge-bg); color: var(--merge); }
+  .tile h3 { margin: 2px 0 6px; font-size: 15px; }
+  .tile .why { color: var(--dim); margin: 0 0 6px; font-size: 13px; }
+  .actions { display: flex; gap: 6px; flex-wrap: wrap; }
+  .sim { margin-left: auto; display: flex; gap: 4px; }
+  .sim button { font-size: 11px; padding: 2px 6px; color: var(--dim); background: transparent; border-style: dashed; }
+  .state { border-left: 1px solid var(--line); padding: 12px 16px; font-family: ui-monospace, monospace; font-size: 12px;
+    color: var(--dim); overflow: auto; }
+  .state h4 { color: var(--ink); font-family: ui-sans-serif, system-ui; margin: 4px 0 8px; }
+  .state pre { white-space: pre-wrap; margin: 0 0 14px; }
+  .log div { padding: 2px 0; border-bottom: 1px dashed var(--line); }
+  .empty { color: var(--dim); padding: 20px 0; }
+  .merge-banner { display: flex; gap: 10px; align-items: center; background: var(--merge-bg); color: var(--merge);
+    border: 1px solid var(--merge); border-radius: 8px; padding: 8px 12px; margin: 12px 0 0; }
+  .merge-banner .grow { flex: 1; }
+</style>
+</head>
+<body>
+<div class="proto-bar">
+  <b>PROTOTYPE</b> Version:
+  <button data-v="A">A · "To merge" chip and group</button>
+  <button data-v="B">B · Part of "Needs you"</button>
+  <button data-v="C">C · Its own column, with banner</button>
+  <button id="reset" style="margin-left:auto">Reset cards</button>
+</div>
+<div class="proto-note" id="note"></div>
+<div class="layout">
+  <div>
+    <header id="chips"></header>
+    <div class="list" id="list"></div>
+  </div>
+  <aside class="state">
+    <h4>Cards (in memory)</h4><pre id="state"></pre>
+    <h4>What happened</h4><div class="log" id="log"></div>
+  </aside>
+</div>
+
+<script>
+// Card: column is the server's column; pr: none | open | conflicts | merged_on_github; merged: merged from board.
+const START = () => [
+  { id: 1, title: 'Waiting for Merge', column: 'needs_review', review: 'Ready to approve', pr: 'none', merged: false },
+  { id: 2, title: 'Toast for server actions', column: 'done', pr: 'open', merged: false },
+  { id: 3, title: 'Skill to Agent', column: 'done', pr: 'conflicts', merged: false },
+  { id: 4, title: 'Default settings', column: 'done', pr: 'merged_on_github', merged: false },
+  { id: 5, title: 'Archive or Delete done tasks', column: 'done', pr: 'open', merged: true },
+  { id: 6, title: 'Investigate flaky e2e test', column: 'done', pr: 'none', merged: false, general: true },
+  { id: 7, title: 'Fleet capacity view', column: 'running', pr: 'none', merged: false, now: 'builder: editing fleet.ts' },
+  { id: 8, title: 'Cron words', column: 'ready', pr: 'none', merged: false },
+  { id: 9, title: 'Agent lessons page', column: 'needs_review', review: 'Ready to approve', pr: 'none', merged: false },
+];
+let cards = START();
+let version = 'A';
+let filter = undefined;
+const log = [];
+
+const NOTES = {
+  A: 'A: display only. Cards stay in the server\'s Done column, but the Board splits them: a Done card with a pull request '
+    + 'not merged yet shows in its own "To merge" chip and group, above Done. Done holds only merged or no-PR cards. No server change.',
+  B: 'B: display only. Same "To merge" group, but merging counts as waiting on you: those cards also show under '
+    + '"Needs you" (the chip the Board opens on), after Needs review. No separate chip.',
+  C: 'C: a real column. Approving a card with a pull request moves it to a new "Waiting for merge" column (server state + event); '
+    + 'Merge PR moves it to Done. A banner on every filter says how many wait, with "Merge all clean". Needs server, events and glossary changes.',
+};
+
+// A Done card with a PR still to merge from the board.
+const waitsForMerge = (c) => c.column === 'done' && c.pr !== 'none' && !c.merged || c.column === 'waiting_merge';
+const needsReview = (c) => c.column === 'needs_review';
+
+function groupOf(c) {
+  if (needsReview(c)) return 'needs_review';
+  if (waitsForMerge(c)) return 'to_merge';
+  return c.column;
+}
+const GROUP_LABELS = { needs_review: 'Needs review', to_merge: version === 'C' ? 'Waiting for merge' : 'To merge',
+  running: 'Running', ready: 'Ready', backlog: 'Backlog', done: 'Done' };
+const ORDER = ['needs_review', 'to_merge', 'running', 'ready', 'backlog', 'done'];
+
+function filters() {
+  const label = version === 'C' ? 'Waiting for merge' : 'To merge';
+  const needsYou = version === 'B' ? (c) => needsReview(c) || waitsForMerge(c) : needsReview;
+  const f = [
+    { id: 'needs_you', label: 'Needs you', keeps: needsYou },
+    { id: 'running', label: 'Running', keeps: (c) => c.column === 'running' },
+    { id: 'queued', label: 'Queued', keeps: (c) => c.column === 'ready' || c.column === 'backlog' },
+  ];
+  if (version !== 'B') f.push({ id: 'to_merge', label, keeps: waitsForMerge, merge: true });
+  f.push({ id: 'done', label: 'Done', keeps: (c) => groupOf(c) === 'done' });
+  f.push({ id: 'all', label: 'All', keeps: () => true });
+  return f;
+}
+
+function badges(c) {
+  const b = [];
+  if (c.review) b.push(['Ready to approve', 'ok']);
+  if (c.general) b.push(['No repo', '']);
+  if (waitsForMerge(c)) {
+    if (c.pr === 'conflicts') b.push(['Conflicts with main', 'bad']);
+    else if (c.pr === 'merged_on_github') b.push(['Merged on GitHub', 'info']);
+    else b.push(['Merges cleanly', 'merge']);
+  } else if (c.pr !== 'none') b.push([c.merged ? 'Merged' : 'Pull request', '']);
+  return b;
+}
+
+function act(c, what) {
+  if (what === 'approve') {
+    c.review = undefined;
+    c.pr = c.general ? 'none' : 'open';
+    c.column = version === 'C' && c.pr !== 'none' ? 'waiting_merge' : 'done';
+    log.unshift(`#${c.id} approved → server column "${c.column}"${c.pr === 'open' ? ', PR opened' : ''}`);
+  } else if (what === 'merge') {
+    c.merged = true; c.pr = 'open';
+    if (c.column === 'waiting_merge') c.column = 'done';
+    log.unshift(`#${c.id} Merge PR → server column "${c.column}", merged`);
+  } else if (what === 'update') {
+    c.pr = 'open';
+    log.unshift(`#${c.id} Update from main → conflicts resolved (simulated)`);
+  } else if (what === 'archive') {
+    cards = cards.filter((x) => x !== c);
+    log.unshift(`#${c.id} archived`);
+  } else if (what.startsWith('pr:')) {
+    c.pr = what.slice(3);
+    log.unshift(`#${c.id} GitHub says PR is "${c.pr}" (simulated)`);
+  }
+  render();
+}
+
+function tile(c) {
+  const el = document.createElement('article');
+  const waits = waitsForMerge(c);
+  el.className = 'tile' + (c.review ? ' tone-ok' : waits ? (c.pr === 'conflicts' ? ' tone-bad' : ' tone-merge') : '')
+    + (groupOf(c) === 'done' ? ' dim' : '');
+  el.innerHTML = `<div class="chips">${badges(c).map(([t, k]) => `<span class="chip ${k}">${t}</span>`).join('')}</div>
+    <h3>${c.title}</h3>${c.now ? `<p class="why">${c.now}</p>` : ''}
+    ${waits && c.pr === 'conflicts' ? '<p class="why">Update it from main before merging.</p>' : ''}`;
+  const actions = document.createElement('div');
+  actions.className = 'actions';
+  const btn = (label, cls, what) => {
+    const b = document.createElement('button');
+    b.textContent = label; if (cls) b.className = cls;
+    b.onclick = (e) => { e.stopPropagation(); act(c, what); };
+    actions.append(b);
+  };
+  if (c.review) btn('Approve', 'primary', 'approve');
+  if (waits && c.pr === 'conflicts') btn('Update from main', 'primary', 'update');
+  else if (waits) btn('Merge PR', 'merge', 'merge');
+  if (groupOf(c) === 'done') btn('Archive', '', 'archive');
+  if (waits) {
+    const sim = document.createElement('span'); sim.className = 'sim';
+    for (const [label, pr] of [['sim: conflicts', 'conflicts'], ['sim: merged on GitHub', 'merged_on_github'], ['sim: clean', 'open']]) {
+      const b = document.createElement('button'); b.textContent = label;
+      b.onclick = (e) => { e.stopPropagation(); act(c, 'pr:' + pr); }; sim.append(b);
+    }
+    actions.append(sim);
+  }
+  if (actions.children.length) el.append(actions);
+  return el;
+}
+
+function render() {
+  GROUP_LABELS.to_merge = version === 'C' ? 'Waiting for merge' : 'To merge';
+  document.querySelectorAll('[data-v]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === version)));
+  document.getElementById('note').textContent = NOTES[version];
+  const fs = filters();
+  if (!fs.some((f) => f.id === filter)) filter = cards.some(fs[0].keeps) ? 'needs_you' : 'all';
+  const chips = document.getElementById('chips'); chips.innerHTML = '';
+  for (const f of fs) {
+    const b = document.createElement('button');
+    if (f.merge) b.className = 'merge-chip';
+    const n = cards.filter(f.keeps).length;
+    b.innerHTML = `${f.merge && n ? '<span class="dot"></span>' : ''}${f.label} <span>${n}</span>`;
+    b.setAttribute('aria-pressed', String(f.id === filter));
+    b.onclick = () => { filter = f.id; render(); };
+    chips.append(b);
+  }
+  const list = document.getElementById('list'); list.innerHTML = '';
+  const keeps = fs.find((f) => f.id === filter).keeps;
+  const shown = cards.filter(keeps);
+  const waiting = cards.filter(waitsForMerge);
+  if (version === 'C' && waiting.length && filter !== 'to_merge') {
+    const clean = waiting.filter((c) => c.pr !== 'conflicts');
+    const banner = document.createElement('div'); banner.className = 'merge-banner';
+    banner.innerHTML = `<span class="grow">${waiting.length} card${waiting.length > 1 ? 's' : ''} waiting for merge`
+      + `${waiting.length - clean.length ? ` · ${waiting.length - clean.length} with conflicts` : ''}</span>`;
+    const show = document.createElement('button'); show.textContent = 'Show';
+    show.onclick = () => { filter = 'to_merge'; render(); };
+    banner.append(show);
+    if (clean.length) {
+      const all = document.createElement('button'); all.className = 'merge'; all.textContent = `Merge all clean (${clean.length})`;
+      all.onclick = () => { clean.forEach((c) => act(c, 'merge')); };
+      banner.append(all);
+    }
+    list.append(banner);
+  }
+  for (const g of ORDER) {
+    const inGroup = shown.filter((c) => groupOf(c) === g);
+    if (!inGroup.length) continue;
+    const h = document.createElement('h2');
+    if (g === 'to_merge') h.className = 'merge-heading';
+    h.innerHTML = `${GROUP_LABELS[g]} <span>${inGroup.length}</span>`;
+    if (g === 'done') {
+      const merged = inGroup.filter((c) => c.merged);
+      if (merged.length) {
+        const b = document.createElement('button'); b.className = 'extra';
+        b.textContent = `Archive merged (${merged.length})`;
+        b.onclick = () => { merged.forEach((c) => act(c, 'archive')); };
+        h.append(b);
+      }
+    }
+    list.append(h);
+    inGroup.forEach((c) => list.append(tile(c)));
+  }
+  if (!shown.length) list.innerHTML += '<p class="empty">Nothing here.</p>';
+  document.getElementById('state').textContent = cards.map((c) =>
+    `#${c.id} ${c.title}\n   column=${c.column} pr=${c.pr} merged=${c.merged} → shows in "${GROUP_LABELS[groupOf(c)]}"`).join('\n');
+  document.getElementById('log').innerHTML = log.slice(0, 30).map((l) => `<div>${l}</div>`).join('');
+}
+
+document.querySelectorAll('[data-v]').forEach((b) => b.onclick = () => { version = b.dataset.v; cards = START(); log.length = 0; filter = undefined; render(); });
+document.getElementById('reset').onclick = () => { cards = START(); log.length = 0; filter = undefined; render(); };
+render();
+</script>
+</body>
+</html>
