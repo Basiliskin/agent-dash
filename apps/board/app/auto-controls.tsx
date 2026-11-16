@@ -10,11 +10,15 @@ import './auto.css';
 
 type AutoCard = Pick<CardTileView, 'id' | 'auto'>;
 
-/** The time now, ticking every second while the component is shown, for a countdown. */
+/**
+ * The time now, ticking every second while `running`, for a countdown. It is read afresh the moment the countdown
+ * starts, so a reply that appears long after the component mounted does not show a stale, longer wait.
+ */
 function useSecondTick(running: boolean): Date {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     if (!running) return;
+    setNow(new Date());
     const timer = setInterval(() => {
       setNow(new Date());
     }, 1000);

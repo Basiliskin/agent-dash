@@ -89,7 +89,7 @@ function AutoSetting(): ReactElement {
     }, fail);
   }, [fail]);
   return (
-    <section className="settings-body">
+    <section className="settings-auto">
       <h2>Auto</h2>
       <p className="hint">
         With Auto on, a card that stops goes on by itself after five seconds, unless you press Undo: answers take the

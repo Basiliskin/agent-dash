@@ -28,9 +28,13 @@ export function autoNote(auto: AutoView | undefined, now: Date): AutoNote | unde
   return undefined;
 }
 
-/** Whole seconds until `at`, never below zero. */
+/** How long Auto waits before it sends a reply, so the countdown never shows more. */
+const AUTO_WAIT_SECONDS = 5;
+
+/** Whole seconds until `at`, from zero up to Auto's wait, so a clock read a moment early never shows a longer wait. */
 function secondsUntil(at: IsoTimestamp, now: Date): number {
-  return Math.max(0, Math.ceil((Date.parse(at) - now.getTime()) / 1000));
+  const seconds = Math.ceil((Date.parse(at) - now.getTime()) / 1000);
+  return Math.min(AUTO_WAIT_SECONDS, Math.max(0, seconds));
 }
 
 /** What the card's Auto switch says: on or off, and whether that is the card's own setting or Settings'. */

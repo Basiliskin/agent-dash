@@ -29,6 +29,8 @@ describe('autoNote', () => {
     expect(autoNote(pending, NOW)).toEqual({ kind: 'pending', text: 'Approve', seconds: 4 });
     const late = { on: true, pending: { reply: 'Approve', dueAt: '2026-11-16T09:59:58.000Z' } };
     expect(autoNote(late, NOW)).toMatchObject({ seconds: 0 });
+    const early = { on: true, pending: { reply: 'Approve', dueAt: '2026-11-16T10:01:00.000Z' } };
+    expect(autoNote(early, NOW)).toMatchObject({ seconds: 5 });
   });
 
   it('says what Auto waits for, or why the stop is yours while Auto is on', () => {

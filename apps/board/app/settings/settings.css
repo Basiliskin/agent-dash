@@ -27,7 +27,15 @@
   max-width: 980px;
 }
 
-.settings-body h2 {
+/* The Auto switch above the limits: as tall as its content, so the limits below keep the rest of the page. */
+.settings-auto {
+  flex: none;
+  padding: 12px 20px 0;
+  max-width: 980px;
+}
+
+.settings-body h2,
+.settings-auto h2 {
   margin: 18px 0 4px;
   font-size: 15px;
 }
