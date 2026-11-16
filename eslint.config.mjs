@@ -6,6 +6,31 @@ import globals from 'globals';
 /** Folders whose code must be pure: same input, same output, no I/O, no clock, no randomness. */
 const PURE_CORE = ['apps/server/src/domain/**/*.ts', 'apps/server/src/application/**/*.ts', 'apps/board/lib/**/*.ts'];
 
+/** Core code reads the time from a Clock port. */
+const NO_NEW_DATE = {
+  selector: "NewExpression[callee.name='Date'][arguments.length=0]",
+  message: 'Pass a Clock port in.',
+};
+
+/**
+ * Auto (milestone 31) answers a stop only through the command the user's own button sends (`auto-sender.ts`), so it
+ * keeps that command's checks and events, and never merges a pull request itself. Its code may read cards and record
+ * its own events (`domain/auto.ts`), and nothing that changes a card for the user.
+ */
+const AUTO_ONLY_THROUGH_COMMANDS = 'Auto acts only through the user’s own command: send it from auto-sender.ts.';
+const AUTO_IMPORTS = [
+  { regex: '/domain/(?!(auto|card|merge|domain-error|types)\\.js$)', message: AUTO_ONLY_THROUGH_COMMANDS },
+  { regex: '/domain/card\\.js$', allowImportNames: ['Card', 'DomainError'], message: AUTO_ONLY_THROUGH_COMMANDS },
+  { regex: '/domain/merge\\.js$', allowImportNames: ['pullRequestToMerge'], message: AUTO_ONLY_THROUGH_COMMANDS },
+  // Merge PR always waits for the user (GLOSSARY: Auto), so Auto may not even send the merge command.
+  { regex: '/merge-pull-request\\.js$', message: 'Auto never merges a pull request: Merge PR waits for the user.' },
+];
+const AUTO_NO_PUBLISHING = {
+  selector:
+    "CallExpression > MemberExpression.callee:matches([object.property.name='publisher'], [object.name='publisher'])[property.name=/^(publish|merge|update|keep)$/]",
+  message: 'Auto only asks GitHub about a pull request; pushing, merging and updating go through the user’s command.',
+};
+
 const IMPURE_GLOBALS = ['process', 'console', 'fetch', 'setTimeout', 'setInterval', 'setImmediate', 'crypto'].map(
   (name) => ({ name, message: 'Core code is pure: pass this in through a port or a parameter.' }),
 );
@@ -49,10 +74,16 @@ export default tseslint.config(
         { object: 'Date', property: 'now', message: 'Pass a Clock port in.' },
         { object: 'Math', property: 'random', message: 'Pass an id or random source in.' },
       ],
-      'no-restricted-syntax': [
-        'error',
-        { selector: "NewExpression[callee.name='Date'][arguments.length=0]", message: 'Pass a Clock port in.' },
-      ],
+      'no-restricted-syntax': ['error', NO_NEW_DATE],
+    },
+  },
+  {
+    files: ['apps/server/src/application/auto/**/*.ts'],
+    ignores: ['**/*.test.ts'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: AUTO_IMPORTS }],
+      // Repeats the core's rule: a later block's options replace an earlier one's.
+      'no-restricted-syntax': ['error', NO_NEW_DATE, AUTO_NO_PUBLISHING],
     },
   },
   {
