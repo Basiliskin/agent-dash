@@ -39,6 +39,22 @@ export class Sneaky {
 }
 `;
     expect(await autoBreaks(code)).toEqual([expect.stringContaining('Auto only asks GitHub')]);
+    const bare = `import { Publisher } from '../ports.js';
+export async function go(publisher: Publisher): Promise<void> {
+  await publisher.merge({ repoPath: '/r', pullRequestUrl: 'u' });
+}
+`;
+    expect(await autoBreaks(bare)).toEqual([expect.stringContaining('Auto only asks GitHub')]);
+  });
+
+  it('refuse sending the merge command, because Merge PR always waits for the user', async () => {
+    const code = `import { CommandBus } from '@nestjs/cqrs';
+import { MergePullRequestCommand } from '../merge-pull-request.js';
+export async function go(bus: CommandBus): Promise<void> {
+  await bus.execute(new MergePullRequestCommand('card'));
+}
+`;
+    expect(await autoBreaks(code)).toEqual([expect.stringContaining('Merge PR waits for the user')]);
   });
 
   it('allow what Auto does today: its own events, reading cards, and asking GitHub about a pull request', async () => {

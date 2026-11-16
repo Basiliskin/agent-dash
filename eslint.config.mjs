@@ -22,10 +22,12 @@ const AUTO_IMPORTS = [
   { regex: '/domain/(?!(auto|card|merge|domain-error|types)\\.js$)', message: AUTO_ONLY_THROUGH_COMMANDS },
   { regex: '/domain/card\\.js$', allowImportNames: ['Card', 'DomainError'], message: AUTO_ONLY_THROUGH_COMMANDS },
   { regex: '/domain/merge\\.js$', allowImportNames: ['pullRequestToMerge'], message: AUTO_ONLY_THROUGH_COMMANDS },
+  // Merge PR always waits for the user (GLOSSARY: Auto), so Auto may not even send the merge command.
+  { regex: '/merge-pull-request\\.js$', message: 'Auto never merges a pull request: Merge PR waits for the user.' },
 ];
 const AUTO_NO_PUBLISHING = {
   selector:
-    "CallExpression > MemberExpression.callee[object.property.name='publisher'][property.name=/^(publish|merge|update|keep)$/]",
+    "CallExpression > MemberExpression.callee:matches([object.property.name='publisher'], [object.name='publisher'])[property.name=/^(publish|merge|update|keep)$/]",
   message: 'Auto only asks GitHub about a pull request; pushing, merging and updating go through the user’s command.',
 };
 
