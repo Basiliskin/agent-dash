@@ -5,6 +5,9 @@ import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { CardAccess } from './application/card-access.js';
 import { CardCost, ChainPolicy } from './application/chain-policy.js';
+import { Limits } from './application/limits.js';
+import { limitProviders } from './limits.module.js';
+import { LimitsController } from './interface/http/limits.controller.js';
 import { WorkPlaces } from './application/work-places.js';
 import { GetBoardHandler, GetCardHandler, GetCardTraceHandler } from './application/card-queries.js';
 import { ListCardFilesHandler, ReadCardFileHandler } from './application/card-files.js';
@@ -19,7 +22,7 @@ import {
   SendBackExtras,
 } from './application/review-card.js';
 import {
-  AgentCatalog,
+  AgentFiles,
   AgentInstructions,
   WorkFolders,
   AttachmentFiles,
@@ -126,6 +129,7 @@ const DATABASE = Symbol('DATABASE');
     WebhooksController,
     SchedulesController,
     ProjectsController,
+    LimitsController,
   ],
   providers: [
     { provide: CONFIG, useFactory: (): ServerConfig => loadConfig(process.env) },
@@ -157,7 +161,8 @@ const DATABASE = Symbol('DATABASE');
       inject: [CONFIG],
     },
     { provide: Publisher, useFactory: (c: ServerConfig) => new GitHubPublisher(c.ghBin), inject: [CONFIG] },
-    { provide: AgentCatalog, useFactory: (c: ServerConfig) => new FileAgentCatalog(c.agentsDir), inject: [CONFIG] },
+    { provide: AgentFiles, useFactory: (c: ServerConfig) => new FileAgentCatalog(c.agentsDir), inject: [CONFIG] },
+    ...limitProviders(CONFIG, DATABASE),
     {
       provide: WorkFolders,
       useFactory: (c: ServerConfig) => new DataDirWorkFolders(join(c.dataDir, 'work')),
@@ -195,8 +200,8 @@ const DATABASE = Symbol('DATABASE');
     },
     {
       provide: CardCost,
-      useFactory: (c: ServerConfig, log: SessionLog) => new CardCost(c.cardCostLimitUsd, log),
-      inject: [CONFIG, SessionLog],
+      useFactory: (limits: Limits, log: SessionLog) => new CardCost(limits, log),
+      inject: [Limits, SessionLog],
     },
     {
       provide: LessonDrafter,

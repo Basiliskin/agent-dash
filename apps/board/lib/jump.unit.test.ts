@@ -129,6 +129,7 @@ describe('jumpItems', () => {
       'Fleet',
       'Agents',
       'Schedules',
+      'Settings',
     ]);
     expect(items.filter((i) => i.kind === 'action').map((i) => [i.label, i.detail, i.target])).toEqual([
       ['New card', 'Opens the new card form', { to: 'new_card' }],
@@ -162,7 +163,10 @@ describe('jumpGroups', () => {
   it('shows what needs the user, then the pages and New card, while nothing is typed', () => {
     expect(keys('  ')).toEqual([
       ['Needs you', ['card:f', 'card:s', 'card:c']],
-      ['Go to', ['page:board', 'page:projects', 'page:fleet', 'page:agents', 'page:schedules', 'new_card']],
+      [
+        'Go to',
+        ['page:board', 'page:projects', 'page:fleet', 'page:agents', 'page:schedules', 'page:settings', 'new_card'],
+      ],
     ]);
     expect(jumpGroups(sources, '')[0]?.items[0]?.detail).toBe('agent-dash · waiting on you');
     expect(jumpGroups({ ...sources, cards: [] }, '').map((g) => g.label)).toEqual(['Go to']);

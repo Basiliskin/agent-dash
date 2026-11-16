@@ -27,7 +27,7 @@ describe(BoardController.name, () => {
       'prototyper',
       'reviewer',
     ]);
-    expect(agents[3]).toMatchObject({ web: true, maxTurns: 40, timeLimitMinutes: 20 });
+    expect(agents[3]).toMatchObject({ web: true, maxTurns: 80, timeLimitMinutes: 45 });
     expect(agents[1]).toMatchObject({ name: 'checker', servers: [{ name: 'playwright' }] });
   });
 

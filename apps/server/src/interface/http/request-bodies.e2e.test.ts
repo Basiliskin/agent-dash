@@ -4,6 +4,7 @@ import {
   parseAnswersBody,
   parseCostLimitBody,
   parseCreateCardBody,
+  parseLimitsBody,
   parseNoteBody,
   parseProjectBody,
   parseProjectIssuesBody,
@@ -114,6 +115,18 @@ describe('parseRejectCardBody', () => {
   it('keeps whether a lesson was asked for, and refuses anything but true or false', () => {
     expect(parseRejectCardBody({ comment: 'Fix it', lesson: true })).toEqual({ comment: 'Fix it', lesson: true });
     expect(() => parseRejectCardBody({ comment: 'Fix it', lesson: 'yes' })).toThrow('lesson must be true or false');
+  });
+});
+
+describe('parseLimitsBody', () => {
+  it('keeps each limit given as a number, drops a null one, and refuses other keys and values', () => {
+    expect(parseLimitsBody({ maxTurns: 60, taskCostUsd: null, cardCostUsd: 0 })).toEqual({
+      maxTurns: 60,
+      cardCostUsd: 0,
+    });
+    expect(parseLimitsBody(undefined)).toEqual({});
+    expect(() => parseLimitsBody({ colour: 1 })).toThrow('colour is not a limit');
+    expect(() => parseLimitsBody({ timeLimitMinutes: '5' })).toThrow('timeLimitMinutes must be a number');
   });
 });
 

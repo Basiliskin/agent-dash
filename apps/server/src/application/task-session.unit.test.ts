@@ -64,6 +64,18 @@ describe(TaskSession.name, () => {
     });
   });
 
+  it('fails a run that cost more than its agent’s task cost limit as set when it ends', async () => {
+    const { session, card, taskId, store, agents } = runningApp();
+    const costing = JSON.stringify({ type: 'result', result: HANDOFF, is_error: false, total_cost_usd: 2 });
+    session.record(card.id, taskId, costing);
+    agents.taskCost.set('builder', 1.5);
+    await session.finish(card.id, taskId, { code: 0 }, 40);
+    expect(store.get(card.id)?.tasks[0]).toMatchObject({
+      status: 'failed',
+      failure: { kind: 'task_cost_limit', costUsd: 2, limitUsd: 1.5 },
+    });
+  });
+
   it('fails the task when the session ended without a result', async () => {
     const { session, card, taskId, store } = runningApp();
     await session.finish(card.id, taskId, { code: 143 }, 40);

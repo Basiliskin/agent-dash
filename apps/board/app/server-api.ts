@@ -8,6 +8,7 @@ import type {
   FleetView,
   IssueSyncView,
   LessonView,
+  LimitsView,
   ProjectFields,
   ProjectIssueSettings,
   ProjectView,
@@ -22,6 +23,10 @@ import type {
 import type { TriggerBody } from '../lib/trigger-form';
 import type { AttachmentBody } from '../lib/attachments';
 import type { NewCardInput } from '../lib/new-card';
+import type { LimitKey } from '../lib/settings';
+
+/** Limits to save: a number sets one, and null clears it so it follows the next scope. */
+type LimitsBody = Partial<Record<LimitKey, number | null>>;
 
 /** The NestJS server. The board holds no rules: it only calls these endpoints. */
 export const SERVER_URL = process.env['NEXT_PUBLIC_SERVER_URL'] ?? 'http://localhost:4311';
@@ -75,6 +80,10 @@ interface ServerApi {
   saveTrigger(kind: 'schedule' | 'webhook', name: string | undefined, body: TriggerBody): Promise<unknown>;
   deleteTrigger(kind: 'schedule' | 'webhook', name: string): Promise<unknown>;
   renewWebhookSecret(name: string): Promise<WebhookView[]>;
+  /** The default limits and each agent's: the Settings page. */
+  limits(): Promise<LimitsView>;
+  /** Saves the default limits (no agent) or one agent's; answers with the whole page. */
+  saveLimits(agent: string | undefined, body: LimitsBody): Promise<LimitsView>;
   liveUrl(id: string): string;
 }
 
@@ -134,5 +143,11 @@ export const serverApi: ServerApi = {
     }),
   deleteTrigger: (kind, name) => call(`/${kind}s/${encodeURIComponent(name)}`, { method: 'DELETE' }),
   renewWebhookSecret: (name) => call(`/webhooks/${encodeURIComponent(name)}/secret`, { method: 'POST' }),
+  limits: () => call('/limits'),
+  saveLimits: (agent, body) =>
+    call(agent === undefined ? '/limits' : `/limits/agents/${encodeURIComponent(agent)}`, {
+      method: 'PUT',
+      body: JSON.stringify(body),
+    }),
   liveUrl: (id) => `${SERVER_URL}/cards/${id}/live`,
 };
