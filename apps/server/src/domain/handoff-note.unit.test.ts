@@ -53,6 +53,37 @@ describe('parseHandoffNote', () => {
     });
   });
 
+  it('starts the replies only on a heading alone on its line', () => {
+    const parts = '## Done\nX\n## Found\nY\n## Left\nZ\n## Risks\nW';
+    for (const heading of [
+      '## Replies',
+      '### **Replies:**',
+      '**Replies**',
+      '**Replies:**',
+      'Replies:',
+      '  replies :',
+    ]) {
+      expect(parseHandoffNote(`${parts}\n${heading}\n- approve: ok`)).toEqual({
+        ok: true,
+        note: { done: 'X', found: 'Y', left: 'Z', risks: 'W', replies: [{ action: 'approve', text: 'ok' }] },
+      });
+    }
+  });
+
+  it('keeps a sentence that starts with "Replies" in its part', () => {
+    const done = 'Built the panel.\nReplies now show on tiles.\nAlso fixed the bar.';
+    expect(parseHandoffNote(`## Done\n${done}\n## Found\nY\n## Left\nZ\n## Risks\nW`)).toEqual({
+      ok: true,
+      note: { done, found: 'Y', left: 'Z', risks: 'W' },
+    });
+    expect(
+      parseHandoffNote('## Done\nX\n## Found\nY\n## Left\nZ\n## Risks\nReplies may be long.\nUndo is short.'),
+    ).toEqual({
+      ok: true,
+      note: { done: 'X', found: 'Y', left: 'Z', risks: 'Replies may be long.\nUndo is short.' },
+    });
+  });
+
   it('lists the parts that are missing or empty', () => {
     expect(parseHandoffNote('## Done\nX\n## Found\n\n## Risks\nY')).toEqual({ ok: false, missing: ['found', 'left'] });
   });

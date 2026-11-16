@@ -7,11 +7,15 @@ const PARTS: readonly Part[] = ['done', 'found', 'left', 'risks'];
 /** At most this many suggested replies are kept from one note; more are left out. */
 const MAX_REPLIES = 3;
 
+/** A heading line such as "## Done", "**Found**", "Left:" or "### Risks:", with optional text after it. */
+const HEADING = /^\s*(?:#{1,6}\s*)?(?:\*\*)?\s*(done|found|left|risks)\s*(?:\*\*)?\s*:?\s*(?:\*\*)?\s*(.*)$/i;
+
 /**
- * A heading line such as "## Done", "**Found**", "Left:" or "### Risks:", with optional text after it. "Replies"
- * is an optional section, so its lines never run into the Risks part before it.
+ * The optional Replies heading, alone on its line: "## Replies", "**Replies**" or "Replies:". Stricter than the
+ * four parts, so an ordinary sentence such as "Replies now show on tiles." stays in the part it is written in.
  */
-const HEADING = /^\s*(?:#{1,6}\s*)?(?:\*\*)?\s*(done|found|left|risks|replies)\s*(?:\*\*)?\s*:?\s*(?:\*\*)?\s*(.*)$/i;
+const REPLIES_HEADING =
+  /^\s*(?:#{1,6}\s*(?:\*\*)?\s*replies\s*:?\s*(?:\*\*)?|\*\*\s*replies\s*:?\s*\*\*|replies\s*:)\s*:?\s*$/i;
 
 /** One suggested reply: "- send back: Cap the retries at 5", "1. **Approve:** Fine as is". */
 const REPLY =
@@ -45,7 +49,10 @@ function collectSections(text: string): Partial<Record<Part | 'replies', string>
   let current: Part | 'replies' | undefined;
   for (const line of text.split('\n')) {
     const heading = HEADING.exec(line);
-    if (heading) {
+    if (REPLIES_HEADING.test(line)) {
+      current = 'replies';
+      bodies.set(current, []);
+    } else if (heading) {
       // Both groups always match when the regex does.
       current = String(heading[1]).toLowerCase() as Part | 'replies';
       bodies.set(current, [String(heading[2])]);
