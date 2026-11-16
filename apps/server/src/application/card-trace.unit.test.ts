@@ -748,6 +748,9 @@ describe('cardTrace', () => {
     expect(failedWith({ kind: 'cost_limit', costUsd: 5.2, limitUsd: 5 })).toBe(
       'Failed: card cost limit ($5.20 of $5.00)',
     );
+    expect(failedWith({ kind: 'task_cost_limit', costUsd: 2, limitUsd: 1.5 })).toBe(
+      'Failed: task cost limit ($2.00 of $1.50)',
+    );
   });
 });
 

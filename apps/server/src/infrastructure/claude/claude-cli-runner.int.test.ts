@@ -29,12 +29,13 @@ async function setup(
   await workspaces.prepare(planned);
   const dataDir = mkdtempSync(join(tmpdir(), 'board-data-'));
   const runner = new ClaudeCliRunner({ claudeBin, dataDir, minuteMs: 1000, afterResultMs });
-  const builder = await new FileAgentCatalog(AGENTS).profile('builder');
+  const { name, role, tools, mcp } = await new FileAgentCatalog(AGENTS).file('builder');
+  const builder = { name, role, tools, mcp };
   const { worktreePath } = planned;
   const spec: RunSpec = {
     cardId: 'c1',
     taskId: 't1',
-    profile: { ...builder, ...profile },
+    profile: { ...builder, maxTurns: 80, timeLimitMinutes: 45, ...profile },
     sessionId: 'session-1',
     worktreePath,
     work: 'repo',
@@ -159,6 +160,21 @@ describe(ClaudeCliRunner.name, () => {
     expect(exit.timedOut?.elapsedMs).toBeGreaterThanOrEqual(9_900);
   });
 
+  it('gives a running session a new time limit, counted over the time it already ran', async () => {
+    vi.stubEnv('FAKE_CLAUDE_HANG', '1');
+    const { runner, spec } = await setup({ timeLimitMinutes: 10 });
+    const exit = await new Promise<SessionExit>((resolve) => {
+      runner.start(spec, {
+        onLine: () => {
+          runner.retime('t1', 0.3);
+        },
+        onExit: resolve,
+      });
+    });
+    expect(exit.timedOut?.limitMs).toBe(300);
+    runner.retime('t1', 1);
+  });
+
   it('stops one task’s session on request without reporting its exit, and says when there was none', async () => {
     vi.stubEnv('FAKE_CLAUDE_HANG', '1');
     const { runner, spec } = await setup();
@@ -177,6 +193,20 @@ describe(ClaudeCliRunner.name, () => {
 
     expect(exits).toEqual([]);
     expect(await runner.stop('t1')).toBe(false);
+  });
+
+  it('gives an agent with skills its folder as a plugin, the Skill tool, and read access to its skills', async () => {
+    const record = join(mkdtempSync(join(tmpdir(), 'rec-')), 'record.json');
+    vi.stubEnv('FAKE_CLAUDE_RECORD', record);
+    await runSession({ skills: { folder: '/agents/pdf-forms', names: ['pdf-forms'] } });
+    const { args } = JSON.parse(readFileSync(record, 'utf8')) as { args: string[] };
+    expect(args[args.indexOf('--plugin-dir') + 1]).toBe('/agents/pdf-forms');
+    expect(args[args.indexOf('--tools') + 1]).toBe('Bash,Read,Edit,Write,Glob,Grep,TodoWrite,Skill');
+    const settingsPath = args[args.indexOf('--settings') + 1] ?? '';
+    const settings = JSON.parse(readFileSync(settingsPath, 'utf8')) as {
+      sandbox: { filesystem: { allowRead: string[] } };
+    };
+    expect(settings.sandbox.filesystem.allowRead).toContain('/agents/pdf-forms/skills');
   });
 
   it('continues the task’s session when resuming', async () => {

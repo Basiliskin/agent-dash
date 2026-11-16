@@ -267,7 +267,7 @@ export interface TraceEntryView {
 export type LiveItem =
   { type: 'session_lines'; lines: SessionLineView[] } | { type: 'card_changed'; column: CardColumn };
 
-/** One agent, as the board shows it. The board reads agents and never edits them. */
+/** One agent, as the board shows it. The board makes new agents from skills but never edits one that exists. */
 export interface AgentView {
   name: AgentName;
   /** The first line of the agent's role. */
@@ -284,8 +284,12 @@ export interface AgentView {
   model?: string;
   maxTurns: number;
   timeLimitMinutes: number;
+  /** The most one run of the agent's tasks may cost, in US dollars; no limit when absent. */
+  taskCostUsd?: number;
   /** The tool servers the agent's sessions get, each with why it cannot be used when its file has a problem. */
   servers: { name: string; problem?: string }[];
+  /** The skills its sessions get, kept in its folder; absent when it has none. */
+  skills?: string[];
 }
 
 /** How an agent's tasks went: how many ran, finished and failed, how often the user sent one back, and the cost. */

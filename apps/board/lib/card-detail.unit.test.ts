@@ -219,6 +219,9 @@ describe('failureText', () => {
     expect(failureText({ kind: 'cost_limit', costUsd: 5.5, limitUsd: 5 })).toBe(
       'the card reached its cost limit (5.00 USD)',
     );
+    expect(failureText({ kind: 'task_cost_limit', costUsd: 2, limitUsd: 1.5 })).toBe(
+      "this run of the task reached its agent's task cost limit (1.50 USD)",
+    );
     expect(failureText({ kind: 'stopped_by_user' })).toBe('you stopped it');
     expect(failureText({ kind: 'no_report' })).toBe('the chain ended without a report: REPORT.md is missing or empty');
     expect(failureText({ kind: 'session_error', message: 'boom' })).toBe('boom');

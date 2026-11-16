@@ -4,6 +4,8 @@ import {
   parseAnswersBody,
   parseCostLimitBody,
   parseCreateCardBody,
+  parseLimitsBody,
+  parseNewAgentBody,
   parseNoteBody,
   parseProjectBody,
   parseProjectIssuesBody,
@@ -117,6 +119,18 @@ describe('parseRejectCardBody', () => {
   });
 });
 
+describe('parseLimitsBody', () => {
+  it('keeps each limit given as a number, drops a null one, and refuses other keys and values', () => {
+    expect(parseLimitsBody({ maxTurns: 60, taskCostUsd: null, cardCostUsd: 0 })).toEqual({
+      maxTurns: 60,
+      cardCostUsd: 0,
+    });
+    expect(parseLimitsBody(undefined)).toEqual({});
+    expect(() => parseLimitsBody({ colour: 1 })).toThrow('colour is not a limit');
+    expect(() => parseLimitsBody({ timeLimitMinutes: '5' })).toThrow('timeLimitMinutes must be a number');
+  });
+});
+
 describe('parseCostLimitBody', () => {
   it('keeps a number of dollars above zero and refuses anything else', () => {
     expect(parseCostLimitBody({ limitUsd: 9.5 })).toBe(9.5);
@@ -175,5 +189,34 @@ describe('parseTriggerBody and parseScheduleBody', () => {
   it('take a new file’s name', () => {
     expect(parseTriggerName({ name: ' nightly ' })).toBe('nightly');
     expect(() => parseTriggerName({})).toThrow('name is required');
+  });
+});
+
+describe('parseNewAgentBody', () => {
+  const body = {
+    name: ' pdf-forms ',
+    role: 'Fills forms.',
+    tools: ['Read'],
+    maxTurns: 60,
+    timeLimitMinutes: 30,
+    model: 'opus',
+    skill: { name: 'pdf-forms', files: [{ path: 'SKILL.md', data: Buffer.from('hi').toString('base64') }] },
+  };
+
+  it('reads the agent’s fields and decodes each skill file', () => {
+    const input = parseNewAgentBody(body);
+    expect(input).toMatchObject({ name: 'pdf-forms', tools: ['Read'], maxTurns: 60, model: 'opus' });
+    expect(Buffer.from(input.skill.files[0]?.bytes ?? []).toString()).toBe('hi');
+    expect(parseNewAgentBody({ ...body, model: '' })).not.toHaveProperty('model');
+  });
+
+  it('refuses tools that are not a list of text, limits that are not numbers, and files without contents', () => {
+    expect(() => parseNewAgentBody({ ...body, tools: [1] })).toThrow('tools must be a list');
+    expect(() => parseNewAgentBody({ ...body, timeLimitMinutes: '30' })).toThrow('timeLimitMinutes must be a number');
+    expect(() => parseNewAgentBody({ ...body, skill: {} })).toThrow('name is required');
+    expect(() => parseNewAgentBody({ ...body, skill: { name: 's' } })).toThrow('skill.files must be a list');
+    expect(() => parseNewAgentBody({ ...body, skill: { name: 's', files: [{ path: 'a' }] } })).toThrow(
+      'needs a path and its contents',
+    );
   });
 });

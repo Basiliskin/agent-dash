@@ -127,10 +127,21 @@ describe('toAgentView', () => {
     });
   });
 
+  it('names the skills an agent’s sessions get', () => {
+    const skills = { folder: '/agents/investigator', names: ['pdf-forms'] };
+    expect(toAgentView({ ...profile, skills }).skills).toEqual(['pdf-forms']);
+    expect(toAgentView(profile)).not.toHaveProperty('skills');
+  });
+
   it('leaves out a model that is not set, and copes with an empty role', () => {
     const view = toAgentView({ ...profile, role: '', tools: ['Read'] });
     expect(view).toMatchObject({ summary: '', web: false });
     expect(view).not.toHaveProperty('model');
+    expect(view).not.toHaveProperty('taskCostUsd');
+  });
+
+  it('shows the agent’s task cost limit when it has one', () => {
+    expect(toAgentView({ ...profile, taskCostUsd: 1.5 }).taskCostUsd).toBe(1.5);
   });
 
   it('lists the agent’s tool servers, each with why it cannot be used', () => {

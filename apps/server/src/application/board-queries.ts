@@ -110,6 +110,8 @@ export function toAgentView(
     ...(profile.model === undefined ? {} : { model: profile.model }),
     maxTurns: profile.maxTurns,
     timeLimitMinutes: profile.timeLimitMinutes,
+    ...(profile.taskCostUsd === undefined ? {} : { taskCostUsd: profile.taskCostUsd }),
     servers: agentServerStatus(profile, servers),
+    ...(profile.skills === undefined ? {} : { skills: [...profile.skills.names] }),
   };
 }

@@ -310,3 +310,51 @@
     padding: 16px;
   }
 }
+
+/* "+ Agent from skill" and its dialog: pick a skill folder, check the fields SKILL.md filled in, then Create. */
+.agents-page .new-agent-button {
+  margin-left: auto;
+}
+
+.agents-page .new-agent {
+  width: min(600px, 92vw);
+  margin: 9vh auto auto;
+  padding: 18px 20px;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+}
+
+.agents-page .new-agent::backdrop {
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.new-agent h2 {
+  margin: 0 0 12px;
+  font-size: 16px;
+}
+
+.new-agent-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-bottom: 10px;
+}
+
+.new-agent-field > span {
+  font-weight: 600;
+}
+
+.new-agent-limits {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.new-agent-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+}

@@ -1,5 +1,12 @@
 import { BadRequestException } from '@nestjs/common';
-import type { ProjectFields, ProjectIssueSettings, ScheduleFields, TriggerFields } from '@agent-board/events';
+import type {
+  DefaultLimitValues,
+  ProjectFields,
+  ProjectIssueSettings,
+  ScheduleFields,
+  TriggerFields,
+} from '@agent-board/events';
+import type { NewAgentInput, SkillFile } from '../../domain/new-agent.js';
 
 export interface CreateCardBody {
   readonly title: string;
@@ -113,6 +120,64 @@ export function parseCostLimitBody(body: unknown): number {
     throw new BadRequestException('limitUsd must be a number of dollars above zero');
   }
   return limit;
+}
+
+/**
+ * Checks the body of `POST /agents`: the agent's name, role, tools, limits and optional model, and the skill it is
+ * made from, `{ name, files }` with each file `{ path, data }` and `data` its contents in base64. The domain checks
+ * what an agent needs.
+ */
+export function parseNewAgentBody(body: unknown): NewAgentInput {
+  const value = asObject(body);
+  const tools = value['tools'];
+  if (!Array.isArray(tools) || tools.some((tool) => typeof tool !== 'string')) {
+    throw new BadRequestException('tools must be a list of tool names');
+  }
+  const skill = asObject(value['skill']);
+  return {
+    name: requiredText(value, 'name'),
+    role: requiredText(value, 'role'),
+    tools: tools as string[],
+    maxTurns: requiredNumber(value, 'maxTurns'),
+    timeLimitMinutes: requiredNumber(value, 'timeLimitMinutes'),
+    ...optionalText(value, 'model'),
+    skill: { name: requiredText(skill, 'name'), files: skillFiles(skill['files']) },
+  };
+}
+
+function skillFiles(files: unknown): SkillFile[] {
+  if (!Array.isArray(files)) throw new BadRequestException('skill.files must be a list of files');
+  return files.map((item: unknown) => {
+    const { path, data } = asObject(item);
+    if (typeof path !== 'string' || typeof data !== 'string') {
+      throw new BadRequestException('Each skill file needs a path and its contents in base64');
+    }
+    return { path, bytes: Buffer.from(data, 'base64') };
+  });
+}
+
+function requiredNumber(value: Record<string, unknown>, key: string): number {
+  const number = value[key];
+  if (typeof number !== 'number') throw new BadRequestException(`${key} must be a number`);
+  return number;
+}
+
+const LIMIT_KEYS = ['maxTurns', 'timeLimitMinutes', 'taskCostUsd', 'cardCostUsd'] as const;
+
+/**
+ * Checks the body of `PUT /limits` and `PUT /limits/agents/:name`: each limit to set as a number, and a limit left
+ * out or null to follow the next scope. The rules for each number are the domain's.
+ */
+export function parseLimitsBody(body: unknown): DefaultLimitValues {
+  const values: DefaultLimitValues = {};
+  for (const [key, value] of Object.entries(asObject(body))) {
+    const known = LIMIT_KEYS.find((k) => k === key);
+    if (known === undefined) throw new BadRequestException(`${key} is not a limit`);
+    if (value === null) continue;
+    if (typeof value !== 'number') throw new BadRequestException(`${key} must be a number, or null to clear it`);
+    values[known] = value;
+  }
+  return values;
 }
 
 function asObject(body: unknown): Record<string, unknown> {

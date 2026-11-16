@@ -36,7 +36,8 @@ Settings are environment variables. The full list, with defaults, is `loadConfig
 | `AGENT_BOARD_ISSUE_SYNC_MINUTES` | 5 | How often GitHub issues on each project's repo are read; 0 turns the sync off |
 | `AGENT_BOARD_MAX_RUNNING` | 3 | Cards running at once; the rest wait in Ready |
 | `AGENT_BOARD_USAGE_HOLD` | 0.8 | New starts wait while five-hour plan usage is at or above this |
-| `AGENT_BOARD_CARD_COST_LIMIT_USD` | 5 | The most one card's sessions may cost in all, reruns included. A card past it shows "Raise limit" in its review panel, which gives that card its own limit with no restart |
+| `AGENT_BOARD_CARD_COST_LIMIT_USD` | 5 | The card budget until one is set on the Settings page: the most one card's sessions may cost in all, reruns included. A card past it shows "Raise limit" in its review panel, which gives that card its own limit with no restart |
+| `AGENT_BOARD_MAX_TURNS`, `AGENT_BOARD_TIME_LIMIT_MINUTES` | 80, 45 | The turn and time limits of an agent that sets none, until defaults are set on the Settings page |
 | `AGENT_BOARD_STUCK_QUIET_MINUTES` | 5 | A running task looks stuck after this long without a session line |
 | `AGENT_BOARD_STUCK_REPEATS` | 5 | A running task looks stuck after this many identical tool calls in a row |
 | `CLAUDE_BIN`, `GH_BIN` | `claude`, `gh` | The CLIs the server calls |
@@ -47,7 +48,7 @@ Settings are environment variables. The full list, with defaults, is `loadConfig
 
 To try a change against real `claude` without touching the real board or the committed agents:
 
-1. Copy `agents/` somewhere temporary and lower the limits you want to see trip, for example `"maxTurns": 3` or `"timeLimitMinutes": 0.5` in an `agent.json`.
+1. Copy `agents/` somewhere temporary. Lower the limits you want to see trip on the Settings page of the throwaway board (its database holds them), or with `"maxTurns": 3` or `"timeLimitMinutes": 0.5` in an `agent.json`.
 2. Start with `AGENT_BOARD_DATA_DIR=<temp>/data AGENT_BOARD_AGENTS_DIR=<temp>/agents npm run dev`.
 3. Give cards goals that need no code changes ("List the npm scripts…"), so nothing is committed or published.
 4. To see the usage hold, restart with `AGENT_BOARD_USAGE_HOLD` just below the current usage. Cards in Ready then stay there.
@@ -61,6 +62,14 @@ A rejection with "Also suggest a change to <agent>'s instructions" ticked drafts
 - Accept is refused when `role.md` changed since the draft, for example after a hand edit or another accepted lesson. Use **Draft again**.
 - To try lessons with real `claude`, point `AGENT_BOARD_AGENTS_DIR` at a copy of `agents/` (as in the trial run above), so accepting never touches the committed agents.
 - A draft that failed shows why on the lesson: usually the timeout (2 minutes) or an answer without the expected tags. Draft it again.
+
+### Agents from skills
+
+"+ Agent from skill" on the Agents page writes `<AGENT_BOARD_AGENTS_DIR>/<name>/`: `role.md`, `agent.json` with `"skills"`, and the skill copied to `skills/<skill>/`. Nothing commits it: check `git status agents/` and commit it yourself, or delete the folder. The new agent shows on the page at once; cards pick it up from the next task they start.
+
+An agent whose `skills/` holds a folder that `agent.json` does not list, or lists a skill without its `SKILL.md`, cannot be read: the agents list fails to load, as for any broken `agent.json`, and the server's log names the file. Its sessions get the agent's folder as `--plugin-dir`, so Claude Code names the skill `<agent>:<skill>`. To see that a skill reached a session, look for the `Skill` tool call in the task's session log.
+
+The board cannot run with `npm run dev` inside a sandbox that blocks file watching (Turbopack stops with "unable to start FSEvent stream"); there, use `npx next build apps/board` and `npx next start apps/board -p <port>` with the built server.
 
 ### Schedules
 
@@ -142,8 +151,10 @@ The task's `failure` says which way it failed:
 | `kind` | Meaning | Look at |
 | --- | --- | --- |
 | `session_error` | The session could not start or ended badly. "Could not start the task" means the worktree setup failed, often `npm ci` | The message; then the raw lines and the worktree |
-| `turn_limit` | It used up its agent's `maxTurns` | Whether the goal is too big for one card, or the limit too low |
-| `time_limit` | The server stopped it at the agent's `timeLimitMinutes`. The clock starts when the session starts, after setup | The last session entries: what it was doing |
+| `turn_limit` | It used up its agent's turn limit (Settings page) | Whether the goal is too big for one card, or the limit too low |
+| `time_limit` | The server stopped it at its agent's time limit. The clock starts when the session starts, after setup | The last session entries: what it was doing |
+| `cost_limit` | The card's sessions cost more than its card budget | Raise that card's limit, or the default card budget on the Settings page |
+| `task_cost_limit` | This run of the task cost more than its agent's task cost limit | Whether the limit is too low for the agent; a send-back starts a new run with the whole limit |
 | `handoff_note_incomplete` | Its final message lacked a heading of the handoff note | The last `result` entry |
 | `resume_failed` | It was interrupted twice by server restarts | Why the server restarted |
 | `no_report` | A general-work chain ended without `REPORT.md`, or with an empty one, in the card's folder | The folder: the answer may sit in another file. Reject to have the last task write it |

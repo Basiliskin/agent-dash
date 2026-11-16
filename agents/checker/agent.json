@@ -1,6 +1,4 @@
 {
   "tools": ["Bash", "Read", "Glob", "Grep", "TodoWrite"],
-  "mcp": ["playwright"],
-  "maxTurns": 60,
-  "timeLimitMinutes": 30
+  "mcp": ["playwright"]
 }

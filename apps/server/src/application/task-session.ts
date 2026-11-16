@@ -5,7 +5,7 @@ import { currentRunMs } from '../domain/control.js';
 import { finishTask } from '../domain/chain.js';
 import { agentCanFix } from '../domain/fix.js';
 import { buildFixPrompt } from '../domain/task-prompt.js';
-import { cardSpendUsd, withinCostLimit } from '../domain/cost.js';
+import { cardSpendUsd, taskRunSpendUsd, withinCostLimit, withinTaskCostLimit } from '../domain/cost.js';
 import { workedTask, type WorkedTask } from '../domain/review.js';
 import { summarizeSessionLine } from '../domain/session-line.js';
 import { taskOutcome, type SessionExit } from '../domain/task-outcome.js';
@@ -78,11 +78,18 @@ export class TaskSession {
     return this.end(cardId, { kind: 'failed', reason: { kind: 'session_error', message } });
   }
 
-  finish(cardId: CardId, taskId: TaskId, exit: SessionExit, maxTurns: number): Promise<void> {
+  /**
+   * Ends the task from its session's exit, then checks the card's budget and the task's own cost limit as they are
+   * now, so a limit the user changed while it ran applies.
+   */
+  async finish(cardId: CardId, taskId: TaskId, exit: SessionExit, maxTurns: number): Promise<void> {
     const outcome = taskOutcome(exit, this.log.lastResult(taskId), maxTurns);
-    const spent = cardSpendUsd(this.log.listForCard(cardId));
-    const limit = this.policy.costLimitUsd(this.cards.load(cardId));
-    return this.end(cardId, withinCostLimit(outcome, spent, limit));
+    const card = this.cards.load(cardId);
+    const lines = this.log.listForCard(cardId);
+    const overCard = withinCostLimit(outcome, cardSpendUsd(lines), this.policy.costLimitUsd(card));
+    const taskLimit = await this.policy.taskCostLimitUsd(runningTask(card).agent);
+    const taskSpend = taskRunSpendUsd(this.cards.history(cardId), lines, taskId);
+    return this.end(cardId, withinTaskCostLimit(overCard, taskSpend, taskLimit));
   }
 
   private async end(cardId: CardId, outcome: TaskOutcome): Promise<void> {

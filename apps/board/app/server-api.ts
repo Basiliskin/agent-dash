@@ -8,6 +8,7 @@ import type {
   FleetView,
   IssueSyncView,
   LessonView,
+  LimitsView,
   ProjectFields,
   ProjectIssueSettings,
   ProjectView,
@@ -22,6 +23,11 @@ import type {
 import type { TriggerBody } from '../lib/trigger-form';
 import type { AttachmentBody } from '../lib/attachments';
 import type { NewCardInput } from '../lib/new-card';
+import type { NewAgentBody } from '../lib/new-agent';
+import type { LimitKey } from '../lib/settings';
+
+/** Limits to save: a number sets one, and null clears it so it follows the next scope. */
+type LimitsBody = Partial<Record<LimitKey, number | null>>;
 
 /** The NestJS server. The board holds no rules: it only calls these endpoints. */
 export const SERVER_URL = process.env['NEXT_PUBLIC_SERVER_URL'] ?? 'http://localhost:4311';
@@ -65,6 +71,8 @@ interface ServerApi {
   /** Merges the pull request's base into it; on conflicts the card goes back to Running to resolve them. */
   updateBranch(id: string): Promise<BranchUpdateView>;
   agents(): Promise<AgentView[]>;
+  /** Makes `agents/<name>/` from a skill folder; answers with every agent. */
+  createAgent(body: NewAgentBody): Promise<AgentView[]>;
   templates(): Promise<TemplateView[]>;
   trace(id: string): Promise<TraceEntryView[]>;
   files(id: string): Promise<WorkFileView[]>;
@@ -85,6 +93,10 @@ interface ServerApi {
   saveTrigger(kind: 'schedule' | 'webhook', name: string | undefined, body: TriggerBody): Promise<unknown>;
   deleteTrigger(kind: 'schedule' | 'webhook', name: string): Promise<unknown>;
   renewWebhookSecret(name: string): Promise<WebhookView[]>;
+  /** The default limits and each agent's: the Settings page. */
+  limits(): Promise<LimitsView>;
+  /** Saves the default limits (no agent) or one agent's; answers with the whole page. */
+  saveLimits(agent: string | undefined, body: LimitsBody): Promise<LimitsView>;
   liveUrl(id: string): string;
 }
 
@@ -126,6 +138,7 @@ export const serverApi: ServerApi = {
   reject: (id, comment, lesson, attachments = []) =>
     call(`/cards/${id}/reject`, { method: 'POST', body: JSON.stringify({ comment, lesson, attachments }) }),
   agents: () => call('/agents'),
+  createAgent: (body) => call('/agents', { method: 'POST', body: JSON.stringify(body) }),
   templates: () => call('/templates'),
   trace: (id) => call(`/cards/${id}/trace`),
   files: (id) => call(`/cards/${id}/files`),
@@ -149,6 +162,12 @@ export const serverApi: ServerApi = {
     }),
   deleteTrigger: (kind, name) => call(`/${kind}s/${encodeURIComponent(name)}`, { method: 'DELETE' }),
   renewWebhookSecret: (name) => call(`/webhooks/${encodeURIComponent(name)}/secret`, { method: 'POST' }),
+  limits: () => call('/limits'),
+  saveLimits: (agent, body) =>
+    call(agent === undefined ? '/limits' : `/limits/agents/${encodeURIComponent(agent)}`, {
+      method: 'PUT',
+      body: JSON.stringify(body),
+    }),
   liveUrl: (id) => `${SERVER_URL}/cards/${id}/live`,
 };
 

@@ -5,9 +5,13 @@ import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { CardAccess } from './application/card-access.js';
 import { CardCost, ChainPolicy } from './application/chain-policy.js';
+import { Limits } from './application/limits.js';
+import { limitProviders } from './limits.module.js';
+import { agentProviders } from './agents.module.js';
+import { LimitsController } from './interface/http/limits.controller.js';
 import { WorkPlaces } from './application/work-places.js';
-import { ArchiveCardHandler, DeleteCardHandler, RestoreCardHandler } from './application/archive-card.js';
-import { GetArchiveHandler, GetBoardHandler, GetCardHandler, GetCardTraceHandler } from './application/card-queries.js';
+import { archiveProviders } from './archive.module.js';
+import { GetBoardHandler, GetCardHandler, GetCardTraceHandler } from './application/card-queries.js';
 import { ListCardFilesHandler, ReadCardFileHandler } from './application/card-files.js';
 import { KillTaskHandler, PauseTaskHandler, ResumeTaskHandler } from './application/control-task.js';
 import { CreateCardHandler } from './application/create-card.js';
@@ -20,7 +24,7 @@ import {
   SendBackExtras,
 } from './application/review-card.js';
 import {
-  AgentCatalog,
+  AgentFiles,
   AgentInstructions,
   WorkFolders,
   AttachmentFiles,
@@ -68,6 +72,7 @@ import { FileToolServerCatalog } from './infrastructure/file-tool-server-catalog
 import { FileWebhookCatalog } from './infrastructure/file-webhook-catalog.js';
 import { WebhooksController } from './interface/http/webhooks.controller.js';
 import { SchedulesController } from './interface/http/schedules.controller.js';
+import { AgentsController } from './interface/http/agents.controller.js';
 import { SqliteTriggerLog } from './infrastructure/sqlite/sqlite-trigger-log.js';
 import {
   DeleteTriggerHandler,
@@ -127,6 +132,8 @@ const DATABASE = Symbol('DATABASE');
     WebhooksController,
     SchedulesController,
     ProjectsController,
+    AgentsController,
+    LimitsController,
   ],
   providers: [
     { provide: CONFIG, useFactory: (): ServerConfig => loadConfig(process.env) },
@@ -158,7 +165,10 @@ const DATABASE = Symbol('DATABASE');
       inject: [CONFIG],
     },
     { provide: Publisher, useFactory: (c: ServerConfig) => new GitHubPublisher(c.ghBin), inject: [CONFIG] },
-    { provide: AgentCatalog, useFactory: (c: ServerConfig) => new FileAgentCatalog(c.agentsDir), inject: [CONFIG] },
+    { provide: AgentFiles, useFactory: (c: ServerConfig) => new FileAgentCatalog(c.agentsDir), inject: [CONFIG] },
+    ...limitProviders(CONFIG, DATABASE),
+    ...agentProviders(CONFIG),
+    ...archiveProviders(),
     {
       provide: WorkFolders,
       useFactory: (c: ServerConfig) => new DataDirWorkFolders(join(c.dataDir, 'work')),
@@ -196,8 +206,8 @@ const DATABASE = Symbol('DATABASE');
     },
     {
       provide: CardCost,
-      useFactory: (c: ServerConfig, log: SessionLog) => new CardCost(c.cardCostLimitUsd, log),
-      inject: [CONFIG, SessionLog],
+      useFactory: (limits: Limits, log: SessionLog) => new CardCost(limits, log),
+      inject: [Limits, SessionLog],
     },
     {
       provide: LessonDrafter,
@@ -274,10 +284,6 @@ const DATABASE = Symbol('DATABASE');
     ResumeTaskHandler,
     KillTaskHandler,
     GetBoardHandler,
-    GetArchiveHandler,
-    ArchiveCardHandler,
-    RestoreCardHandler,
-    DeleteCardHandler,
     GetCardHandler,
     GetCardTraceHandler,
     ListCardFilesHandler,

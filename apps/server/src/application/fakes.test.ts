@@ -10,12 +10,14 @@ import type {
   SessionLineView,
   TaskId,
   TriggerEvent,
+  AgentEvent,
   TriggerFields,
   WorkFileContentView,
   WorkFileView,
 } from '@agent-board/events';
 import { attachmentFileName } from '../domain/attachments.js';
 import type { Card, Change, Lesson } from '../domain/card.js';
+import type { NewAgent } from '../domain/new-agent.js';
 import { Attachments } from './attachments.js';
 import type { Project, ProjectChange } from '../domain/project.js';
 import type { PlanUsage } from '../domain/scheduling.js';
@@ -31,6 +33,7 @@ import type {
   PublishInput,
   PullRequestRef,
   PullRequestStatus,
+  AgentFile,
   RunListener,
   RunSpec,
   SessionLineInput,
@@ -38,8 +41,11 @@ import type {
   ToolServerFile,
   WorktreeSpec,
 } from './ports.js';
+import { NOTHING_SAVED, type LimitsChange, type SavedLimits } from '../domain/limits.js';
 import {
   AgentCatalog,
+  AgentFiles,
+  LimitStore,
   AgentInstructions,
   TaskPorts,
   ToolServerCatalog,
@@ -48,6 +54,7 @@ import {
   NotOnGitHubError,
   WebhookCatalog,
   TriggerLog,
+  AgentFolders,
   type ScheduleFile,
   type TrackedIssue,
   type WebhookFile,
@@ -253,6 +260,11 @@ export class FakeRunner extends TaskRunner {
     this.stopped.push(taskId);
     return Promise.resolve(this.running.delete(taskId));
   }
+  /** Each new time limit given to a running session, in order. */
+  readonly retimed: { taskId: string; timeLimitMinutes: number }[] = [];
+  retime(taskId: string, timeLimitMinutes: number): void {
+    this.retimed.push({ taskId, timeLimitMinutes });
+  }
 }
 
 export class RecordingFeed extends LiveFeed {
@@ -270,6 +282,8 @@ export class FakeAgents extends AgentCatalog {
   readonly names = ['builder', 'investigator', 'reviewer'];
   /** The tool servers each agent names; none unless a test sets them. */
   readonly servers = new Map<string, string[]>();
+  /** Each agent's task cost limit; none unless a test sets one. */
+  readonly taskCost = new Map<string, number>();
   failList = false;
   list(): Promise<AgentProfile[]> {
     if (this.failList) return Promise.reject(new Error('agents folder unreadable'));
@@ -284,7 +298,42 @@ export class FakeAgents extends AgentCatalog {
       maxTurns: 40,
       timeLimitMinutes: 20,
       mcp: this.servers.get(agent) ?? [],
+      ...Object.fromEntries(
+        [...this.taskCost].filter(([name]) => name === agent).map(([, usd]) => ['taskCostUsd', usd]),
+      ),
     });
+  }
+}
+
+/** builder and reviewer as their folders hold them; the reviewer's file sets its turns. */
+export class FakeAgentFiles extends AgentFiles {
+  readonly files: AgentFile[] = [
+    { name: 'builder', role: 'Build.', tools: ['Edit'], mcp: [], limits: {} },
+    { name: 'reviewer', role: 'Review.', tools: ['Read'], mcp: [], limits: { maxTurns: 30 } },
+  ];
+  list(): Promise<AgentFile[]> {
+    return Promise.resolve(this.files);
+  }
+  file(agent: string): Promise<AgentFile> {
+    const found = this.files.find((f) => f.name === agent);
+    return found ? Promise.resolve(found) : Promise.reject(new UnknownAgentError(agent));
+  }
+}
+
+/** The limits the user saved, and every change saved, in memory. */
+export class InMemoryLimitStore extends LimitStore {
+  current: SavedLimits = NOTHING_SAVED;
+  readonly changes: LimitsChange[] = [];
+  saved(): SavedLimits {
+    return this.current;
+  }
+  save(change: LimitsChange): void {
+    this.changes.push(change);
+    const { agent, values } = change;
+    this.current =
+      agent === undefined
+        ? { ...this.current, defaults: values }
+        : { ...this.current, agents: { ...this.current.agents, [agent]: values } };
   }
 }
 
@@ -435,11 +484,24 @@ export class FakeWebhooks extends WebhookCatalog {
   }
 }
 
-/** The record of schedule and webhook changes, in memory. */
+/** The record of schedule, webhook and agent changes, in memory. */
 export class FakeTriggerLog extends TriggerLog {
-  readonly events: TriggerEvent[] = [];
-  append(event: TriggerEvent): void {
+  readonly events: (TriggerEvent | AgentEvent)[] = [];
+  append(event: TriggerEvent | AgentEvent): void {
     this.events.push(event);
+  }
+}
+
+/** New agent folders, kept in memory; the agents they make join the fake catalog. */
+export class FakeAgentFolders extends AgentFolders {
+  readonly made: NewAgent[] = [];
+  constructor(private readonly agents: FakeAgents) {
+    super();
+  }
+  create(agent: NewAgent): Promise<void> {
+    this.made.push(agent);
+    this.agents.names.push(agent.name);
+    return Promise.resolve();
   }
 }
 
@@ -556,7 +618,7 @@ export function fakeApp(): FakeApp {
   const templates = new FakeTemplates();
   const folders = new FakeWorkFolders();
   const places = new WorkPlaces(workspaces, folders);
-  const cost = new CardCost(5, log);
+  const cost = new CardCost({ cardCostUsd: () => 5 }, log);
   const policy = new ChainPolicy(agents, places, cards, cost);
   const session = new TaskSession(cards, log, feed, policy);
   const projectStore = new InMemoryProjectStore();

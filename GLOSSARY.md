@@ -10,6 +10,10 @@ A personal board where moving a card starts agents working on it, and every step
 A named role, such as investigator, planner, builder or reviewer, that a task is assigned to.
 _Avoid_: Bot, worker, persona
 
+**Agent skill**:
+A Claude Code skill folder (SKILL.md and any scripts or references beside it) kept inside an agent's folder at `agents/<name>/skills/<skill>/` and listed in its `agent.json`. Only that agent's sessions get it. An agent made from a skill on the Agents page gets the skill this way.
+_Avoid_: Plugin, tool (tools are what `tools` lists)
+
 **Checker agent**:
 The agent that runs a card's app and looks at it in a browser, reporting what it saw without changing files.
 _Avoid_: Tester, QA agent
@@ -107,6 +111,18 @@ _Avoid_: Suspend, hold
 **Kill**:
 The user stopping a running or paused task for good. The task fails and the card goes to review.
 _Avoid_: Cancel (that word is for pending tasks a plan edit removes), abort
+
+**Limits**:
+The turns, minutes and dollars a task may use, and the dollars a card may use. The user sets default limits and each agent's own on the Settings page; an agent's own win over its agent.json, which wins over the defaults. Time and cost changes reach running tasks at once; a turn limit applies from the task's next start or resume.
+_Avoid_: Quotas, budgets (except the card budget), caps
+
+**Card budget**:
+The most all of a card's sessions may cost, reruns included. It comes from the default limits until the user raises that card's own.
+_Avoid_: Card cap
+
+**Task cost limit**:
+The most one run of a task may cost: from its start or a send-back, its fixes and question rounds included. Set by default or per agent; with none set there is no limit.
+_Avoid_: Per-task budget
 
 **Fleet**:
 Every task that is running or paused right now, on one page, with what each has cost and whether it looks stuck.

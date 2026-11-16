@@ -35,6 +35,7 @@ describe('newAlerts', () => {
     expect(titles([step('done')])).toEqual(['Waiting for your review']);
     expect(titles([step('failed', 'session_error'), step('pending')])).toEqual(['Task failed: builder']);
     expect(titles([step('done'), step('failed', 'cost_limit')])).toEqual(['Card cost limit reached']);
+    expect(titles([step('failed', 'task_cost_limit')])).toEqual(['Task cost limit reached: builder']);
     expect(newAlerts([], [card('needs_review')])).toHaveLength(1);
   });
 });

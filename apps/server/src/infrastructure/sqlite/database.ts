@@ -34,7 +34,8 @@ CREATE TABLE IF NOT EXISTS projects (
   archived INTEGER NOT NULL DEFAULT 0,
   created_seq INTEGER NOT NULL
 );
--- card_id is the event's stream: its card's id, or for project.* events the project's id.
+-- card_id is the event's stream: its card's id, for project.* events the project's id, for limits.saved events
+-- 'limits' or 'limits:<agent>'.
 CREATE TABLE IF NOT EXISTS domain_events (
   seq INTEGER PRIMARY KEY AUTOINCREMENT,
   id TEXT NOT NULL UNIQUE,
@@ -60,6 +61,11 @@ CREATE TABLE IF NOT EXISTS lessons (
   status TEXT NOT NULL,
   requested_at TEXT NOT NULL,
   requested_seq INTEGER NOT NULL
+);
+-- The limits the user set on the Settings page: scope 'default', or 'agent:<name>' for one agent's own.
+CREATE TABLE IF NOT EXISTS limit_settings (
+  scope TEXT PRIMARY KEY,
+  body TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS domain_events_by_card ON domain_events(card_id, seq);
 CREATE INDEX IF NOT EXISTS session_lines_by_card ON session_lines(card_id, seq);

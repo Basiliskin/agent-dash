@@ -110,7 +110,9 @@ function Settings({ agent }: { readonly agent: AgentView }): ReactElement {
   return (
     <dl className="agent-settings">
       <dt>Limits</dt>
-      <dd>{agentLimits(agent)}</dd>
+      <dd>
+        {agentLimits(agent)} · <Link href="/settings">change on the Settings page</Link>
+      </dd>
       <dt>Tools</dt>
       <dd>{agent.tools.join(', ') || '—'}</dd>
       {agent.servers.length > 0 && (
@@ -126,10 +128,25 @@ function Settings({ agent }: { readonly agent: AgentView }): ReactElement {
           </dd>
         </>
       )}
+      {agent.skills && (
+        <>
+          <dt>Skills</dt>
+          <dd>
+            {agent.skills.map((skill) => (
+              <div key={skill}>
+                <code>
+                  agents/{agent.name}/skills/{skill}/
+                </code>
+              </div>
+            ))}
+          </dd>
+        </>
+      )}
       <dt>Files</dt>
       <dd>
         <code>agents/{agent.name}/role.md</code> and <code>agents/{agent.name}/agent.json</code>. Edit them to change
-        the agent; accepting a lesson writes role.md for you to commit.
+        the agent; accepting a lesson writes role.md for you to commit. Limits set on the Settings page win over
+        agent.json.
       </dd>
     </dl>
   );

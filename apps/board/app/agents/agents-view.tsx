@@ -9,11 +9,13 @@ import { serverApi } from '../server-api';
 import { usePolling, useServerError } from '../use-polling';
 import { AgentPane } from './agent-pane';
 import { LessonCard } from './lesson-card';
+import { NewAgentDialog } from './new-agent-dialog';
 import './agents.css';
 
 /**
  * Every agent in the agents folder: a rail with the lessons that wait for you and each agent with its record, and the
- * picked one beside it. Agents change by editing their files, or by accepting a lesson, which rewrites role.md.
+ * picked one beside it. Agents change by editing their files, or by accepting a lesson, which rewrites role.md; a new
+ * one can be made from a skill folder.
  */
 export function AgentsView(): ReactElement {
   const { agents, lessons, error, decided } = useAgents();
@@ -30,6 +32,13 @@ export function AgentsView(): ReactElement {
         <span className="dim">
           {agents.length} agents · {waiting === 0 ? 'nothing waits for you' : `${String(waiting)} waiting for you`}
         </span>
+        <NewAgentButton
+          taken={agents.map((a) => a.name)}
+          onCreated={(name) => {
+            decided();
+            setPicked(name);
+          }}
+        />
       </header>
       {error && <p className="error">{error}</p>}
       <div className="agents-split">
@@ -43,6 +52,40 @@ export function AgentsView(): ReactElement {
         </section>
       </div>
     </main>
+  );
+}
+
+/** "+ Agent from skill", and the dialog it opens. */
+function NewAgentButton(props: {
+  readonly taken: readonly string[];
+  readonly onCreated: (name: string) => void;
+}): ReactElement {
+  const [open, setOpen] = useState(false);
+  const close = () => {
+    setOpen(false);
+  };
+  return (
+    <>
+      <button
+        type="button"
+        className="new-agent-button"
+        onClick={() => {
+          setOpen(true);
+        }}
+      >
+        + Agent from skill
+      </button>
+      {open && (
+        <NewAgentDialog
+          taken={props.taken}
+          onClose={close}
+          onCreated={(name) => {
+            close();
+            props.onCreated(name);
+          }}
+        />
+      )}
+    </>
   );
 }
 

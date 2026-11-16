@@ -13,6 +13,8 @@ export interface SessionSettingsInput {
   readonly servers?: readonly ToolServer[];
   /** The card's attachment folder, which the agent may read but not write. */
   readonly attachments?: string;
+  /** The agent's own skills folder, which its sessions may read (to run a skill's scripts) but not write. */
+  readonly skills?: string;
 }
 
 const WEB_TOOLS = ['WebFetch', 'WebSearch'];
@@ -40,9 +42,10 @@ function allowRules(tools: readonly string[], worktreePath: string, readable: re
 /** The tools every general-work task gets, whatever its agent's profile says, to write in the card's folder. */
 const FOLDER_TOOLS = ['Write', 'Edit'];
 
-/** The agent's tools, plus Write and Edit for general work. */
-export function sessionTools(tools: readonly string[], work: 'repo' | 'general'): string[] {
-  return work === 'general' ? [...new Set([...tools, ...FOLDER_TOOLS])] : [...tools];
+/** The agent's tools, plus Write and Edit for general work, and Skill for an agent with skills of its own. */
+export function sessionTools(tools: readonly string[], work: 'repo' | 'general', skills = false): string[] {
+  const extra = [...(work === 'general' ? FOLDER_TOOLS : []), ...(skills ? ['Skill'] : [])];
+  return [...new Set([...tools, ...extra])];
 }
 
 /**
@@ -52,8 +55,8 @@ export function sessionTools(tools: readonly string[], work: 'repo' | 'general')
 export function sessionSettings(input: SessionSettingsInput): object {
   const writable = input.repoPath === undefined ? input.worktreePath : join(input.repoPath, '.git');
   const ownFolders = input.repoPath === undefined ? [input.worktreePath] : [input.worktreePath, writable];
-  const attachments = input.attachments === undefined ? [] : [input.attachments];
-  const readable = [...ownFolders, input.npmCache, input.configHome, ...attachments];
+  const extra = [input.attachments, input.skills].filter((path) => path !== undefined);
+  const readable = [...ownFolders, input.npmCache, input.configHome, ...extra];
   return {
     sandbox: {
       enabled: true,
@@ -107,6 +110,8 @@ export interface SessionArgsInput {
   readonly maxTurns: number;
   /** Claude Code's default when absent. */
   readonly model?: string;
+  /** The agent's folder, loaded as a plugin so the skills under its `skills/` reach the session. */
+  readonly pluginDir?: string;
 }
 
 /** The `claude` command-line flags every session gets. */
@@ -133,6 +138,7 @@ export function sessionArgs(input: SessionArgsInput): string[] {
     '--max-turns',
     String(input.maxTurns),
     ...(input.model === undefined ? [] : ['--model', input.model]),
+    ...(input.pluginDir === undefined ? [] : ['--plugin-dir', input.pluginDir]),
   ];
 }
 
