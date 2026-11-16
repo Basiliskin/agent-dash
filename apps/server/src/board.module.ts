@@ -7,6 +7,8 @@ import { CardAccess } from './application/card-access.js';
 import { CardCost, ChainPolicy } from './application/chain-policy.js';
 import { Limits } from './application/limits.js';
 import { limitProviders } from './limits.module.js';
+import { autoProviders } from './auto.module.js';
+import { AutoController } from './interface/http/auto.controller.js';
 import { agentProviders } from './agents.module.js';
 import { LimitsController } from './interface/http/limits.controller.js';
 import { WorkPlaces } from './application/work-places.js';
@@ -54,13 +56,7 @@ import {
   GetProjectsHandler,
 } from './application/project-commands.js';
 import { GitRepoCheck } from './infrastructure/git-repo-check.js';
-import { GitTaskBranches } from './infrastructure/git-task-branches.js';
-import { TaskBranches } from './application/branches/ports.js';
-import {
-  DeleteProjectBranchesHandler,
-  GetProjectBranchesHandler,
-  ProjectBranches,
-} from './application/project-branches.js';
+import { branchProviders } from './branches.module.js';
 import { SqliteProjectStore } from './infrastructure/sqlite/sqlite-project-store.js';
 import { ProjectsController } from './interface/http/projects.controller.js';
 import { GetSchedulesHandler } from './application/schedule-queries.js';
@@ -136,6 +132,7 @@ const DATABASE = Symbol('DATABASE');
     ProjectsController,
     AgentsController,
     LimitsController,
+    AutoController,
   ],
   providers: [
     { provide: CONFIG, useFactory: (): ServerConfig => loadConfig(process.env) },
@@ -153,10 +150,7 @@ const DATABASE = Symbol('DATABASE');
     SetProjectToolServersHandler,
     GetToolServersHandler,
     GetProjectsHandler,
-    { provide: TaskBranches, useClass: GitTaskBranches },
-    ProjectBranches,
-    GetProjectBranchesHandler,
-    DeleteProjectBranchesHandler,
+    ...branchProviders(),
     { provide: SessionLog, useFactory: (db: DatabaseSync) => new SqliteSessionLog(db), inject: [DATABASE] },
     { provide: TriggerLog, useFactory: (db: DatabaseSync) => new SqliteTriggerLog(db), inject: [DATABASE] },
     TriggerChecks,
@@ -175,6 +169,7 @@ const DATABASE = Symbol('DATABASE');
     { provide: Publisher, useFactory: (c: ServerConfig) => new GitHubPublisher(c.ghBin), inject: [CONFIG] },
     { provide: AgentFiles, useFactory: (c: ServerConfig) => new FileAgentCatalog(c.agentsDir), inject: [CONFIG] },
     ...limitProviders(CONFIG, DATABASE),
+    ...autoProviders(DATABASE),
     ...agentProviders(CONFIG),
     ...archiveProviders(),
     ...reviewProviders(),

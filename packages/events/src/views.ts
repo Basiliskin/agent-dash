@@ -24,6 +24,7 @@ import type { ProjectId } from './projects.js';
 import type { SessionLineSummary } from './session.js';
 import type { PreventionOriginView, PreventionView } from './prevention.js';
 import type { SendBackDraft } from './send-back-draft.js';
+import type { AutoView } from './auto.js';
 import type { SkippedToolServer } from './task-events.js';
 
 /** One task of a card's chain, in the order the chain runs them. */
@@ -92,6 +93,8 @@ export interface CardTileView extends CardSummaryView {
   pullRequestMerged?: true;
   /** When the user archived the card; only cards on the Archive page have it. */
   archivedAt?: IsoTimestamp;
+  /** What Auto does with the card's stops. The board adds it from `GET /auto`; the server's card lists leave it out. */
+  auto?: AutoView;
 }
 
 /**

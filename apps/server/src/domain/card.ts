@@ -98,6 +98,8 @@ export interface Card {
   readonly prevention?: PreventionLink;
   /** The merged cards this rule check card asks about. Its own merge makes no rule check card. */
   readonly rulesCheck?: RulesCheckLink;
+  /** The card's own Auto switch, once the user set it; the card follows Settings without it. */
+  readonly auto?: boolean;
 }
 
 /** The issue behind an issue card: whether it has left (closed or unlabelled), and the comment made on approve. */
@@ -233,11 +235,8 @@ function origin(input: NewCard): {
   if (prevention) return { card: { prevention }, event: { prevention }, actor: SERVER };
   if (rulesCheck) return { card: { rulesCheck }, event: { rulesCheck }, actor: SERVER };
   if (scheduledRun) {
-    return {
-      card: { schedule: { name: scheduledRun.schedule, dueAt: scheduledRun.dueAt } },
-      event: { scheduledRun },
-      actor: SERVER,
-    };
+    const schedule = { name: scheduledRun.schedule, dueAt: scheduledRun.dueAt };
+    return { card: { schedule }, event: { scheduledRun }, actor: SERVER };
   }
   if (issue) return { card: { issue: { number: issue.number, url: issue.url } }, event: { issue }, actor: SERVER };
   if (webhookCall) {

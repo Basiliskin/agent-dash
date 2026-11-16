@@ -35,9 +35,10 @@ export function SettingsView(): ReactElement {
     <main className="ui settings-page">
       <header className="settings-head">
         <h1>Settings</h1>
-        <span className="dim">The turns, time and cost tasks may use</span>
+        <span className="dim">Auto, and the turns, time and cost tasks may use</span>
       </header>
       {error && <p className="error">{error}</p>}
+      <AutoSetting />
       {view && (
         <section className="settings-body">
           <h2>Default limits</h2>
@@ -71,6 +72,47 @@ export function SettingsView(): ReactElement {
         </section>
       )}
     </main>
+  );
+}
+
+/**
+ * The Auto switch for every card that follows Settings. With it on, the server sends the reply a person would at each
+ * stop that has one, after five seconds with Undo.
+ */
+function AutoSetting(): ReactElement {
+  const [on, setOn] = useState<boolean>();
+  const { fail } = useServerError();
+  const server = useServerAction();
+  useEffect(() => {
+    serverApi.auto().then((view) => {
+      setOn(view.on);
+    }, fail);
+  }, [fail]);
+  return (
+    <section className="settings-auto">
+      <h2>Auto</h2>
+      <p className="hint">
+        With Auto on, a card that stops goes on by itself after five seconds, unless you press Undo: answers take the
+        recommended answers, plan edits are applied, a failed task is sent back with its suggested comment (twice at
+        most), finished work is approved and its draft pull request opened, and a pull request that conflicts with main
+        is updated from main. Checkpoints, merging a pull request, a card over its cost limit and a task that looks
+        stuck still wait for you. Each card can turn it off for itself.
+      </p>
+      {on !== undefined && (
+        <ActButton
+          server={server}
+          id="auto"
+          label={on ? 'Auto is on: turn off' : 'Auto is off: turn on'}
+          busyLabel="Saving…"
+          className={on ? 'primary' : ''}
+          toast={on ? 'Auto off for cards that follow Settings' : 'Auto on for cards that follow Settings'}
+          call={async () => {
+            setOn((await serverApi.saveAuto(!on)).on);
+          }}
+        />
+      )}
+      {server.error && <p className="error">{server.error}</p>}
+    </section>
   );
 }
 

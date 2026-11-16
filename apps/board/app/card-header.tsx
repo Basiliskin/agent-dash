@@ -10,6 +10,8 @@ import { controlActions, costRoom, lessonLabel, reviewActions } from '../lib/car
 import { originText } from '../lib/card-page';
 import { preventionOrigin } from '../lib/prevention';
 import { ActButton } from './act-button';
+import { AutoNote, AutoSwitch } from './auto-controls';
+import { useShell } from './shell-data';
 import { ApproveButton } from './approve-button';
 import { DeleteButton } from './board-tile';
 import { PullRequestActions } from './pull-request-actions';
@@ -37,11 +39,27 @@ export function CardHeader({ card }: { card: CardDetailView }): ReactElement {
           <Origin card={card} />
           {card.costUsd > 0 && <span>{money(card.costUsd)}</span>}
         </p>
+        <CardAuto id={card.id} />
       </div>
       <ColumnAction card={card} />
       <ControlButtons card={card} />
       <ReviewButtons card={card} />
     </header>
+  );
+}
+
+/** The card's Auto switch and what Auto does at its stop, from the board's shared cards. */
+function CardAuto({ id }: { id: string }): ReactElement | null {
+  const shell = useShell();
+  const server = useServerAction(shell.refresh);
+  const tile = shell.cards?.find((c) => c.id === id);
+  if (!tile) return null;
+  return (
+    <>
+      <AutoSwitch card={tile} server={server} />
+      <AutoNote card={tile} server={server} />
+      {server.error && <p className="error">{server.error}</p>}
+    </>
   );
 }
 

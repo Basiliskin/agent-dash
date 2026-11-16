@@ -21,7 +21,14 @@ export interface BootedApp {
 
 const REPO_AGENTS = join(import.meta.dirname, '../../../../../agents');
 
-export async function bootApp(fakeEnv: Record<string, string> = {}): Promise<BootedApp> {
+/**
+ * Auto is on by default, and would answer a test's cards five seconds after they stop, so it is turned off unless the
+ * test asks for it with `{ auto: true }`.
+ */
+export async function bootApp(
+  fakeEnv: Record<string, string> = {},
+  options: { readonly auto?: boolean } = {},
+): Promise<BootedApp> {
   const repo = makeTestRepo();
   const agentsDir = join(mkdtempSync(join(tmpdir(), 'board-agents-')), 'agents');
   cpSync(REPO_AGENTS, agentsDir, { recursive: true });
@@ -41,6 +48,10 @@ export async function bootApp(fakeEnv: Record<string, string> = {}): Promise<Boo
   // On loopback only, as main.ts listens.
   await app.listen(0, '127.0.0.1');
   const url = await app.getUrl();
+  if (options.auto !== true) {
+    const off = { method: 'PUT', headers: { 'content-type': 'application/json' }, body: '{"on":false}' };
+    await fetch(`${url}/auto`, off);
+  }
   return {
     app,
     url,

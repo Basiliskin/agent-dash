@@ -1,4 +1,5 @@
-import type { CardSummaryView, LessonView } from '@agent-board/events';
+import type { CardSummaryView, CardTileView, LessonView } from '@agent-board/events';
+import { autoHandles } from './auto';
 
 /** Something on the board the user should look at now: a browser notification. */
 export interface Alert {
@@ -9,19 +10,28 @@ export interface Alert {
   href?: string;
 }
 
+/** A card as alerts read it: its summary, and what Auto does with it when the board knows. */
+type AlertCard = CardSummaryView & Pick<CardTileView, 'auto'>;
+
+/** The card waits in Needs review for the user, not for Auto's reply. */
+function waitsForYou(card: AlertCard | undefined): boolean {
+  return card?.column === 'needs_review' && !autoHandles(card);
+}
+
 /**
  * What changed between two refreshes of the board that deserves a notification: a task started looking stuck,
- * or a card arrived in Needs review because a task hit the cost limit, a task failed, or the work waits for
- * review. The first load (`before` undefined) alerts nothing, so opening the board does not replay old news.
+ * or a card came to wait on the user in Needs review because a task hit the cost limit, a task failed, or the work
+ * waits for review. A card Auto answers waits on no one, so it alerts only once Auto leaves it to the user. The first
+ * load (`before` undefined) alerts nothing, so opening the board does not replay old news.
  */
-export function newAlerts(before: readonly CardSummaryView[] | undefined, after: readonly CardSummaryView[]): Alert[] {
+export function newAlerts(before: readonly AlertCard[] | undefined, after: readonly AlertCard[]): Alert[] {
   if (!before) return [];
   const previous = new Map(before.map((card) => [card.id, card]));
   return after.flatMap((card) => {
     const was = previous.get(card.id);
     const alerts: Alert[] = [];
     if (card.flag === 'looks_stuck' && was?.flag !== 'looks_stuck') alerts.push(stuck(card));
-    if (card.column === 'needs_review' && was?.column !== 'needs_review') alerts.push(review(card));
+    if (waitsForYou(card) && !waitsForYou(was)) alerts.push(review(card));
     return alerts;
   });
 }

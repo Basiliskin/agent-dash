@@ -6,6 +6,7 @@ import { canDelete, canPutAway, deleteQuestion } from '../lib/archive';
 import { cardAction, cardBadges, cardFacts, cardTone } from '../lib/board';
 import { suggestedReplies } from '../lib/suggested-replies';
 import { ActButton } from './act-button';
+import { AutoNote } from './auto-controls';
 import { ConfirmButton } from './confirm-button';
 import { serverApi } from './server-api';
 import { SuggestedReplies, useReplySending } from './suggested-replies';
@@ -54,6 +55,7 @@ export function BoardTile({ card, project, selected, now, onSelect, server }: Ti
       </div>
       <h3 className="tile-title">{card.title}</h3>
       {card.review && <p className="tile-why">{card.review.summary}</p>}
+      <AutoNote card={card} server={server} />
       {card.now !== undefined && card.column === 'running' && <p className="tile-now">{card.now}</p>}
       <div className="tile-foot">
         <ChainPips chain={card.chain} />

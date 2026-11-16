@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createCard, moveCardToReady, startCard, type Card, type EventContext } from '../../domain/card.js';
 import { skipRun } from '../../domain/schedule-runs.js';
+import { setCardAuto } from '../../domain/auto.js';
 import { finishTask, type ChainRules } from '../../domain/chain.js';
 import { openDatabase } from './database.js';
 import { SqliteCardStore } from './sqlite-card-store.js';
@@ -98,6 +99,19 @@ describe(SqliteCardStore.name, () => {
     expect(store.get(card.id)?.tasks[0]).toMatchObject({ status: 'failed', sendBackDraft });
     store.save({ card: { ...card, tasks: [{ ...task, status: 'running' }] }, events: [] });
     expect(store.get(card.id)?.tasks[0]).not.toHaveProperty('sendBackDraft');
+  });
+
+  it('keeps a card’s own Auto switch, and drops it when the card follows Settings again', () => {
+    const store = new SqliteCardStore(openDatabase(':memory:'));
+    const made = newChange();
+    store.save(made);
+    expect(store.get(made.card.id)).not.toHaveProperty('auto');
+    store.save(setCardAuto(made.card, false, context()));
+    expect(store.get(made.card.id)?.auto).toBe(false);
+    store.save(setCardAuto(made.card, true, context()));
+    expect(store.get(made.card.id)?.auto).toBe(true);
+    store.save(setCardAuto(made.card, null, context()));
+    expect(store.get(made.card.id)).not.toHaveProperty('auto');
   });
 
   it('keeps the tool servers a task’s latest session got and skipped', () => {

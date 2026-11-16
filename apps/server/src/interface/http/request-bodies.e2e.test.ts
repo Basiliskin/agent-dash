@@ -2,6 +2,8 @@ import { BadRequestException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
 import {
   parseAnswersBody,
+  parseAutoSettingBody,
+  parseCardAutoBody,
   parseCostLimitBody,
   parseCreateCardBody,
   parseDeleteBranchesBody,
@@ -242,5 +244,15 @@ describe('parseDeleteBranchesBody', () => {
     expect(() => parseDeleteBranchesBody({})).toThrow(BadRequestException);
     expect(() => parseDeleteBranchesBody({ branches: [1] })).toThrow('branches must be a list of branch names');
     expect(() => parseDeleteBranchesBody({ branches: [], confirm: 'yes' })).toThrow('confirm must be true or false');
+  });
+});
+
+describe('parseAutoSettingBody and parseCardAutoBody', () => {
+  it('take Settings’ switch as true or false, and a card’s as true, false or null', () => {
+    expect(parseAutoSettingBody({ on: false })).toBe(false);
+    expect(() => parseAutoSettingBody({ on: 'off' })).toThrow(BadRequestException);
+    expect(parseCardAutoBody({ auto: null })).toBeNull();
+    expect(parseCardAutoBody({ auto: true })).toBe(true);
+    expect(() => parseCardAutoBody({})).toThrow(BadRequestException);
   });
 });

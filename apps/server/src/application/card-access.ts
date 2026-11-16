@@ -8,6 +8,7 @@ import {
   type FailureAnalysis,
   type Lesson,
 } from '../domain/card.js';
+import { byAuto } from '../domain/auto.js';
 import { CardStore, Clock, IdGenerator, LiveFeed } from './ports.js';
 
 /** No card has this id. */
@@ -32,6 +33,8 @@ export class CardAccess {
   /** Cards whose review decision is still under way, such as a slow push. */
   private readonly deciding = new Set<CardId>();
   private readonly savedListeners: ((change: Change) => void)[] = [];
+  /** Cards on which Auto is making the user's decision now: the decision's events say so. */
+  private readonly byAuto = new Set<CardId>();
 
   constructor(
     private readonly store: CardStore,
@@ -83,6 +86,19 @@ export class CardAccess {
     }
   }
 
+  /**
+   * Runs Auto's decision on the card: the approval, send-back, answers or update it saves are marked as Auto's.
+   * Every decision goes through `decide`, so no decision of the user's can be saved while this runs.
+   */
+  async asAuto<T>(id: CardId, decision: () => Promise<T>): Promise<T> {
+    this.byAuto.add(id);
+    try {
+      return await decision();
+    } finally {
+      this.byAuto.delete(id);
+    }
+  }
+
   context(): EventContext {
     return { at: this.clock.now(), nextId: () => this.ids.next() };
   }
@@ -107,15 +123,21 @@ export class CardAccess {
   }
 
   save(change: Change): Card {
-    this.store.save(change);
-    this.announce(change);
-    return change.card;
+    const marked = this.marked(change);
+    this.store.save(marked);
+    this.announce(marked);
+    return marked.card;
   }
 
   /** Saves the changes in one transaction, then announces each as `save` does. */
   saveAll(changes: readonly Change[]): void {
-    this.store.saveAll(changes);
-    for (const change of changes) this.announce(change);
+    const marked = changes.map((change) => this.marked(change));
+    this.store.saveAll(marked);
+    for (const change of marked) this.announce(change);
+  }
+
+  private marked(change: Change): Change {
+    return byAuto(change, this.byAuto.has(change.card.id));
   }
 
   /** Tells the card's live viewers, then every `onSaved` listener. */

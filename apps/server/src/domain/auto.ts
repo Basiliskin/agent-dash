@@ -1,0 +1,233 @@
+import type { AutoSettingSaved, BoardEvent, EventId, ReviewRequestReason } from '@agent-board/events';
+import { SERVER, USER, type Card, type Change, type EventContext, type Task } from './card.js';
+import { atCheckpoint } from './checkpoint.js';
+import { DomainError } from './domain-error.js';
+
+/** How many times Auto sends one failed task back before it leaves the task to the user. */
+export const AUTO_SEND_BACKS = 2;
+
+/** How long Auto's reply waits, with Undo, before the server sends it. */
+export const AUTO_WAIT_MS = 5000;
+
+/** What Auto sends: the same command the user's own button would. */
+export type AutoReply =
+  | { readonly kind: 'answer'; readonly answers: readonly string[] }
+  | { readonly kind: 'approve' }
+  | { readonly kind: 'send_back'; readonly comment: string }
+  | { readonly kind: 'update_from_main' };
+
+/**
+ * What Auto does at the card's stop: send a reply, wait for something it needs (the send-back draft), or leave the
+ * stop to the user and say why. `stop` is the id of the event that made the card stop.
+ */
+export type AutoDecision =
+  | { readonly kind: 'reply'; readonly stop: EventId; readonly reply: AutoReply; readonly words: string }
+  | { readonly kind: 'wait'; readonly stop: EventId; readonly why: string }
+  | { readonly kind: 'hold'; readonly stop: EventId; readonly why: string }
+  | { readonly kind: 'none' };
+
+/** What Auto's decision is worked out from, besides the card. */
+export interface AutoFacts {
+  /** Auto is on for the card: its own switch, else Settings. */
+  readonly on: boolean;
+  readonly history: readonly BoardEvent[];
+  /** The card spent its budget, so the server refuses send-backs, answers and conflict tasks. */
+  readonly overCostLimit: boolean;
+  /** The Done card's pull request conflicts with its base, as GitHub last said. */
+  readonly conflicts: boolean;
+}
+
+/** Whether Auto answers the card's stops: its own switch when the user set one, else the one in Settings. */
+export function autoOn(card: Card, setting: boolean): boolean {
+  return card.auto ?? setting;
+}
+
+/** What Auto does with the card now. Cards that do not wait on anyone get nothing. */
+export function decideAuto(card: Card, facts: AutoFacts): AutoDecision {
+  const stop = currentStop(card, facts);
+  if (stop === undefined) return { kind: 'none' };
+  const hold = (why: string): AutoDecision => ({ kind: 'hold', stop: stop.id, why });
+  if (!facts.on) return hold('Auto is off for this card');
+  const left = leftToUser(facts.history, stop.id);
+  if (left !== undefined) return hold(left);
+  if (stop.reason === undefined) {
+    if (facts.overCostLimit) return hold('Over its cost limit, so the server refuses a task to resolve the conflicts');
+    return { kind: 'reply', stop: stop.id, reply: { kind: 'update_from_main' }, words: 'Update from main' };
+  }
+  return replyTo(card, { stop: stop.id, reason: stop.reason }, facts);
+}
+
+/** The stop the card waits at: its newest review request, or a Done card's pull request that conflicts. */
+function currentStop(card: Card, facts: AutoFacts): { id: EventId; reason?: ReviewRequestReason } | undefined {
+  if (card.away !== undefined) return undefined;
+  if (card.column === 'needs_review') {
+    const requested = newest(facts.history, 'card.review_requested');
+    return requested && { id: requested.id, reason: requested.reason };
+  }
+  if (!hasOpenPullRequest(card) || !facts.conflicts) return undefined;
+  const approved = newest(facts.history, 'card.approved');
+  return approved && { id: approved.id };
+}
+
+/** A Done card on the Board whose pull request was not merged from the Board: Auto watches it for conflicts. */
+export function hasOpenPullRequest(card: Card): boolean {
+  const open = card.pullRequestUrl !== undefined && card.pullRequestMergedAt === undefined;
+  return card.column === 'done' && card.work.kind === 'repo' && card.away === undefined && open;
+}
+
+/** Why the user took this stop back from Auto: they pressed Undo, or Auto's reply failed. */
+function leftToUser(history: readonly BoardEvent[], stop: EventId): string | undefined {
+  for (const event of history) {
+    if (event.type === 'card.auto_undone' && event.stopEventId === stop) return 'You pressed Undo';
+    if (event.type === 'card.auto_failed' && event.stopEventId === stop) return `Auto’s reply failed: ${event.message}`;
+  }
+  return undefined;
+}
+
+function replyTo(card: Card, at: { stop: EventId; reason: ReviewRequestReason }, facts: AutoFacts): AutoDecision {
+  const { stop, reason } = at;
+  const hold = (why: string): AutoDecision => ({ kind: 'hold', stop, why });
+  const reply = (r: AutoReply, words: string): AutoDecision => ({ kind: 'reply', stop, reply: r, words });
+  if (atCheckpoint(card)) return hold('Checkpoints stop for you, even with Auto on');
+  switch (reason.kind) {
+    case 'questions':
+      return answer(card, { stop, reason }, facts);
+    case 'plan_edit':
+      return reply({ kind: 'approve' }, 'Apply the plan edits');
+    case 'checkpoint':
+      return hold('Checkpoints stop for you, even with Auto on');
+    case 'chain_finished':
+      return reply(
+        { kind: 'approve' },
+        card.pullRequestUrl === undefined ? 'Approve' : 'Approve and update the pull request',
+      );
+    case 'task_failed':
+    case 'resume_failed':
+      return sendBack(card, { stop, reason }, facts);
+  }
+}
+
+/** An asking task gets every answer its agent recommended. */
+function answer(
+  card: Card,
+  at: { stop: EventId; reason: Extract<ReviewRequestReason, { kind: 'questions' }> },
+  facts: AutoFacts,
+): AutoDecision {
+  const { stop, reason } = at;
+  if (facts.overCostLimit) return { kind: 'hold', stop, why: 'Over its cost limit, so the server refuses answers' };
+  const questions = card.tasks.find((t) => t.id === reason.taskId)?.questions ?? [];
+  const reply: AutoReply = { kind: 'answer', answers: questions.map((q) => q.recommended) };
+  return { kind: 'reply', stop, reply, words: 'Send the recommended answers' };
+}
+
+/** The board's own send-back for a failure, when the server could not write a draft. */
+const FALLBACK_COMMENT: Record<'task_failed' | 'resume_failed', string> = {
+  task_failed: 'Keep going from where you stopped',
+  resume_failed: 'Start again from what is already in the worktree',
+};
+
+/** A failed task goes back to its agent with the send-back draft, a few times at most. */
+function sendBack(
+  card: Card,
+  at: { stop: EventId; reason: Extract<ReviewRequestReason, { kind: 'task_failed' | 'resume_failed' }> },
+  facts: AutoFacts,
+): AutoDecision {
+  const { stop, reason } = at;
+  const hold = (why: string): AutoDecision => ({ kind: 'hold', stop, why });
+  const task = card.tasks.find((t) => t.id === reason.taskId);
+  if (task === undefined || task.failure?.kind === 'stopped_by_user') return hold('You stopped this task');
+  if (facts.overCostLimit) return hold('Over its cost limit, so the server refuses a send-back');
+  const sent = autoSendBacks(facts.history, task);
+  if (sent >= AUTO_SEND_BACKS) return hold(`Auto sent ${task.agent} back ${String(sent)} times already`);
+  const draft = task.sendBackDraft;
+  if (draft?.status === 'drafting') return { kind: 'wait', stop, why: 'Waiting for the send-back draft' };
+  const comment = draft?.status === 'written' ? draft.comment : FALLBACK_COMMENT[reason.kind];
+  const words = `Send ${task.agent} back (${String(sent + 1)} of ${String(AUTO_SEND_BACKS)}): ${comment}`;
+  return { kind: 'reply', stop, reply: { kind: 'send_back', comment }, words };
+}
+
+/** How many times Auto sent this task back. */
+function autoSendBacks(history: readonly BoardEvent[], task: Task): number {
+  return history.filter((e) => e.type === 'card.rejected' && e.auto === true && e.returnedToTaskId === task.id).length;
+}
+
+function newest<T extends BoardEvent['type']>(
+  history: readonly BoardEvent[],
+  type: T,
+): Extract<BoardEvent, { type: T }> | undefined {
+  return history.filter((e): e is Extract<BoardEvent, { type: T }> => e.type === type).at(-1);
+}
+
+/** The events a user's decision records, which say so when Auto made the decision. */
+const DECISIONS: ReadonlySet<BoardEvent['type']> = new Set([
+  'card.approved',
+  'card.chain_continued',
+  'card.rejected',
+  'card.questions_answered',
+  'card.reopened_for_conflicts',
+  'card.branch_updated',
+]);
+
+/** The change with every decision in it marked as Auto's, when `auto` is set; as it is otherwise. */
+export function byAuto(change: Change, auto: boolean): Change {
+  if (!auto) return change;
+  return { ...change, events: change.events.map((e) => (DECISIONS.has(e.type) ? { ...e, auto: true } : e)) };
+}
+
+/** The user sets the card's own Auto switch, or with `null` makes it follow Settings again. */
+export function setCardAuto(card: Card, auto: boolean | null, ctx: EventContext): Change {
+  if (card.away?.kind === 'deleted') throw new DomainError(`Card ${card.id} was deleted`);
+  const rest: { -readonly [K in keyof Card]: Card[K] } = { ...card };
+  delete rest.auto;
+  return {
+    card: auto === null ? rest : { ...rest, auto },
+    events: [{ id: ctx.nextId(), type: 'card.auto_set', at: ctx.at, cardId: card.id, actor: USER, on: auto }],
+  };
+}
+
+/** The user pressed Undo on Auto's reply: the stop waits for them. */
+export function undoAutoReply(card: Card, stop: { id: EventId; words: string }, ctx: EventContext): Change {
+  return {
+    card,
+    events: [
+      {
+        id: ctx.nextId(),
+        type: 'card.auto_undone',
+        at: ctx.at,
+        cardId: card.id,
+        actor: USER,
+        stopEventId: stop.id,
+        reply: stop.words,
+      },
+    ],
+  };
+}
+
+/** Auto's reply was refused or failed: the stop waits for the user, who sees why. */
+export function autoReplyFailed(
+  card: Card,
+  stop: { id: EventId; words: string },
+  message: string,
+  ctx: EventContext,
+): Change {
+  return {
+    card,
+    events: [
+      {
+        id: ctx.nextId(),
+        type: 'card.auto_failed',
+        at: ctx.at,
+        cardId: card.id,
+        actor: SERVER,
+        stopEventId: stop.id,
+        reply: stop.words,
+        message,
+      },
+    ],
+  };
+}
+
+/** The user turns Auto on or off in Settings. */
+export function saveAutoSetting(from: boolean, to: boolean, ctx: EventContext): AutoSettingSaved {
+  return { id: ctx.nextId(), type: 'settings.auto_saved', at: ctx.at, actor: USER, from, to };
+}

@@ -35,7 +35,7 @@ CREATE TABLE IF NOT EXISTS projects (
   created_seq INTEGER NOT NULL
 );
 -- card_id is the event's stream: its card's id, for project.* events the project's id, for limits.saved events
--- 'limits' or 'limits:<agent>'.
+-- 'limits' or 'limits:<agent>', for settings.* events 'settings'.
 CREATE TABLE IF NOT EXISTS domain_events (
   seq INTEGER PRIMARY KEY AUTOINCREMENT,
   id TEXT NOT NULL UNIQUE,
@@ -79,6 +79,11 @@ CREATE TABLE IF NOT EXISTS limit_settings (
   scope TEXT PRIMARY KEY,
   body TEXT NOT NULL
 );
+-- Board-wide settings the user set on the Settings page, by key, such as 'auto'.
+CREATE TABLE IF NOT EXISTS board_settings (
+  key TEXT PRIMARY KEY,
+  body TEXT NOT NULL
+);
 CREATE INDEX IF NOT EXISTS domain_events_by_card ON domain_events(card_id, seq);
 CREATE INDEX IF NOT EXISTS session_lines_by_card ON session_lines(card_id, seq);
 CREATE INDEX IF NOT EXISTS session_lines_by_task ON session_lines(task_id, seq);
@@ -113,6 +118,7 @@ const ADDED_COLUMNS: readonly { table: string; column: string; definition: strin
   { table: 'cards', column: 'prevention', definition: 'TEXT' },
   { table: 'cards', column: 'rules_check', definition: 'TEXT' },
   { table: 'tasks', column: 'send_back_draft', definition: 'TEXT' },
+  { table: 'cards', column: 'auto', definition: 'INTEGER' },
   { table: 'projects', column: 'tool_servers', definition: "TEXT NOT NULL DEFAULT '[]'" },
   { table: 'tasks', column: 'tool_servers', definition: 'TEXT' },
 ];
