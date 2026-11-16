@@ -93,9 +93,12 @@ export interface CardTileView extends CardSummaryView {
   archivedAt?: IsoTimestamp;
 }
 
-/** Where a card the server made came from: "nightly-deps", "#5", "build-failed", or a prevention key. */
+/**
+ * Where a card the server made came from: "nightly-deps", "#5", "build-failed", a prevention key, or how many merged
+ * cards a rule check card asks about ("2 merged").
+ */
 export interface CardOriginView {
-  kind: 'schedule' | 'issue' | 'webhook' | 'prevention';
+  kind: 'schedule' | 'issue' | 'webhook' | 'prevention' | 'rules_check';
   label: string;
 }
 

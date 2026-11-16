@@ -157,6 +157,11 @@ export interface BranchUpdate {
   readonly outcome: 'updated' | 'up_to_date' | 'conflicts';
 }
 
+/** What a merged pull request changed: the paths of its files, as GitHub lists them (at most 100). */
+export interface MergedPullRequest {
+  readonly files: readonly string[];
+}
+
 export interface PullRequestRef {
   readonly repoPath: string;
   readonly pullRequestUrl: string;
@@ -169,7 +174,7 @@ export abstract class Publisher {
    * Marks the pull request ready, squash-merges it into its base and deletes its branch. A pull request merged already
    * counts as merged; anything else GitHub refuses throws `MergeRefusedError`.
    */
-  abstract merge(input: PullRequestRef): Promise<void>;
+  abstract merge(input: PullRequestRef): Promise<MergedPullRequest>;
   /** The pull request's state, whether it can merge, and its base and head branches. */
   abstract status(input: PullRequestRef): Promise<PullRequestStatus>;
   /**

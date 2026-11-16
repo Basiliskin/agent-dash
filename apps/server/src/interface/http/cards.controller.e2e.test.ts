@@ -206,6 +206,12 @@ describe(CardsController.name, () => {
     expect((await send('POST', `/cards/${card.id}/merge`)).status).toBe(200);
     expect(await getCard(card.id)).toMatchObject({ column: 'done', pullRequestMerged: true });
     expect((await send('POST', `/cards/${card.id}/merge`)).status).toBe(409);
+
+    const board = (await (await send('GET', '/cards')).json()) as CardTileView[];
+    const check = board.find((c) => c.origin?.kind === 'rules_check');
+    expect(check).toMatchObject({ column: 'backlog', origin: { label: '1 merged' } });
+    expect(check?.chain.map((t) => t.agent)).toEqual(['builder', 'reviewer']);
+    expect((await getCard(check?.id ?? '')).goal).toContain(`(card ${card.id})`);
   });
 
   it('reads an approved card’s pull request from GitHub, and updates it from its base', async () => {

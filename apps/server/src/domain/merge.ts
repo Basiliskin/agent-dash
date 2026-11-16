@@ -1,3 +1,4 @@
+import type { RulesCheckOutcome } from '@agent-board/events';
 import {
   DomainError,
   USER,
@@ -24,13 +25,24 @@ export function pullRequestToMerge(card: Card): { repoPath: string; pullRequestU
   return { repoPath: card.work.repoPath, pullRequestUrl: card.pullRequestUrl };
 }
 
-/** Records that GitHub merged the card's pull request. Called only after the merge went through. */
-export function pullRequestMerged(card: Card, ctx: EventContext): Change {
+/**
+ * Records that GitHub merged the card's pull request, and the rule check card it went to or why none. Called only
+ * after the merge went through.
+ */
+export function pullRequestMerged(card: Card, ctx: EventContext, rulesCheck?: RulesCheckOutcome): Change {
   const { pullRequestUrl } = pullRequestToMerge(card);
   return {
     card: { ...card, pullRequestMergedAt: ctx.at },
     events: [
-      { id: ctx.nextId(), type: 'card.pull_request_merged', at: ctx.at, cardId: card.id, actor: USER, pullRequestUrl },
+      {
+        id: ctx.nextId(),
+        type: 'card.pull_request_merged',
+        at: ctx.at,
+        cardId: card.id,
+        actor: USER,
+        pullRequestUrl,
+        ...(rulesCheck === undefined ? {} : { rulesCheck }),
+      },
     ],
   };
 }

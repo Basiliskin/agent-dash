@@ -39,6 +39,16 @@ describe('pullRequestMerged', () => {
     expect(change.events).toEqual([
       expect.objectContaining({ type: 'card.pull_request_merged', actor: { kind: 'user' }, pullRequestUrl: URL }),
     ]);
+    expect(change.events[0]).not.toHaveProperty('rulesCheck');
+  });
+
+  it('records the rule check card the merge went to, or why it went to none', () => {
+    expect(pullRequestMerged(approved(), context(), { cardId: 'rc' }).events[0]).toMatchObject({
+      rulesCheck: { cardId: 'rc' },
+    });
+    expect(pullRequestMerged(approved(), context(), { skipped: 'It is a prevention card' }).events[0]).toMatchObject({
+      rulesCheck: { skipped: 'It is a prevention card' },
+    });
   });
 });
 

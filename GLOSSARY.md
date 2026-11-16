@@ -112,6 +112,10 @@ _Avoid_: Fix card, follow-up, remediation
 A prevention card's short, stable name for its idea, such as `checker-browser-one-origin`. While a card with a key is not Done, no other prevention card gets that key.
 _Avoid_: Fingerprint, dedupe id
 
+**Rule check card**:
+A card the server keeps in Backlog per project, with the build chain, listing the cards whose pull requests were merged from the Board since it was made. It asks whether a deterministic rule (lint or import rule, type, test) should now enforce what each one settled. The next merge joins it while it is in Backlog; once it moves on, the next merge starts a new one. Its own merge, a prevention card's, and a Markdown-only change add nothing.
+_Avoid_: Rules card, lint card, follow-up
+
 **Handoff note**:
 What every task ends with, in four parts: Done, Found, Left and Risks. The next task in a chain cannot start until all four are present.
 _Avoid_: Summary, final message

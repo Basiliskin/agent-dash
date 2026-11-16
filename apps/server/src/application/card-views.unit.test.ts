@@ -53,6 +53,9 @@ describe('toTileView', () => {
     });
     const prevention = { ...card, prevention: { cardId: 'f', taskId: 't', key: 'one-origin' } };
     expect(toTileView(prevention, facts).origin).toEqual({ kind: 'prevention', label: 'one-origin' });
+    const merged = [{ cardId: 'm', title: 'M', pullRequestUrl: 'https://pr/2' }];
+    const rulesCheck = { ...card, rulesCheck: { merged } };
+    expect(toTileView(rulesCheck, facts).origin).toEqual({ kind: 'rules_check', label: '1 merged' });
   });
 });
 

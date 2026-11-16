@@ -26,6 +26,7 @@ export type * from './task-events.js';
 import type { CardTransition, EventBase, ServerActor, UserActor, AgentActor } from './envelope.js';
 import type { TaskEvent } from './task-events.js';
 import type { PreventionEvent, PreventionLink } from './prevention.js';
+import type { RulesCheckLink, RulesCheckMerge, RulesCheckOutcome } from './rules-check.js';
 import type { SendBackDraftEvent } from './send-back-draft.js';
 
 // ---------------------------------------------------------------------------
@@ -77,6 +78,8 @@ export interface CardCreated extends EventBase<'card.created', UserActor | Serve
   attachments?: Attachment[];
   /** The failed task a failure analysis made this prevention card for. */
   prevention?: PreventionLink;
+  /** The merged cards a rule check card was made for. */
+  rulesCheck?: RulesCheckLink;
 }
 
 /** Backlog → Ready. The user is ready for the chain to start, or a schedule's or webhook's card is. */
@@ -243,6 +246,17 @@ export interface CardCostLimitRaised extends EventBase<'card.cost_limit_raised',
  */
 export interface CardPullRequestMerged extends EventBase<'card.pull_request_merged', UserActor> {
   pullRequestUrl: string;
+  /** The rule check card the merge went to, or why it went to none. */
+  rulesCheck?: RulesCheckOutcome;
+}
+
+/**
+ * A pull request was merged from the Board while this rule check card waited in Backlog, so the card now lists that
+ * merged card too, and its goal says so.
+ */
+export interface CardRulesCheckExtended extends EventBase<'card.rules_check_extended', ServerActor> {
+  merged: RulesCheckMerge;
+  goal: string;
 }
 
 /**
@@ -297,6 +311,7 @@ export type CardEvent =
   | CardRestored
   | CardDeleted
   | CardPullRequestMerged
+  | CardRulesCheckExtended
   | CardBranchUpdated
   | CardReopenedForConflicts
   | CardProjectAssigned
@@ -426,4 +441,5 @@ export type * from './limits.js';
 export type * from './session.js';
 export type * from './views.js';
 export type * from './prevention.js';
+export type * from './rules-check.js';
 export type * from './send-back-draft.js';

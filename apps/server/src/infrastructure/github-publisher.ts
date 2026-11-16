@@ -8,6 +8,7 @@ import {
   Publisher,
   PushFailedError,
   type BranchUpdate,
+  type MergedPullRequest,
   type PublishInput,
   type PullRequestRef,
   type PullRequestStatus,
@@ -50,9 +51,11 @@ export class GitHubPublisher extends Publisher {
    * Marks the draft ready, then squash-merges it and deletes its branch, from the card's repo. A pull request that
    * conflicts with its base, or was closed, is refused before anything changes on GitHub.
    */
-  async merge(input: PullRequestRef): Promise<void> {
-    const status = await this.status(input);
-    if (status.state === 'merged') return;
+  async merge(input: PullRequestRef): Promise<MergedPullRequest> {
+    const pr = await this.view(input, ',files');
+    const status = toStatus(pr);
+    const merged = { files: (pr.files ?? []).map((f) => f.path) };
+    if (status.state === 'merged') return merged;
     if (status.state === 'closed') throw new MergeRefusedError(input.pullRequestUrl, 'it was closed on GitHub');
     if (status.mergeable === 'conflicts') {
       throw new MergeRefusedError(
@@ -67,22 +70,22 @@ export class GitHubPublisher extends Publisher {
       const reason = lastLines(error);
       if (!/already merged/i.test(reason)) throw new MergeRefusedError(input.pullRequestUrl, reason);
     });
+    return merged;
   }
 
   async status(input: PullRequestRef): Promise<PullRequestStatus> {
-    const fields = 'state,mergeable,baseRefName,headRefName';
+    return toStatus(await this.view(input));
+  }
+
+  /** What `gh pr view --json` says of the pull request: its state and branches, and any `more` fields. */
+  private async view(input: PullRequestRef, more = ''): Promise<PullRequestJson> {
+    const fields = `state,mergeable,baseRefName,headRefName${more}`;
     const { stdout } = await run(this.ghBin, ['pr', 'view', input.pullRequestUrl, '--json', fields], {
       cwd: input.repoPath,
     }).catch((error: unknown) => {
       throw new GitHubError(`Could not read ${input.pullRequestUrl}: ${lastLines(error)}`);
     });
-    const pr = readJson(stdout, input.pullRequestUrl);
-    return {
-      state: STATES[pr.state] ?? 'open',
-      mergeable: MERGEABLE[pr.mergeable] ?? 'unknown',
-      base: pr.baseRefName,
-      head: pr.headRefName,
-    };
+    return readJson(stdout, input.pullRequestUrl);
   }
 
   /**
@@ -135,16 +138,30 @@ async function push(repoPath: string, branch: string, remoteBranch: string): Pro
   });
 }
 
+interface PullRequestJson {
+  state: string;
+  mergeable: string;
+  baseRefName: string;
+  headRefName: string;
+  files?: { path: string }[];
+}
+
 /** What `gh pr view --json` printed, or a GitHubError when it printed something else. */
-function readJson(
-  stdout: string,
-  pullRequestUrl: string,
-): { state: string; mergeable: string; baseRefName: string; headRefName: string } {
+function readJson(stdout: string, pullRequestUrl: string): PullRequestJson {
   try {
-    return JSON.parse(stdout) as ReturnType<typeof readJson>;
+    return JSON.parse(stdout) as PullRequestJson;
   } catch {
     throw new GitHubError(`Could not read ${pullRequestUrl}: gh answered ${stdout.trim().slice(0, 200)}`);
   }
+}
+
+function toStatus(pr: PullRequestJson): PullRequestStatus {
+  return {
+    state: STATES[pr.state] ?? 'open',
+    mergeable: MERGEABLE[pr.mergeable] ?? 'unknown',
+    base: pr.baseRefName,
+    head: pr.headRefName,
+  };
 }
 
 const STATES: Partial<Record<string, PullRequestStatus['state']>> = {

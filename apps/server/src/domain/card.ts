@@ -1,6 +1,7 @@
 import type {
   AgentName,
   BoardEvent,
+  CardCreated,
   ChainStep,
   CheckpointDecided,
   CheckpointThen,
@@ -22,6 +23,7 @@ import type {
   TaskStatus,
   CardAttachment,
   PreventionLink,
+  RulesCheckLink,
   SendBackDraft,
 } from '@agent-board/events';
 import { DomainError } from './domain-error.js';
@@ -92,6 +94,8 @@ export interface Card {
   readonly away?: { readonly kind: 'archived' | 'deleted'; readonly at: IsoTimestamp };
   /** The failed task a failure analysis made this prevention card for. Its own failures make no more cards. */
   readonly prevention?: PreventionLink;
+  /** The merged cards this rule check card asks about. Its own merge makes no rule check card. */
+  readonly rulesCheck?: RulesCheckLink;
 }
 
 /** The issue behind an issue card: whether it has left (closed or unlabelled), and the comment made on approve. */
@@ -169,6 +173,8 @@ export interface NewCard {
   readonly webhookCall?: WebhookCall;
   /** The failed task a failure analysis is making this card for; the server creates it then too. */
   readonly prevention?: PreventionLink;
+  /** The merged cards a rule check card is being made for; the server creates it then too. */
+  readonly rulesCheck?: RulesCheckLink;
 }
 
 export function createCard(input: NewCard, ctx: EventContext): Change {
@@ -213,16 +219,17 @@ export function createCard(input: NewCard, ctx: EventContext): Change {
 }
 
 /**
- * What a schedule run, an issue, a webhook call or a failure analysis adds to a new card and its event; a card the
- * user creates has none of them.
+ * What a schedule run, an issue, a webhook call, a failure analysis or a merge adds to a new card and its event; a
+ * card the user creates has none of them.
  */
 function origin(input: NewCard): {
-  card: Pick<Card, 'schedule' | 'issue' | 'webhook' | 'prevention'>;
-  event: { scheduledRun?: ScheduledRun; issue?: IssueLink; webhookCall?: WebhookCall; prevention?: PreventionLink };
+  card: Pick<Card, 'schedule' | 'issue' | 'webhook' | 'prevention' | 'rulesCheck'>;
+  event: Pick<CardCreated, 'scheduledRun' | 'issue' | 'webhookCall' | 'prevention' | 'rulesCheck'>;
   actor: typeof SERVER | typeof USER;
 } {
-  const { scheduledRun, issue, webhookCall, prevention } = input;
+  const { scheduledRun, issue, webhookCall, prevention, rulesCheck } = input;
   if (prevention) return { card: { prevention }, event: { prevention }, actor: SERVER };
+  if (rulesCheck) return { card: { rulesCheck }, event: { rulesCheck }, actor: SERVER };
   if (scheduledRun) {
     return {
       card: { schedule: { name: scheduledRun.schedule, dueAt: scheduledRun.dueAt } },
