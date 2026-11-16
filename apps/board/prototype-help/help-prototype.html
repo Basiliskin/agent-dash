@@ -1,0 +1,399 @@
+<!doctype html>
+<!-- PROTOTYPE, throwaway. Question: what shape should help take inside the board?
+     Four versions, switch with the bar at the top (or keys 1-4). Not production code. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PROTOTYPE · Help center</title>
+<style>
+:root{--bg:#f6f6f8;--panel:#fff;--ink:#18181b;--dim:#6b6b76;--line:#e4e4e7;--accent:#4f46e5;--accent-ink:#fff;--ok:#15803d;--ok-bg:#dcfce7;--bad:#dc2626;--bad-bg:#fee2e2;--warn:#b45309;--warn-bg:#fef3c7;--plan:#7c3aed;--plan-bg:#ede9fe;--info:#2563eb;--info-bg:#dbeafe;--quiet-bg:#f0f0f3;--sans:ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;--mono:ui-monospace,Menlo,monospace}
+@media (prefers-color-scheme:dark){:root{--bg:#0f0f12;--panel:#18181d;--ink:#ececf1;--dim:#9a9aa6;--line:#2a2a32;--accent:#818cf8;--accent-ink:#0f0f12;--ok:#4ade80;--ok-bg:#12301f;--bad:#f87171;--bad-bg:#3a1616;--warn:#fbbf24;--warn-bg:#3a2a0c;--plan:#a78bfa;--plan-bg:#2a1f45;--info:#60a5fa;--info-bg:#14254a;--quiet-bg:#23232a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 var(--sans)}
+button{font:inherit;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:7px;padding:5px 11px;cursor:pointer}
+button:hover{border-color:var(--dim)}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+input{font:inherit;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:7px;padding:7px 10px}
+code{font:12.5px var(--mono);background:var(--quiet-bg);padding:1px 5px;border-radius:4px}
+pre{font:12.5px var(--mono);background:var(--quiet-bg);padding:10px 12px;border-radius:7px;overflow:auto;margin:8px 0}
+h1{font-size:20px;margin:0 0 4px}h2{font-size:16px;margin:18px 0 6px}h3{font-size:14px;margin:14px 0 4px}
+p{margin:6px 0}.dim{color:var(--dim)}
+.chip{display:inline-block;font-size:12px;padding:1px 8px;border-radius:99px;background:var(--quiet-bg)}
+.chip.ok{background:var(--ok-bg);color:var(--ok)}.chip.bad{background:var(--bad-bg);color:var(--bad)}.chip.warn{background:var(--warn-bg);color:var(--warn)}.chip.info{background:var(--info-bg);color:var(--info)}.chip.plan{background:var(--plan-bg);color:var(--plan)}
+
+/* prototype switcher */
+.proto{position:sticky;top:0;z-index:50;display:flex;gap:6px;align-items:center;padding:8px 12px;background:repeating-linear-gradient(45deg,var(--warn-bg),var(--warn-bg) 10px,var(--panel) 10px,var(--panel) 20px);border-bottom:1px solid var(--line)}
+.proto b{margin-right:8px}.proto button.on{background:var(--ink);color:var(--bg)}
+.proto .q{margin-left:auto;font-size:12px;color:var(--dim)}
+
+/* fake app shell */
+.app{display:flex;min-height:calc(100vh - 45px)}
+.sidebar{width:200px;flex:none;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:12px 8px}
+.sidebar .brand{padding:0 8px 12px}
+.sidebar a{display:flex;gap:8px;align-items:center;padding:6px 8px;border-radius:7px;color:inherit;text-decoration:none;cursor:pointer}
+.sidebar a.on{background:var(--quiet-bg);font-weight:600}
+.sidebar a:hover{background:var(--quiet-bg)}
+.sidebar .foot{margin-top:auto;font-size:12px;color:var(--dim);padding:8px}
+.sidebar .new{font-size:10px;background:var(--accent);color:var(--accent-ink);border-radius:99px;padding:0 6px;margin-left:auto}
+.main{flex:1;padding:20px 28px;min-width:0;position:relative}
+.version{display:none}.version.on{display:block}
+
+/* fake board */
+.cols{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-top:12px}
+.col{background:var(--quiet-bg);border-radius:9px;padding:8px;min-height:180px}
+.col h4{margin:0 0 6px;font-size:12px;color:var(--dim);text-transform:uppercase;letter-spacing:.04em}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px;margin-bottom:6px;font-size:13px;transition:all .3s}
+.tile.hl{outline:2px solid var(--accent);outline-offset:1px}
+.pagehead{display:flex;align-items:center;gap:10px}
+.qbtn{width:26px;height:26px;padding:0;border-radius:99px;font-weight:700}
+
+/* A: docs page */
+.docs{display:grid;grid-template-columns:220px 1fr;gap:24px;max-width:1050px}
+.toc{position:sticky;top:65px;align-self:start}
+.toc input{width:100%;margin-bottom:10px}
+.toc .grp{font-size:11px;text-transform:uppercase;color:var(--dim);margin:12px 0 4px;letter-spacing:.04em}
+.toc a{display:block;padding:4px 8px;border-radius:6px;cursor:pointer;color:inherit;text-decoration:none}
+.toc a.on{background:var(--quiet-bg);font-weight:600}
+.article{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:22px 28px;max-width:720px}
+.article .crumb{font-size:12px;color:var(--dim);margin-bottom:6px}
+.article .next{display:flex;justify-content:space-between;margin-top:24px;border-top:1px solid var(--line);padding-top:12px}
+.callout{border-left:3px solid var(--info);background:var(--info-bg);padding:8px 12px;border-radius:0 7px 7px 0;margin:10px 0}
+table{border-collapse:collapse;width:100%;font-size:13px}td,th{border-bottom:1px solid var(--line);padding:5px 6px;text-align:left;vertical-align:top}
+
+/* B: getting started */
+.gs{max-width:860px}
+.progress{height:8px;background:var(--quiet-bg);border-radius:99px;overflow:hidden;margin:8px 0 16px}
+.progress div{height:100%;background:var(--ok);transition:width .3s}
+.step{display:flex;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:8px}
+.step .tick{width:24px;height:24px;flex:none;border-radius:99px;border:2px solid var(--line);display:grid;place-items:center;font-size:13px}
+.step.done .tick{background:var(--ok);border-color:var(--ok);color:#fff}
+.step.done .title{color:var(--dim)}
+.step .title{font-weight:600}
+.step .body{flex:1}
+.step .acts{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+.tour{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;margin-top:20px}
+.tour .cols{grid-template-columns:repeat(5,1fr)}
+.tour .col{min-height:90px}
+.tour .say{min-height:62px;margin-top:10px;padding:10px;background:var(--quiet-bg);border-radius:8px}
+
+/* C: contextual drawer */
+.drawer{position:fixed;top:45px;right:0;bottom:0;width:380px;background:var(--panel);border-left:1px solid var(--line);box-shadow:-8px 0 24px rgba(0,0,0,.08);padding:16px 18px;overflow:auto;transform:translateX(100%);transition:transform .2s;z-index:20}
+.drawer.open{transform:none}
+.drawer .x{position:absolute;right:12px;top:12px}
+.drawer .tabs{display:flex;gap:4px;margin:8px 0 12px;flex-wrap:wrap}
+.drawer .tabs button{font-size:12px;padding:3px 8px}.drawer .tabs button.on{background:var(--ink);color:var(--bg)}
+.term{border-bottom:1px dotted var(--dim);cursor:help;position:relative}
+.tip{position:absolute;left:0;top:120%;width:280px;background:var(--ink);color:var(--bg);font-size:12.5px;padding:8px 10px;border-radius:7px;z-index:30;display:none;font-weight:400;text-transform:none;letter-spacing:0}
+.term:hover .tip{display:block}
+.fakepage{display:none}.fakepage.on{display:block}
+.empty{border:2px dashed var(--line);border-radius:10px;padding:20px;text-align:center;color:var(--dim);margin-top:12px}
+
+/* D: ask */
+.ask{max-width:760px;margin:0 auto}
+.ask .big{width:100%;font-size:17px;padding:12px 16px;border-radius:12px}
+.ask .groups{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+.ask .g{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+.ask .g h3{margin:4px 0 6px}
+.qa{border-top:1px solid var(--line)}
+.qa:first-of-type{border-top:0}
+.qa summary{cursor:pointer;padding:7px 0;list-style:none}
+.qa summary::before{content:'▸ ';color:var(--dim)}.qa[open] summary::before{content:'▾ '}
+.qa .a{padding:0 0 10px 14px}
+.qa .go{margin-top:6px}
+mark{background:var(--warn-bg);color:inherit}
+.state{position:fixed;right:10px;bottom:10px;font:11px var(--mono);background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:6px 8px;color:var(--dim);z-index:60}
+</style>
+</head>
+<body>
+<div class="proto">
+  <b>PROTOTYPE · Help</b>
+  <button data-v="A">A · Help page</button>
+  <button data-v="B">B · Getting started</button>
+  <button data-v="C">C · ? on every page</button>
+  <button data-v="D">D · Ask a question</button>
+  <span class="q">Which shape should help take? Keys 1–4 switch.</span>
+</div>
+
+<div class="app">
+  <aside class="sidebar">
+    <strong class="brand">Agent Board</strong>
+    <a data-page="board">▦ Board</a>
+    <a data-page="archive">▭ Archive</a>
+    <a data-page="projects">▤ Projects</a>
+    <a data-page="fleet">⚙ Fleet</a>
+    <a data-page="agents">◉ Agents</a>
+    <a data-page="schedules">⏱ Schedules</a>
+    <a data-page="settings">⚒ Settings</a>
+    <a data-page="help" id="navHelp">? Help</a>
+    <div class="foot">Running 1 of 3</div>
+  </aside>
+
+  <main class="main">
+    <!-- ============ A ============ -->
+    <section class="version" id="vA">
+      <div class="docs">
+        <nav class="toc">
+          <input id="aSearch" placeholder="Search help…">
+          <div id="aToc"></div>
+        </nav>
+        <article class="article" id="aArticle"></article>
+      </div>
+    </section>
+
+    <!-- ============ B ============ -->
+    <section class="version" id="vB">
+      <div class="gs">
+        <h1>Getting started</h1>
+        <p class="dim">The board checks each step itself where it can. Done steps stay ticked; this page leaves the sidebar once all are done (it stays under Settings → Help).</p>
+        <div class="progress"><div id="bBar"></div></div>
+        <div id="bSteps"></div>
+        <div class="tour">
+          <div class="pagehead"><h2 style="margin:0">How a card moves</h2><span class="dim" id="bTourN"></span>
+            <span style="margin-left:auto;display:flex;gap:6px"><button id="bPrev">← Back</button><button class="primary" id="bNext">Next →</button></span></div>
+          <div class="cols" id="bCols"></div>
+          <div class="say" id="bSay"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ C ============ -->
+    <section class="version" id="vC">
+      <div class="fakepage" data-fp="board">
+        <div class="pagehead"><h1>Board</h1><button class="qbtn" data-help="board" title="Help on this page">?</button></div>
+        <p class="dim">Hover the dotted words. Click <b>?</b> for help on this page; switch pages in the sidebar and the ? follows.</p>
+        <div class="cols">
+          <div class="col"><h4>Backlog</h4><div class="tile">Playbook and Help center<br><span class="chip">build</span></div></div>
+          <div class="col"><h4>Ready</h4></div>
+          <div class="col"><h4>Running</h4><div class="tile">Retry flaky e2e<br><span class="chip info">builder · turn 12</span></div></div>
+          <div class="col"><h4><span class="term">Needs you<span class="tip"><b>Needs you</b>: a card stopped for you: a question round, a review, a checkpoint or a failed task.</span></span></h4><div class="tile">Dark mode<br><span class="chip plan"><span class="term">Plan edit<span class="tip"><b>Plan edit</b>: a change an agent proposes to its own card's chain, such as adding a task. It applies only when you approve it.</span></span></span></div></div>
+          <div class="col"><h4>Done</h4><div class="tile">Branches table<br><span class="chip warn"><span class="term">To merge<span class="tip"><b>To merge</b>: Done cards whose pull request has not been merged from the Board yet.</span></span></span></div></div>
+        </div>
+      </div>
+      <div class="fakepage" data-fp="settings">
+        <div class="pagehead"><h1>Settings</h1><button class="qbtn" data-help="settings">?</button></div>
+        <p><span class="term">Auto<span class="tip"><b>Auto</b>: sends the reply a person would at an obvious stop, after a five-second wait with Undo.</span></span> <span class="chip ok">on</span></p>
+        <p><span class="term">Card budget<span class="tip"><b>Card budget</b>: the most one card's sessions may cost in all, reruns included.</span></span>: $5.00</p>
+        <p><span class="term">Limits<span class="tip"><b>Limits</b>: the turns, minutes and dollars a task may use. An agent's own win over its agent.json, which wins over the defaults.</span></span>: 80 turns, 45 min</p>
+      </div>
+      <div class="fakepage" data-fp="other">
+        <div class="pagehead"><h1 id="cOtherTitle">Page</h1><button class="qbtn" data-help="other">?</button></div>
+        <div class="empty">A stand-in for this page. Click ? to see its help.</div>
+      </div>
+      <aside class="drawer" id="cDrawer">
+        <button class="x" id="cClose">✕</button>
+        <div class="dim" style="font-size:12px">Help</div>
+        <h2 style="margin-top:2px" id="cTitle"></h2>
+        <div class="tabs" id="cTabs"></div>
+        <div id="cBody"></div>
+        <p style="margin-top:18px"><a href="#" id="cFull">Open the full help →</a></p>
+      </aside>
+    </section>
+
+    <!-- ============ D ============ -->
+    <section class="version" id="vD">
+      <div class="ask">
+        <h1>How do I…</h1>
+        <input class="big" id="dSearch" placeholder="Type a question, e.g. “why is my card not starting”">
+        <div class="groups" id="dGroups"></div>
+      </div>
+    </section>
+  </main>
+</div>
+<div class="state" id="state"></div>
+
+<script>
+// ---------- content (from docs/playbook.md and GLOSSARY.md, written for the user) ----------
+const ARTICLES = [
+ {id:'install',grp:'Set up',t:'Install and start',page:null,h:`
+  <p>You need Node 24 or newer and the <code>claude</code> CLI on your PATH, logged in. Agents run on your Claude plan.</p>
+  <pre>npm ci
+npm run dev</pre>
+  <p>The board opens at <a href="#">localhost:4310</a>; the server listens on 4311, on this machine only. Ctrl-C stops both; running sessions resume at the next start.</p>
+  <div class="callout">Ports taken? <code>PORT=4401 BOARD_PORT=4400 npm run dev</code></div>
+  <h3>Optional</h3>
+  <table><tr><th>For</th><th>You need</th></tr>
+  <tr><td>Pull requests, Merge PR, GitHub issues</td><td><code>gh</code> on your PATH and <code>gh auth login</code></td></tr>
+  <tr><td>The checker agent</td><td><code>npx playwright install chromium</code></td></tr>
+  <tr><td>Update from main</td><td>git user name and email set</td></tr></table>`},
+ {id:'project',grp:'Set up',t:'Add a project',page:'projects',h:`
+  <p>A <b>project</b> is a repo on your machine that cards work on. The first one is made at the first start from <code>AGENT_BOARD_REPO</code> (this repo by default). Add more on the <b>Projects</b> page, with a description your agents are told.</p>
+  <p>Projects are archived, never deleted.</p>`},
+ {id:'first',grp:'Use',t:'Your first card',page:'board',h:`
+  <ol><li>On the Board, click <b>New card</b>. Write the goal as you would to a colleague. Paste screenshots straight in.</li>
+  <li>Pick a <b>template</b> (its chain of agents, such as investigator → planner → builder → reviewer) or one agent.</li>
+  <li>Move the card to <b>Ready</b>. It starts when a slot is free (3 at once by default).</li>
+  <li>Watch it in <b>Running</b>; open it to see every turn and tool use.</li>
+  <li>When it stops in <b>Needs you</b>, answer, approve, or send it back.</li></ol>
+  <div class="callout">Try a cheap first goal that needs no code change, like “List the npm scripts and what each does”.</div>`},
+ {id:'needs',grp:'Use',t:'When a card needs you',page:'board',h:`
+  <table><tr><th>It shows</th><th>What to do</th></tr>
+  <tr><td>A question round</td><td>Answer; each question has a recommended answer you can send in one click</td></tr>
+  <tr><td>A proposal (plan edits)</td><td>Approve or reject the agent's change to the chain</td></tr>
+  <tr><td>A checkpoint</td><td>Try the work, then pass it on with a note or stop</td></tr>
+  <tr><td>Finished work</td><td>Approve (the server pushes and opens a pull request) or send back with a comment</td></tr>
+  <tr><td>A failed task</td><td>Send it back; a send-back draft is written for you</td></tr></table>
+  <p><b>Auto</b> (on by default) sends the obvious reply after five seconds, with Undo.</p>`},
+ {id:'merge',grp:'Use',t:'Pull requests and merging',page:'board',h:`
+  <p>Approving pushes the card's branch and opens a pull request. The card goes to <b>To merge</b>. <b>Merge PR</b> squash-merges it; <b>Update from main</b> brings it up to date first when it conflicts.</p>
+  <p>Agents never push. Only your approval does.</p>`},
+ {id:'auto',grp:'Use',t:'Auto',page:'settings',h:`
+  <p>Auto answers stops that have an obvious reply: recommended answers, plan edits, a failed task sent back (twice at most), approval, and Update from main. Each reply waits five seconds with <b>Undo</b> and <b>Send now</b>.</p>
+  <p>Checkpoints, Merge PR, a card over its budget, a killed task and a task that looks stuck always wait for you. Turn it off for every card in Settings, or on one card with its switch.</p>`},
+ {id:'limits',grp:'Use',t:'Limits and cost',page:'settings',h:`
+  <p>Each card has a <b>card budget</b> ($5 by default). Each task has turn, time and cost limits. Set defaults and per-agent limits on Settings.</p>
+  <p>A card past its budget shows <b>Raise limit</b> in its review panel.</p>`},
+ {id:'auto-cards',grp:'Automate',t:'Schedules, webhooks, GitHub issues',page:'schedules',h:`
+  <p>Three ways to make cards without clicking, all on the <b>Schedules</b> page:</p>
+  <ul><li><b>Schedule</b>: a cron time, e.g. every Monday at 9.</li>
+  <li><b>Webhook</b>: a local <code>POST</code>, e.g. from a failed build.</li>
+  <li><b>GitHub issues</b> labelled <code>agent-board</code> become Backlog cards.</li></ul>`},
+ {id:'agents',grp:'Automate',t:'Agents and lessons',page:'agents',h:`
+  <p>Agents are folders under <code>agents/</code>. When you reject work and tick “Also suggest a change to the instructions”, a <b>lesson</b> is drafted. Accept it on the Agents page; then commit <code>agents/</code> yourself.</p>
+  <p><b>+ Agent from skill</b> makes a new agent from a Claude Code skill folder.</p>`},
+ {id:'fails',grp:'Fix',t:'A task failed',page:'fleet',h:`
+  <table><tr><th>Failure</th><th>Usually means</th></tr>
+  <tr><td>turn_limit</td><td>The goal is too big for one card, or the limit too low</td></tr>
+  <tr><td>time_limit</td><td>Look at its last turns: what was it doing?</td></tr>
+  <tr><td>cost_limit</td><td>Raise the card's limit</td></tr>
+  <tr><td>session_error</td><td>Setup failed, often <code>npm ci</code></td></tr>
+  <tr><td>handoff_note_incomplete</td><td>Its last message missed Done, Found, Left or Risks</td></tr></table>
+  <p>Limit and crash failures also get a <b>failure analysis</b> that proposes prevention cards in Backlog.</p>`},
+ {id:'stuck',grp:'Fix',t:'A card does not start',page:'board',h:`
+  <p>Look at the sidebar foot. “Running 3 of 3” means it waits for a slot. “New starts held” means your plan usage is high; it starts by itself when the five-hour window resets.</p>`},
+ {id:'cleanup',grp:'Fix',t:'Cleaning up branches and folders',page:'projects',h:`
+  <p>The <b>Branches</b> table under each project lists <code>task/*</code> branches, marked Safe to delete, Check first or Keep. Every delete is recorded, so a branch can be brought back.</p>`},
+ {id:'words',grp:'Reference',t:'Words the board uses',page:null,h:`
+  <table>
+  <tr><td><b>Card</b></td><td>One piece of work you asked for.</td></tr>
+  <tr><td><b>Task</b></td><td>One agent's step inside a card, in its own worktree and branch.</td></tr>
+  <tr><td><b>Chain</b></td><td>The tasks in a card and their order.</td></tr>
+  <tr><td><b>Handoff note</b></td><td>Done, Found, Left, Risks: what every task ends with.</td></tr>
+  <tr><td><b>Checkpoint</b></td><td>A stop in a chain for your review although tasks remain.</td></tr>
+  <tr><td><b>Review</b></td><td>Your approve-or-send-back decision.</td></tr>
+  <tr><td><b>Reviewer agent</b></td><td>The agent that checks work before your review.</td></tr>
+  <tr><td><b>Trace</b></td><td>The story of one card: every event, with turns, time and cost.</td></tr>
+  </table>`},
+];
+const S = {v:'A', a:'install', aq:'', b:{done:{}, tour:0}, c:{page:'board', open:false, tab:null}, d:{q:''}};
+const strip = h => h.replace(/<[^>]+>/g,' ');
+const hit = (a,q) => !q || (a.t+' '+strip(a.h)).toLowerCase().includes(q.toLowerCase());
+const hl = (s,q) => q ? s.replace(new RegExp('('+q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')','ig'),'<mark>$1</mark>') : s;
+const $ = id => document.getElementById(id);
+
+// ---------- A ----------
+function renderA(){
+  const list = ARTICLES.filter(a=>hit(a,S.aq));
+  let g='', html='';
+  for(const a of list){ if(a.grp!==g){g=a.grp;html+=`<div class="grp">${g}</div>`} html+=`<a data-a="${a.id}" class="${a.id===S.a?'on':''}">${hl(a.t,S.aq)}</a>` }
+  $('aToc').innerHTML = html || '<p class="dim">Nothing matches.</p>';
+  const i = ARTICLES.findIndex(a=>a.id===S.a), a = ARTICLES[i], p = ARTICLES[i-1], n = ARTICLES[i+1];
+  $('aArticle').innerHTML = `<div class="crumb">Help › ${a.grp}</div><h1>${a.t}</h1>${a.h}
+   ${a.page?`<p><button>Go to ${a.page[0].toUpperCase()+a.page.slice(1)} →</button></p>`:''}
+   <div class="next">${p?`<a href="#" data-a="${p.id}">← ${p.t}</a>`:'<span></span>'}${n?`<a href="#" data-a="${n.id}">${n.t} →</a>`:''}</div>`;
+}
+$('aSearch').oninput = e => { S.aq=e.target.value; const f=ARTICLES.find(a=>hit(a,S.aq)); if(f && !hit(ARTICLES.find(x=>x.id===S.a),S.aq)) S.a=f.id; render() };
+document.addEventListener('click', e => { const t=e.target.closest('[data-a]'); if(t){e.preventDefault(); S.a=t.dataset.a; render()} });
+
+// ---------- B ----------
+const STEPS = [
+ {id:'claude',t:'Claude Code is installed and logged in',auto:true,d:'Found <code>claude</code> 2.4.1 on your PATH, logged in.',fail:'No <code>claude</code> on your PATH. Install Claude Code, run <code>claude</code> once to log in, then check again.'},
+ {id:'project',t:'Add a project',d:'Cards work in a repo on your machine. <b>agent-dash</b> was added for you at the first start; add others on Projects.',act:'Open Projects'},
+ {id:'gh',t:'Connect GitHub (optional)',d:'Needed to open and merge pull requests. Run <code>gh auth login</code> in a terminal.',act:'Check again'},
+ {id:'card',t:'Make your first card',d:'Give it a goal that changes no code, like “List the npm scripts and what each does”, so the first run costs little.',act:'New card'},
+ {id:'ready',t:'Move it to Ready and watch it run',d:'Open the card while it runs to see every turn the agent takes.',act:'Open Board'},
+ {id:'review',t:'Review what it did',d:'When it lands in Needs you, read its handoff note, then approve or send it back with a comment.'},
+];
+const TOUR = [
+ {col:0,say:'<b>Backlog.</b> You write a card: a goal and a chain of agents. Nothing runs yet.'},
+ {col:1,say:'<b>Ready.</b> Moving it here asks for a start. It waits if all slots are busy or plan usage is high.'},
+ {col:2,say:'<b>Running.</b> Each task gets its own git worktree and branch. Every step is recorded; open the card to watch.'},
+ {col:3,say:'<b>Needs you.</b> The card stops for a question, a plan edit, a checkpoint or finished work. <b>Auto</b> may answer the obvious ones after five seconds.'},
+ {col:2,say:'<b>Sent back?</b> Your comment goes to the agent and it runs again on a fresh branch.'},
+ {col:4,say:'<b>Done.</b> Approving pushes the branch and opens a pull request; <b>Merge PR</b> merges it from the board.'},
+];
+function renderB(){
+  const n = STEPS.filter(s=>S.b.done[s.id]).length;
+  $('bBar').style.width = (100*n/STEPS.length)+'%';
+  $('bSteps').innerHTML = STEPS.map((s,i)=>{
+    const done=!!S.b.done[s.id];
+    return `<div class="step ${done?'done':''}"><div class="tick">${done?'✓':i+1}</div><div class="body">
+      <div class="title">${s.t} ${s.auto?(done?'<span class="chip ok">checked</span>':'<span class="chip bad">not found</span>'):''}</div>
+      <div class="dim">${s.auto&&!done?s.fail:s.d}</div>
+      <div class="acts">${s.act&&!done?`<button class="primary" data-step="${s.id}">${s.act}</button>`:''}
+      <button data-step="${s.id}">${done?'Undo':'Mark done'}</button></div></div></div>`}).join('');
+  const t = TOUR[S.b.tour];
+  $('bTourN').textContent = `${S.b.tour+1} of ${TOUR.length}`;
+  $('bCols').innerHTML = ['Backlog','Ready','Running','Needs you','Done'].map((c,i)=>`<div class="col"><h4>${c}</h4>${i===t.col?'<div class="tile hl">List the npm scripts</div>':''}</div>`).join('');
+  $('bSay').innerHTML = t.say;
+}
+document.addEventListener('click', e => { const t=e.target.closest('[data-step]'); if(t){ S.b.done[t.dataset.step]=!S.b.done[t.dataset.step]; render() } });
+$('bPrev').onclick=()=>{S.b.tour=Math.max(0,S.b.tour-1);render()};
+$('bNext').onclick=()=>{S.b.tour=(S.b.tour+1)%TOUR.length;render()};
+
+// ---------- C ----------
+const PAGEHELP = {
+ board:['first','needs','merge','stuck'], settings:['auto','limits'], projects:['project','cleanup'],
+ fleet:['fails'], agents:['agents'], schedules:['auto-cards'], archive:['merge'],
+};
+function renderC(){
+  document.querySelectorAll('.fakepage').forEach(f=>f.classList.toggle('on', f.dataset.fp===(['board','settings'].includes(S.c.page)?S.c.page:'other')));
+  $('cOtherTitle').textContent = S.c.page[0].toUpperCase()+S.c.page.slice(1);
+  $('cDrawer').classList.toggle('open', S.c.open && S.v==='C');
+  const ids = PAGEHELP[S.c.page]||['first'];
+  if(!ids.includes(S.c.tab)) S.c.tab = ids[0];
+  $('cTitle').textContent = 'On the '+S.c.page[0].toUpperCase()+S.c.page.slice(1)+' page';
+  $('cTabs').innerHTML = ids.map(id=>`<button data-ctab="${id}" class="${id===S.c.tab?'on':''}">${ARTICLES.find(a=>a.id===id).t}</button>`).join('');
+  $('cBody').innerHTML = ARTICLES.find(a=>a.id===S.c.tab).h;
+}
+document.addEventListener('click', e => {
+  if(e.target.closest('[data-help]')){ S.c.open=true; render() }
+  const t=e.target.closest('[data-ctab]'); if(t){ S.c.tab=t.dataset.ctab; render() }
+});
+$('cClose').onclick=()=>{S.c.open=false;render()};
+$('cFull').onclick=e=>{e.preventDefault(); S.v='A'; S.a=S.c.tab; S.c.open=false; render()};
+
+// ---------- D ----------
+const QS = [
+ {g:'Getting set up',q:'How do I install and start the board?',a:'install'},
+ {g:'Getting set up',q:'How do I add another repo?',a:'project'},
+ {g:'Getting set up',q:'How do I get pull requests opened?',a:'merge'},
+ {g:'Working with cards',q:'How do I start an agent on something?',a:'first'},
+ {g:'Working with cards',q:'My card is in Needs you, what now?',a:'needs'},
+ {g:'Working with cards',q:'Can the board answer for me?',a:'auto'},
+ {g:'Working with cards',q:'How much will a card cost?',a:'limits'},
+ {g:'Something went wrong',q:'Why is my card not starting?',a:'stuck'},
+ {g:'Something went wrong',q:'A task failed. What does the failure mean?',a:'fails'},
+ {g:'Something went wrong',q:'How do I clean up old branches?',a:'cleanup'},
+ {g:'Doing more',q:'How do I make cards on a timer or from a build?',a:'auto-cards'},
+ {g:'Doing more',q:'How do I teach an agent from my feedback?',a:'agents'},
+];
+function renderD(){
+  const q=S.d.q, open = new Set([...document.querySelectorAll('#dGroups details[open]')].map(d=>d.dataset.q));
+  const groups={};
+  for(const x of QS){ const a=ARTICLES.find(y=>y.id===x.a); if(q && !(x.q+' '+strip(a.h)).toLowerCase().includes(q.toLowerCase()) && !q.toLowerCase().split(/\s+/).some(w=>w.length>3 && (x.q+' '+strip(a.h)).toLowerCase().includes(w))) continue; (groups[x.g]??=[]).push({x,a}) }
+  const html = Object.entries(groups).map(([g,xs])=>`<div class="g"><h3>${g}</h3>${xs.map(({x,a})=>`<details class="qa" data-q="${x.q}" ${open.has(x.q)||(q&&xs.length===1)?'open':''}><summary>${hl(x.q,q)}</summary><div class="a">${a.h}${a.page?`<button class="go">Go to ${a.page} →</button>`:''}</div></details>`).join('')}</div>`).join('');
+  $('dGroups').innerHTML = html || `<div class="g"><p>No answer yet for “${q}”.</p><p class="dim">The full playbook is in <code>docs/playbook.md</code>.</p></div>`;
+}
+$('dSearch').oninput=e=>{S.d.q=e.target.value;renderD();showState()};
+
+// ---------- shell ----------
+function render(){
+  document.querySelectorAll('.proto [data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===S.v));
+  document.querySelectorAll('.version').forEach(v=>v.classList.toggle('on',v.id==='v'+S.v));
+  // sidebar: where help lives in each version
+  const help = $('navHelp');
+  help.style.display = (S.v==='A'||S.v==='D'||(S.v==='B'&&STEPS.some(s=>!S.b.done[s.id]))) ? '' : 'none';
+  help.innerHTML = S.v==='B' ? '✓ Get started <span class="new">'+STEPS.filter(s=>!S.b.done[s.id]).length+' left</span>' : '? Help';
+  document.querySelectorAll('.sidebar [data-page]').forEach(a=>a.classList.toggle('on', S.v==='C' ? a.dataset.page===S.c.page : a.dataset.page==='help'));
+  renderA(); renderB(); renderC(); if(S.v==='D') renderD();
+  showState();
+}
+function showState(){ $('state').textContent = 'state: '+JSON.stringify(S) }
+document.querySelectorAll('.proto [data-v]').forEach(b=>b.onclick=()=>{S.v=b.dataset.v;render()});
+document.querySelectorAll('.sidebar [data-page]').forEach(a=>a.onclick=()=>{ if(S.v==='C'&&a.dataset.page!=='help'){S.c.page=a.dataset.page;render()} });
+document.addEventListener('keydown',e=>{ if(e.target.tagName==='INPUT')return; const v={1:'A',2:'B',3:'C',4:'D'}[e.key]; if(v){S.v=v;render()} });
+S.b.done.project = true; // made at first start
+render(); renderD();
+</script>
+</body>
+</html>
