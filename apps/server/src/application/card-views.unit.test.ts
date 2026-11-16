@@ -51,6 +51,8 @@ describe('toTileView', () => {
       origin: { kind: 'webhook', label: 'build-failed' },
       pullRequestUrl: 'https://pr/1',
     });
+    const prevention = { ...card, prevention: { cardId: 'f', taskId: 't', key: 'one-origin' } };
+    expect(toTileView(prevention, facts).origin).toEqual({ kind: 'prevention', label: 'one-origin' });
   });
 });
 

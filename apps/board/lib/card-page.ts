@@ -1,6 +1,7 @@
 import type { CardDetailView, SessionLineView, TaskView, TraceEntryView } from '@agent-board/events';
 import { money } from './board';
 import { duration } from './fleet';
+import { preventionOrigin } from './prevention';
 
 /** The session filters on a task's Session tab, in the order the chips show them. */
 export const SESSION_FILTERS = [
@@ -107,12 +108,17 @@ export function initialTab(task: Pick<TaskView, 'status'>): TaskTab {
   return task.status === 'running' || task.status === 'paused' ? 'session' : 'handoff';
 }
 
-/** Where the card came from, in words: "Issue #42", "Schedule nightly-deps", "Webhook build-failed". */
-export function originText(card: Pick<CardDetailView, 'issue' | 'schedule' | 'webhook'>): string | undefined {
+/**
+ * Where the card came from, in words: "Issue #42", "Schedule nightly-deps", "Webhook build-failed", or
+ * "Prevention for <failed card>".
+ */
+export function originText(
+  card: Pick<CardDetailView, 'issue' | 'schedule' | 'webhook' | 'prevention'>,
+): string | undefined {
   if (card.issue) return `Issue #${String(card.issue.number)}`;
   if (card.schedule !== undefined) return `Schedule ${card.schedule}`;
   if (card.webhook !== undefined) return `Webhook ${card.webhook}`;
-  return undefined;
+  return preventionOrigin(card)?.text;
 }
 
 /** The session lines of one task. */

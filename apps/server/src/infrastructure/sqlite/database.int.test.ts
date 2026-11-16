@@ -12,7 +12,7 @@ describe('openDatabase', () => {
     expect(existsSync(path)).toBe(true);
     const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all();
     expect(tables.map((t) => t['name'])).toEqual(
-      expect.arrayContaining(['cards', 'domain_events', 'session_lines', 'tasks']),
+      expect.arrayContaining(['cards', 'domain_events', 'failure_analyses', 'session_lines', 'tasks']),
     );
   });
 

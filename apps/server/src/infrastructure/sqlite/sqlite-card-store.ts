@@ -3,6 +3,8 @@ import type {
   BoardEvent,
   CardAttachment,
   CardColumn,
+  FailureAnalysisResult,
+  FailureAnalysisStatus,
   CardId,
   HandoffNote,
   LessonDraft,
@@ -21,6 +23,7 @@ import type {
   Task,
   CardIssue,
   CardSchedule,
+  FailureAnalysis,
 } from '../../domain/card.js';
 import { inTransaction } from './database.js';
 
@@ -45,18 +48,50 @@ export class SqliteCardStore extends CardStore {
   }
 
   save(change: Change): void {
+    this.saveAll([change]);
+  }
+
+  saveAll(changes: readonly Change[]): void {
     inTransaction(this.db, () => {
-      this.writeCard(change.card);
-      change.card.tasks.forEach((task, position) => {
-        this.writeTask(change.card.id, task, position);
-      });
-      for (const event of change.events) {
-        this.db
-          .prepare('INSERT INTO domain_events (id, type, card_id, at, body) VALUES (?, ?, ?, ?, ?)')
-          .run(event.id, event.type, event.cardId, event.at, JSON.stringify(event));
-      }
-      for (const lesson of change.lessons ?? []) this.writeLesson(lesson);
+      for (const change of changes) this.write(change);
     });
+  }
+
+  private write(change: Change): void {
+    this.writeCard(change.card);
+    change.card.tasks.forEach((task, position) => {
+      this.writeTask(change.card.id, task, position);
+    });
+    for (const event of change.events) {
+      this.db
+        .prepare('INSERT INTO domain_events (id, type, card_id, at, body) VALUES (?, ?, ?, ?, ?)')
+        .run(event.id, event.type, event.cardId, event.at, JSON.stringify(event));
+    }
+    for (const lesson of change.lessons ?? []) this.writeLesson(lesson);
+    for (const analysis of change.analyses ?? []) this.writeAnalysis(analysis);
+  }
+
+  analyses(): FailureAnalysis[] {
+    return this.db.prepare('SELECT * FROM failure_analyses ORDER BY requested_seq').all().map(toAnalysis);
+  }
+
+  private writeAnalysis(analysis: FailureAnalysis): void {
+    this.db
+      .prepare(
+        `INSERT INTO failure_analyses (id, card_id, task_id, agent, failure, status, requested_at, result, requested_seq)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, (SELECT COUNT(*) FROM failure_analyses))
+         ON CONFLICT(id) DO UPDATE SET status = excluded.status, result = excluded.result`,
+      )
+      .run(
+        analysis.id,
+        analysis.cardId,
+        analysis.taskId,
+        analysis.agent,
+        JSON.stringify(analysis.failure),
+        analysis.status,
+        analysis.requestedAt,
+        jsonOrNull(analysis.result),
+      );
   }
 
   lessons(): Lesson[] {
@@ -94,8 +129,8 @@ export class SqliteCardStore extends CardStore {
     this.db
       .prepare(
         `INSERT INTO cards (id, title, goal, work, repo_path, column_id, pull_request_url, ready_at, proposal, schedule,
-           issue, webhook, project_id, cost_limit_usd, pull_request_merged_at, attachments, away, created_seq)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COUNT(*) FROM cards))
+           issue, webhook, project_id, cost_limit_usd, pull_request_merged_at, attachments, away, prevention, created_seq)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COUNT(*) FROM cards))
          ON CONFLICT(id) DO UPDATE SET title = excluded.title, goal = excluded.goal, column_id = excluded.column_id,
            pull_request_url = excluded.pull_request_url, ready_at = excluded.ready_at, proposal = excluded.proposal,
            schedule = excluded.schedule, issue = excluded.issue, project_id = excluded.project_id,
@@ -120,6 +155,7 @@ export class SqliteCardStore extends CardStore {
         card.pullRequestMergedAt ?? null,
         jsonOrNull(card.attachments),
         jsonOrNull(card.away),
+        jsonOrNull(card.prevention),
       );
   }
 
@@ -180,6 +216,7 @@ export class SqliteCardStore extends CardStore {
       ...(typeof row['cost_limit_usd'] === 'number' ? { costLimitUsd: row['cost_limit_usd'] } : {}),
       ...optionalJson<readonly CardAttachment[]>('attachments', row['attachments']),
       ...optionalJson<NonNullable<Card['away']>>('away', row['away']),
+      ...optionalJson<NonNullable<Card['prevention']>>('prevention', row['prevention']),
       tasks,
     };
   }
@@ -218,6 +255,19 @@ function toLesson(row: Row): Lesson {
     requestedAt: String(row['requested_at']),
     ...optionalJson<HandoffNote>('handoffNote', row['handoff_note']),
     ...optionalJson<LessonDraft>('draft', row['draft']),
+  };
+}
+
+function toAnalysis(row: Row): FailureAnalysis {
+  return {
+    id: String(row['id']),
+    cardId: String(row['card_id']),
+    taskId: String(row['task_id']),
+    agent: String(row['agent']),
+    failure: JSON.parse(String(row['failure'])) as TaskFailureReason,
+    status: String(row['status']) as FailureAnalysisStatus,
+    requestedAt: String(row['requested_at']),
+    ...optionalJson<FailureAnalysisResult>('result', row['result']),
   };
 }
 

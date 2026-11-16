@@ -128,7 +128,7 @@ export function cardBadges(card: CardTileView): Badge[] {
   return badges;
 }
 
-const originNames = { schedule: 'Schedule', issue: 'Issue', webhook: 'Webhook' } as const;
+const originNames = { schedule: 'Schedule', issue: 'Issue', webhook: 'Webhook', prevention: 'Prevention' } as const;
 
 /** How long ago something happened, in a few characters: "now", "4m ago", "3h ago", "2d ago". */
 export function ago(at: IsoTimestamp, now: Date): string {

@@ -3,7 +3,8 @@ import type { LessonDraft } from '@agent-board/events';
 import type { Lesson } from '../domain/card.js';
 import { buildLessonPrompt, lessonDrafted, readLessonDraft } from '../domain/lesson.js';
 import { CardAccess } from './card-access.js';
-import { AgentCatalog, CardStore, LessonDrafter } from './ports.js';
+import { AgentCatalog, CardStore } from './ports.js';
+import { LessonDrafter } from './sessions/ports.js';
 
 /**
  * Drafts lessons: a one-turn session reads the rejection comment and the agent's role.md and proposes a new

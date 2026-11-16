@@ -21,7 +21,7 @@ import type {
   WorkFileContentView,
   WorkFileView,
 } from '@agent-board/events';
-import type { Card, Change, Lesson } from '../domain/card.js';
+import type { Card, Change, FailureAnalysis, Lesson } from '../domain/card.js';
 import type { NewAgent } from '../domain/new-agent.js';
 import type { FileLimits, LimitsChange, SavedLimits } from '../domain/limits.js';
 import type { Project, ProjectChange } from '../domain/project.js';
@@ -37,6 +37,10 @@ export abstract class CardStore {
   abstract history(id: CardId): BoardEvent[];
   /** Every lesson, oldest first. */
   abstract lessons(): Lesson[];
+  /** Saves several changes, each as `save` would, all in one transaction: every one is written, or none. */
+  abstract saveAll(changes: readonly Change[]): void;
+  /** Every failure analysis, oldest first. */
+  abstract analyses(): FailureAnalysis[];
 }
 
 export abstract class ProjectStore {
@@ -434,17 +438,6 @@ export abstract class IssueTracker {
   abstract labelledByWriter(folder: string, issue: number): Promise<boolean>;
   /** Comments on the issue, and returns the comment's link. */
   abstract comment(folder: string, issue: number, body: string): Promise<string>;
-}
-
-/** What a one-turn drafting session answered, and what it cost. */
-export interface DraftAnswer {
-  readonly text: string;
-  readonly costUsd: number;
-}
-
-/** Runs the short session that drafts a lesson. Rejects when the session fails. */
-export abstract class LessonDrafter {
-  abstract draft(prompt: string): Promise<DraftAnswer>;
 }
 
 /**

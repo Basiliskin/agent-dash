@@ -1,6 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import type { BoardEvent, CardId } from '@agent-board/events';
-import { DomainError, type Card, type Change, type EventContext, type Lesson } from '../domain/card.js';
+import {
+  DomainError,
+  type Card,
+  type Change,
+  type EventContext,
+  type FailureAnalysis,
+  type Lesson,
+} from '../domain/card.js';
 import { CardStore, Clock, IdGenerator, LiveFeed } from './ports.js';
 
 /** No card has this id. */
@@ -24,6 +31,7 @@ export class LessonNotFoundError extends Error {
 export class CardAccess {
   /** Cards whose review decision is still under way, such as a slow push. */
   private readonly deciding = new Set<CardId>();
+  private readonly savedListeners: ((change: Change) => void)[] = [];
 
   constructor(
     private readonly store: CardStore,
@@ -83,9 +91,31 @@ export class CardAccess {
     return this.ids.next();
   }
 
+  /** Calls `listener` with each change once it is saved, such as a task's failure. */
+  onSaved(listener: (change: Change) => void): void {
+    this.savedListeners.push(listener);
+  }
+
   save(change: Change): Card {
     this.store.save(change);
-    this.feed.publish(change.card.id, { type: 'card_changed', column: change.card.column });
+    this.announce(change);
     return change.card;
+  }
+
+  /** Saves the changes in one transaction, then announces each as `save` does. */
+  saveAll(changes: readonly Change[]): void {
+    this.store.saveAll(changes);
+    for (const change of changes) this.announce(change);
+  }
+
+  /** Tells the card's live viewers, then every `onSaved` listener. */
+  private announce(change: Change): void {
+    this.feed.publish(change.card.id, { type: 'card_changed', column: change.card.column });
+    for (const listener of this.savedListeners) listener(change);
+  }
+
+  /** Every failure analysis, oldest first. */
+  analyses(): FailureAnalysis[] {
+    return this.store.analyses();
   }
 }

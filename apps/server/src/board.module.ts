@@ -11,6 +11,7 @@ import { agentProviders } from './agents.module.js';
 import { LimitsController } from './interface/http/limits.controller.js';
 import { WorkPlaces } from './application/work-places.js';
 import { archiveProviders } from './archive.module.js';
+import { sessionProviders } from './sessions.module.js';
 import { GetBoardHandler, GetCardHandler, GetCardTraceHandler } from './application/card-queries.js';
 import { ListCardFilesHandler, ReadCardFileHandler } from './application/card-files.js';
 import { KillTaskHandler, PauseTaskHandler, ResumeTaskHandler } from './application/control-task.js';
@@ -28,7 +29,6 @@ import {
   RepoCheck,
   Clock,
   IdGenerator,
-  LessonDrafter,
   LiveFeed,
   Publisher,
   SessionLog,
@@ -95,7 +95,6 @@ import { GetLessonsHandler } from './application/lesson-queries.js';
 import { AcceptLessonHandler, DiscardLessonHandler, RedraftLessonHandler } from './application/review-lesson.js';
 import { SchedulerTimer } from './infrastructure/scheduler-timer.js';
 import { ClaudeCliRunner } from './infrastructure/claude/claude-cli-runner.js';
-import { ClaudeLessonDrafter } from './infrastructure/claude/claude-lesson-drafter.js';
 import { loadConfig, type ServerConfig } from './infrastructure/config.js';
 import { FileAgentCatalog } from './infrastructure/file-agent-catalog.js';
 import { FileAgentInstructions } from './infrastructure/file-agent-instructions.js';
@@ -164,6 +163,7 @@ const DATABASE = Symbol('DATABASE');
     ...agentProviders(CONFIG),
     ...archiveProviders(),
     ...reviewProviders(),
+    ...sessionProviders(CONFIG),
     {
       provide: WorkFolders,
       useFactory: (c: ServerConfig) => new DataDirWorkFolders(join(c.dataDir, 'work')),
@@ -203,12 +203,6 @@ const DATABASE = Symbol('DATABASE');
       provide: CardCost,
       useFactory: (limits: Limits, log: SessionLog) => new CardCost(limits, log),
       inject: [Limits, SessionLog],
-    },
-    {
-      provide: LessonDrafter,
-      useFactory: (c: ServerConfig) =>
-        new ClaudeLessonDrafter({ claudeBin: c.claudeBin, dataDir: c.dataDir, model: 'haiku', timeoutMs: 120_000 }),
-      inject: [CONFIG],
     },
     {
       provide: ScheduleCatalog,

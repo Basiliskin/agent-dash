@@ -62,6 +62,18 @@ CREATE TABLE IF NOT EXISTS lessons (
   requested_at TEXT NOT NULL,
   requested_seq INTEGER NOT NULL
 );
+-- One failure analysis per failed task: its request, status and result, as JSON.
+CREATE TABLE IF NOT EXISTS failure_analyses (
+  id TEXT PRIMARY KEY,
+  card_id TEXT NOT NULL REFERENCES cards(id),
+  task_id TEXT NOT NULL UNIQUE,
+  agent TEXT NOT NULL,
+  failure TEXT NOT NULL,
+  status TEXT NOT NULL,
+  requested_at TEXT NOT NULL,
+  result TEXT,
+  requested_seq INTEGER NOT NULL
+);
 -- The limits the user set on the Settings page: scope 'default', or 'agent:<name>' for one agent's own.
 CREATE TABLE IF NOT EXISTS limit_settings (
   scope TEXT PRIMARY KEY,
@@ -98,6 +110,7 @@ const ADDED_COLUMNS: readonly { table: string; column: string; definition: strin
   { table: 'projects', column: 'issues_chain', definition: "TEXT NOT NULL DEFAULT 'build'" },
   { table: 'cards', column: 'attachments', definition: 'TEXT' },
   { table: 'cards', column: 'away', definition: 'TEXT' },
+  { table: 'cards', column: 'prevention', definition: 'TEXT' },
 ];
 
 function addMissingColumns(db: DatabaseSync): void {

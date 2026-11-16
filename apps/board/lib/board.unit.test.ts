@@ -127,6 +127,8 @@ describe('a card’s look', () => {
       { text: 'Pull request', tone: 'quiet' },
     ]);
     expect(cardBadges(tile('x', 'backlog'))).toEqual([]);
+    const prevention = tile('x', 'backlog', { origin: { kind: 'prevention', label: 'checker-browser-one-origin' } });
+    expect(cardBadges(prevention)).toEqual([{ text: 'Prevention checker-browser-one-origin', tone: 'quiet' }]);
     const merged = tile('x', 'done', { pullRequestUrl: 'https://github.com/o/r/pull/1', pullRequestMerged: true });
     expect(cardBadges(merged)).toEqual([{ text: 'Merged', tone: 'quiet' }]);
   });

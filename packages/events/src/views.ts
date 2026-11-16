@@ -22,6 +22,7 @@ import type {
 } from './base.js';
 import type { ProjectId } from './projects.js';
 import type { SessionLineSummary } from './session.js';
+import type { PreventionOriginView, PreventionView } from './prevention.js';
 
 /** One task of a card's chain, in the order the chain runs them. */
 export interface ChainStepView {
@@ -91,9 +92,9 @@ export interface CardTileView extends CardSummaryView {
   archivedAt?: IsoTimestamp;
 }
 
-/** Where a card the server made came from: "nightly-deps", "#5", "build-failed". */
+/** Where a card the server made came from: "nightly-deps", "#5", "build-failed", or a prevention key. */
 export interface CardOriginView {
-  kind: 'schedule' | 'issue' | 'webhook';
+  kind: 'schedule' | 'issue' | 'webhook' | 'prevention';
   label: string;
 }
 
@@ -235,6 +236,10 @@ export interface CardDetailView extends CardSummaryView {
   costLimitUsd: number;
   /** Every file the user added to the card, in number order. */
   attachments: CardAttachment[];
+  /** For a prevention card: the failed card and task it was made for. */
+  prevention?: PreventionOriginView;
+  /** For a card whose task failed: each failure analysis, with the cards it made and the ideas it dropped. */
+  preventions?: PreventionView[];
 }
 
 /** Plan edits a task proposed, each described in words with the agent's reason. */

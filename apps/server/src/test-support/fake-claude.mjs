@@ -10,12 +10,16 @@
 //   FAKE_CLAUDE_HANG      "1" keeps running before the `result` line, until killed, as a session still at work would
 //   FAKE_CLAUDE_LINGER    "1" keeps running after the last line, until killed, as a session waiting on a
 //                         background task it started would
-//   FAKE_CLAUDE_RECORD    a file to write {args, cwd, env} into, so tests can check what the runner passed
+//   FAKE_CLAUDE_RECORD    a file to write {args, cwd, env, settings} into, so tests can check what the runner passed
+//                         (settings: the contents of the --settings file)
 //   FAKE_CLAUDE_COMMIT    "1" makes an empty commit in the working folder, as an agent that did work would
 //   FAKE_CLAUDE_REPORT    text to write to REPORT.md in the working folder, as a general-work agent would
 //   FAKE_CLAUDE_LISTEN    a port to leave an app listening on after the session ends, as an agent that started one would
 //   FAKE_CLAUDE_DRAFT_FIXTURE  what a lesson-drafting call (one with --no-session-persistence) prints,
 //                              default "lesson-draft.json"
+//   FAKE_CLAUDE_ANALYSIS_FIXTURE  what a failure analysis (one whose --settings file ends in failure-analysis.json)
+//                              prints, default "analysis-checker.json". "{{LINE}}" in it becomes the id of the first
+//                              session line in the prompt, so its evidence names a line the failed session has.
 import { execFileSync, spawn } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -29,7 +33,17 @@ if (record) {
   const env = Object.fromEntries(
     Object.entries(process.env).filter(([key]) => /^(GIT_|npm_config_cache|XDG_CONFIG_HOME)/.test(key)),
   );
-  writeFileSync(record, JSON.stringify({ args, cwd: process.cwd(), env }));
+  const settingsFile = args.includes('--settings') ? args[args.indexOf('--settings') + 1] : undefined;
+  const settings = settingsFile?.endsWith('.json') ? JSON.parse(readFileSync(settingsFile, 'utf8')) : undefined;
+  writeFileSync(record, JSON.stringify({ args, cwd: process.cwd(), env, settings }));
+}
+
+if (args.some((arg) => arg.endsWith('failure-analysis.json'))) {
+  const name = process.env.FAKE_CLAUDE_ANALYSIS_FIXTURE ?? 'analysis-checker.json';
+  const prompt = args[args.indexOf('-p') + 1] ?? '';
+  const line = /<session>\n\[([^\]]+)\]/.exec(prompt)?.[1] ?? 'no-line';
+  process.stdout.write(readFileSync(join(import.meta.dirname, 'fixtures', name), 'utf8').replaceAll('{{LINE}}', line));
+  process.exit(0);
 }
 
 if (args.includes('--no-session-persistence')) {

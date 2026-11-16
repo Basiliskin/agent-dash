@@ -2,6 +2,7 @@ import type {
   BoardEvent,
   CardEvent,
   LessonEvent,
+  PreventionEvent,
   ReviewRequestReason,
   SessionLineView,
   TaskEvent,
@@ -52,6 +53,7 @@ function agentOf(card: Card, taskId: string): string {
 
 function describeEvent(card: Card, event: BoardEvent): string {
   if (isLessonEvent(event)) return describeLessonEvent(event);
+  if (isPreventionEvent(event)) return describePreventionEvent(event);
   if (isCheckpointEvent(event)) return describeCheckpointEvent(event);
   if (event.type === 'card.questions_answered') return `You answered: ${answers(event.answers)}`;
   if ('taskId' in event) return describeTaskEvent(event);
@@ -95,6 +97,25 @@ function describeLessonEvent(event: LessonEvent): string {
       return `Set aside the lesson for ${event.agent}`;
     case 'lesson.redraft_requested':
       return `Asked to draft the lesson for ${event.agent} again`;
+  }
+}
+
+function isPreventionEvent(event: BoardEvent): event is PreventionEvent {
+  return event.type.startsWith('prevention.');
+}
+
+/** What the failure analysis of one of the card's failed tasks did. */
+function describePreventionEvent(event: PreventionEvent): string {
+  switch (event.type) {
+    case 'prevention.requested':
+      return `Asked for a failure analysis of ${event.agent}'s failure: ${describeFailure(event.failure)}`;
+    case 'prevention.analysed': {
+      const made = event.made.map((m) => m.title).join(' · ');
+      const dropped = event.dropped.length === 0 ? '' : `; dropped ${String(event.dropped.length)} idea(s)`;
+      return `Failure analysis made ${String(event.made.length)} prevention card(s)${made === '' ? '' : `: ${made}`}${dropped}`;
+    }
+    case 'prevention.failed':
+      return `Failure analysis failed: ${event.message}`;
   }
 }
 
@@ -182,6 +203,7 @@ function madeBy(event: Extract<BoardEvent, { type: 'card.created' }>): string {
   if (event.scheduledRun) return ` by schedule ${event.scheduledRun.schedule}`;
   if (event.issue) return ` from issue #${String(event.issue.number)}`;
   if (event.webhookCall) return ` by webhook ${event.webhookCall.webhook}`;
+  if (event.prevention) return ` by a failure analysis of card ${event.prevention.cardId} (${event.prevention.key})`;
   return '';
 }
 
