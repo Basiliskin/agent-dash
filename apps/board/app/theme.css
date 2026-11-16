@@ -367,6 +367,52 @@ body {
   font-size: 12.5px;
 }
 
+/* Files waiting to go with a checkpoint note: slim pills under the box, the 📎 button by Pass and Stop. */
+.ui .attachment-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ui .attachment-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px 2px 2px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--quiet-bg);
+  font-size: 12px;
+}
+
+.ui .attachment-pill img {
+  width: 22px;
+  height: 22px;
+  object-fit: cover;
+  border-radius: 50%;
+}
+
+.ui .attachment-pill button {
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--dim);
+}
+
+.ui .attachment-pills .error {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 12.5px;
+}
+
+.ui .checkpoint .attach-end {
+  margin-left: auto;
+}
+
+.ui .checkpoint button.attach {
+  font-size: 12.5px;
+}
+
 /* One-click suggested replies: what each does, its words, and whether the agent or the board wrote it. */
 .ui .replies {
   display: flex;

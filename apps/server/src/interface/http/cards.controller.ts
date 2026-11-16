@@ -137,12 +137,12 @@ export class CardsController {
 
   /**
    * Pushes the card's branch and opens a draft pull request, when its repo is on GitHub. At a checkpoint, the body's
-   * note says what the user decided, and the chain goes on.
+   * note says what the user decided, with any files in its `attachments`, and the chain goes on.
    */
   @Post(':id/approve')
   @HttpCode(200)
   approve(@Param('id') id: string, @Body() body: unknown): Promise<CardSummaryView> {
-    return this.commands.execute(new ApproveCardCommand(id, parseNoteBody(body)));
+    return this.commands.execute(new ApproveCardCommand(id, parseNoteBody(body), parseAttachments(body)));
   }
 
   /** Moves a Done card from the Board to the Archive page. */
@@ -188,11 +188,14 @@ export class CardsController {
     return this.commands.execute(new UpdatePullRequestCommand(id));
   }
 
-  /** Stops the card at its checkpoint with the body's note: its work is kept and the rest of the chain cancelled. */
+  /**
+   * Stops the card at its checkpoint with the body's note and any files in its `attachments`: its work is kept and
+   * the rest of the chain cancelled.
+   */
   @Post(':id/stop')
   @HttpCode(200)
   stop(@Param('id') id: string, @Body() body: unknown): Promise<CardSummaryView> {
-    return this.commands.execute(new StopAtCheckpointCommand(id, parseNoteBody(body) ?? ''));
+    return this.commands.execute(new StopAtCheckpointCommand(id, parseNoteBody(body) ?? '', parseAttachments(body)));
   }
 
   /** Sends the card back to its agent, in the same session, with the user's comment. */

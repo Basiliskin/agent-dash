@@ -173,6 +173,8 @@ export interface CardCheckpointPassed
   note: string;
   appliedPlanEditEventIds: EventId[];
   nextTaskId: TaskId;
+  /** Files the user added to the note; every later task of the chain gets them with it. */
+  attachments?: Attachment[];
 }
 
 /**
@@ -183,6 +185,8 @@ export interface CardStoppedAtCheckpoint
   extends CardTransition<'card.stopped_at_checkpoint', 'needs_review', 'done', UserActor>, CheckpointRecord {
   taskId: TaskId;
   note: string;
+  /** Files the user added to the note, kept as a record: no task is left to read them. */
+  attachments?: Attachment[];
 }
 
 /**

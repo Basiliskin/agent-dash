@@ -2,44 +2,50 @@
 
 import { useState, type ReactElement } from 'react';
 import type { CardDetailView } from '@agent-board/events';
+import { removePlaceholder } from '../lib/attachments';
 import { checkpointChoice, type CheckpointChoice } from '../lib/card-detail';
+import {
+  AttachableTextarea,
+  AttachmentPills,
+  PickButton,
+  useAttachmentDraft,
+  type AttachmentDraft,
+} from './attachments';
 import { serverApi } from './server-api';
 import { useCopy } from './toast';
 import { useServerAction } from './use-server-action';
 
 /**
- * At a checkpoint: where to try the work, and the note that passes the checkpoint or stops the card there. Nothing
- * when the card does not wait at one. Deciding pushes the work's branch first, which can take a while, so the box
+ * At a checkpoint: where to try the work, and the note that passes the checkpoint or stops the card there, with any
+ * files pasted, dropped or picked for it; every later task reads them with the note. Nothing when the card does not
+ * wait at one. Deciding pushes the work's branch first, which can take a while, so the box
  * says so and takes no second click until the server answers.
  */
 export function CheckpointDecision({ card }: { readonly card: CardDetailView }): ReactElement | null {
   const [note, setNote] = useState('');
   const [stopping, setStopping] = useState(false);
+  const draft = useAttachmentDraft(card.attachments);
   const { busy, error, act } = useServerAction(() => {
     setNote('');
+    draft.clear();
   });
   const choice = checkpointChoice(card);
   if (choice === undefined) return null;
   const blocked = busy || note.trim() === '';
   const decide = (stop: boolean) => () => {
     setStopping(stop);
-    act(() => (stop ? serverApi.stopAtCheckpoint(card.id, note) : serverApi.approve(card.id, note)), {
-      toast: stop ? 'Stopped at the checkpoint' : 'Checkpoint passed',
-    });
+    act(
+      async () => {
+        const files = await draft.body();
+        return stop ? serverApi.stopAtCheckpoint(card.id, note, files) : serverApi.approve(card.id, note, files);
+      },
+      { toast: stop ? 'Stopped at the checkpoint' : 'Checkpoint passed' },
+    );
   };
   return (
     <section className="checkpoint" aria-label="Checkpoint" aria-busy={busy}>
       <TryIt choice={choice} />
-      <textarea
-        aria-label="Note"
-        rows={3}
-        placeholder="What did you decide? The next task reads this (needed to pass or stop)"
-        value={note}
-        disabled={busy}
-        onChange={(e) => {
-          setNote(e.target.value);
-        }}
-      />
+      <NoteBox note={note} setNote={setNote} draft={draft} busy={busy} />
       <div className="row">
         <Decide
           label={busy && !stopping ? 'Passing…' : choice.passLabel}
@@ -48,10 +54,45 @@ export function CheckpointDecision({ card }: { readonly card: CardDetailView }):
           onClick={decide(false)}
         />
         <Decide label={busy && stopping ? 'Stopping…' : 'Stop here'} disabled={blocked} onClick={decide(true)} />
+        <span className="attach-end">
+          <PickButton draft={draft} disabled={busy} />
+        </span>
       </div>
       {busy && <p className="dim">Keeping this work&apos;s branch on GitHub first; this can take a few seconds.</p>}
       {error !== undefined && <p className="error">{error}</p>}
     </section>
+  );
+}
+
+interface NoteBoxProps {
+  readonly note: string;
+  readonly setNote: (change: (note: string) => string) => void;
+  readonly draft: AttachmentDraft;
+  readonly busy: boolean;
+}
+
+/** The note, which takes pasted and dropped files, and the files waiting to go with it as slim pills. */
+function NoteBox({ note, setNote, draft, busy }: NoteBoxProps): ReactElement {
+  return (
+    <>
+      <AttachableTextarea
+        aria-label="Note"
+        rows={3}
+        placeholder="What did you decide? The next task reads this (needed to pass or stop)"
+        value={note}
+        disabled={busy}
+        onChange={(text) => {
+          setNote(() => text);
+        }}
+        draft={draft}
+      />
+      <AttachmentPills
+        draft={draft}
+        onRemoved={(attachment) => {
+          setNote((now) => removePlaceholder(now, attachment));
+        }}
+      />
+    </>
   );
 }
 

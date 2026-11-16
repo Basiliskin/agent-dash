@@ -6,13 +6,15 @@ import {
   attach,
   attachmentFileName,
   attachmentLines,
+  attachmentPaths,
   goalAttachments,
   isImage,
   placeholder,
 } from './attachments.js';
 import { createCard, moveCardToReady } from './card.js';
 import { finishTask } from './chain.js';
-import { RULES, backlogCard, context, laterContext, reviewCard, runningCard } from './fixtures.test.js';
+import { passCheckpoint, stopAtCheckpoint } from './checkpoint.js';
+import { RULES, backlogCard, checkpointCard, context, laterContext, reviewCard, runningCard } from './fixtures.test.js';
 import { answerQuestions } from './questions.js';
 import { rejectCard } from './review.js';
 
@@ -54,6 +56,22 @@ describe('attach', () => {
     const { card: after, events } = attach(answering, [SHOT]);
     expect(after.attachments).toEqual([{ ...SHOT, taskId: answering.task.id }]);
     expect(events[0]).toMatchObject({ type: 'card.questions_answered', attachments: [SHOT] });
+  });
+
+  it('gives a checkpoint note’s files to the checkpoint task, which keeps them with the note', () => {
+    const card = checkpointCard();
+    const workspace = { sessionId: 's', worktreePath: '/wt', branch: 'task/n' };
+    const passing = passCheckpoint(card, { note: 'See [image 1]' }, workspace, laterContext());
+    const { card: after, events } = attach(passing, [SHOT]);
+    const checkpoint = after.tasks[0];
+    expect(after.attachments).toEqual([{ ...SHOT, taskId: checkpoint?.id }]);
+    expect(checkpoint?.checkpointPassed).toEqual({ note: 'See [image 1]', attachments: [SHOT] });
+    expect(after.tasks[1]?.checkpointPassed).toBeUndefined();
+    expect(events.find((e) => e.type === 'card.checkpoint_passed')).toMatchObject({ attachments: [SHOT] });
+
+    const stopping = attach(stopAtCheckpoint(card, { note: 'No, see [file 2]' }, laterContext()), [LOG]);
+    expect(stopping.card.tasks[0]?.checkpointPassed?.attachments).toEqual([LOG]);
+    expect(stopping.events[0]).toMatchObject({ type: 'card.stopped_at_checkpoint', attachments: [LOG] });
   });
 
   it('changes nothing without files', () => {
@@ -112,6 +130,12 @@ describe('goalAttachments', () => {
     const card = { ...backlogCard(), attachments: [SHOT, { ...LOG, taskId: 't1' }] };
     expect(goalAttachments(card)).toEqual([SHOT]);
     expect(goalAttachments(backlogCard())).toEqual([]);
+  });
+});
+
+describe('attachmentPaths', () => {
+  it('gives each file’s label, name and path', () => {
+    expect(attachmentPaths([SHOT], '/a')).toEqual(['[image 1] shot.png: /a/1-shot.png']);
   });
 });
 

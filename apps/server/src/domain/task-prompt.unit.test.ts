@@ -216,6 +216,29 @@ describe('buildTaskPrompt around a checkpoint', () => {
     expect(continuing).not.toContain('fresh');
   });
 
+  it('lists the files the user added to the checkpoint note under it, when it knows where they are kept', () => {
+    const c = chainOf('fresh', true);
+    const [first, second] = c.tasks;
+    if (!first || !second) throw new Error('no tasks');
+    const shot = { number: 2, name: 'pick.png', mediaType: 'image/png', size: 9 };
+    const withFiles: Card = {
+      ...c,
+      tasks: [{ ...first, checkpointPassed: { note: 'Like [image 2]', attachments: [shot] } }, second],
+    };
+    const build = (folder?: string) =>
+      buildTaskPrompt({
+        card: withFiles,
+        task: second,
+        role: 'Role',
+        ...(folder ? { attachmentsFolder: folder } : {}),
+      });
+    expect(build('/att')).toContain('The user, at this checkpoint: Like [image 2]\nThe note points at these files');
+    expect(build('/att')).toContain('[image 2] pick.png: /att/2-pick.png');
+    expect(build()).not.toContain('pick.png');
+    const plain = buildTaskPrompt({ card: c, task: second, role: 'Role', attachmentsFolder: '/att' });
+    expect(plain).not.toContain('The note points at these files');
+  });
+
   it('reads the branch from the task when no record was kept, and says nothing of branches for general work', () => {
     const c = chainOf('fresh', true);
     const [first, second] = c.tasks;

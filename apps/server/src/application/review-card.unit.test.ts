@@ -14,6 +14,7 @@ import {
   StopAtCheckpointCommand,
   StopAtCheckpointHandler,
   SendBackExtras,
+  WorkKeeping,
 } from './review-card.js';
 
 const HANDOFF = '## Done\nA\n## Found\nB\n## Left\nC\n## Risks\nD';
@@ -48,7 +49,7 @@ function chainInReview(app: FakeApp): Card {
 }
 
 function approve(app: FakeApp): ApproveCardHandler {
-  return new ApproveCardHandler(app.cards, app.publisher, app.launcher, app.policy);
+  return new ApproveCardHandler(app.cards, new WorkKeeping(app.publisher, app.attachments), app.launcher, app.policy);
 }
 
 function reject(app: FakeApp): RejectCardHandler {
@@ -284,6 +285,32 @@ describe('approving at a checkpoint', () => {
     expect(app.runner.started.at(-1)?.spec.prompt).toContain('The user, at this checkpoint: Go with B');
   });
 
+  it('writes the note’s files, keeps them with the note and lists them for the next task', async () => {
+    const app = fakeApp();
+    const card = cardInReview(app, HANDOFF, PROTOTYPE);
+    const file = { number: 1, name: 'pick.png', mediaType: 'image/png', bytes: new Uint8Array([1, 2, 3]) };
+    await approve(app).execute(new ApproveCardCommand(card.id, 'Like [image 1]', [file]));
+    await settle();
+
+    expect(app.attachmentFiles.saved.has(`/attachments/${card.id}/1-pick.png`)).toBe(true);
+    const saved = app.store.get(card.id);
+    const kept = { number: 1, name: 'pick.png', mediaType: 'image/png', size: 3 };
+    expect(saved?.attachments).toEqual([{ ...kept, taskId: card.tasks[0]?.id }]);
+    expect(saved?.tasks[0]?.checkpointPassed?.attachments).toEqual([kept]);
+    expect(app.store.events.find((e) => e.type === 'card.checkpoint_passed')).toMatchObject({ attachments: [kept] });
+    expect(app.runner.started.at(-1)?.spec.prompt).toContain(`[image 1] pick.png: /attachments/${card.id}/1-pick.png`);
+  });
+
+  it('refuses files with an approval that is not at a checkpoint', async () => {
+    const app = fakeApp();
+    const card = cardInReview(app);
+    const file = { number: 1, name: 'a.txt', mediaType: 'text/plain', bytes: new Uint8Array([1]) };
+    await expect(approve(app).execute(new ApproveCardCommand(card.id, undefined, [file]))).rejects.toThrow(
+      'only at a checkpoint',
+    );
+    expect(app.publisher.published).toEqual([]);
+  });
+
   it('leaves the card at the checkpoint when its branch cannot be pushed', async () => {
     const app = fakeApp();
     const card = cardInReview(app, HANDOFF, PROTOTYPE);
@@ -295,7 +322,7 @@ describe('approving at a checkpoint', () => {
 
 describe(StopAtCheckpointHandler.name, () => {
   function stop(app: FakeApp): StopAtCheckpointHandler {
-    return new StopAtCheckpointHandler(app.cards, app.publisher, app.policy);
+    return new StopAtCheckpointHandler(app.cards, new WorkKeeping(app.publisher, app.attachments), app.policy);
   }
 
   it('keeps the branch, cancels the rest of the chain, moves the card to Done and removes the worktree', async () => {
@@ -306,6 +333,17 @@ describe(StopAtCheckpointHandler.name, () => {
     expect(app.publisher.kept).toHaveLength(1);
     expect(app.store.get(card.id)?.tasks.map((t) => t.status)).toEqual(['done', 'cancelled', 'cancelled']);
     expect(app.workspaces.removed).toHaveLength(1);
+  });
+
+  it('keeps the note’s files as a record of the decision', async () => {
+    const app = fakeApp();
+    const card = cardInReview(app, HANDOFF, PROTOTYPE);
+    const file = { number: 1, name: 'why.txt', mediaType: 'text/plain', bytes: new Uint8Array([1]) };
+    await stop(app).execute(new StopAtCheckpointCommand(card.id, 'See [file 1]', [file]));
+    expect(app.attachmentFiles.saved.has(`/attachments/${card.id}/1-why.txt`)).toBe(true);
+    expect(app.store.events.find((e) => e.type === 'card.stopped_at_checkpoint')).toMatchObject({
+      attachments: [{ number: 1, name: 'why.txt' }],
+    });
   });
 
   it('refuses an empty note, and a card that does not wait at a checkpoint', async () => {

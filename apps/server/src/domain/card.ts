@@ -2,7 +2,7 @@ import type {
   AgentName,
   BoardEvent,
   ChainStep,
-  CheckpointRecord,
+  CheckpointDecided,
   CheckpointThen,
   CardColumn,
   CardId,
@@ -55,8 +55,8 @@ export interface Task {
   readonly updatesFrom?: string;
 }
 
-/** A checkpoint the user decided on: what they said, and where its work is kept. */
-export type CheckpointPassed = CheckpointRecord & { readonly note: string };
+/** A checkpoint the user decided on: what they said, any files they added to it, and where its work is kept. */
+export type CheckpointPassed = Readonly<CheckpointDecided>;
 
 export interface Card {
   readonly id: CardId;

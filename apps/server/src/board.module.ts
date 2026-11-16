@@ -16,13 +16,7 @@ import { ListCardFilesHandler, ReadCardFileHandler } from './application/card-fi
 import { KillTaskHandler, PauseTaskHandler, ResumeTaskHandler } from './application/control-task.js';
 import { CreateCardHandler } from './application/create-card.js';
 import { MoveCardToReadyHandler } from './application/move-card-to-ready.js';
-import {
-  ApproveCardHandler,
-  RejectCardHandler,
-  AskAgentToFixHandler,
-  StopAtCheckpointHandler,
-  SendBackExtras,
-} from './application/review-card.js';
+import { reviewProviders } from './review.module.js';
 import {
   AgentFiles,
   AgentInstructions,
@@ -169,6 +163,7 @@ const DATABASE = Symbol('DATABASE');
     ...limitProviders(CONFIG, DATABASE),
     ...agentProviders(CONFIG),
     ...archiveProviders(),
+    ...reviewProviders(),
     {
       provide: WorkFolders,
       useFactory: (c: ServerConfig) => new DataDirWorkFolders(join(c.dataDir, 'work')),
@@ -254,7 +249,6 @@ const DATABASE = Symbol('DATABASE');
     GetWebhooksHandler,
     NewCards,
     Attachments,
-    SendBackExtras,
     ChainPicker,
     ScheduleRunner,
     GetSchedulesHandler,
@@ -271,10 +265,6 @@ const DATABASE = Symbol('DATABASE');
     LessonDrafting,
     CreateCardHandler,
     MoveCardToReadyHandler,
-    ApproveCardHandler,
-    StopAtCheckpointHandler,
-    RejectCardHandler,
-    AskAgentToFixHandler,
     AnswerQuestionsHandler,
     RaiseCostLimitHandler,
     MergePullRequestHandler,

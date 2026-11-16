@@ -132,7 +132,7 @@ export interface Attachment {
 
 /** An attachment as the card holds it: one without a task came with the goal, and every task gets it. */
 export interface CardAttachment extends Attachment {
-  /** The task the send-back comment or answers it came with went to. */
+  /** The task the send-back comment or answers it came with went to, or the checkpoint its note decided. */
   taskId?: TaskId;
 }
 
@@ -151,4 +151,11 @@ export interface CheckpointRecord {
   recordBranch?: string;
   /** The pushed branch on GitHub; absent when the repo is not on GitHub or the branch has no commits. */
   recordUrl?: string;
+}
+
+/** What the user decided at a checkpoint: their note, any files they added to it, and where its work is kept. */
+export interface CheckpointDecided extends CheckpointRecord {
+  note: string;
+  /** Files the user added to the note; every task after the checkpoint reads them with it. */
+  attachments?: Attachment[];
 }

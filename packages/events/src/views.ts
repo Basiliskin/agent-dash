@@ -4,7 +4,7 @@ import type {
   CardColumn,
   CardWork,
   CardId,
-  CheckpointRecord,
+  CheckpointDecided,
   CheckpointThen,
   HandoffNote,
   IsoTimestamp,
@@ -195,7 +195,7 @@ export interface TaskView {
   /** The card stops for the user's review after this task; what the next one starts from. */
   checkpoint?: CheckpointThen;
   /** What the user said at this checkpoint, and where its work is kept. */
-  checkpointPassed?: CheckpointRecord & { note: string };
+  checkpointPassed?: CheckpointDecided;
 }
 
 /** One summary entry of a stored session line. `id` is unique and sorts in arrival order. */
