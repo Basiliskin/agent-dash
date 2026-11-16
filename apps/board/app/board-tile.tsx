@@ -1,8 +1,8 @@
 'use client';
 
 import type { ReactElement } from 'react';
-import type { CardTileView, ChainStepView } from '@agent-board/events';
-import { canPutAway, deleteQuestion } from '../lib/archive';
+import type { CardSummaryView, CardTileView, ChainStepView } from '@agent-board/events';
+import { canDelete, canPutAway, deleteQuestion } from '../lib/archive';
 import { cardAction, cardBadges, cardFacts, cardTone } from '../lib/board';
 import { suggestedReplies } from '../lib/suggested-replies';
 import { ActButton } from './act-button';
@@ -66,12 +66,12 @@ export function BoardTile({ card, project, selected, now, onSelect, server }: Ti
 }
 
 /**
- * The tile's quick action, and Archive and Delete once the card is Done. A card with suggested replies shows those
- * in place of the quick action.
+ * The tile's quick action, Archive and Delete once the card is Done, and Delete while it waits in Backlog. A card
+ * with suggested replies shows those in place of the quick action.
  */
 function TileActions({ card, server }: { readonly card: CardTileView; readonly server: ServerAction }) {
   const action = suggestedReplies(card).length > 0 ? ({ kind: 'none' } as const) : cardAction(card);
-  if (action.kind === 'none' && !canPutAway(card)) return null;
+  if (action.kind === 'none' && !canDelete(card)) return null;
   return (
     <div className="tile-actions">
       {action.kind !== 'none' && (
@@ -85,7 +85,11 @@ function TileActions({ card, server }: { readonly card: CardTileView; readonly s
           call={() => QUICK_CALLS[action.kind](card.id)}
         />
       )}
-      {canPutAway(card) && <PutAwayButtons card={card} server={server} />}
+      {canPutAway(card) ? (
+        <PutAwayButtons card={card} server={server} />
+      ) : (
+        canDelete(card) && <DeleteButton card={card} server={server} />
+      )}
     </div>
   );
 }
@@ -112,15 +116,33 @@ export function PutAwayButtons(props: {
           toast: archived ? 'Archived again' : 'Back on the Board',
         }}
       />
-      <ConfirmButton
-        label="Delete"
-        ask={deleteQuestion(card)}
-        busy={server.busy}
-        onYes={() => {
-          server.act(() => serverApi.deleteCard(card.id), { key: `delete:${card.id}`, toast: 'Deleted for good' });
-        }}
-      />
+      <DeleteButton card={card} server={server} />
     </>
+  );
+}
+
+/** Delete, after one confirm, on a Done or Backlog card. There is no Undo: nothing brings the card back. */
+export function DeleteButton(props: {
+  readonly card: Pick<CardTileView, 'id' | 'pullRequestUrl' | 'pullRequestMerged'> &
+    Pick<CardSummaryView, 'title' | 'column' | 'work'>;
+  readonly server: ServerAction;
+  /** Runs once the card is deleted, such as leaving its page. */
+  readonly done?: () => void;
+}): ReactElement {
+  const { card, server, done } = props;
+  return (
+    <ConfirmButton
+      label="Delete"
+      ask={deleteQuestion(card)}
+      busy={server.busy}
+      onYes={() => {
+        server.act(() => serverApi.deleteCard(card.id), {
+          key: `delete:${card.id}`,
+          toast: 'Deleted for good',
+          ...(done === undefined ? {} : { done }),
+        });
+      }}
+    />
   );
 }
 

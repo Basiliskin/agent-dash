@@ -366,4 +366,21 @@ describe('archiving and deleting Done cards', () => {
     expect((await send('GET', `/cards/${card.id}`)).status).toBe(404);
     expect((await send('POST', `/cards/${card.id}/restore`)).status).toBe(404);
   });
+
+  it('deletes a Backlog card for good, and refuses one in Ready', async () => {
+    const onBoard = async () => ((await (await send('GET', '/cards')).json()) as CardTileView[]).map((c) => c.id);
+    const backlog = await createCard('Made by mistake');
+
+    expect((await send('DELETE', `/cards/${backlog.id}`)).status).toBe(200);
+    expect(await onBoard()).not.toContain(backlog.id);
+    expect((await send('GET', `/cards/${backlog.id}`)).status).toBe(404);
+    expect((await send('POST', `/cards/${backlog.id}/ready`)).status).toBe(404);
+    expect((await send('DELETE', `/cards/${backlog.id}`)).status).toBe(404);
+
+    const inReview = await cardInReview();
+    const refused = await send('DELETE', `/cards/${inReview.id}`);
+    expect(refused.status).toBe(409);
+    expect(await refused.text()).toContain('only Done and Backlog cards can be');
+    expect(await onBoard()).toContain(inReview.id);
+  });
 });

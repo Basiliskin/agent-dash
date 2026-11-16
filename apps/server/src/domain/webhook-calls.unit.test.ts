@@ -41,6 +41,13 @@ describe('openWebhookCard', () => {
     expect(openWebhookCard('build-failed', [open, webhookCard('build-failed', 'done')])).toBeUndefined();
     expect(openWebhookCard('build-failed', [webhookCard('other', 'ready'), backlogCard()])).toBeUndefined();
   });
+
+  it('leaves deleted cards out, so one never holds back a later call', () => {
+    const deleted: Card = { ...webhookCard('build-failed', 'backlog'), away: { kind: 'deleted', at: 'T3' } };
+    expect(openWebhookCard('build-failed', [webhookCard('build-failed', 'done'), deleted])).toBeUndefined();
+    const open = webhookCard('build-failed', 'needs_review');
+    expect(openWebhookCard('build-failed', [open, deleted])).toBe(open);
+  });
 });
 
 describe('skipWebhookCall', () => {

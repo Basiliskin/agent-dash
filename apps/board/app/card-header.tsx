@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useState, type ReactElement } from 'react';
 import type { CardDetailView } from '@agent-board/events';
 import { canMerge, cardTone, money, reviewLabel } from '../lib/board';
@@ -9,6 +10,7 @@ import { controlActions, costRoom, lessonLabel, reviewActions } from '../lib/car
 import { originText } from '../lib/card-page';
 import { ActButton } from './act-button';
 import { ApproveButton } from './approve-button';
+import { DeleteButton } from './board-tile';
 import { PullRequestActions } from './pull-request-actions';
 import { CostLimit } from './cost-limit';
 import { useAttachmentDraft } from './attachments';
@@ -42,26 +44,37 @@ export function CardHeader({ card }: { card: CardDetailView }): ReactElement {
 }
 
 /**
- * The one action Backlog and Done have: Move to Ready, which starts the card once a slot is free and plan usage
- * allows, and Merge PR, which lands the pull request an approved card opened.
+ * The actions Backlog and Done have: Move to Ready, which starts the card once a slot is free and plan usage allows,
+ * and Delete, which removes a Backlog card for good and goes back to the Board; and Merge PR, which lands the pull
+ * request an approved card opened.
  */
 function ColumnAction({ card }: { card: CardDetailView }): ReactElement | null {
   const server = useServerAction();
+  const router = useRouter();
   if (card.column !== 'backlog' && !canMerge(card)) return null;
   return (
     <div className="card-actions">
       {card.column === 'done' ? (
         <PullRequestActions key={card.id} card={card} server={server} />
       ) : (
-        <ActButton
-          server={server}
-          id="ready"
-          label="Move to Ready"
-          busyLabel="Moving…"
-          toast="Moved to Ready"
-          className="primary"
-          call={() => serverApi.moveToReady(card.id)}
-        />
+        <>
+          <DeleteButton
+            card={card}
+            server={server}
+            done={() => {
+              router.push('/');
+            }}
+          />
+          <ActButton
+            server={server}
+            id="ready"
+            label="Move to Ready"
+            busyLabel="Moving…"
+            toast="Moved to Ready"
+            className="primary"
+            call={() => serverApi.moveToReady(card.id)}
+          />
+        </>
       )}
       {server.error && <p className="error">{server.error}</p>}
     </div>

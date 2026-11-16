@@ -45,7 +45,7 @@ Where the user puts a Done card away so it leaves the Board: a page that lists a
 _Avoid_: Hide, close, done-done
 
 **Delete (a card)**:
-Removing a Done card for good, after one confirm: it shows nowhere and cannot be restored. Its events, attachments, branches and pull request are kept, so history is never rewritten.
+Removing a Done or Backlog card for good, after one confirm: it shows nowhere and cannot be restored. Its events, attachments, folder, branches and pull request are kept, so history is never rewritten. A card in Ready, Running or Needs review cannot be deleted.
 _Avoid_: Trash, purge, remove
 
 **Task**:

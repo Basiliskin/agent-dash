@@ -17,6 +17,9 @@ import { madeCards } from './made-cards.js';
 import { NewCards } from './new-cards.js';
 import { IssueTracker, NotOnGitHubError, type TrackedIssue } from './ports.js';
 
+/** Why a labelled issue whose card the user deleted makes no card: each issue makes one. */
+export const CARD_DELETED = 'card deleted';
+
 const UNTRUSTED =
   'The agent-board label was not added by an account with write access to the repo, so it makes no card';
 
@@ -35,7 +38,8 @@ export class IssueSources {
 /**
  * One project's GitHub Issues, kept in step with its issue cards: posts the comments approved cards are owed, reads
  * the labelled issues when due, makes cards for new ones, lets Backlog cards follow their issue, and records an issue
- * that was closed or lost its label. A project whose repo is not on GitHub has nothing to sync.
+ * that was closed or lost its label. An issue whose card was deleted makes no other and is not followed. A project
+ * whose repo is not on GitHub has nothing to sync.
  */
 export class ProjectIssues {
   private repo: string | undefined;
@@ -107,6 +111,10 @@ export class ProjectIssues {
     const skipped = new Map<number, IssueProblemView>();
     for (const issue of issues) {
       const card = byNumber.get(issue.number);
+      if (card?.away?.kind === 'deleted') {
+        skipped.set(issue.number, { ...link(issue), problem: CARD_DELETED });
+        continue;
+      }
       if (card) {
         this.follow(card, issue);
         continue;
@@ -153,11 +161,15 @@ export class ProjectIssues {
     return this.trusted.has(issue);
   }
 
-  /** An issue card not yet Done whose issue is no longer listed: closed, or its label was taken off. */
+  /** An issue card not yet Done nor deleted whose issue is no longer listed: closed, or its label was taken off. */
   private async recordLeft(listed: ReadonlySet<number>): Promise<void> {
     const { tracker, cards } = this.sources;
     const gone = this.issueCards().filter(
-      (card) => card.column !== 'done' && card.issue.left === undefined && !listed.has(card.issue.number),
+      (card) =>
+        card.column !== 'done' &&
+        card.away?.kind !== 'deleted' &&
+        card.issue.left === undefined &&
+        !listed.has(card.issue.number),
     );
     for (const card of gone) {
       const state = await tracker.state(this.project.folder, card.issue.number);

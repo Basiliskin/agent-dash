@@ -23,7 +23,7 @@ export class RaiseCostLimitHandler implements ICommandHandler<RaiseCostLimitComm
   execute({ cardId, limitUsd }: RaiseCostLimitCommand): Promise<CardSummaryView> {
     // A decision, so it never races a send-back that reads the limit.
     return this.cards.decide(cardId, () => {
-      const card = this.cards.load(cardId);
+      const card = this.cards.shown(cardId);
       const change = raiseCostLimit(card, limitUsd, this.cost.limitFor(card), this.cards.context());
       return Promise.resolve(toSummaryView(this.cards.save(change)));
     });

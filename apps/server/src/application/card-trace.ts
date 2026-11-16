@@ -140,8 +140,7 @@ const NOTES = {
     `Reopened: pull request ${event.pullRequestUrl} conflicts with ${event.base}, so the ${event.agent} resolves them`,
   'card.archived': () => 'Archived: moved from the Board to the Archive page',
   'card.restored': () => 'Restored from the Archive page to the Board',
-  'card.deleted': (event: Extract<CardEvent, { type: 'card.deleted' }>) =>
-    `Deleted for good${event.wasArchived ? ' from the Archive page' : ''}`,
+  'card.deleted': (event: Extract<CardEvent, { type: 'card.deleted' }>) => `Deleted for good${deletedFrom(event)}`,
 } as const;
 
 function isNoteEvent(event: CardEvent): event is NoteEvent {
@@ -281,4 +280,10 @@ function isPlainFailure(
   reason: TaskFailureReason,
 ): reason is Extract<TaskFailureReason, { kind: keyof typeof PLAIN_FAILURES }> {
   return reason.kind in PLAIN_FAILURES;
+}
+
+/** Where a card was deleted from, when it was not the Board's Done list. */
+function deletedFrom(event: Extract<CardEvent, { type: 'card.deleted' }>): string {
+  if (event.wasArchived) return ' from the Archive page';
+  return event.fromColumn === 'backlog' ? ' from Backlog' : '';
 }

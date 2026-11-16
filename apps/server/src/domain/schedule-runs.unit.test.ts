@@ -56,6 +56,23 @@ describe('decideRun', () => {
     const skipped = skipRun(open, at(16, 9).toISOString(), context()).card;
     expect(decideRun('weekly', MONDAYS, [skipped], at(16, 12))).toEqual({ kind: 'none' });
   });
+
+  it('is never held back by a deleted card, whose run still counts as handled', () => {
+    const open = scheduledCard(at(9, 9), 'ready');
+    const deleted: Card = { ...open, column: 'backlog', away: { kind: 'deleted', at: at(9, 10).toISOString() } };
+    expect(decideRun('weekly', MONDAYS, [deleted], at(16, 9, 1))).toEqual({
+      kind: 'run',
+      dueAt: at(16, 9).toISOString(),
+    });
+    expect(
+      decideRun(
+        'weekly',
+        MONDAYS,
+        [{ ...deleted, schedule: { name: 'weekly', dueAt: at(16, 9).toISOString() } }],
+        at(16, 9, 30),
+      ),
+    ).toEqual({ kind: 'none' });
+  });
 });
 
 describe('skipRun', () => {

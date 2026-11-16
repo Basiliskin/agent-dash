@@ -7,10 +7,11 @@ const SHOWN = 30;
 
 /**
  * The cards a schedule, webhook or the issue sync made, newest first: when each was made (its first event), where
- * it is now, and whether a failed task holds it.
+ * it is now, and whether a failed task holds it. A deleted card shows nowhere, so not here either.
  */
 export function madeCards(cards: readonly Card[], history: (id: CardId) => readonly BoardEvent[]): MadeCardView[] {
   return cards
+    .filter((card) => card.away?.kind !== 'deleted')
     .map((card) => ({
       cardId: card.id,
       title: card.title,

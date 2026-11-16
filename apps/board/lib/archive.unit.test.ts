@@ -12,6 +12,7 @@ import {
   pickedShown,
   togglePicked,
   archivedFacts,
+  canDelete,
   canPutAway,
   deleteQuestion,
   filterArchive,
@@ -52,6 +53,16 @@ describe('canPutAway', () => {
     expect(canPutAway({ column: 'done' })).toBe(true);
     expect(canPutAway({ column: 'needs_review' })).toBe(false);
     expect(canPutAway({ column: 'running' })).toBe(false);
+  });
+});
+
+describe('canDelete', () => {
+  it('offers delete on Done and Backlog cards, and never on a Ready card, which can start at any moment', () => {
+    expect(canDelete({ column: 'done' })).toBe(true);
+    expect(canDelete({ column: 'backlog' })).toBe(true);
+    expect(canDelete({ column: 'ready' })).toBe(false);
+    expect(canDelete({ column: 'running' })).toBe(false);
+    expect(canDelete({ column: 'needs_review' })).toBe(false);
   });
 });
 
@@ -108,6 +119,16 @@ describe('deleteQuestion', () => {
     );
     expect(deleteQuestion(tile('x', 'Menu', { pullRequestUrl: URL }))).toMatch(
       /kept\. Its pull request stays open on GitHub\.$/,
+    );
+  });
+
+  it('asks about a Backlog card without the Archive or branches, keeping a general card’s folder', () => {
+    expect(deleteQuestion(tile('x', 'Menu', { column: 'backlog' }))).toBe(
+      'Delete “Menu” for good? It leaves the Board and cannot be restored. Its history and attachments are kept.',
+    );
+    expect(deleteQuestion(tile('x', 'Report', { column: 'backlog', work: 'general' }))).toBe(
+      'Delete “Report” for good? It leaves the Board and cannot be restored. ' +
+        'Its history, attachments and folder are kept.',
     );
   });
 });

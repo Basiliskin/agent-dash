@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fakeApp } from './fakes.test.js';
-import { IssueSources, ProjectIssues } from './project-issues.js';
+import { DeleteCardCommand, DeleteCardHandler } from './archive-card.js';
+import { CARD_DELETED, IssueSources, ProjectIssues } from './project-issues.js';
 
 const issue = { number: 7, title: 'Fix it', body: '', url: 'https://github.com/o/r/issues/7', labels: ['agent-board'] };
 
@@ -24,6 +25,26 @@ describe(ProjectIssues.name, () => {
     expect(card).toMatchObject({ projectId: project.id, issue: { number: 7 } });
     expect(card?.tasks.map((t) => t.agent)).toEqual(['builder', 'reviewer']);
     expect(issues.view(project, 5)).toMatchObject({ project: 'shop', repo: 'owner/code/shop', everyMinutes: 5 });
+  });
+
+  it('makes no second card for an issue whose card was deleted, lists it as such, and stops following it', async () => {
+    const { app, project, issues } = await setup();
+    app.issues.byFolder.set('/code/shop', [issue]);
+    app.issues.writers.add(7);
+    await issues.tick(project, 60_000);
+    const [card] = app.store.list();
+    if (!card) throw new Error('no card');
+    await new DeleteCardHandler(app.cards).execute(new DeleteCardCommand(card.id));
+
+    app.issues.byFolder.set('/code/shop', [{ ...issue, title: 'Renamed' }]);
+    await issues.tick(project, 0);
+
+    expect(app.store.list()).toHaveLength(1);
+    expect(app.store.get(card.id)?.title).toBe('Fix it');
+    expect(issues.view(project, 5)).toMatchObject({
+      problems: [{ number: 7, title: 'Renamed', problem: CARD_DELETED }],
+      cards: [],
+    });
   });
 
   it('shows nothing for a repo not on GitHub, nor for an archived project, which is not read', async () => {

@@ -15,7 +15,8 @@ export type ScheduleDecision =
 
 /**
  * Finds the latest due run not yet handled, made or skipped, and no older than a day; however many were missed,
- * only that one counts. It runs unless one of the schedule's cards is not Done yet.
+ * only that one counts. It runs unless one of the schedule's cards is not Done yet; a deleted card never holds it
+ * back, though its run still counts as handled.
  */
 export function decideRun(name: string, cron: Cron, cards: readonly Card[], now: Date): ScheduleDecision {
   const own = cards.filter((card) => card.schedule?.name === name);
@@ -25,7 +26,7 @@ export function decideRun(name: string, cron: Cron, cards: readonly Card[], now:
   const due = latestRun(cron, new Date(Math.max(latest, now.getTime() - window)), now);
   if (!due) return { kind: 'none' };
   const dueAt = due.toISOString();
-  const openCard = own.find((card) => card.column !== 'done');
+  const openCard = own.find((card) => card.column !== 'done' && card.away?.kind !== 'deleted');
   return openCard ? { kind: 'skip', dueAt, openCard } : { kind: 'run', dueAt };
 }
 

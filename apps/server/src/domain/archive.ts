@@ -19,12 +19,18 @@ export function restoreCard(card: Card, ctx: EventContext): Change {
 }
 
 /**
- * A Done card, on the Board or archived, is deleted for good: it shows nowhere and cannot be restored. Its row and
- * events stay, so the event log is never rewritten.
+ * A Done card, on the Board or archived, or a Backlog card, is deleted for good: it shows nowhere and cannot be
+ * restored. Its row and events stay, so the event log is never rewritten. Ready is refused, since a Ready card can
+ * start at any moment, and so are Running and Needs review.
  */
 export function deleteCard(card: Card, ctx: EventContext): Change {
   if (card.away?.kind === 'deleted') throw new DomainError(`Card ${card.id} is deleted already`);
-  requireDone(card, 'delete');
+  const fromColumn = card.column;
+  if (fromColumn !== 'done' && fromColumn !== 'backlog') {
+    throw new DomainError(
+      `Cannot delete card ${card.id}: only Done and Backlog cards can be, and it is in ${fromColumn}`,
+    );
+  }
   return {
     card: { ...card, away: { kind: 'deleted', at: ctx.at } },
     events: [
@@ -35,6 +41,7 @@ export function deleteCard(card: Card, ctx: EventContext): Change {
         cardId: card.id,
         actor: USER,
         wasArchived: card.away?.kind === 'archived',
+        fromColumn,
       },
     ],
   };
@@ -49,10 +56,6 @@ export function onBoard(card: Card): Card {
 
 function requireDoneOnBoard(card: Card, action: string): void {
   if (card.away !== undefined) throw new DomainError(`Cannot ${action} card ${card.id}: it is ${card.away.kind}`);
-  requireDone(card, action);
-}
-
-function requireDone(card: Card, action: string): void {
   if (card.column !== 'done') {
     throw new DomainError(`Cannot ${action} card ${card.id}: only Done cards can be, and it is in ${card.column}`);
   }

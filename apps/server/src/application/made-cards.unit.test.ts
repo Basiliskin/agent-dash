@@ -26,6 +26,11 @@ describe('madeCards', () => {
     ]);
   });
 
+  it('leaves out a deleted card, which shows nowhere', () => {
+    const deleted = { ...card('x', 'backlog'), away: { kind: 'deleted', at: 'T' } } as Card;
+    expect(madeCards([deleted, card('a', 'done')], () => []).map((v) => v.cardId)).toEqual(['a']);
+  });
+
   it('keeps the 30 newest', () => {
     const cards = Array.from({ length: 35 }, (_, i) => card(String(i).padStart(2, '0'), 'done'));
     const views = madeCards(cards, (id) => made(`2026-11-01T00:${id}:00Z`));

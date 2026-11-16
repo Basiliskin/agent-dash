@@ -1,4 +1,4 @@
-import type { CardTileView } from '@agent-board/events';
+import type { CardSummaryView, CardTileView } from '@agent-board/events';
 import { ago, money } from './board';
 import { ANY_PROJECT } from './projects';
 
@@ -45,9 +45,14 @@ export const PULL_REQUEST_CHOICES: readonly { value: ArchiveFilter['pullRequest'
   { value: 'none', label: 'No pull request' },
 ];
 
-/** Only a Done card can be archived or deleted, so only Done tiles offer it. */
+/** Only a Done card can be archived, so only Done tiles offer Archive. */
 export function canPutAway(card: Pick<CardTileView, 'column'>): boolean {
   return card.column === 'done';
+}
+
+/** A Done card or a Backlog card can be deleted. A Ready card can start at any moment, so it cannot. */
+export function canDelete(card: Pick<CardSummaryView, 'column'>): boolean {
+  return card.column === 'done' || card.column === 'backlog';
 }
 
 export function pullRequestState(card: Pick<CardTileView, 'pullRequestUrl' | 'pullRequestMerged'>): PullRequestState {
@@ -73,7 +78,15 @@ export function filterArchive(
 }
 
 /** What the confirm before deleting says: that it cannot be undone, and what is kept. */
-export function deleteQuestion(card: Pick<CardTileView, 'title' | 'pullRequestUrl' | 'pullRequestMerged'>): string {
+export function deleteQuestion(
+  card: Pick<CardTileView, 'title' | 'column' | 'work' | 'pullRequestUrl' | 'pullRequestMerged'>,
+): string {
+  if (card.column === 'backlog') {
+    // A Backlog card has run no task, so it has no branches; a general card's folder may hold files the user put there.
+    const kept =
+      card.work === 'general' ? 'Its history, attachments and folder are' : 'Its history and attachments are';
+    return `Delete “${card.title}” for good? It leaves the Board and cannot be restored. ${kept} kept.`;
+  }
   const pullRequest = pullRequestState(card) === 'open' ? ' Its pull request stays open on GitHub.' : '';
   return (
     `Delete “${card.title}” for good? It leaves the Board and the Archive and cannot be restored. ` +

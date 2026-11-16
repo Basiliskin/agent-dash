@@ -15,7 +15,7 @@ export class RestoreCardCommand {
   constructor(readonly cardId: CardId) {}
 }
 
-/** The user deletes a Done card for good, from the Board or the Archive page. */
+/** The user deletes a Done or Backlog card for good, from the Board, a card's page or the Archive page. */
 export class DeleteCardCommand {
   constructor(readonly cardId: CardId) {}
 }
