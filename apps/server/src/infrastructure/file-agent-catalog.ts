@@ -1,14 +1,13 @@
-import { readdir, readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { access, readdir, readFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
 import { AgentFiles, UnknownAgentError, type AgentFile } from '../application/ports.js';
-
-/** A folder name that can be an agent. */
-export const AGENT_NAME = /^[a-z][a-z0-9-]*$/;
+import { AGENT_NAME, SKILL_FILE } from '../domain/new-agent.js';
 
 /**
  * Reads agents from `agents/<name>/role.md` and `agents/<name>/agent.json`. Never writes them.
  * agent.json holds `tools` (a list) and, optionally, `model`, `mcp` (the names of the tool servers under `tools/` its
- * sessions get), and `maxTurns` and `timeLimitMinutes` (positive numbers; the default limits apply when left out).
+ * sessions get), `maxTurns` and `timeLimitMinutes` (positive numbers; the default limits apply when left out), and
+ * `skills`: the names of the skill folders under `agents/<name>/skills/`, each with its SKILL.md, that its sessions get.
  */
 export class FileAgentCatalog extends AgentFiles {
   constructor(private readonly agentsDir: string) {
@@ -30,20 +29,51 @@ export class FileAgentCatalog extends AgentFiles {
     ]).catch((error: unknown) => {
       throw (error as NodeJS.ErrnoException).code === 'ENOENT' ? new UnknownAgentError(agent) : error;
     });
-    return { name: agent, role, ...readSettings(JSON.parse(json) as unknown, agent) };
+    const { skills, ...settings } = readSettings(JSON.parse(json) as unknown, agent);
+    return { name: agent, role, ...settings, ...(await this.skills(folder, skills, agent)) };
+  }
+
+  /**
+   * The agent's skills and its folder, by its full path for `claude`. Refused if a listed skill has no SKILL.md, or
+   * if `skills/` holds a folder not listed, since `--plugin-dir` hands sessions every skill there.
+   */
+  private async skills(folder: string, names: readonly string[], agent: string): Promise<Pick<AgentFile, 'skills'>> {
+    if (names.length === 0) return {};
+    await Promise.all(
+      names.map((name) =>
+        access(join(folder, 'skills', name, SKILL_FILE)).catch(() => {
+          throw new Error(
+            `agents/${agent}/agent.json lists the skill ${name}, but skills/${name}/${SKILL_FILE} is missing`,
+          );
+        }),
+      ),
+    );
+    const folders = await readdir(join(folder, 'skills'), { withFileTypes: true });
+    const unlisted = folders.find((entry) => entry.isDirectory() && !names.includes(entry.name));
+    if (unlisted !== undefined) {
+      throw new Error(
+        `agents/${agent}/skills/${unlisted.name} is not listed in agent.json's "skills"; list it or remove it, since its sessions would get every skill there`,
+      );
+    }
+    return { skills: { folder: resolve(folder), names } };
   }
 }
 
-function readSettings(config: unknown, agent: string): Omit<AgentFile, 'name' | 'role'> {
+function readSettings(
+  config: unknown,
+  agent: string,
+): Omit<AgentFile, 'name' | 'role' | 'skills'> & { skills: string[] } {
   const fields = (typeof config === 'object' && config !== null ? config : {}) as Record<string, unknown>;
   const problem = (what: string) => new Error(`agents/${agent}/agent.json needs ${what}`);
-  const { tools, model, maxTurns, timeLimitMinutes, mcp = [] } = fields;
+  const { tools, model, maxTurns, timeLimitMinutes, mcp = [], skills = [] } = fields;
   if (!isTextList(tools)) throw problem('"tools": a list of tool names');
   const limits = {
     ...optionalLimit('maxTurns', maxTurns, problem),
     ...optionalLimit('timeLimitMinutes', timeLimitMinutes, problem),
   };
-  return { tools, limits, ...optionalSettings(model, mcp, problem) };
+  const named = isTextList(skills) && skills.every((name) => AGENT_NAME.test(name));
+  if (!named) throw problem('"skills" to be a list of skill folder names, when given');
+  return { tools, limits, skills, ...optionalSettings(model, mcp, problem) };
 }
 
 /** A limit the file may set; left out, the default limits apply. */

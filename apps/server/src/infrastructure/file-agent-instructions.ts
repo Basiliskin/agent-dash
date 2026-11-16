@@ -1,7 +1,7 @@
 import { readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { AgentInstructions, UnknownAgentError } from '../application/ports.js';
-import { AGENT_NAME } from './file-agent-catalog.js';
+import { AGENT_NAME } from '../domain/new-agent.js';
 
 /** Reads and writes `agents/<name>/role.md`. Writes go through a temporary file, so a reader never sees half a file. */
 export class FileAgentInstructions extends AgentInstructions {

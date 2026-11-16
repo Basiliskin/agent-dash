@@ -23,6 +23,7 @@ import type {
 import type { TriggerBody } from '../lib/trigger-form';
 import type { AttachmentBody } from '../lib/attachments';
 import type { NewCardInput } from '../lib/new-card';
+import type { NewAgentBody } from '../lib/new-agent';
 import type { LimitKey } from '../lib/settings';
 
 /** Limits to save: a number sets one, and null clears it so it follows the next scope. */
@@ -60,6 +61,8 @@ interface ServerApi {
   /** Merges the pull request's base into it; on conflicts the card goes back to Running to resolve them. */
   updateBranch(id: string): Promise<BranchUpdateView>;
   agents(): Promise<AgentView[]>;
+  /** Makes `agents/<name>/` from a skill folder; answers with every agent. */
+  createAgent(body: NewAgentBody): Promise<AgentView[]>;
   templates(): Promise<TemplateView[]>;
   trace(id: string): Promise<TraceEntryView[]>;
   files(id: string): Promise<WorkFileView[]>;
@@ -120,6 +123,7 @@ export const serverApi: ServerApi = {
   reject: (id, comment, lesson, attachments = []) =>
     call(`/cards/${id}/reject`, { method: 'POST', body: JSON.stringify({ comment, lesson, attachments }) }),
   agents: () => call('/agents'),
+  createAgent: (body) => call('/agents', { method: 'POST', body: JSON.stringify(body) }),
   templates: () => call('/templates'),
   trace: (id) => call(`/cards/${id}/trace`),
   files: (id) => call(`/cards/${id}/files`),

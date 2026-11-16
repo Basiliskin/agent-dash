@@ -7,6 +7,7 @@ import { CardAccess } from './application/card-access.js';
 import { CardCost, ChainPolicy } from './application/chain-policy.js';
 import { Limits } from './application/limits.js';
 import { limitProviders } from './limits.module.js';
+import { agentProviders } from './agents.module.js';
 import { LimitsController } from './interface/http/limits.controller.js';
 import { WorkPlaces } from './application/work-places.js';
 import { GetBoardHandler, GetCardHandler, GetCardTraceHandler } from './application/card-queries.js';
@@ -70,6 +71,7 @@ import { FileToolServerCatalog } from './infrastructure/file-tool-server-catalog
 import { FileWebhookCatalog } from './infrastructure/file-webhook-catalog.js';
 import { WebhooksController } from './interface/http/webhooks.controller.js';
 import { SchedulesController } from './interface/http/schedules.controller.js';
+import { AgentsController } from './interface/http/agents.controller.js';
 import { SqliteTriggerLog } from './infrastructure/sqlite/sqlite-trigger-log.js';
 import {
   DeleteTriggerHandler,
@@ -129,6 +131,7 @@ const DATABASE = Symbol('DATABASE');
     WebhooksController,
     SchedulesController,
     ProjectsController,
+    AgentsController,
     LimitsController,
   ],
   providers: [
@@ -163,6 +166,7 @@ const DATABASE = Symbol('DATABASE');
     { provide: Publisher, useFactory: (c: ServerConfig) => new GitHubPublisher(c.ghBin), inject: [CONFIG] },
     { provide: AgentFiles, useFactory: (c: ServerConfig) => new FileAgentCatalog(c.agentsDir), inject: [CONFIG] },
     ...limitProviders(CONFIG, DATABASE),
+    ...agentProviders(CONFIG),
     {
       provide: WorkFolders,
       useFactory: (c: ServerConfig) => new DataDirWorkFolders(join(c.dataDir, 'work')),

@@ -127,6 +127,12 @@ describe('toAgentView', () => {
     });
   });
 
+  it('names the skills an agent’s sessions get', () => {
+    const skills = { folder: '/agents/investigator', names: ['pdf-forms'] };
+    expect(toAgentView({ ...profile, skills }).skills).toEqual(['pdf-forms']);
+    expect(toAgentView(profile)).not.toHaveProperty('skills');
+  });
+
   it('leaves out a model that is not set, and copes with an empty role', () => {
     const view = toAgentView({ ...profile, role: '', tools: ['Read'] });
     expect(view).toMatchObject({ summary: '', web: false });

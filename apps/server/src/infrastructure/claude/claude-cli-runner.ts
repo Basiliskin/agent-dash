@@ -76,8 +76,8 @@ export class ClaudeCliRunner extends TaskRunner implements OnApplicationShutdown
   }
 
   private async spawnSession(spec: RunSpec, listener: RunListener): Promise<void> {
-    const { name, maxTurns, model } = spec.profile;
-    const tools = sessionTools(spec.profile.tools, spec.work);
+    const { name, maxTurns, model, skills } = spec.profile;
+    const tools = sessionTools(spec.profile.tools, spec.work, skills !== undefined);
     const folders = await this.folders();
     const settingsPath = join(this.options.dataDir, 'settings', `${spec.taskId}.json`);
     const repo = spec.work === 'repo' ? { repoPath: await gitCommonRepo(spec.worktreePath) } : {};
@@ -89,12 +89,17 @@ export class ClaudeCliRunner extends TaskRunner implements OnApplicationShutdown
         sessionSettings({
           ...{ ...repo, worktreePath: spec.worktreePath, tools, servers, ...folders },
           attachments: attachmentFolder(this.options.dataDir, spec.cardId),
+          ...(skills === undefined ? {} : { skills: join(skills.folder, 'skills') }),
         }),
       ),
     );
     const mcp = await this.mcpFile(spec);
     if (this.stopping) return;
-    const options = { settingsPath, mcpConfig: mcp, tools, maxTurns, ...(model === undefined ? {} : { model }) };
+    const options = {
+      ...{ settingsPath, mcpConfig: mcp, tools, maxTurns },
+      ...(model === undefined ? {} : { model }),
+      ...(skills === undefined ? {} : { pluginDir: skills.folder }),
+    };
     const args = sessionArgs({ ...spec, ...options });
     const child = spawn(this.options.claudeBin, args, {
       cwd: spec.worktreePath,

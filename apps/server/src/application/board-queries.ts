@@ -112,5 +112,6 @@ export function toAgentView(
     timeLimitMinutes: profile.timeLimitMinutes,
     ...(profile.taskCostUsd === undefined ? {} : { taskCostUsd: profile.taskCostUsd }),
     servers: agentServerStatus(profile, servers),
+    ...(profile.skills === undefined ? {} : { skills: [...profile.skills.names] }),
   };
 }

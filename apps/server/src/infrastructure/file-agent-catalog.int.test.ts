@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { UnknownAgentError } from '../application/ports.js';
-import { AGENT_NAME, FileAgentCatalog } from './file-agent-catalog.js';
+import { FileAgentCatalog } from './file-agent-catalog.js';
 
 function agentsDir(files: Record<string, string>): string {
   const dir = mkdtempSync(join(tmpdir(), 'agents-'));
@@ -16,13 +16,6 @@ function agentsDir(files: Record<string, string>): string {
 
 const settings = (extra: object = {}) =>
   JSON.stringify({ tools: ['Bash', 'Read'], maxTurns: 40, timeLimitMinutes: 20, ...extra });
-
-describe('AGENT_NAME', () => {
-  it('allows lowercase folder names and nothing that could leave the agents folder', () => {
-    expect(['builder', 'code-reviewer2'].every((n) => AGENT_NAME.test(n))).toBe(true);
-    expect(['Builder', '../etc', 'a/b', '-x', ''].some((n) => AGENT_NAME.test(n))).toBe(false);
-  });
-});
 
 describe(FileAgentCatalog.name, () => {
   it('reads an agent’s role, tools, model and limits from its folder', async () => {
@@ -37,6 +30,19 @@ describe(FileAgentCatalog.name, () => {
       limits: { maxTurns: 40, timeLimitMinutes: 20 },
       mcp: [],
     });
+  });
+
+  it('reads the skills an agent lists, with the folder that holds them; none when the list is empty', async () => {
+    const dir = agentsDir({
+      'a/role.md': 'r',
+      'a/agent.json': settings({ skills: ['pdf-forms'] }),
+      'a/skills/pdf-forms/SKILL.md': 's',
+      'b/role.md': 'r',
+      'b/agent.json': settings({ skills: [] }),
+    });
+    const catalog = new FileAgentCatalog(dir);
+    expect((await catalog.file('a')).skills).toEqual({ folder: join(dir, 'a'), names: ['pdf-forms'] });
+    expect(await catalog.file('b')).not.toHaveProperty('skills');
   });
 
   it('leaves the limits an agent.json does not set to the defaults', async () => {
@@ -77,6 +83,11 @@ describe(FileAgentCatalog.name, () => {
       'd/agent.json': settings({ timeLimitMinutes: '20' }),
       'e/agent.json': settings({ model: 4 }),
       'f/agent.json': settings({ mcp: 'playwright' }),
+      'g/agent.json': settings({ skills: ['../x'] }),
+      'h/agent.json': settings({ skills: ['pdf-forms'] }),
+      'i/agent.json': settings({ skills: ['pdf-forms'] }),
+      'i/skills/pdf-forms/SKILL.md': 's',
+      'i/skills/stray/SKILL.md': 's',
     };
     const roles = Object.fromEntries(Object.keys(files).map((path) => [path.replace('agent.json', 'role.md'), 'r']));
     const catalog = new FileAgentCatalog(agentsDir({ ...files, ...roles }));
@@ -86,6 +97,11 @@ describe(FileAgentCatalog.name, () => {
     await expect(catalog.file('d')).rejects.toThrow('needs "timeLimitMinutes"');
     await expect(catalog.file('e')).rejects.toThrow('needs "model"');
     await expect(catalog.file('f')).rejects.toThrow('needs "mcp" to be a list of tool server names');
+    await expect(catalog.file('g')).rejects.toThrow('needs "skills" to be a list of skill folder names');
+    await expect(catalog.file('i')).rejects.toThrow('agents/i/skills/stray is not listed');
+    await expect(catalog.file('h')).rejects.toThrow(
+      'lists the skill pdf-forms, but skills/pdf-forms/SKILL.md is missing',
+    );
   });
 
   it('reads the starter agents committed in this repo', async () => {

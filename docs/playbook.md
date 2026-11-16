@@ -63,6 +63,14 @@ A rejection with "Also suggest a change to <agent>'s instructions" ticked drafts
 - To try lessons with real `claude`, point `AGENT_BOARD_AGENTS_DIR` at a copy of `agents/` (as in the trial run above), so accepting never touches the committed agents.
 - A draft that failed shows why on the lesson: usually the timeout (2 minutes) or an answer without the expected tags. Draft it again.
 
+### Agents from skills
+
+"+ Agent from skill" on the Agents page writes `<AGENT_BOARD_AGENTS_DIR>/<name>/`: `role.md`, `agent.json` with `"skills"`, and the skill copied to `skills/<skill>/`. Nothing commits it: check `git status agents/` and commit it yourself, or delete the folder. The new agent shows on the page at once; cards pick it up from the next task they start.
+
+An agent whose `skills/` holds a folder that `agent.json` does not list, or lists a skill without its `SKILL.md`, cannot be read: the agents list fails to load, as for any broken `agent.json`, and the server's log names the file. Its sessions get the agent's folder as `--plugin-dir`, so Claude Code names the skill `<agent>:<skill>`. To see that a skill reached a session, look for the `Skill` tool call in the task's session log.
+
+The board cannot run with `npm run dev` inside a sandbox that blocks file watching (Turbopack stops with "unable to start FSEvent stream"); there, use `npx next build apps/board` and `npx next start apps/board -p <port>` with the built server.
+
 ### Schedules
 
 A schedule is a file `schedules/<name>.json` (lowercase letters, digits and dashes). Make, change or delete one with New schedule, Change and Delete on the Schedules page, or write the file by hand; either way it is a file in the repo, so commit it like any other. The server reads the folder once a minute and at start; the Schedules page shows each one on its timeline, with when it runs in words, its next runs, the cards it made and any problem with the file.
