@@ -1,5 +1,6 @@
 import type {
   AgentView,
+  BranchesDeletedView,
   BranchUpdateView,
   CapacityView,
   CardDetailView,
@@ -11,6 +12,7 @@ import type {
   LimitsView,
   ProjectFields,
   ProjectIssueSettings,
+  ProjectBranchesView,
   ProjectView,
   PullRequestView,
   ScheduleView,
@@ -85,6 +87,10 @@ interface ServerApi {
   lessons(): Promise<LessonView[]>;
   lessonAction(id: string, action: 'accept' | 'discard' | 'redraft'): Promise<LessonView>;
   projects(): Promise<ProjectView[]>;
+  /** The project's task branches, each with whether it is safe to delete. */
+  projectBranches(id: string): Promise<ProjectBranchesView>;
+  /** Deletes local task branches; `confirm` lets ones to check first go too. */
+  deleteBranches(id: string, branches: readonly string[], confirm: boolean): Promise<BranchesDeletedView>;
   createProject(fields: ProjectFields): Promise<ProjectView>;
   editProject(id: string, fields: ProjectFields): Promise<ProjectView>;
   archiveProject(id: string, archived: boolean): Promise<ProjectView>;
@@ -155,6 +161,9 @@ export const serverApi: ServerApi = {
   lessons: () => call('/lessons'),
   lessonAction: (id, action) => call(`/lessons/${id}/${action}`, { method: 'POST' }),
   projects: () => call('/projects'),
+  projectBranches: (id) => call(`/projects/${id}/branches`),
+  deleteBranches: (id, branches, confirm) =>
+    call(`/projects/${id}/branches`, { method: 'DELETE', body: JSON.stringify({ branches, confirm }) }),
   createProject: (fields) => call('/projects', { method: 'POST', body: JSON.stringify(fields) }),
   editProject: (id, fields) => call(`/projects/${id}`, { method: 'PUT', body: JSON.stringify(fields) }),
   archiveProject: (id, archived) => call(`/projects/${id}/${archived ? 'archive' : 'restore'}`, { method: 'POST' }),

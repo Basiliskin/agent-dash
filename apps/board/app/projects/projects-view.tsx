@@ -5,6 +5,7 @@ import type { ProjectView } from '@agent-board/events';
 import { NEW_PROJECT, initialProjectPane, projectLine, projectsHeadline } from '../../lib/projects';
 import { serverApi } from '../server-api';
 import { useServerError } from '../use-polling';
+import { ProjectBranches } from './project-branches';
 import { ProjectPane } from './project-pane';
 import './projects.css';
 
@@ -36,6 +37,7 @@ export function ProjectsView(): ReactElement {
               setPicked(saved.id);
             }}
           />
+          {project && !project.archived && <ProjectBranches key={project.id} project={project} />}
         </section>
       </div>
     </main>

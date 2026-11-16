@@ -4,6 +4,7 @@ import {
   parseAnswersBody,
   parseCostLimitBody,
   parseCreateCardBody,
+  parseDeleteBranchesBody,
   parseLimitsBody,
   parseNewAgentBody,
   parseNoteBody,
@@ -218,5 +219,18 @@ describe('parseNewAgentBody', () => {
     expect(() => parseNewAgentBody({ ...body, skill: { name: 's', files: [{ path: 'a' }] } })).toThrow(
       'needs a path and its contents',
     );
+  });
+});
+
+describe('parseDeleteBranchesBody', () => {
+  it('takes the branch names and whether the user confirmed, which is no by default', () => {
+    expect(parseDeleteBranchesBody({ branches: ['task/a'] })).toEqual({ names: ['task/a'], confirm: false });
+    expect(parseDeleteBranchesBody({ branches: [], confirm: true })).toEqual({ names: [], confirm: true });
+  });
+
+  it('refuses names that are not a list of text, and a confirm that is not true or false', () => {
+    expect(() => parseDeleteBranchesBody({})).toThrow(BadRequestException);
+    expect(() => parseDeleteBranchesBody({ branches: [1] })).toThrow('branches must be a list of branch names');
+    expect(() => parseDeleteBranchesBody({ branches: [], confirm: 'yes' })).toThrow('confirm must be true or false');
   });
 });

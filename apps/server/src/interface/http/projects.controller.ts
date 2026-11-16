@@ -1,6 +1,7 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Put, UseFilters } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, UseFilters } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
-import type { ProjectView } from '@agent-board/events';
+import type { BranchesDeletedView, ProjectBranchesView, ProjectView } from '@agent-board/events';
+import { DeleteProjectBranchesCommand, GetProjectBranchesQuery } from '../../application/project-branches.js';
 import {
   ArchiveProjectCommand,
   CreateProjectCommand,
@@ -9,7 +10,7 @@ import {
   SetProjectIssuesCommand,
 } from '../../application/project-commands.js';
 import { BoardErrorFilter } from './board-error.filter.js';
-import { parseProjectBody, parseProjectIssuesBody } from './request-bodies.js';
+import { parseDeleteBranchesBody, parseProjectBody, parseProjectIssuesBody } from './request-bodies.js';
 
 /** The projects cards work on: made, changed and archived from the board. */
 @Controller('projects')
@@ -54,5 +55,21 @@ export class ProjectsController {
   @Put(':id/issues')
   setIssues(@Param('id') id: string, @Body() body: unknown): Promise<ProjectView> {
     return this.commands.execute(new SetProjectIssuesCommand(id, parseProjectIssuesBody(body)));
+  }
+
+  /** The project's local `task/*` branches, each with whether it is safe to delete; refused for an archived project. */
+  @Get(':id/branches')
+  branches(@Param('id') id: string): Promise<ProjectBranchesView> {
+    return this.queries.execute(new GetProjectBranchesQuery(id));
+  }
+
+  /**
+   * Deletes local task branches, `{ branches, confirm }`, checked again now: kept ones are refused, and ones to check
+   * first need `confirm: true`. Nothing on the remote and no worktree is touched.
+   */
+  @Delete(':id/branches')
+  deleteBranches(@Param('id') id: string, @Body() body: unknown): Promise<BranchesDeletedView> {
+    const { names, confirm } = parseDeleteBranchesBody(body);
+    return this.commands.execute(new DeleteProjectBranchesCommand(id, names, confirm));
   }
 }
