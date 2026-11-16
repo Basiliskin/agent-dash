@@ -47,9 +47,9 @@ interface ServerApi {
   card(id: string): Promise<CardDetailView>;
   createCard(input: NewCardInput, attachments?: readonly AttachmentBody[]): Promise<CardSummaryView>;
   moveToReady(id: string): Promise<CardSummaryView>;
-  /** A note is needed at a checkpoint, where it says what the user decided. */
-  approve(id: string, note?: string): Promise<CardSummaryView>;
-  stopAtCheckpoint(id: string, note: string): Promise<CardSummaryView>;
+  /** A note is needed at a checkpoint, where it says what the user decided; files can go with it there. */
+  approve(id: string, note?: string, attachments?: readonly AttachmentBody[]): Promise<CardSummaryView>;
+  stopAtCheckpoint(id: string, note: string, attachments?: readonly AttachmentBody[]): Promise<CardSummaryView>;
   pause(id: string): Promise<CardSummaryView>;
   resume(id: string): Promise<CardSummaryView>;
   kill(id: string): Promise<CardSummaryView>;
@@ -129,9 +129,13 @@ export const serverApi: ServerApi = {
   updateBranch: (id) => call(`/cards/${id}/update-branch`, { method: 'POST' }),
   raiseCostLimit: (id, limitUsd) =>
     call(`/cards/${id}/cost-limit`, { method: 'POST', body: JSON.stringify({ limitUsd }) }),
-  approve: (id, note) =>
-    call(`/cards/${id}/approve`, { method: 'POST', ...(note === undefined ? {} : { body: JSON.stringify({ note }) }) }),
-  stopAtCheckpoint: (id, note) => call(`/cards/${id}/stop`, { method: 'POST', body: JSON.stringify({ note }) }),
+  approve: (id, note, attachments = []) =>
+    call(`/cards/${id}/approve`, {
+      method: 'POST',
+      ...(note === undefined ? {} : { body: JSON.stringify({ note, attachments }) }),
+    }),
+  stopAtCheckpoint: (id, note, attachments = []) =>
+    call(`/cards/${id}/stop`, { method: 'POST', body: JSON.stringify({ note, attachments }) }),
   pause: (id) => call(`/cards/${id}/pause`, { method: 'POST' }),
   resume: (id) => call(`/cards/${id}/resume`, { method: 'POST' }),
   kill: (id) => call(`/cards/${id}/kill`, { method: 'POST' }),

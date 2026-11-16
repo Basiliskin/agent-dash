@@ -61,7 +61,7 @@ A step in a template after which the card stops for the user's review although t
 _Avoid_: Gate, pause point, approval step
 
 **Attachment**:
-A file the user adds to a card's goal, a send-back comment or a question answer, such as a pasted screenshot, for the agents to read. It never changes once sent. Goal attachments reach every task in the card; the others reach the task they answer.
+A file the user adds to a card's goal, a send-back comment, a question answer or a checkpoint note, such as a pasted screenshot, for the agents to read. It never changes once sent. Goal attachments reach every task in the card; a checkpoint note's reach every task after the checkpoint, with the note; the others reach the task they answer.
 _Avoid_: Upload, asset, file (alone)
 
 **Toast**:

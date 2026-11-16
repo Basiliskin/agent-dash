@@ -32,6 +32,41 @@ import { LessonDrafting } from './lesson-drafting.js';
 import { Publisher, type NewAttachment } from './ports.js';
 import { TaskLauncher } from './task-launcher.js';
 
+/** Where a card's work goes when the user decides: published for review, or kept at a checkpoint with its note. */
+@Injectable()
+export class WorkKeeping {
+  constructor(
+    private readonly publisher: Publisher,
+    private readonly attachments: Attachments,
+  ) {}
+
+  /** Pushes repo work and opens or updates its draft pull request; general work has nothing to publish. */
+  async publish(card: Card): Promise<{ pullRequestUrl?: string }> {
+    if (card.work.kind !== 'repo') return {};
+    return this.publisher.publish({
+      repoPath: card.work.repoPath,
+      branch: branchOf(taskToApprove(card)),
+      ...pullRequestText(card),
+      // Approved again after resolving conflicts: the work goes to the pull request it opened.
+      ...(card.pullRequestUrl === undefined ? {} : { pullRequestUrl: card.pullRequestUrl }),
+    });
+  }
+
+  /**
+   * Keeps the checkpoint's work, then makes the user's decision with the note's files, which are written before the
+   * change is saved.
+   */
+  async decide(
+    card: Card,
+    files: readonly NewAttachment[],
+    decision: (record: CheckpointRecord) => Change,
+  ): Promise<Change> {
+    const record = await keepCheckpoint(this.publisher, card);
+    const { change } = await this.attachments.add(decision(record), files);
+    return change;
+  }
+}
+
 /**
  * The user approves a card in Needs review. At a checkpoint, the note says what they decided and the chain goes
  * on. With plan edits that leave a task to run, the edits apply and the chain continues. Otherwise the work is
@@ -42,6 +77,8 @@ export class ApproveCardCommand {
     readonly cardId: CardId,
     /** Needed at a checkpoint; not used otherwise. */
     readonly note?: string,
+    /** Files the user added to the checkpoint note; every later task gets them. Only at a checkpoint. */
+    readonly attachments: readonly NewAttachment[] = [],
   ) {}
 }
 
@@ -49,7 +86,7 @@ export class ApproveCardCommand {
 export class ApproveCardHandler implements ICommandHandler<ApproveCardCommand, CardSummaryView> {
   constructor(
     private readonly cards: CardAccess,
-    private readonly publisher: Publisher,
+    private readonly keeping: WorkKeeping,
     private readonly launcher: TaskLauncher,
     private readonly chain: ChainPolicy,
   ) {}
@@ -60,7 +97,8 @@ export class ApproveCardHandler implements ICommandHandler<ApproveCardCommand, C
 
   private async approve(command: ApproveCardCommand): Promise<CardSummaryView> {
     const card = await Promise.resolve(command.cardId).then((id) => this.cards.load(id));
-    if (atCheckpoint(card)) return this.pass(card, checkpointNote(command.note));
+    if (atCheckpoint(card)) return this.pass(card, checkpointNote(command.note), command.attachments);
+    if (command.attachments.length > 0) throw new DomainError('Files can go with an approval only at a checkpoint');
     const next = taskToContinueWith(card);
     if (!next) return this.publish(card);
     const running = this.cards.save(continueChain(card, this.launcher.plan(card, next), this.cards.context()));
@@ -69,10 +107,12 @@ export class ApproveCardHandler implements ICommandHandler<ApproveCardCommand, C
   }
 
   /** Keeps the checkpoint's work first, so a failed push leaves the card waiting at the checkpoint. */
-  private async pass(card: Card, note: string): Promise<CardSummaryView> {
-    const record = await keepCheckpoint(this.publisher, card);
+  private async pass(card: Card, note: string, files: readonly NewAttachment[]): Promise<CardSummaryView> {
     const workspace = this.launcher.plan(card, taskAfterCheckpoint(card));
-    const running = this.cards.save(passCheckpoint(card, { note, ...record }, workspace, this.cards.context()));
+    const passing = await this.keeping.decide(card, files, (record) =>
+      passCheckpoint(card, { note, ...record }, workspace, this.cards.context()),
+    );
+    const running = this.cards.save(passing);
     void this.launcher.launch(running, workedTask(runningTask(running)));
     return toSummaryView(running);
   }
@@ -82,17 +122,7 @@ export class ApproveCardHandler implements ICommandHandler<ApproveCardCommand, C
    * General work has nothing to publish; its folder stays as it is.
    */
   private async publish(card: Card): Promise<CardSummaryView> {
-    const task = taskToApprove(card);
-    const published =
-      card.work.kind === 'repo'
-        ? await this.publisher.publish({
-            repoPath: card.work.repoPath,
-            branch: branchOf(task),
-            ...pullRequestText(card),
-            // Approved again after resolving conflicts: the work goes to the pull request it opened.
-            ...(card.pullRequestUrl === undefined ? {} : { pullRequestUrl: card.pullRequestUrl }),
-          })
-        : {};
+    const published = await this.keeping.publish(card);
     const done = this.cards.save(approveCard(card, published, this.cards.context()));
     await this.chain.removeWorktrees(card);
     return toSummaryView(done);
@@ -115,6 +145,8 @@ export class StopAtCheckpointCommand {
   constructor(
     readonly cardId: CardId,
     readonly note: string,
+    /** Files the user added to the note, kept as a record of the decision. */
+    readonly attachments: readonly NewAttachment[] = [],
   ) {}
 }
 
@@ -122,7 +154,7 @@ export class StopAtCheckpointCommand {
 export class StopAtCheckpointHandler implements ICommandHandler<StopAtCheckpointCommand, CardSummaryView> {
   constructor(
     private readonly cards: CardAccess,
-    private readonly publisher: Publisher,
+    private readonly keeping: WorkKeeping,
     private readonly chain: ChainPolicy,
   ) {}
 
@@ -134,8 +166,10 @@ export class StopAtCheckpointHandler implements ICommandHandler<StopAtCheckpoint
     const card = this.cards.load(command.cardId);
     const note = checkpointNote(command.note);
     if (!atCheckpoint(card)) throw new DomainError(`Card ${card.id} does not wait at a checkpoint`);
-    const record = await keepCheckpoint(this.publisher, card);
-    const done = this.cards.save(stopAtCheckpoint(card, { note, ...record }, this.cards.context()));
+    const stopping = await this.keeping.decide(card, command.attachments, (record) =>
+      stopAtCheckpoint(card, { note, ...record }, this.cards.context()),
+    );
+    const done = this.cards.save(stopping);
     await this.chain.removeWorktrees(card);
     return toSummaryView(done);
   }
