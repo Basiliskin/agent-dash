@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Header,
   HttpCode,
@@ -29,7 +30,8 @@ import type {
 import { AnswerQuestionsCommand } from '../../application/answer-questions.js';
 import { ReadAttachmentQuery } from '../../application/attachments.js';
 import { ListCardFilesQuery, ReadCardFileQuery } from '../../application/card-files.js';
-import { GetBoardQuery, GetCardQuery, GetCardTraceQuery } from '../../application/card-queries.js';
+import { ArchiveCardCommand, DeleteCardCommand, RestoreCardCommand } from '../../application/archive-card.js';
+import { GetArchiveQuery, GetBoardQuery, GetCardQuery, GetCardTraceQuery } from '../../application/card-queries.js';
 import { KillTaskCommand, PauseTaskCommand, ResumeTaskCommand } from '../../application/control-task.js';
 import { CreateCardCommand } from '../../application/create-card.js';
 import { MoveCardToReadyCommand } from '../../application/move-card-to-ready.js';
@@ -79,6 +81,12 @@ export class CardsController {
     const cardWork: CardWork =
       work === 'general' ? { kind: 'general' } : { kind: 'repo', repoPath: repoPath ?? this.defaultRepoPath };
     return this.commands.execute(new CreateCardCommand({ ...rest, work: cardWork }, parseAttachments(body)));
+  }
+
+  /** The Archive page: archived Done cards, the most recently archived first. */
+  @Get('archived')
+  archived(): Promise<CardSummaryView[]> {
+    return this.queries.execute(new GetArchiveQuery());
   }
 
   @Get(':id')
@@ -135,6 +143,26 @@ export class CardsController {
   @HttpCode(200)
   approve(@Param('id') id: string, @Body() body: unknown): Promise<CardSummaryView> {
     return this.commands.execute(new ApproveCardCommand(id, parseNoteBody(body)));
+  }
+
+  /** Moves a Done card from the Board to the Archive page. */
+  @Post(':id/archive')
+  @HttpCode(200)
+  archive(@Param('id') id: string): Promise<CardSummaryView> {
+    return this.commands.execute(new ArchiveCardCommand(id));
+  }
+
+  /** Brings an archived card back to the Board. */
+  @Post(':id/restore')
+  @HttpCode(200)
+  restore(@Param('id') id: string): Promise<CardSummaryView> {
+    return this.commands.execute(new RestoreCardCommand(id));
+  }
+
+  /** Deletes a Done card for good: it shows nowhere after this. Its events, branches and pull request stay. */
+  @Delete(':id')
+  delete(@Param('id') id: string): Promise<CardSummaryView> {
+    return this.commands.execute(new DeleteCardCommand(id));
   }
 
   /** Squash-merges a Done card's pull request into the default branch; 409 with GitHub's reason when it refuses. */

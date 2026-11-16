@@ -46,6 +46,7 @@ export function toTileView(card: Card, facts: TileFacts): CardTileView {
     ...(review ? { review } : {}),
     ...(origin ? { origin } : {}),
     ...pullRequestOf(card),
+    ...(card.away?.kind === 'archived' ? { archivedAt: card.away.at } : {}),
   };
 }
 

@@ -22,6 +22,19 @@ describe(CardAccess.name, () => {
     expect(() => cards.load('missing')).toThrow('Card missing not found');
   });
 
+  it('shows a card unless it was deleted for good', () => {
+    const { cards } = fakeApp();
+    const card = cards.save(
+      createCard(
+        { title: 't', goal: 'g', work: { kind: 'repo', repoPath: '/r' }, tasks: [{ agent: 'builder', title: 'B' }] },
+        cards.context(),
+      ),
+    );
+    expect(cards.shown(card.id)).toBe(card);
+    cards.save({ card: { ...card, column: 'done', away: { kind: 'deleted', at: 'T' } }, events: [] });
+    expect(() => cards.shown(card.id)).toThrow(CardNotFoundError);
+  });
+
   it('finds a lesson by id and refuses an unknown one', () => {
     const { cards } = fakeApp();
     const card = cards.save(

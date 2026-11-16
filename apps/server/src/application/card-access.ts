@@ -38,6 +38,13 @@ export class CardAccess {
     return card;
   }
 
+  /** The card as the user may see it: a card deleted for good is not found. */
+  shown(id: CardId): Card {
+    const card = this.load(id);
+    if (card.away?.kind === 'deleted') throw new CardNotFoundError(id);
+    return card;
+  }
+
   lesson(id: string): Lesson {
     const lesson = this.store.lessons().find((l) => l.id === id);
     if (!lesson) throw new LessonNotFoundError(id);

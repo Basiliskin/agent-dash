@@ -23,6 +23,8 @@ describe('pullRequestToMerge', () => {
     expect(() => pullRequestToMerge({ ...reviewCard(), column: 'done' })).toThrow('no approved pull request');
     const general = { ...approved(), work: { kind: 'general' } } as const;
     expect(() => pullRequestToMerge(general)).toThrow('no approved pull request');
+    const deleted: Card = { ...approved(), away: { kind: 'deleted', at: '2026-01-01T00:00:00.000Z' } };
+    expect(() => pullRequestToMerge(deleted)).toThrow('no approved pull request');
     expect(() => pullRequestToMerge({ ...approved(), pullRequestMergedAt: '2026-01-01T00:00:00.000Z' })).toThrow(
       'merged already',
     );
@@ -93,6 +95,12 @@ describe('reopenForConflicts', () => {
       }),
       expect.objectContaining({ type: 'task.started', taskId: 't-fix', branch: WORKSPACE.branch }),
     ]);
+  });
+
+  it('brings an archived card back to the Board while it runs again', () => {
+    const card: Card = { ...approved(), away: { kind: 'archived', at: '2026-11-13T09:00:00.000Z' } };
+    const change = reopenForConflicts(card, conflictTask('t-fix', 'builder', 'main'), WORKSPACE, context());
+    expect(change.card.away).toBeUndefined();
   });
 
   it('refuses a card that is not Done with an open pull request', () => {

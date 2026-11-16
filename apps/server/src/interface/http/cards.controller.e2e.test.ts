@@ -345,3 +345,25 @@ describe('restarting the server', () => {
     }
   });
 });
+
+describe('archiving and deleting Done cards', () => {
+  it('archives a Done card off the Board, restores it, and deletes it for good', async () => {
+    const card = await cardInReview();
+    expect((await send('POST', `/cards/${card.id}/archive`)).status).toBe(409);
+    expect((await send('POST', `/cards/${card.id}/approve`)).status).toBe(200);
+    const onBoard = async () => ((await (await send('GET', '/cards')).json()) as CardTileView[]).map((c) => c.id);
+    const archived = async () => (await (await send('GET', '/cards/archived')).json()) as CardTileView[];
+
+    expect((await send('POST', `/cards/${card.id}/archive`)).status).toBe(200);
+    expect(await onBoard()).not.toContain(card.id);
+    expect(await archived()).toMatchObject([{ id: card.id, archivedAt: expect.any(String) as unknown }]);
+    expect((await send('POST', `/cards/${card.id}/restore`)).status).toBe(200);
+    expect(await onBoard()).toContain(card.id);
+    expect(await archived()).toEqual([]);
+
+    expect((await send('DELETE', `/cards/${card.id}`)).status).toBe(200);
+    expect(await onBoard()).not.toContain(card.id);
+    expect((await send('GET', `/cards/${card.id}`)).status).toBe(404);
+    expect((await send('POST', `/cards/${card.id}/restore`)).status).toBe(404);
+  });
+});

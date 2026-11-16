@@ -6,7 +6,8 @@ import type { DatabaseSync } from 'node:sqlite';
 import { CardAccess } from './application/card-access.js';
 import { CardCost, ChainPolicy } from './application/chain-policy.js';
 import { WorkPlaces } from './application/work-places.js';
-import { GetBoardHandler, GetCardHandler, GetCardTraceHandler } from './application/card-queries.js';
+import { ArchiveCardHandler, DeleteCardHandler, RestoreCardHandler } from './application/archive-card.js';
+import { GetArchiveHandler, GetBoardHandler, GetCardHandler, GetCardTraceHandler } from './application/card-queries.js';
 import { ListCardFilesHandler, ReadCardFileHandler } from './application/card-files.js';
 import { KillTaskHandler, PauseTaskHandler, ResumeTaskHandler } from './application/control-task.js';
 import { CreateCardHandler } from './application/create-card.js';
@@ -273,6 +274,10 @@ const DATABASE = Symbol('DATABASE');
     ResumeTaskHandler,
     KillTaskHandler,
     GetBoardHandler,
+    GetArchiveHandler,
+    ArchiveCardHandler,
+    RestoreCardHandler,
+    DeleteCardHandler,
     GetCardHandler,
     GetCardTraceHandler,
     ListCardFilesHandler,

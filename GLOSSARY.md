@@ -32,6 +32,14 @@ _Avoid_: Repo (the folder itself), workspace
 One piece of work the user asked for, shown as a single item on the board.
 _Avoid_: Ticket, issue, job, parent task
 
+**Archive**:
+Where the user puts a Done card away so it leaves the Board: a page that lists archived cards, with search, filters by project and pull request, and Restore. Archiving changes nothing on GitHub.
+_Avoid_: Hide, close, done-done
+
+**Delete (a card)**:
+Removing a Done card for good, after one confirm: it shows nowhere and cannot be restored. Its events, attachments, branches and pull request are kept, so history is never rewritten.
+_Avoid_: Trash, purge, remove
+
 **Task**:
 One agent's step inside a card, with its own workspace, events and review.
 _Avoid_: Stage, child card, subtask, step

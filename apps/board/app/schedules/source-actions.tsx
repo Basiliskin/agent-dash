@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type ReactElement } from 'react';
+import { ConfirmButton } from '../confirm-button';
 import type { Source } from '../../lib/schedules';
 import type { TriggerForm } from '../../lib/trigger-form';
 import { serverApi } from '../server-api';
@@ -32,7 +33,7 @@ export function SourceActions({ source, onEdit, onChanged }: ActionsProps): Reac
       </button>
       {source.kind === 'webhook' && source.detail && <CopyButton text={source.detail} />}
       {source.ownSecret && (
-        <Confirm
+        <ConfirmButton
           label="New secret"
           ask="The old secret stops working at once. Make a new one?"
           busy={busy}
@@ -41,7 +42,7 @@ export function SourceActions({ source, onEdit, onChanged }: ActionsProps): Reac
           }}
         />
       )}
-      <Confirm
+      <ConfirmButton
         label="Delete"
         ask={`Delete ${form.kind}s/${form.name}.json? The cards it made stay.`}
         busy={busy}
@@ -51,53 +52,6 @@ export function SourceActions({ source, onEdit, onChanged }: ActionsProps): Reac
       />
       {error && <p className="error">{error}</p>}
     </div>
-  );
-}
-
-/** A button that asks once more, on the page, before it acts. */
-function Confirm(props: {
-  readonly label: string;
-  readonly ask: string;
-  readonly busy: boolean;
-  readonly onYes: () => void;
-}): ReactElement {
-  const [asking, setAsking] = useState(false);
-  if (!asking) {
-    return (
-      <button
-        type="button"
-        disabled={props.busy}
-        onClick={() => {
-          setAsking(true);
-        }}
-      >
-        {props.label}
-      </button>
-    );
-  }
-  return (
-    <span className="trigger-confirm">
-      {props.ask}
-      <button
-        type="button"
-        className="danger"
-        disabled={props.busy}
-        onClick={() => {
-          setAsking(false);
-          props.onYes();
-        }}
-      >
-        Yes, {props.label.toLowerCase()}
-      </button>
-      <button
-        type="button"
-        onClick={() => {
-          setAsking(false);
-        }}
-      >
-        No
-      </button>
-    </span>
   );
 }
 

@@ -254,6 +254,13 @@ const EVENTS: [BoardEvent, string][] = [
     },
     'Reopened: pull request https://github.com/o/r/pull/1 conflicts with main, so the builder resolves them',
   ],
+  [{ ...base, at: '1105', type: 'card.archived', actor: user }, 'Archived: moved from the Board to the Archive page'],
+  [{ ...base, at: '1106', type: 'card.restored', actor: user }, 'Restored from the Archive page to the Board'],
+  [{ ...base, at: '1107', type: 'card.deleted', actor: user, wasArchived: false }, 'Deleted for good'],
+  [
+    { ...base, at: '1108', type: 'card.deleted', actor: user, wasArchived: true },
+    'Deleted for good from the Archive page',
+  ],
   [
     {
       ...task('b', 'builder'),

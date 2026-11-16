@@ -17,17 +17,23 @@ export class GetBoardQuery {}
 @QueryHandler(GetBoardQuery)
 export class GetBoardHandler implements IQueryHandler<GetBoardQuery, CardTileView[]> {
   constructor(
-    private readonly store: CardStore,
+    protected readonly store: CardStore,
     private readonly watch: TaskWatch,
     private readonly log: SessionLog,
     private readonly chain: ChainPolicy,
   ) {}
 
+  /** The cards on the Board: every card but those archived or deleted. */
   async execute(): Promise<CardTileView[]> {
     const canChangeFiles = await this.chain.canChangeFiles();
-    const cards = this.store.list();
+    const cards = this.store.list().filter((card) => card.away === undefined);
     const queue = readyQueue(cards).map((c) => c.id);
     return cards.map((card) => this.tile(card, canChangeFiles, queue.indexOf(card.id) + 1));
+  }
+
+  protected async tiles(cards: readonly Card[]): Promise<CardTileView[]> {
+    const canChangeFiles = await this.chain.canChangeFiles();
+    return cards.map((card) => this.tile(card, canChangeFiles, 0));
   }
 
   private tile(card: Card, canChangeFiles: (agent: string) => boolean, queuePlace: number): CardTileView {
@@ -39,6 +45,21 @@ export class GetBoardHandler implements IQueryHandler<GetBoardQuery, CardTileVie
       rejectsTo: rejectsTo(card, canChangeFiles),
       glance: this.watch.glance(card),
     });
+  }
+}
+
+// eslint-disable-next-line @typescript-eslint/no-extraneous-class -- Nest CQRS routes queries by class; this one needs no data.
+export class GetArchiveQuery {}
+
+/** The Archive page: archived cards, the most recently archived first. Deleted cards show nowhere. */
+@QueryHandler(GetArchiveQuery)
+export class GetArchiveHandler extends GetBoardHandler {
+  override async execute(): Promise<CardTileView[]> {
+    const archived = this.store
+      .list()
+      .flatMap((card) => (card.away?.kind === 'archived' ? [{ card, at: card.away.at }] : []))
+      .sort((a, b) => b.at.localeCompare(a.at));
+    return this.tiles(archived.map(({ card }) => card));
   }
 }
 
@@ -57,7 +78,7 @@ export class GetCardHandler implements IQueryHandler<GetCardQuery, CardDetailVie
 
   async execute(query: GetCardQuery): Promise<CardDetailView> {
     const canChangeFiles = await this.chain.canChangeFiles();
-    const card = this.cards.load(query.cardId);
+    const card = this.cards.shown(query.cardId);
     const to = rejectsTo(card, canChangeFiles);
     const review = reviewOf(card, this.cards.history(card.id), to);
     return toDetailView(card, this.log.listForCard(card.id), {
@@ -85,7 +106,7 @@ export class GetCardTraceHandler implements IQueryHandler<GetCardTraceQuery, Tra
 
   execute(query: GetCardTraceQuery): Promise<TraceEntryView[]> {
     return Promise.resolve(query.cardId).then((id) => {
-      const card = this.cards.load(id);
+      const card = this.cards.shown(id);
       return cardTrace(card, this.store.history(id), this.log.listForCard(id));
     });
   }

@@ -125,6 +125,18 @@ describe(SqliteCardStore.name, () => {
     expect(store.get(made.card.id)?.attachments).toEqual(attachments);
   });
 
+  it('keeps whether a card was archived or deleted, and lets a restore clear it', () => {
+    const store = new SqliteCardStore(openDatabase(':memory:'));
+    const made = newChange();
+    store.save(made);
+    expect(store.get(made.card.id)).not.toHaveProperty('away');
+    const away = { kind: 'archived', at: '2026-11-16T10:00:00.000Z' } as const;
+    store.save({ card: { ...made.card, away }, events: [] });
+    expect(store.get(made.card.id)?.away).toEqual(away);
+    store.save({ card: made.card, events: [] });
+    expect(store.get(made.card.id)).not.toHaveProperty('away');
+  });
+
   it('keeps when the card’s pull request was merged from the board', () => {
     const store = new SqliteCardStore(openDatabase(':memory:'));
     const made = newChange();

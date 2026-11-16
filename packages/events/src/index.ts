@@ -266,8 +266,26 @@ export interface CardReopenedForConflicts extends CardTransition<
   title: string;
 }
 
+/** The user put a Done card away: it leaves the Board for the Archive page. Its pull request is left as it is. */
+export interface CardArchived extends EventBase<'card.archived', UserActor> {}
+
+/** The user brought an archived card back to the Board's Done list. */
+export interface CardRestored extends EventBase<'card.restored', UserActor> {}
+
+/**
+ * The user deleted a Done card for good: it leaves the Board and the Archive and cannot be restored. Its events,
+ * attachments, branches and pull request are kept.
+ */
+export interface CardDeleted extends EventBase<'card.deleted', UserActor> {
+  /** The card was archived when it was deleted. */
+  wasArchived: boolean;
+}
+
 export type CardEvent =
   | CardCreated
+  | CardArchived
+  | CardRestored
+  | CardDeleted
   | CardPullRequestMerged
   | CardBranchUpdated
   | CardReopenedForConflicts

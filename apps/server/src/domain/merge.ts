@@ -8,6 +8,7 @@ import {
   type Task,
   type Workspace,
 } from './card.js';
+import { onBoard } from './archive.js';
 import { branchOf, reviewedTask } from './review.js';
 
 /**
@@ -15,7 +16,8 @@ import { branchOf, reviewedTask } from './review.js';
  * only once. A card that opened none, such as general work or a branch with nothing new, has nothing to merge.
  */
 export function pullRequestToMerge(card: Card): { repoPath: string; pullRequestUrl: string } {
-  if (card.column !== 'done' || card.work.kind !== 'repo' || card.pullRequestUrl === undefined) {
+  const gone = card.away?.kind === 'deleted';
+  if (card.column !== 'done' || card.work.kind !== 'repo' || card.pullRequestUrl === undefined || gone) {
     throw new DomainError(`Card ${card.id} has no approved pull request to merge`);
   }
   if (card.pullRequestMergedAt !== undefined) throw new DomainError(`Card ${card.id}'s pull request is merged already`);
@@ -80,7 +82,8 @@ export function conflictTask(id: string, agent: string, base: string): ConflictT
 export function reopenForConflicts(card: Card, task: ConflictTask, workspace: Workspace, ctx: EventContext): Change {
   const { pullRequestUrl } = pullRequestToMerge(card);
   return {
-    card: { ...card, column: 'running', tasks: [...card.tasks, { ...task, status: 'running', ...workspace }] },
+    // An archived card comes back to the Board while it runs again.
+    card: { ...onBoard(card), column: 'running', tasks: [...card.tasks, { ...task, status: 'running', ...workspace }] },
     events: [
       {
         id: ctx.nextId(),
