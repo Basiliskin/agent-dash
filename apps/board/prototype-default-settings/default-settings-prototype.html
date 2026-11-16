@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PROTOTYPE — default settings (turns, time, cost)</title>
+<style>
+  :root { color-scheme: light dark; --line: #8884; --dim: #888; --accent: #4a7dff; --bad: #d9534f; --ok: #3a9d5d; --warn: #d39b1c; }
+  body { font: 14px/1.4 system-ui, sans-serif; margin: 0; padding: 16px 20px 60px; }
+  h1 { font-size: 18px; margin: 0 0 4px; } h2 { font-size: 15px; margin: 18px 0 6px; } h3 { font-size: 13px; margin: 10px 0 4px; }
+  .banner { background: #ffd54a33; border: 1px dashed var(--warn); padding: 6px 10px; border-radius: 6px; margin-bottom: 12px; }
+  .dim { color: var(--dim); } .bad { color: var(--bad); } .ok { color: var(--ok); }
+  .grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: 20px; align-items: start; }
+  section { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 14px; }
+  table { border-collapse: collapse; width: 100%; } th, td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  th { font-weight: 600; font-size: 12px; color: var(--dim); }
+  input[type=number] { width: 64px; } button { cursor: pointer; }
+  .src { font-size: 11px; padding: 1px 6px; border-radius: 9px; border: 1px solid var(--line); margin-left: 4px; white-space: nowrap; }
+  .src.global { background: #4a7dff22; } .src.agent { background: #3a9d5d22; } .src.card { background: #d39b1c22; } .src.none { opacity: .6; }
+  .choice { display: block; margin: 3px 0; } .choice small { color: var(--dim); }
+  .meter { display: inline-block; width: 90px; height: 7px; background: #8883; border-radius: 4px; vertical-align: middle; overflow: hidden; }
+  .meter i { display: block; height: 100%; background: var(--accent); } .meter i.hot { background: var(--warn); } .meter i.over { background: var(--bad); }
+  pre { font: 11.5px/1.35 ui-monospace, monospace; background: #8881; padding: 8px; border-radius: 6px; overflow: auto; max-height: 340px; margin: 4px 0; }
+  .events li { font: 12px ui-monospace, monospace; margin: 2px 0; } .events { padding-left: 18px; max-height: 260px; overflow: auto; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 6px 0; }
+  .override input { border: 1px solid var(--ok); } .inherit input { opacity: .55; }
+  .flash { animation: flash 1s; } @keyframes flash { from { background: #ffd54a66; } to { background: transparent; } }
+</style>
+</head>
+<body>
+<h1>Default settings — prototype</h1>
+<div class="banner"><b>Throwaway prototype.</b> Everything lives in this page's memory; nothing talks to the server.
+Question: <b>how do global defaults and per-agent overrides for turns, time and cost combine into the limits a task runs with — and which way should cost and running tasks work?</b></div>
+
+<section>
+  <h2 style="margin-top:0">Decisions to try (switch them and watch the state)</h2>
+  <div class="grid" style="grid-template-columns: 1fr 1fr 1fr">
+    <div>
+      <h3>1. What “cost” means</h3>
+      <label class="choice"><input type="radio" name="cost" value="card" checked> <b>A. Card budget only</b><br><small>One global $ per card (today's $5). An agent can override the card budget for cards whose <i>first</i> task is that agent. No per-task cost.</small></label>
+      <label class="choice"><input type="radio" name="cost" value="task"> <b>B. Card budget + per-task cap</b><br><small>Global card budget stays. New: a $ cap per task, global default, agent may override. A task stops at whichever comes first.</small></label>
+    </div>
+    <div>
+      <h3>2. A change while a task runs</h3>
+      <label class="choice"><input type="radio" name="live" value="snapshot" checked> <b>A. Taken at start</b><br><small>A task keeps the limits it started with (recorded on <code>task.started</code>), like running tasks keep their old role.md. A resume after pause/answers takes the new ones.</small></label>
+      <label class="choice"><input type="radio" name="live" value="live"> <b>B. Applies at once</b><br><small>Time and cost limits change for running tasks. Turns cannot: <code>--max-turns</code> is fixed when claude starts, so turns still apply from the next start or resume.</small></label>
+    </div>
+    <div>
+      <h3>3. Where overrides are kept</h3>
+      <label class="choice"><input type="radio" name="store" value="file" checked> <b>A. agent.json</b><br><small>Server writes the agent's file (as it writes role.md for a lesson). Shows in <code>git status</code>; hand edits keep working. Globals go to the board database.</small></label>
+      <label class="choice"><input type="radio" name="store" value="db"> <b>B. Board database</b><br><small>agent.json values become the agent's defaults; the UI overrides them in the database. Files never change; the page shows “file says 80, overridden to 40”.</small></label>
+    </div>
+  </div>
+</section>
+
+<div class="grid">
+<div>
+  <section>
+    <h2 style="margin-top:0">Settings page (what the user edits)</h2>
+    <h3>Global defaults</h3>
+    <div class="row" id="globals"></div>
+    <h3>Agents <span class="dim" style="font-weight:normal">— empty box = use global; ↺ resets to global</span></h3>
+    <table id="agents"></table>
+    <p class="dim" id="storeNote"></p>
+  </section>
+
+  <section>
+    <h2 style="margin-top:0">Run tasks against these limits</h2>
+    <div class="row">Start a task with
+      <select id="startAgent"></select> on <select id="startCard"></select>
+      <button id="start">Start</button>
+      <button id="newCard">+ New card</button>
+    </div>
+    <table id="tasks"></table>
+    <h3>Cards</h3>
+    <table id="cards"></table>
+  </section>
+</div>
+
+<div>
+  <section>
+    <h2 style="margin-top:0">Events</h2>
+    <ol class="events" id="events"></ol>
+  </section>
+  <section>
+    <h2 style="margin-top:0">Files &amp; database</h2>
+    <div id="files"></div>
+  </section>
+  <section>
+    <h2 style="margin-top:0">Full state</h2>
+    <pre id="state"></pre>
+  </section>
+</div>
+</div>
+
+<script>
+const FILES = {
+  builder:   { maxTurns: 80, timeLimitMinutes: 45 },
+  prototyper:{ maxTurns: 60, timeLimitMinutes: 30 },
+  checker:   { maxTurns: 60, timeLimitMinutes: 30 },
+  investigator:{ maxTurns: 40, timeLimitMinutes: 20 },
+  reviewer:  { maxTurns: 40, timeLimitMinutes: 20 },
+  planner:   { maxTurns: 30, timeLimitMinutes: 15 },
+  griller:   { maxTurns: 30, timeLimitMinutes: 15 },
+};
+const FIELDS = [
+  { key: 'maxTurns', label: 'Turns', unit: '', step: 5 },
+  { key: 'timeLimitMinutes', label: 'Time', unit: 'min', step: 5 },
+  { key: 'costUsd', label: 'Cost', unit: '$', step: 0.5 },
+];
+
+let S;
+function reset() {
+  S = {
+    mode: { cost: 'card', live: 'snapshot', store: 'file' },
+    // Globals: what a task gets when its agent sets nothing. Today turns/time have no global; these are the new ones.
+    globals: { maxTurns: 50, timeLimitMinutes: 30, cardCostUsd: 5, taskCostUsd: 1.5 },
+    // Per agent: the file as on disk, and (store=db) the database overrides.
+    files: structuredClone(FILES),
+    dbOverrides: {},
+    cards: [{ id: 'C1', title: 'Fix flaky e2e', raisedCostUsd: null, spentUsd: 0 }],
+    tasks: [],
+    events: [],
+  };
+  // Seed: agent.json values are overrides already (all agents set turns and time today).
+  log('board.started', 'agent.json files read; every agent sets its own turns and time');
+}
+reset();
+
+function log(type, detail) { S.events.push({ at: S.events.length + 1, type, detail }); }
+
+// ── resolution ───────────────────────────────────────────────
+function agentOverride(agent, key) {
+  // key in maxTurns | timeLimitMinutes | costUsd
+  const fileKey = key;
+  if (S.mode.store === 'db') {
+    const o = S.dbOverrides[agent] ?? {};
+    if (o[key] != null) return { value: o[key], src: 'agent', note: 'database' };
+    if (S.files[agent][fileKey] != null) return { value: S.files[agent][fileKey], src: 'agent', note: 'agent.json' };
+    return null;
+  }
+  const v = S.files[agent][fileKey];
+  return v != null ? { value: v, src: 'agent', note: 'agent.json' } : null;
+}
+function globalFor(key) {
+  if (key === 'costUsd') return S.mode.cost === 'card'
+    ? { value: S.globals.cardCostUsd, src: 'global', note: 'card budget' }
+    : { value: S.globals.taskCostUsd, src: 'global', note: 'per task' };
+  return { value: S.globals[key], src: 'global' };
+}
+function effective(agent, key) { return agentOverride(agent, key) ?? globalFor(key); }
+
+function cardLimit(card) {
+  if (card.raisedCostUsd != null) return { value: card.raisedCostUsd, src: 'card', note: 'raised on card' };
+  if (S.mode.cost === 'card' && card.firstAgent) {
+    const o = agentOverride(card.firstAgent, 'costUsd');
+    if (o) return { ...o, note: `${card.firstAgent}'s card budget` };
+  }
+  return { value: S.globals.cardCostUsd, src: 'global', note: 'card budget' };
+}
+
+function limitsNow(agent) {
+  const l = { maxTurns: effective(agent, 'maxTurns'), timeLimitMinutes: effective(agent, 'timeLimitMinutes') };
+  if (S.mode.cost === 'task') l.taskCostUsd = effective(agent, 'costUsd');
+  return l;
+}
+function taskLimits(t) {
+  // Turns are fixed for the life of one claude process in either mode.
+  if (S.mode.live === 'snapshot') return t.limits;
+  const now = Object.fromEntries(Object.entries(limitsNow(t.agent)).map(([k, v]) => [k, v.value]));
+  return { ...now, maxTurns: t.limits.maxTurns };
+}
+
+// ── actions ─────────────────────────────────────────────────
+function setGlobal(key, value) {
+  const before = S.globals[key];
+  S.globals[key] = value;
+  log('settings.saved', `global ${key}: ${before} → ${value}`);
+  afterLimitChange();
+}
+function setAgent(agent, key, value) {
+  const before = agentOverride(agent, key)?.value ?? '(global)';
+  if (S.mode.store === 'db') {
+    S.dbOverrides[agent] ??= {};
+    if (value == null) delete S.dbOverrides[agent][key]; else S.dbOverrides[agent][key] = value;
+    if (value == null && S.files[agent][key] != null) {
+      // Reset in db mode returns to the file's value, not to global — show that.
+    }
+  } else {
+    if (value == null) delete S.files[agent][key]; else S.files[agent][key] = value;
+  }
+  const after = agentOverride(agent, key)?.value ?? `(global ${globalFor(key).value})`;
+  log('agent.settings_saved', `${agent} ${key}: ${before} → ${after}${S.mode.store === 'file' ? ' — agent.json written' : ''}`);
+  afterLimitChange();
+}
+function afterLimitChange() { for (const t of S.tasks) checkStop(t); }
+
+function startTask(agent, cardId) {
+  const card = S.cards.find((c) => c.id === cardId);
+  if (!card.firstAgent) card.firstAgent = agent;
+  const limits = Object.fromEntries(Object.entries(limitsNow(agent)).map(([k, v]) => [k, v.value]));
+  const limited = limitsNow(agent);
+  const t = { id: 'T' + (S.tasks.length + 1), agent, card: cardId, status: 'running', turns: 0, minutes: 0, costUsd: 0, limits: { ...limits }, srcs: Object.fromEntries(Object.entries(limited).map(([k, v]) => [k, v.src])) };
+  t.limits = Object.fromEntries(Object.entries(limited).map(([k, v]) => [k, v.value]));
+  S.tasks.push(t);
+  log('task.started', `${t.id} ${agent} on ${cardId} with ${fmtLimits(t.limits)}`);
+  checkStop(t);
+}
+function bump(t, key, by) {
+  if (t.status !== 'running') return;
+  t[key] = +(t[key] + by).toFixed(2);
+  if (key === 'costUsd') S.cards.find((c) => c.id === t.card).spentUsd = +(S.cards.find((c) => c.id === t.card).spentUsd + by).toFixed(2);
+  checkStop(t);
+}
+function pauseResume(t) {
+  if (t.status === 'running') { t.status = 'paused'; log('task.paused', t.id); }
+  else if (t.status === 'paused') {
+    t.status = 'running';
+    // Resuming starts a new claude process: it takes the limits as they are now.
+    t.limits = Object.fromEntries(Object.entries(limitsNow(t.agent)).map(([k, v]) => [k, v.value]));
+    log('task.resumed', `${t.id} now with ${fmtLimits(t.limits)}`);
+    checkStop(t);
+  }
+}
+function checkStop(t) {
+  if (t.status !== 'running') return;
+  const l = taskLimits(t);
+  const card = S.cards.find((c) => c.id === t.card);
+  let reason = null;
+  if (t.turns >= l.maxTurns) reason = `turn limit (${l.maxTurns})`;
+  else if (t.minutes >= l.timeLimitMinutes) reason = `time limit (${l.timeLimitMinutes} min)`;
+  else if (l.taskCostUsd != null && t.costUsd >= l.taskCostUsd) reason = `task cost limit ($${l.taskCostUsd})`;
+  else if (card.spentUsd >= cardLimit(card).value) reason = `card cost limit ($${cardLimit(card).value})`;
+  if (reason) { t.status = 'failed'; t.reason = reason; log('task.failed', `${t.id}: ${reason}`); }
+}
+function raiseCard(card, v) { card.raisedCostUsd = v; log('card.cost_limit_raised', `${card.id} → $${v}`); }
+
+function fmtLimits(l) {
+  return `${l.maxTurns} turns, ${l.timeLimitMinutes} min` + (l.taskCostUsd != null ? `, $${l.taskCostUsd}/task` : '');
+}
+
+// ── render ──────────────────────────────────────────────────
+const $ = (id) => document.getElementById(id);
+const badge = (r) => `<span class="src ${r.src}" title="${r.note ?? ''}">${r.src}${r.note && r.src === 'agent' && S.mode.store === 'db' ? ' · ' + r.note : ''}</span>`;
+function num(value, onchange, step, placeholder = '') {
+  const i = document.createElement('input'); i.type = 'number'; i.min = 0; i.step = step;
+  i.value = value ?? ''; i.placeholder = placeholder;
+  i.onchange = () => { onchange(i.value === '' ? null : Number(i.value)); render(); };
+  return i;
+}
+
+function render() {
+  for (const k of ['cost', 'live', 'store']) document.querySelector(`input[name=${k}][value=${S.mode[k]}]`).checked = true;
+
+  // globals
+  const g = $('globals'); g.innerHTML = '';
+  const gl = [
+    ['maxTurns', 'Turns per task', 5], ['timeLimitMinutes', 'Minutes per task', 5], ['cardCostUsd', '$ per card', 0.5],
+  ];
+  if (S.mode.cost === 'task') gl.push(['taskCostUsd', '$ per task', 0.5]);
+  for (const [k, label, step] of gl) {
+    const l = document.createElement('label'); l.textContent = label + ' ';
+    l.append(num(S.globals[k], (v) => v != null && setGlobal(k, v), step));
+    g.append(l);
+  }
+
+  // agents
+  const costHead = S.mode.cost === 'card' ? '$ per card <span class="dim">(when it goes first)</span>' : '$ per task';
+  let html = `<tr><th>Agent</th><th>Turns</th><th>Minutes</th><th>${costHead}</th></tr>`;
+  $('agents').innerHTML = html;
+  for (const agent of Object.keys(S.files)) {
+    const tr = document.createElement('tr'); tr.innerHTML = `<td><b>${agent}</b></td>`;
+    for (const f of FIELDS) {
+      const td = document.createElement('td');
+      const o = agentOverride(agent, f.key); const eff = effective(agent, f.key);
+      td.className = o ? 'override' : 'inherit';
+      td.append(num(o?.value, (v) => setAgent(agent, f.key, v), f.step, String(eff.value)));
+      td.insertAdjacentHTML('beforeend', badge(eff));
+      if (o) {
+        const b = document.createElement('button'); b.textContent = '↺'; b.title = 'Use global';
+        const dbFileBack = S.mode.store === 'db' && S.dbOverrides[agent]?.[f.key] != null;
+        b.onclick = () => { setAgent(agent, f.key, null); render(); };
+        b.title = dbFileBack ? 'Drop the override (back to agent.json value)' : 'Use global';
+        td.append(' ', b);
+      }
+      tr.append(td);
+    }
+    $('agents').append(tr);
+  }
+  $('storeNote').innerHTML = S.mode.store === 'file'
+    ? '↺ deletes the key from agent.json, so the agent follows the global. Today every agent.json sets turns and time, so the globals change nothing until you ↺ an agent.'
+    : '↺ drops the database override; the agent falls back to its agent.json value, and to the global only for keys the file leaves out (none today for turns and time).';
+
+  // start controls
+  $('startAgent').innerHTML = Object.keys(S.files).map((a) => `<option>${a}</option>`).join('');
+  $('startCard').innerHTML = S.cards.map((c) => `<option>${c.id}</option>`).join('');
+
+  // tasks
+  const tt = $('tasks'); tt.innerHTML = '<tr><th>Task</th><th>Turns</th><th>Time</th><th>Cost</th><th>Status</th><th></th></tr>';
+  if (!S.tasks.length) tt.insertAdjacentHTML('beforeend', '<tr><td colspan=6 class="dim">No tasks yet. Start one, push its meters, change a setting while it runs.</td></tr>');
+  for (const t of S.tasks) {
+    const l = taskLimits(t); const card = S.cards.find((c) => c.id === t.card);
+    const tr = document.createElement('tr');
+    const m = (v, max) => { const p = Math.min(100, (v / max) * 100); return `<span class="meter"><i class="${p >= 100 ? 'over' : p >= 80 ? 'hot' : ''}" style="width:${p}%"></i></span>`; };
+    const costCell = (l.taskCostUsd != null ? `$${t.costUsd} / ${l.taskCostUsd} ${m(t.costUsd, l.taskCostUsd)}<br>` : `$${t.costUsd} `) +
+      `<span class="dim">card $${card.spentUsd} / ${cardLimit(card).value}</span> ${m(card.spentUsd, cardLimit(card).value)}`;
+    const stale = S.mode.live === 'snapshot' ? '' : '';
+    tr.innerHTML = `<td><b>${t.id}</b> ${t.agent}<br><span class="dim">${t.card}</span></td>
+      <td>${t.turns} / ${l.maxTurns} ${m(t.turns, l.maxTurns)}</td>
+      <td>${t.minutes} / ${l.timeLimitMinutes} min ${m(t.minutes, l.timeLimitMinutes)}</td>
+      <td>${costCell}</td>
+      <td class="${t.status === 'failed' ? 'bad' : ''}">${t.status}${t.reason ? '<br><small>' + t.reason + '</small>' : ''}${stale}</td>`;
+    const td = document.createElement('td');
+    for (const [label, key, by] of [['+5 turns', 'turns', 5], ['+5 min', 'minutes', 5], ['+$0.50', 'costUsd', 0.5]]) {
+      const b = document.createElement('button'); b.textContent = label; b.disabled = t.status !== 'running';
+      b.onclick = () => { bump(t, key, by); render(); }; td.append(b, ' ');
+    }
+    if (t.status === 'running' || t.status === 'paused') {
+      const b = document.createElement('button'); b.textContent = t.status === 'running' ? 'Pause' : 'Resume';
+      b.onclick = () => { pauseResume(t); render(); }; td.append(b);
+    }
+    tr.append(td); tt.append(tr);
+  }
+
+  // cards
+  const ct = $('cards'); ct.innerHTML = '<tr><th>Card</th><th>Spent</th><th>Limit</th><th></th></tr>';
+  for (const c of S.cards) {
+    const lim = cardLimit(c);
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${c.id} ${c.title}<br><span class="dim">first agent: ${c.firstAgent ?? '—'}</span></td><td>$${c.spentUsd}</td><td>$${lim.value} ${badge(lim)} <small class="dim">${lim.note}</small></td>`;
+    const td = document.createElement('td');
+    const b = document.createElement('button'); b.textContent = 'Raise to $' + (lim.value + 5);
+    b.onclick = () => { raiseCard(c, lim.value + 5); for (const t of S.tasks) checkStop(t); render(); };
+    td.append(b); tr.append(td); ct.append(tr);
+  }
+
+  // events
+  $('events').innerHTML = S.events.map((e) => `<li><b>${e.type}</b> ${e.detail}</li>`).join('');
+  $('events').scrollTop = 1e9;
+
+  // files
+  const filesHtml = [];
+  filesHtml.push(`<h3>board database — settings</h3><pre>${JSON.stringify(S.mode.store === 'db' ? { globals: S.globals, agentOverrides: S.dbOverrides } : { globals: S.globals }, null, 2)}</pre>`);
+  const changed = Object.keys(S.files).filter((a) => JSON.stringify(S.files[a]) !== JSON.stringify(FILES[a]));
+  filesHtml.push(`<h3>git status ${changed.length ? '' : '<span class="dim">(clean)</span>'}</h3>` + (changed.length ? `<pre>${changed.map((a) => ' M agents/' + a + '/agent.json').join('\n')}</pre>` : ''));
+  for (const a of changed) filesHtml.push(`<h3>agents/${a}/agent.json</h3><pre>${JSON.stringify({ tools: ['…'], ...S.files[a] }, null, 2)}</pre>`);
+  $('files').innerHTML = filesHtml.join('');
+
+  // state
+  $('state').textContent = JSON.stringify({ ...S, effective: Object.fromEntries(Object.keys(S.files).map((a) => [a, Object.fromEntries(Object.entries(limitsNow(a)).map(([k, v]) => [k, `${v.value} (${v.src})`]))])) }, null, 2);
+}
+
+for (const k of ['cost', 'live', 'store']) for (const r of document.querySelectorAll(`input[name=${k}]`)) {
+  r.onchange = () => {
+    S.mode[k] = r.value;
+    log('prototype.mode', `${k} = ${r.value}`);
+    if (k === 'store' && r.value === 'file') {
+      // Bring database overrides back into the files, so switching shows the same numbers.
+      for (const [a, o] of Object.entries(S.dbOverrides)) Object.assign(S.files[a], o);
+      S.dbOverrides = {};
+    }
+    afterLimitChange(); render();
+  };
+}
+$('start').onclick = () => { startTask($('startAgent').value, $('startCard').value); render(); };
+$('newCard').onclick = () => { const id = 'C' + (S.cards.length + 1); S.cards.push({ id, title: 'New card', raisedCostUsd: null, spentUsd: 0 }); log('card.created', id); render(); };
+render();
+</script>
+</body>
+</html>
