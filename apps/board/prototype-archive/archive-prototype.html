@@ -1,0 +1,266 @@
+<!doctype html>
+<!-- PROTOTYPE — throwaway. Answers: how should archiving / deleting a card work, where do the buttons live,
+     and what does the Archive section with filters + search feel like? Not production code. -->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>PROTOTYPE · Archive or delete cards</title>
+<style>
+  :root{--bg:#0f0f12;--panel:#18181d;--ink:#ececf1;--dim:#9a9aa6;--line:#2a2a32;--accent:#818cf8;--accent-ink:#0f0f12;
+    --ok:#4ade80;--ok-bg:#12301f;--bad:#f87171;--bad-bg:#3a1616;--warn:#fbbf24;--warn-bg:#3a2a0c;--quiet:#23232a;
+    --sans:ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif}
+  *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 var(--sans)}
+  button{font:inherit;color:inherit;background:var(--quiet);border:1px solid var(--line);border-radius:8px;padding:5px 10px;cursor:pointer}
+  button:hover{border-color:var(--dim)} button.primary{background:var(--accent);color:var(--accent-ink);border:0;font-weight:600}
+  button.danger{color:var(--bad);border-color:#5a2020} button.danger.solid{background:var(--bad);color:#111;border:0;font-weight:600}
+  button:disabled{opacity:.4;cursor:not-allowed}
+  input,select{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+  .banner{background:var(--warn-bg);color:var(--warn);padding:6px 16px;font-size:13px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+  .banner label{display:flex;gap:6px;align-items:center}
+  .layout{display:grid;grid-template-columns:220px 1fr 380px;min-height:calc(100vh - 34px)}
+  aside.side{border-right:1px solid var(--line);padding:16px 12px}
+  aside.side h1{font-size:18px;margin:0 0 16px}
+  .nav{display:block;width:100%;text-align:left;background:none;border:0;padding:8px 10px;color:var(--dim);border-radius:8px}
+  .nav.on{background:var(--quiet);color:var(--ink);font-weight:600}
+  .nav .n{float:right;color:var(--dim);font-weight:400}
+  main{padding:16px 24px;overflow:auto}
+  .pills{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}
+  .pill{border-radius:999px;padding:6px 14px} .pill.on{background:var(--ink);color:var(--bg)}
+  h2{font-size:12px;letter-spacing:.1em;color:var(--dim);margin:8px 0 10px;display:flex;align-items:center;gap:10px}
+  .tile{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px;position:relative}
+  .tile.sel{outline:2px solid var(--accent)}
+  .tile .top{display:flex;gap:8px;align-items:center;color:var(--dim);font-size:13px}
+  .chip{background:var(--quiet);color:var(--dim);border-radius:6px;padding:1px 8px;font-size:12px}
+  .chip.pr{color:var(--warn);background:var(--warn-bg)} .chip.merged{color:var(--ok);background:var(--ok-bg)}
+  .chip.arch{color:var(--accent)} .chip.del{color:var(--bad);background:var(--bad-bg)}
+  .tile .title{font-weight:700;font-size:16px;margin:4px 0 6px}
+  .tile .row{display:flex;align-items:center;gap:6px}
+  .dot{width:20px;height:20px;border-radius:50%;background:var(--ok);color:#111;font-size:11px;font-weight:700;display:grid;place-items:center}
+  .meta{margin-left:auto;color:var(--dim);font-size:13px}
+  .actions{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+  .hoverbar{position:absolute;top:10px;right:12px;display:none;gap:6px}
+  .tile:hover .hoverbar{display:flex}
+  .menu{position:absolute;top:8px;right:8px}
+  .menu .pop{position:absolute;right:0;top:32px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:4px;z-index:5;min-width:170px;box-shadow:0 8px 24px #0008}
+  .menu .pop button{display:block;width:100%;text-align:left;border:0;background:none;padding:7px 10px}
+  .menu .pop button:hover{background:var(--quiet)}
+  .check{position:absolute;left:-30px;top:16px;width:18px;height:18px}
+  .bulk{position:sticky;top:0;z-index:4;background:var(--accent);color:var(--accent-ink);border-radius:10px;padding:8px 12px;display:flex;gap:8px;align-items:center;margin-bottom:10px;font-weight:600}
+  .bulk button{background:var(--bg);color:var(--ink);border:0}
+  .withchecks{padding-left:30px}
+  .filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
+  .filters input[type=search]{flex:1;min-width:200px}
+  table{width:100%;border-collapse:collapse} th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:middle}
+  th{color:var(--dim);font-weight:500;font-size:12px}
+  .empty{color:var(--dim);padding:24px;text-align:center;border:1px dashed var(--line);border-radius:12px}
+  aside.state{border-left:1px solid var(--line);padding:12px;font-size:12px;overflow:auto;max-height:calc(100vh - 34px);position:sticky;top:0}
+  aside.state h3{margin:6px 0;font-size:12px;color:var(--dim);letter-spacing:.08em}
+  pre{white-space:pre-wrap;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px;margin:0 0 10px}
+  .ev{border-left:2px solid var(--accent);padding:2px 8px;margin-bottom:4px} .ev.bad{border-color:var(--bad)}
+  .toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;display:flex;gap:12px;align-items:center;box-shadow:0 8px 24px #000a}
+  .modal-bg{position:fixed;inset:0;background:#000a;display:grid;place-items:center;z-index:10}
+  .modal{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;width:460px}
+  .modal h4{margin:0 0 8px;font-size:16px} .modal ul{color:var(--dim);padding-left:18px}
+  .note{color:var(--dim);font-size:12px;margin:4px 0 12px}
+</style>
+</head>
+<body>
+<div class="banner">
+  <b>PROTOTYPE</b>
+  <label>Buttons on tile:
+    <select id="cta">
+      <option value="A">A · Visible buttons on every Done tile</option>
+      <option value="B">B · "⋯" menu on the tile</option>
+      <option value="C">C · Select several, then act (bulk bar)</option>
+    </select></label>
+  <label>Delete means:
+    <select id="delmode">
+      <option value="trash">Trash: hidden, restorable, removed for good from Trash</option>
+      <option value="hard">Gone for good at once (strong confirm)</option>
+    </select></label>
+  <label><input type="checkbox" id="openpr" checked /> Warn when archiving a card with an open PR</label>
+  <button id="reset">Reset data</button>
+</div>
+<div class="layout">
+  <aside class="side">
+    <h1>Agent Board</h1>
+    <button class="nav" data-page="board">▦ Board</button>
+    <button class="nav" data-page="archive">🗄 Archive <span class="n" id="n-arch"></span></button>
+    <button class="nav" disabled>▤ Projects</button>
+    <button class="nav" disabled>⚙ Fleet</button>
+    <p class="note" style="margin-top:24px">Try: archive a merged card, archive one with an open PR, delete one, undo from the toast, then find it on Archive with search and filters and restore it.</p>
+  </aside>
+  <main id="main"></main>
+  <aside class="state">
+    <h3>STATE (in memory)</h3><pre id="state"></pre>
+    <h3>EVENTS (newest first)</h3><div id="events"></div>
+  </aside>
+</div>
+<div id="overlay"></div>
+<script>
+const SEED = () => [
+  {id:'c1',title:'Add Handoff note to the glossary',project:'agent-dash',column:'done',pr:'none',chain:'B',cost:0.14,doneAt:1},
+  {id:'c2',title:'Document server settings',project:'agent-dash',column:'done',pr:'open',chain:'B',cost:0.31,doneAt:1},
+  {id:'c3',title:'Menu',project:'agent-dash',column:'done',pr:'open',chain:'PBRBR',cost:7.34,doneAt:1},
+  {id:'c4',title:'New Card UI',project:'agent-dash',column:'done',pr:'merged',chain:'PBRBBBB',cost:3.10,doneAt:0.9},
+  {id:'c5',title:'Search',project:'agent-dash',column:'done',pr:'merged',chain:'PBRB',cost:4.57,doneAt:0.6},
+  {id:'c6',title:'Toast',project:'agent-dash',column:'done',pr:'merged',chain:'PBR',cost:2.02,doneAt:0.4},
+  {id:'c7',title:'Weekly dependency report',project:'—',column:'done',pr:'none',chain:'B',cost:0.55,doneAt:3},
+  {id:'c8',title:'Fix login redirect',project:'shop-api',column:'done',pr:'merged',chain:'BR',cost:1.20,doneAt:12},
+  {id:'c9',title:'Rate limiter',project:'shop-api',column:'done',pr:'merged',chain:'PBR',cost:5.80,doneAt:30},
+  {id:'c10',title:'Old spike: GraphQL',project:'shop-api',column:'done',pr:'closed',chain:'P',cost:0.90,doneAt:45},
+  {id:'c11',title:'Upgrade TypeScript',project:'agent-dash',column:'running',pr:'none',chain:'BR',cost:0.40,doneAt:null},
+].map(c=>({...c,place:'board',archivedAt:null,deletedAt:null}));
+// place: 'board' | 'archived' | 'trash' | (removed from list = deleted for good)
+let S = {cards:SEED(), events:[], page:'board', pill:'done', selected:new Set(), toast:null, modal:null,
+  f:{q:'',project:'all',pr:'all',when:'all',tab:'archived'}, clock:0, menuFor:null};
+const $ = s=>document.querySelector(s);
+const opt = id=>$(id).value;
+const ev = (type,card,extra={})=>S.events.unshift({t:++S.clock,type,card:card.id,title:card.title,...extra});
+const ago = d=>d==null?'running':d<1?Math.round(d*24)+'h ago':Math.round(d)+'d ago';
+
+/* ---------- rules (the logic the real build needs) ---------- */
+function canArchive(c){ return c.place==='board' && c.column==='done'; }
+function canDelete(c){ return c.column!=='running'; } // never delete a card with a live task
+function archive(ids){
+  const cards=ids.map(find).filter(canArchive);
+  const withPr=cards.filter(c=>c.pr==='open');
+  const go=()=>{ cards.forEach(c=>{c.place='archived';c.archivedAt=S.clock+1;ev('card.archived',c)});
+    S.selected.clear(); toast(`Archived ${label(cards)}`,()=>{cards.forEach(c=>{c.place='board';c.archivedAt=null;ev('card.restored',c,{from:'archive (undo)'})})}); };
+  if(withPr.length && $('#openpr').checked){
+    return modal(`Archive ${label(cards)}?`,[`${label(withPr)} still ${withPr.length>1?'have':'has'} an open pull request. Archiving hides the card; the PR stays open on GitHub and Merge PR moves with it to Archive.`],'Archive anyway','primary',go);
+  }
+  go();
+}
+function del(ids){
+  const cards=ids.map(find).filter(canDelete);
+  if(!cards.length) return;
+  if(opt('#delmode')==='trash'){
+    cards.forEach(c=>{c.prev=c.place;c.place='trash';c.deletedAt=S.clock+1;ev('card.trashed',c)});
+    S.selected.clear();
+    toast(`Moved ${label(cards)} to Trash`,()=>cards.forEach(c=>{c.place=c.prev;c.deletedAt=null;ev('card.restored',c,{from:'trash (undo)'})}));
+  } else purge(cards);
+}
+function purge(cards){
+  modal(`Delete ${label(cards)} for good?`,[
+    'Removed: the card, its tasks, its worktree folder and local task branch.',
+    'Kept: pushed branches and PRs on GitHub, attachments (the spec says they are never deleted), the event log entries.',
+    'This cannot be undone.'],'Delete for good','danger solid',()=>{
+      cards.forEach(c=>{ev('card.deleted',c,{removed:'card, tasks, worktree, local branch'});S.cards=S.cards.filter(x=>x!==c)}); S.selected.clear(); });
+}
+function restore(ids){ ids.map(find).forEach(c=>{const from=c.place;c.place='board';c.archivedAt=null;c.deletedAt=null;ev('card.restored',c,{from})}); S.selected.clear(); }
+function archiveAllMerged(){ archive(boardDone().filter(c=>c.pr==='merged').map(c=>c.id)); }
+
+/* ---------- helpers ---------- */
+const find=id=>S.cards.find(c=>c.id===id);
+const label=cs=>cs.length===1?`“${cs[0].title}”`:`${cs.length} cards`;
+const boardDone=()=>S.cards.filter(c=>c.place==='board'&&c.column==='done');
+function toast(msg,undo){ S.toast={msg,undo}; clearTimeout(S.tt); S.tt=setTimeout(()=>{S.toast=null;render()},6000); }
+function modal(title,lines,okText,okClass,ok){ S.modal={title,lines,okText,okClass,ok}; render(); }
+
+/* ---------- render ---------- */
+function prChip(c){ return c.pr==='open'?'<span class="chip pr">Pull request</span>':c.pr==='merged'?'<span class="chip merged">Merged</span>':c.pr==='closed'?'<span class="chip">PR closed</span>':''; }
+function dots(c){ return [...c.chain].map(x=>`<span class="dot">${x}</span>`).join(''); }
+function tile(c){
+  const v=opt('#cta'), sel=S.selected.has(c.id);
+  let ctl='';
+  if(c.column==='done' && v==='A') ctl=`<div class="actions">${c.pr==='open'?'<button class="primary">Merge PR</button>':''}
+      <button data-act="archive" data-id="${c.id}">🗄 Archive</button><button class="danger" data-act="delete" data-id="${c.id}">🗑 Delete</button></div>`;
+  else if(c.pr==='open') ctl='<div class="actions"><button class="primary">Merge PR</button></div>';
+  if(c.column==='done' && v==='B') ctl+=`<div class="menu"><button data-act="menu" data-id="${c.id}">⋯</button>${S.menuFor===c.id?`<div class="pop">
+      <button data-act="archive" data-id="${c.id}">🗄 Archive</button><button data-act="delete" data-id="${c.id}" style="color:var(--bad)">🗑 Delete…</button></div>`:''}</div>`;
+  const chk = v==='C' && c.column==='done' ? `<input type="checkbox" class="check" data-act="pick" data-id="${c.id}" ${sel?'checked':''}/>`:'';
+  return `<div class="tile ${sel?'sel':''}">${chk}<div class="top">${prChip(c)}<span>${c.project}</span></div>
+    <div class="title">${c.title}</div><div class="row">${dots(c)}<span class="meta">$${c.cost.toFixed(2)} · ${ago(c.doneAt)}</span></div>${ctl}</div>`;
+}
+function boardPage(){
+  const live=S.cards.filter(c=>c.place==='board'); const done=boardDone(); const run=live.filter(c=>c.column==='running');
+  const list=S.pill==='done'?done:S.pill==='running'?run:live;
+  const v=opt('#cta');
+  const pill=(k,n,l)=>`<button class="pill ${S.pill===k?'on':''}" data-pill="${k}">${l} ${n}</button>`;
+  const bulk = v==='C' && S.selected.size ? `<div class="bulk">${S.selected.size} selected
+     <button data-act="bulk-archive">🗄 Archive</button><button data-act="bulk-delete">🗑 Delete</button><button data-act="clear">Clear</button></div>`:'';
+  const merged=done.filter(c=>c.pr==='merged').length;
+  return `<div class="pills">${pill('needs',0,'Needs you')}${pill('running',run.length,'Running')}${pill('queued',0,'Queued')}${pill('done',done.length,'Done')}${pill('all',live.length,'All')}</div>
+   ${bulk}
+   <h2>${S.pill.toUpperCase()} ${list.length}
+     ${S.pill==='done'&&merged?`<button data-act="archive-merged" style="margin-left:auto">🗄 Archive all merged (${merged})</button>`:''}
+     ${S.pill==='done'&&v==='C'?`<button data-act="select-all">Select all</button>`:''}</h2>
+   <div class="${v==='C'?'withchecks':''}">${list.map(tile).join('')||'<div class="empty">Nothing here. Archived cards are on the Archive page.</div>'}</div>`;
+}
+function archivePage(){
+  const f=S.f, mode=opt('#delmode');
+  const pool=S.cards.filter(c=>f.tab==='archived'?c.place==='archived':c.place==='trash');
+  const projects=[...new Set(S.cards.map(c=>c.project))];
+  const q=f.q.toLowerCase();
+  const rows=pool.filter(c=>(!q||c.title.toLowerCase().includes(q)||c.project.toLowerCase().includes(q))
+     &&(f.project==='all'||c.project===f.project)&&(f.pr==='all'||c.pr===f.pr)
+     &&(f.when==='all'||(f.when==='7'?c.doneAt<=7:f.when==='30'?c.doneAt<=30:c.doneAt>30)));
+  const trashN=S.cards.filter(c=>c.place==='trash').length;
+  const tabs = mode==='trash' ? `<div class="pills"><button class="pill ${f.tab==='archived'?'on':''}" data-tab="archived">Archived ${S.cards.filter(c=>c.place==='archived').length}</button>
+      <button class="pill ${f.tab==='trash'?'on':''}" data-tab="trash">Trash ${trashN}</button></div>` : '';
+  const sel=[...S.selected].filter(id=>rows.some(r=>r.id===id));
+  return `${tabs}
+   <div class="filters">
+    <input type="search" id="q" placeholder="Search title or project…" value="${f.q}">
+    <select id="fp"><option value="all">All projects</option>${projects.map(p=>`<option ${f.project===p?'selected':''}>${p}</option>`).join('')}</select>
+    <select id="fpr">${[['all','Any PR state'],['merged','Merged'],['open','PR open'],['closed','PR closed'],['none','No PR']].map(([v,l])=>`<option value="${v}" ${f.pr===v?'selected':''}>${l}</option>`).join('')}</select>
+    <select id="fw">${[['all','Finished any time'],['7','Last 7 days'],['30','Last 30 days'],['old','Older than 30 days']].map(([v,l])=>`<option value="${v}" ${f.when===v?'selected':''}>${l}</option>`).join('')}</select>
+   </div>
+   ${sel.length?`<div class="bulk">${sel.length} selected <button data-act="bulk-restore">↩ Restore</button>
+       ${f.tab==='trash'?'<button data-act="bulk-purge">Delete for good</button>':'<button data-act="bulk-delete">🗑 Delete</button>'}<button data-act="clear">Clear</button></div>`:''}
+   ${f.tab==='trash'&&trashN?`<p class="note">Cards in Trash keep their worktree until removed for good. <button class="danger" data-act="empty-trash">Empty Trash</button></p>`:''}
+   ${rows.length?`<table><tr><th></th><th>Card</th><th>Project</th><th>PR</th><th>Chain</th><th>Cost</th><th>Finished</th><th></th></tr>
+     ${rows.map(c=>`<tr><td><input type="checkbox" data-act="pick" data-id="${c.id}" ${S.selected.has(c.id)?'checked':''}></td>
+       <td><b>${c.title}</b></td><td>${c.project}</td><td>${prChip(c)||'<span class="chip">none</span>'}${c.pr==='open'?' <button class="primary">Merge PR</button>':''}</td>
+       <td><div class="row">${dots(c)}</div></td><td>$${c.cost.toFixed(2)}</td><td>${ago(c.doneAt)}</td>
+       <td style="white-space:nowrap"><button data-act="restore" data-id="${c.id}">↩ Restore</button>
+       ${f.tab==='trash'?`<button class="danger" data-act="purge" data-id="${c.id}">Delete for good</button>`:`<button class="danger" data-act="delete" data-id="${c.id}">🗑</button>`}</td></tr>`).join('')}</table>`
+     :`<div class="empty">${pool.length?'No card matches these filters.':f.tab==='trash'?'Trash is empty.':'Nothing archived yet. Archive Done cards from the Board.'}</div>`}`;
+}
+function render(){
+  if(opt('#delmode')!=='trash' && S.f.tab==='trash') S.f.tab='archived';
+  document.querySelectorAll('.nav[data-page]').forEach(b=>b.classList.toggle('on',b.dataset.page===S.page));
+  $('#n-arch').textContent=S.cards.filter(c=>c.place!=='board').length||'';
+  const focus=document.activeElement&&document.activeElement.id; const pos=focus==='q'?document.activeElement.selectionStart:null;
+  $('#main').innerHTML=S.page==='board'?boardPage():archivePage();
+  if(focus==='q'){const q=$('#q'); q.focus(); q.setSelectionRange(pos,pos);}
+  $('#state').textContent=JSON.stringify({page:S.page,filters:S.f,selected:[...S.selected],
+    cards:S.cards.map(c=>`${c.id.padEnd(3)} ${c.place.padEnd(8)} ${c.column.padEnd(7)} pr:${c.pr.padEnd(6)} ${c.title}`)},null,1);
+  $('#events').innerHTML=S.events.map(e=>`<div class="ev ${/deleted|trashed/.test(e.type)?'bad':''}">#${e.t} <b>${e.type}</b> ${e.card} “${e.title}”${e.from?` from ${e.from}`:''}${e.removed?`<br>removed: ${e.removed}`:''}</div>`).join('')||'<span style="color:var(--dim)">none yet</span>';
+  $('#overlay').innerHTML=(S.toast?`<div class="toast">${S.toast.msg}${S.toast.undo?' <button data-act="undo">Undo</button>':''}</div>`:'')+
+    (S.modal?`<div class="modal-bg"><div class="modal"><h4>${S.modal.title}</h4><ul>${S.modal.lines.map(l=>`<li>${l}</li>`).join('')}</ul>
+      <div class="actions" style="justify-content:flex-end"><button data-act="cancel">Cancel</button><button class="${S.modal.okClass}" data-act="ok">${S.modal.okText}</button></div></div></div>`:'');
+}
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-act],[data-page],[data-pill],[data-tab]'); if(!t){ if(S.menuFor){S.menuFor=null;render()} return; }
+  const id=t.dataset.id, a=t.dataset.act;
+  if(t.dataset.page){S.page=t.dataset.page;S.selected.clear();}
+  else if(t.dataset.pill) S.pill=t.dataset.pill;
+  else if(t.dataset.tab){S.f.tab=t.dataset.tab;S.selected.clear();}
+  else if(a==='menu') S.menuFor=S.menuFor===id?null:id;
+  else if(a==='pick'){ S.selected.has(id)?S.selected.delete(id):S.selected.add(id); }
+  else if(a==='clear') S.selected.clear();
+  else if(a==='select-all') boardDone().forEach(c=>S.selected.add(c.id));
+  else if(a==='archive'){S.menuFor=null;archive([id]);}
+  else if(a==='delete'){S.menuFor=null;del([id]);}
+  else if(a==='bulk-archive') archive([...S.selected]);
+  else if(a==='bulk-delete') del([...S.selected]);
+  else if(a==='archive-merged') archiveAllMerged();
+  else if(a==='restore') restore([id]);
+  else if(a==='bulk-restore') restore([...S.selected]);
+  else if(a==='purge') purge([find(id)]);
+  else if(a==='bulk-purge') purge([...S.selected].map(find));
+  else if(a==='empty-trash') purge(S.cards.filter(c=>c.place==='trash'));
+  else if(a==='undo'){S.toast.undo();S.toast=null;}
+  else if(a==='cancel') S.modal=null;
+  else if(a==='ok'){const ok=S.modal.ok;S.modal=null;ok();}
+  render();
+});
+document.addEventListener('input',e=>{const m={q:'q',fp:'project',fpr:'pr',fw:'when'}[e.target.id]; if(m){S.f[m]=e.target.value;render();}});
+['#cta','#delmode'].forEach(s=>$(s).addEventListener('change',()=>{S.selected.clear();S.menuFor=null;render()}));
+$('#reset').onclick=()=>{S.cards=SEED();S.events=[];S.selected.clear();S.toast=null;render()};
+render();
+</script>
+</body>
+</html>
