@@ -17,6 +17,7 @@ import { QuestionRound } from './question-round';
 import { AttachmentList, useAttachmentDraft } from './attachments';
 import { ReviewComment } from './review-comment';
 import { serverApi } from './server-api';
+import { SuggestedReplies } from './suggested-replies';
 import type { ServerAction } from './use-server-action';
 
 interface DetailProps {
@@ -54,6 +55,7 @@ export function BoardDetail({ tile, now, server }: DetailProps): ReactElement {
           </>
         )}
       </p>
+      <SuggestedReplies card={tile} />
       {card && <DetailActions key={card.id} card={card} server={server} />}
     </aside>
   );

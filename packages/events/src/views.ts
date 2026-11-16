@@ -16,6 +16,7 @@ import type {
   TaskId,
   TaskStatus,
   Question,
+  SuggestedReply,
   Attachment,
   CardAttachment,
 } from './base.js';
@@ -106,6 +107,10 @@ export interface CardReviewView {
   checkpoint?: CheckpointWaitView;
   /** A task failed in a way its agent can fix, so the user can ask it to without writing a comment. */
   fixable?: true;
+  /** The questions the card waits on answers to, when it waits on a question round. */
+  questions?: Question[];
+  /** The replies the agent whose work is reviewed suggested in its handoff note, when it gave any. */
+  replies?: SuggestedReply[];
 }
 
 /** A checkpoint the card waits at: whose work to try and where it is. */

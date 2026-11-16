@@ -13,12 +13,15 @@ const card: Card = {
 };
 
 describe('buildTaskPrompt', () => {
-  it('starts with the role, then the card, then the rules and the handoff headings', () => {
+  it('starts with the role, then the card, then the rules, the handoff headings and the optional replies', () => {
     const prompt = buildTaskPrompt({ card, task, role: 'You are a careful builder.\n' });
     expect(prompt.startsWith('You are a careful builder.\n\n# Card: Add route\n\nAdd GET /health.\n')).toBe(true);
     expect(prompt).toContain('You are the builder for this card.');
     expect(prompt).toContain('Never push.');
-    expect(prompt.endsWith('## Done\n## Found\n## Left\n## Risks')).toBe(true);
+    expect(prompt).toContain(
+      '## Done\n## Found\n## Left\n## Risks\n\nAfter the note you may add a "## Replies" section',
+    );
+    expect(prompt.endsWith('The user can send any of them in one click.')).toBe(true);
   });
 });
 

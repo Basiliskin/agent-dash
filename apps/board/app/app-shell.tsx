@@ -2,6 +2,7 @@ import type { ReactElement, ReactNode } from 'react';
 import { Jump } from './jump';
 import { ShellProvider } from './shell-data';
 import { Sidebar } from './sidebar';
+import { ReplyProvider } from './suggested-replies';
 import { ToastProvider } from './toast';
 import './shell.css';
 
@@ -10,11 +11,13 @@ export function AppShell({ children }: { children: ReactNode }): ReactElement {
   return (
     <ShellProvider>
       <ToastProvider>
-        <div className="app-shell">
-          <Sidebar />
-          <div className="app-main">{children}</div>
-          <Jump />
-        </div>
+        <ReplyProvider>
+          <div className="app-shell">
+            <Sidebar />
+            <div className="app-main">{children}</div>
+            <Jump />
+          </div>
+        </ReplyProvider>
       </ToastProvider>
     </ShellProvider>
   );

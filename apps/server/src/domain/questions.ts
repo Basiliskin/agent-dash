@@ -18,13 +18,17 @@ import { workedTask, type WorkedTask } from './review.js';
 /** At most this many questions in one round, so a round stays quick to answer. */
 export const MAX_QUESTIONS = 3;
 
+/** At most this many other answers kept for one question; more are left out. */
+const MAX_ALTERNATIVES = 2;
+
 /** How an agent asks, for its prompt. Kept next to the parser so the two cannot drift. */
 export const QUESTION_INSTRUCTIONS = [
   'If you cannot do the task well without a decision only the user can make, ask instead of guessing. End your',
   'final message with a "## Questions" section in place of the handoff note: at most 3 numbered questions, most',
   'important first, each in plain words with a real example of what you mean, and under each one a line',
-  '"Recommended: <the answer you would pick>". The card stops until the user answers, and the answers come back to',
-  'you in this session. Ask only what you cannot find out yourself.',
+  '"Recommended: <the answer you would pick>". When other answers are likely, add up to 2 lines "Or: <another',
+  'answer>" under it; the user can send any of them with one click. The card stops until the user answers, and the',
+  'answers come back to you in this session. Ask only what you cannot find out yourself.',
 ];
 
 export type QuestionsRead = { ok: true; questions: Question[] } | { ok: false; message: string };
@@ -34,6 +38,7 @@ const ANY_HEADING = /^\s*#{1,6}\s/;
 const ITEM = /^\s*(?:[-*]|\d+[.)])\s+(.*)$/;
 const RECOMMENDED =
   /^\s*(?:[-*]\s+)?(?:➡️\s*)?(?:\*\*)?\s*recommended(?:\s+answer)?\s*(?:\*\*)?\s*:\s*(?:\*\*)?\s*(.*)$/i;
+const ALTERNATIVE = /^\s*(?:[-*]\s+)?(?:\*\*)?\s*or\s*(?:\*\*)?\s*:\s*(?:\*\*)?\s*(.*)$/i;
 const NONE = /^(?:[-*]\s*)?none\.?$/i;
 
 /**
@@ -73,7 +78,7 @@ function sectionBody(text: string): string[] {
 function groupItems(body: readonly string[]): string[][] {
   const items: string[][] = [];
   for (const line of body) {
-    const item = RECOMMENDED.test(line) ? null : ITEM.exec(line);
+    const item = RECOMMENDED.test(line) || ALTERNATIVE.test(line) ? null : ITEM.exec(line);
     const last = items.at(-1);
     if (item || !last) items.push([item ? String(item[1]) : line]);
     else last.push(line);
@@ -81,14 +86,36 @@ function groupItems(body: readonly string[]): string[][] {
   return items;
 }
 
-/** One question's lines: its text, then the recommended answer, which may run over more lines. */
+/**
+ * One question's lines: its text, then the recommended answer, which may run over more lines, then any other
+ * answers, each starting at an "Or:" line.
+ */
 function readQuestion(item: readonly string[]): Question | undefined {
   const at = item.findIndex((line) => RECOMMENDED.test(line));
   if (at <= 0) return undefined;
   const first = String(RECOMMENDED.exec(String(item[at]))?.[1]);
-  const recommended = [first, ...item.slice(at + 1)].join('\n').trim();
+  const after = item.slice(at + 1);
+  const or = after.findIndex((line) => ALTERNATIVE.test(line));
+  const recommended = [first, ...(or === -1 ? after : after.slice(0, or))].join('\n').trim();
   const text = item.slice(0, at).join('\n').trim();
-  return recommended === '' ? undefined : { text, recommended };
+  if (recommended === '') return undefined;
+  const alternatives = readAlternatives(or === -1 ? [] : after.slice(or)).filter((a) => a !== recommended);
+  return {
+    text,
+    recommended,
+    ...(alternatives.length === 0 ? {} : { alternatives: alternatives.slice(0, MAX_ALTERNATIVES) }),
+  };
+}
+
+/** The other answers: each starts at an "Or:" line, and the lines after it belong to it. Empty ones are left out. */
+function readAlternatives(lines: readonly string[]): string[] {
+  const answers: string[] = [];
+  for (const line of lines) {
+    const or = ALTERNATIVE.exec(line);
+    // `lines` starts at an "Or:" line, so a line that is not one always has an answer to belong to.
+    answers.push(or ? String(or[1]) : `${String(answers.pop())}\n${line}`);
+  }
+  return answers.map((answer) => answer.trim()).filter((answer) => answer !== '');
 }
 
 /** running → asking: the task waits on the user's answers. `runMs` is how long the run that asked lasted. */
