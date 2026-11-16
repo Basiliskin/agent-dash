@@ -138,6 +138,14 @@ function UndoBar({
   );
 }
 
+/**
+ * A one-click reply for the card is waiting or on its way. The card's own buttons stay off meanwhile: an approval
+ * saves the card as Done before it has finished, and a Merge PR clicked then is refused by the server.
+ */
+export function useReplySending(cardId: string): boolean {
+  return useReplies().pending.has(cardId);
+}
+
 interface SuggestedRepliesProps {
   readonly card: Pick<CardTileView, 'id' | 'title' | 'review' | 'work' | 'costUsd' | 'costLimitUsd' | 'pullRequestUrl'>;
   /** On a tile: only the first few, smaller, without where each came from. */
@@ -150,9 +158,8 @@ interface SuggestedRepliesProps {
  */
 export function SuggestedReplies({ card, compact = false }: SuggestedRepliesProps): ReactElement | null {
   const { pending, queue } = useReplies();
-  const all = suggestedReplies(card);
-  if (all.length === 0) return null;
   const waiting = pending.get(card.id);
+  // Before the card's replies: an approval moves the card to Done, where it has none, while it is still sending.
   if (waiting) {
     return (
       <p className="replies-sending dim">
@@ -162,6 +169,8 @@ export function SuggestedReplies({ card, compact = false }: SuggestedRepliesProp
       </p>
     );
   }
+  const all = suggestedReplies(card);
+  if (all.length === 0) return null;
   const shown = compact ? all.slice(0, TILE_REPLIES) : all;
   return (
     <section className={`replies${compact ? ' compact' : ''}`} aria-label="Suggested replies">

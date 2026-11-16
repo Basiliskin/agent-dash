@@ -8,7 +8,7 @@ import { suggestedReplies } from '../lib/suggested-replies';
 import { ActButton } from './act-button';
 import { ConfirmButton } from './confirm-button';
 import { serverApi } from './server-api';
-import { SuggestedReplies } from './suggested-replies';
+import { SuggestedReplies, useReplySending } from './suggested-replies';
 import type { ServerAction } from './use-server-action';
 
 /** The server call behind each tile's quick action. */
@@ -67,9 +67,11 @@ export function BoardTile({ card, project, selected, now, onSelect, server }: Ti
 
 /**
  * The tile's quick action, Archive and Delete once the card is Done, and Delete while it waits in Backlog. A card
- * with suggested replies shows those in place of the quick action.
+ * with suggested replies shows those in place of the quick action, and none while one of them is being sent.
  */
 function TileActions({ card, server }: { readonly card: CardTileView; readonly server: ServerAction }) {
+  const sending = useReplySending(card.id);
+  if (sending) return null;
   const action = suggestedReplies(card).length > 0 ? ({ kind: 'none' } as const) : cardAction(card);
   if (action.kind === 'none' && !canDelete(card)) return null;
   return (
