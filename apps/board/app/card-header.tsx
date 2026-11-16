@@ -18,6 +18,7 @@ import { useAttachmentDraft } from './attachments';
 import { ReviewComment } from './review-comment';
 import { FixButton } from './fix-button';
 import { serverApi } from './server-api';
+import { useReplySending } from './suggested-replies';
 import { useServerAction } from './use-server-action';
 
 /** The card's title and facts, with every action the card allows right now on the right. */
@@ -47,12 +48,13 @@ export function CardHeader({ card }: { card: CardDetailView }): ReactElement {
 /**
  * The actions Backlog and Done have: Move to Ready, which starts the card once a slot is free and plan usage allows,
  * and Delete, which removes a Backlog card for good and goes back to the Board; and Merge PR, which lands the pull
- * request an approved card opened.
+ * request an approved card opened. None while a one-click reply to the card is being sent.
  */
 function ColumnAction({ card }: { card: CardDetailView }): ReactElement | null {
   const server = useServerAction();
   const router = useRouter();
-  if (card.column !== 'backlog' && !canMerge(card)) return null;
+  const sending = useReplySending(card.id);
+  if (sending || (card.column !== 'backlog' && !canMerge(card))) return null;
   return (
     <div className="card-actions">
       {card.column === 'done' ? (
@@ -136,11 +138,14 @@ export function ControlButtons({ card }: { card: CardDetailView }): ReactElement
   );
 }
 
-/** Send back and Approve, for a card in Needs review. Sending back opens a box for the comment it needs. */
+/**
+ * Send back and Approve, for a card in Needs review. Sending back opens a box for the comment it needs. None while a
+ * one-click reply to the card is being sent, as on the Board.
+ */
 function ReviewButtons({ card }: { card: CardDetailView }): ReactElement | null {
   const [sendingBack, setSendingBack] = useState(false);
   const server = useServerAction();
-  const { canReject } = reviewActions(card);
+  const { canReject } = reviewActions(card, useReplySending(card.id));
   if (!canReject) return null;
   return (
     <div className="card-actions">

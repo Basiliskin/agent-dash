@@ -121,9 +121,13 @@ function approveLabels(card: Pick<CardDetailView, 'proposal' | 'work' | 'pullReq
     : { approveLabel: 'Approve', approvingLabel: 'Approving…', approvedToast: 'Approved' };
 }
 
-export function reviewActions(card: CardDetailView): ReviewActions {
+/**
+ * Send back and Approve for a card in Needs review. Neither while a one-click reply to the card is being sent
+ * (`replySending`): that reply already decides the card, and a second decision would be refused.
+ */
+export function reviewActions(card: CardDetailView, replySending = false): ReviewActions {
   // While the agent waits on answers there is nothing to approve or send back yet.
-  const inReview = card.column === 'needs_review' && questionRound(card) === undefined;
+  const inReview = card.column === 'needs_review' && questionRound(card) === undefined && !replySending;
   const lastRun = card.tasks.findLast((t) => t.status === 'done' || t.status === 'failed');
   return {
     canReject: inReview,
