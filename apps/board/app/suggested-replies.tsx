@@ -14,6 +14,7 @@ import {
 import type { CardTileView } from '@agent-board/events';
 import { TILE_REPLIES, UNDO_MS, suggestedReplies, type Reply, type ReplyCall } from '../lib/suggested-replies';
 import { serverApi } from './server-api';
+import { useShell } from './shell-data';
 import { useToast } from './toast';
 
 /** The same calls the card's own boxes and buttons make. */
@@ -34,6 +35,12 @@ interface Pending {
   readonly cardId: string;
   readonly title: string;
   readonly reply: Reply;
+  /**
+   * The undo time is over and the call is on its way. It stays so until the server answers and the board is read
+   * again: an approval pushes and opens a pull request, which takes seconds, and the card's buttons must not come
+   * back meanwhile.
+   */
+  readonly sending?: boolean;
 }
 
 interface Replies {
@@ -56,6 +63,7 @@ function useReplies(): Replies {
  */
 export function ReplyProvider({ children }: { children: ReactNode }): ReactElement {
   const show = useToast();
+  const { reload } = useShell();
   const [pending, setPending] = useState<ReadonlyMap<string, Pending>>(new Map());
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const drop = useCallback((cardId: string) => {
@@ -68,19 +76,25 @@ export function ReplyProvider({ children }: { children: ReactNode }): ReactEleme
       drop(next.cardId);
       setPending((now) => new Map(now).set(next.cardId, next));
       const timer = setTimeout(() => {
-        drop(next.cardId);
-        send(next.cardId, next.reply.call).then(
-          () => {
-            show(next.reply.toast);
-          },
-          (e: unknown) => {
-            show(`${next.title}: ${e instanceof Error ? e.message : String(e)}`, 'bad');
-          },
-        );
+        timers.current.delete(next.cardId);
+        setPending((now) => new Map(now).set(next.cardId, { ...next, sending: true }));
+        send(next.cardId, next.reply.call)
+          .then(
+            async () => {
+              await reload();
+              show(next.reply.toast);
+            },
+            (e: unknown) => {
+              show(`${next.title}: ${e instanceof Error ? e.message : String(e)}`, 'bad');
+            },
+          )
+          .finally(() => {
+            drop(next.cardId);
+          });
       }, UNDO_MS);
       timers.current.set(next.cardId, timer);
     },
-    [drop, show],
+    [drop, reload, show],
   );
   const value = useMemo(() => ({ pending, queue }), [pending, queue]);
   return (
@@ -103,16 +117,21 @@ function UndoBar({
     <div className="reply-undo" role="status" aria-live="polite">
       {[...pending.values()].map((p) => (
         <div key={p.cardId} className="toast">
-          Sending {p.reply.tag.toLowerCase()} to <strong>{p.title}</strong>…{' '}
-          <button
-            type="button"
-            className="link"
-            onClick={() => {
-              onUndo(p.cardId);
-            }}
-          >
-            Undo
-          </button>
+          Sending {p.reply.tag.toLowerCase()} to <strong>{p.title}</strong>…
+          {!p.sending && (
+            <>
+              {' '}
+              <button
+                type="button"
+                className="link"
+                onClick={() => {
+                  onUndo(p.cardId);
+                }}
+              >
+                Undo
+              </button>
+            </>
+          )}
         </div>
       ))}
     </div>
@@ -137,7 +156,9 @@ export function SuggestedReplies({ card, compact = false }: SuggestedRepliesProp
   if (waiting) {
     return (
       <p className="replies-sending dim">
-        Sending “{waiting.reply.text}” in a few seconds; Undo is at the bottom of the page.
+        {waiting.sending
+          ? `Sending “${waiting.reply.text}”…`
+          : `Sending “${waiting.reply.text}” in a few seconds; Undo is at the bottom of the page.`}
       </p>
     );
   }

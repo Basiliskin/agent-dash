@@ -18,6 +18,8 @@ export interface ShellData {
   readonly clearError: () => void;
   readonly fail: (e: unknown) => void;
   readonly refresh: () => void;
+  /** Reads the cards, capacity and lessons again now; settles once they are in. */
+  readonly reload: () => Promise<void>;
   readonly project: string;
   readonly setProject: (project: string) => void;
   /** Whether the sidebar shows only icons. */
@@ -81,30 +83,39 @@ function usePollError(): { error: string | undefined; failed: (e: unknown) => vo
   return { error, failed, worked };
 }
 
-function useShellData(): ShellData {
+/** The cards, capacity and lessons, read every two seconds and whenever `reload` is called. */
+function usePolledBoard(poll: { failed: (e: unknown) => void; worked: () => void }) {
   const [cards, setCards] = useState<CardTileView[]>();
   const [capacity, setCapacity] = useState<CapacityView>();
   const [lessons, setLessons] = useState<LessonView[]>();
+  const [now, setNow] = useState(() => new Date());
+  const { failed, worked } = poll;
+  const reload = useCallback(async () => {
+    setNow(new Date());
+    await Promise.all([
+      serverApi.board().then(setCards),
+      serverApi.capacity().then(setCapacity),
+      serverApi.lessons().then(setLessons),
+    ]).then(worked, failed);
+  }, [failed, worked]);
+  const refresh = useCallback(() => {
+    void reload();
+  }, [reload]);
+  usePolling(refresh);
+  return { cards, capacity, lessons, now, reload, refresh };
+}
+
+function useShellData(): ShellData {
   const [projects, setProjects] = useState<ProjectView[]>([]);
   const [project, setProject] = useState(ANY_PROJECT);
-  const [now, setNow] = useState(() => new Date());
   const { error, fail, clear } = useServerError();
   const poll = usePollError();
   const [slim, toggleSlim] = useSlim();
   const [jumping, setJumping] = useState(false);
   const [adding, setAdding] = useState(false);
   const pathname = usePathname();
-  const { failed, worked } = poll;
-
-  const refresh = useCallback(() => {
-    setNow(new Date());
-    Promise.all([
-      serverApi.board().then(setCards),
-      serverApi.capacity().then(setCapacity),
-      serverApi.lessons().then(setLessons),
-    ]).then(worked, failed);
-  }, [failed, worked]);
-  usePolling(refresh);
+  const { failed } = poll;
+  const { cards, capacity, lessons, now, reload, refresh } = usePolledBoard(poll);
 
   // Read again on each page change, so a project made on the Projects page shows on the Board.
   useEffect(() => {
@@ -127,6 +138,7 @@ function useShellData(): ShellData {
     clearError: clear,
     fail,
     refresh,
+    reload,
     project,
     setProject,
     slim,
