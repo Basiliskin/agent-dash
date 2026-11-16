@@ -186,6 +186,7 @@ function SendBack({ card, onClose }: { card: CardDetailView; onClose: () => void
         lesson={lesson}
         onLesson={setLesson}
         draft={draft}
+        sendBackDraft={card.review?.sendBackDraft}
       />
       <div className="send-back-buttons">
         <button type="button" onClick={onClose}>

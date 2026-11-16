@@ -98,11 +98,7 @@ export class Prevention implements OnApplicationBootstrap {
     private readonly session: AnalysisSession,
     private readonly projects: ProjectStore,
   ) {
-    // Every failure goes through a save: a session's end, a setup failure, or a second interruption at start.
-    cards.onSaved((change) => {
-      for (const event of change.events)
-        if (event.type === 'task.failed') void this.request(event.cardId, event.taskId);
-    });
+    cards.onTaskFailed((cardId, taskId) => void this.request(cardId, taskId));
   }
 
   onApplicationBootstrap(): void {

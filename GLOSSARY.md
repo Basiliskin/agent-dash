@@ -116,6 +116,10 @@ _Avoid_: Summary, final message
 A whole reply to a card that needs you, sent with one click: answers to a question round, an approval, a send-back comment, or the note that passes or stops a checkpoint. The agent can write some (other answers under a question, a Replies section after its handoff note); the board keeps its own for each kind of stop. A sent one waits a few seconds, with Undo, before it reaches the server.
 _Avoid_: Quick reply, canned response, autocomplete
 
+**Send-back draft**:
+The comment the server writes, when a task fails, for the user to send it back with: from the failure, the failed session and the earlier tasks' handoff notes and checkpoint decisions. The board puts it in the empty send-back box and never over the user's own text. Its cost is outside the card's budget. Not written when the user stopped the task or the card is over its cost limit.
+_Avoid_: Auto-reply, suggested comment, retry prompt
+
 **Review**:
 The user's approve-or-reject decision on a finished card, or on a plan edit.
 _Avoid_: Approval, sign-off, check (and do not confuse with the work of the reviewer agent)

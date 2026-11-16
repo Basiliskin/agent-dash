@@ -161,6 +161,7 @@ function ReviewActions({
         lesson={lesson}
         onLesson={setLesson}
         draft={draft}
+        sendBackDraft={card.review?.sendBackDraft}
       />
       <div className="row">
         <FixButton card={card} />

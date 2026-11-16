@@ -17,6 +17,8 @@
 //   FAKE_CLAUDE_LISTEN    a port to leave an app listening on after the session ends, as an agent that started one would
 //   FAKE_CLAUDE_DRAFT_FIXTURE  what a lesson-drafting call (one with --no-session-persistence) prints,
 //                              default "lesson-draft.json"
+//   FAKE_CLAUDE_SEND_BACK_FIXTURE  what a send-back drafting call (a one-turn call whose prompt asks for a <comment>)
+//                              prints, default "send-back-draft.json"
 //   FAKE_CLAUDE_ANALYSIS_FIXTURE  what a failure analysis (one whose --settings file ends in failure-analysis.json)
 //                              prints, default "analysis-checker.json". "{{LINE}}" in it becomes the id of the first
 //                              session line in the prompt, so its evidence names a line the failed session has.
@@ -43,6 +45,12 @@ if (args.some((arg) => arg.endsWith('failure-analysis.json'))) {
   const prompt = args[args.indexOf('-p') + 1] ?? '';
   const line = /<session>\n\[([^\]]+)\]/.exec(prompt)?.[1] ?? 'no-line';
   process.stdout.write(readFileSync(join(import.meta.dirname, 'fixtures', name), 'utf8').replaceAll('{{LINE}}', line));
+  process.exit(0);
+}
+
+if (args.includes('--no-session-persistence') && args.some((arg) => arg.includes('inside <comment></comment>'))) {
+  const name = process.env.FAKE_CLAUDE_SEND_BACK_FIXTURE ?? 'send-back-draft.json';
+  process.stdout.write(readFileSync(join(import.meta.dirname, 'fixtures', name), 'utf8'));
   process.exit(0);
 }
 

@@ -12,6 +12,8 @@ export interface ClaudeLessonDrafterOptions {
   readonly dataDir: string;
   readonly model: string;
   readonly timeoutMs: number;
+  /** The empty folder under `dataDir` the session runs in; "lesson-drafts" when not given. */
+  readonly folder?: string;
 }
 
 /**
@@ -24,7 +26,7 @@ export class ClaudeLessonDrafter extends LessonDrafter {
   }
 
   async draft(prompt: string): Promise<DraftAnswer> {
-    const cwd = join(this.options.dataDir, 'lesson-drafts');
+    const cwd = join(this.options.dataDir, this.options.folder ?? 'lesson-drafts');
     await mkdir(cwd, { recursive: true });
     const { stdout } = await promisify(execFile)(this.options.claudeBin, draftArgs(prompt, this.options.model), {
       cwd,
