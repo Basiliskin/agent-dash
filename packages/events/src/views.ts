@@ -24,6 +24,7 @@ import type { ProjectId } from './projects.js';
 import type { SessionLineSummary } from './session.js';
 import type { PreventionOriginView, PreventionView } from './prevention.js';
 import type { SendBackDraft } from './send-back-draft.js';
+import type { SkippedToolServer } from './task-events.js';
 
 /** One task of a card's chain, in the order the chain runs them. */
 export interface ChainStepView {
@@ -203,6 +204,8 @@ export interface TaskView {
   checkpoint?: CheckpointThen;
   /** What the user said at this checkpoint, and where its work is kept. */
   checkpointPassed?: CheckpointDecided;
+  /** Tool servers its agent names that its latest session did not get, such as one the project has not ticked on. */
+  skippedToolServers?: SkippedToolServer[];
 }
 
 /** One summary entry of a stored session line. `id` is unique and sorts in arrival order. */

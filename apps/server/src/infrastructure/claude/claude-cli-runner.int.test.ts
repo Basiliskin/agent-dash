@@ -245,6 +245,8 @@ describe(ClaudeCliRunner.name, () => {
 describe('a session with tool servers', () => {
   const browser = {
     name: 'browser',
+    kind: 'local' as const,
+    perProject: false,
     command: '/bin/browser',
     args: ['--allowed-origins', 'http://localhost:{{port}}', '--output-dir', '{{outputDir}}'],
     env: {},

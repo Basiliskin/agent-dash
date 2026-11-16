@@ -10,6 +10,7 @@ import {
   parseNoteBody,
   parseProjectBody,
   parseProjectIssuesBody,
+  parseProjectToolServersBody,
   parseRejectCardBody,
   parseScheduleBody,
   parseTriggerBody,
@@ -156,6 +157,15 @@ describe('parseAnswersBody', () => {
     for (const body of [{}, { answers: [] }, { answers: 'No' }, { answers: ['No', 3] }, null]) {
       expect(() => parseAnswersBody(body)).toThrow(BadRequestException);
     }
+  });
+});
+
+describe('parseProjectToolServersBody', () => {
+  it('takes the list of ticked server names, refusing anything else', () => {
+    expect(parseProjectToolServersBody({ toolServers: ['db'] })).toEqual(['db']);
+    expect(parseProjectToolServersBody({ toolServers: [] })).toEqual([]);
+    expect(() => parseProjectToolServersBody({ toolServers: [1] })).toThrow('toolServers must be a list');
+    expect(() => parseProjectToolServersBody({})).toThrow('toolServers must be a list');
   });
 });
 

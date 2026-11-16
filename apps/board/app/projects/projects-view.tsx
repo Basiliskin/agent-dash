@@ -7,6 +7,7 @@ import { serverApi } from '../server-api';
 import { useServerError } from '../use-polling';
 import { ProjectBranches } from './project-branches';
 import { ProjectPane } from './project-pane';
+import { ProjectToolServers } from './project-tool-servers';
 import './projects.css';
 
 /**
@@ -37,6 +38,15 @@ export function ProjectsView(): ReactElement {
               setPicked(saved.id);
             }}
           />
+          {project && (
+            <ProjectToolServers
+              key={`tools-${project.id}`}
+              project={project}
+              onSaved={() => {
+                load();
+              }}
+            />
+          )}
           {project && !project.archived && <ProjectBranches key={`branches-${project.id}`} project={project} />}
         </section>
       </div>

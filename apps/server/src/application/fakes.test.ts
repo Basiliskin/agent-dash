@@ -38,9 +38,9 @@ import type {
   RunSpec,
   SessionLineInput,
   Template,
-  ToolServerFile,
   WorktreeSpec,
 } from './ports.js';
+import { ToolServerCatalog, type ToolServerFile } from './tool-server-ports.js';
 import { NOTHING_SAVED, type LimitsChange, type SavedLimits } from '../domain/limits.js';
 import {
   AgentCatalog,
@@ -48,7 +48,6 @@ import {
   LimitStore,
   AgentInstructions,
   TaskPorts,
-  ToolServerCatalog,
   ScheduleCatalog,
   IssueTracker,
   NotOnGitHubError,

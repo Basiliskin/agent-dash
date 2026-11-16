@@ -1,27 +1,22 @@
 import { Injectable } from '@nestjs/common';
-import type { ProjectFields } from '@agent-board/events';
+import type { ProjectFields, SkippedToolServer } from '@agent-board/events';
 import type { Card, Task, Workspace } from '../domain/card.js';
 import type { WorkedTask } from '../domain/review.js';
 import { buildTaskPrompt } from '../domain/task-prompt.js';
 import { ChainPolicy } from './chain-policy.js';
-import {
-  AgentCatalog,
-  AttachmentFiles,
-  ProjectStore,
-  TaskPorts,
-  TaskRunner,
-  ToolServerCatalog,
-  usesPort,
-  type AgentProfile,
-  type ToolServer,
-} from './ports.js';
+import { AgentCatalog, AttachmentFiles, ProjectStore, TaskPorts, TaskRunner, type AgentProfile } from './ports.js';
+import { ToolServerCatalog, usesPort, type ToolServer } from './tool-server-ports.js';
 import { TaskSession } from './task-session.js';
 import { agentServers } from './tool-servers.js';
 
-/** The tool servers a session gets, and the task's own port when one of them is told it. */
+/**
+ * The tool servers a session gets, those its agent names that it skips because the card's project has not ticked
+ * them on, and the task's own port when one of them is told it.
+ */
 export interface SessionKit {
   readonly profile: AgentProfile;
   readonly servers: readonly ToolServer[];
+  readonly skipped: readonly SkippedToolServer[];
   readonly port?: number;
 }
 
@@ -36,6 +31,11 @@ export class CardBackground {
   of(card: Card): { project?: ProjectFields; attachmentsFolder: string } {
     const project = card.projectId === undefined ? undefined : this.projects.get(card.projectId);
     return { attachmentsFolder: this.attachments.folder(card.id), ...(project ? { project } : {}) };
+  }
+
+  /** The per-project tool servers the card's project ticked on, read now; absent for a card with no project. */
+  toolServers(card: Card): readonly string[] | undefined {
+    return card.projectId === undefined ? undefined : this.projects.get(card.projectId)?.toolServers;
   }
 }
 
@@ -52,13 +52,16 @@ export class TaskBriefs {
     private readonly ports: TaskPorts,
   ) {}
 
-  /** Rejects when a tool server the agent names cannot be used, so its task does not start without it. */
-  async kit(task: Task): Promise<SessionKit> {
+  /**
+   * Rejects when a tool server the agent names cannot be used, so its task does not start without it. A per-project
+   * server the card's project has not ticked on is skipped instead; the ticks are read each time a session starts.
+   */
+  async kit(card: Card, task: Task): Promise<SessionKit> {
     const profile = await this.agents.profile(task.agent);
-    if (profile.mcp.length === 0) return { profile, servers: [] };
-    const servers = agentServers(profile, await this.toolServers.list());
-    if (!servers.some(usesPort)) return { profile, servers };
-    return { profile, servers, port: await this.ports.portFor(task.id) };
+    if (profile.mcp.length === 0) return { profile, servers: [], skipped: [] };
+    const picked = agentServers(profile, await this.toolServers.list(), this.background.toolServers(card));
+    if (!picked.servers.some(usesPort)) return { profile, ...picked };
+    return { profile, ...picked, port: await this.ports.portFor(task.id) };
   }
 
   prompt(card: Card, task: Task, kit: SessionKit): string {
@@ -99,10 +102,10 @@ export class TaskLauncher {
    */
   async launch(card: Card, task: WorkedTask): Promise<void> {
     try {
-      await this.briefs.kit(task);
+      await this.briefs.kit(card, task);
       await this.policy.prepare(card, task);
       if (!this.session.isRunning(card.id, task.id)) return;
-      const kit = await this.briefs.kit(task);
+      const kit = await this.briefs.kit(card, task);
       this.start(card, task, kit, { prompt: this.briefs.prompt(card, task, kit), resume: false });
     } catch (error) {
       await this.session.fail(card.id, `Could not start the task: ${String(error)}`);
@@ -112,7 +115,7 @@ export class TaskLauncher {
   /** Continues the task's own session with `prompt` as the next input. */
   async resume(card: Card, task: WorkedTask, prompt: string): Promise<void> {
     try {
-      this.start(card, task, await this.briefs.kit(task), { prompt, resume: true });
+      this.start(card, task, await this.briefs.kit(card, task), { prompt, resume: true });
     } catch (error) {
       await this.session.fail(card.id, `Could not resume the task: ${String(error)}`);
     }
@@ -123,10 +126,14 @@ export class TaskLauncher {
     this.session.onTaskSettled(listener);
   }
 
+  /** Records the tool servers the session gets and skips, then starts it; a failed record fails the task. */
   private start(card: Card, task: WorkedTask, kit: SessionKit, input: { prompt: string; resume: boolean }): void {
     const { sessionId, worktreePath, ranMs } = task;
     const { prompt, resume } = input;
-    const { profile, servers } = kit;
+    const { profile, servers, skipped } = kit;
+    if (profile.mcp.length > 0) {
+      this.session.pickToolServers(card.id, task.id, { got: servers.map((s) => s.name), skipped });
+    }
     const used = ranMs === undefined ? {} : { usedMs: ranMs };
     const port = kit.port === undefined ? {} : { port: kit.port };
     this.runner.start(

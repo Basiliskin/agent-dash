@@ -161,6 +161,8 @@ describe('agentEnv', () => {
 describe('tool servers', () => {
   const browser = {
     name: 'browser',
+    kind: 'local' as const,
+    perProject: false,
     command: '/bin/browser',
     args: ['--allowed-origins', 'http://localhost:{{port}}', '--output-dir', '{{outputDir}}'],
     env: { KEY: 'secret' },
@@ -192,5 +194,24 @@ describe('tool servers', () => {
     };
     expect(noPort.mcpServers.browser.args[1]).toBe('http://localhost:');
     expect(JSON.parse(NO_SERVERS)).toEqual({ mcpServers: {} });
+  });
+
+  it('gives a remote server its type, URL and headers, leaving its URL unfilled', () => {
+    const docs = {
+      name: 'docs',
+      kind: 'remote' as const,
+      perProject: true,
+      type: 'sse' as const,
+      url: 'https://docs.dev/{{port}}',
+      headers: { Authorization: 'Bearer t' },
+      tools: ['search'],
+    };
+    expect(JSON.parse(mcpConfig([docs], { port: 1, outputDir: '/o' }))).toEqual({
+      mcpServers: { docs: { type: 'sse', url: 'https://docs.dev/{{port}}', headers: { Authorization: 'Bearer t' } } },
+    });
+    const input = { worktreePath: '/wt', npmCache: '/npm', configHome: '/cfg', tools: [], servers: [docs] };
+    expect((sessionSettings(input) as { permissions: { allow: string[] } }).permissions.allow).toEqual([
+      'mcp__docs__search',
+    ]);
   });
 });

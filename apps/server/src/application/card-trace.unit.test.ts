@@ -368,6 +368,32 @@ const EVENTS: [BoardEvent, string][] = [
     {
       ...task('b', 'builder'),
       at: '15',
+      type: 'task.tool_servers_picked',
+      actor: server,
+      from: 'running',
+      to: 'running',
+      got: ['playwright'],
+      skipped: [{ name: 'db', reason: 'not on for this project' }],
+    },
+    'Tool servers: playwright; skipped db: not on for this project',
+  ],
+  [
+    {
+      ...task('b', 'builder'),
+      at: '15',
+      type: 'task.tool_servers_picked',
+      actor: server,
+      from: 'running',
+      to: 'running',
+      got: [],
+      skipped: [],
+    },
+    'Tool servers: none',
+  ],
+  [
+    {
+      ...task('b', 'builder'),
+      at: '15',
       type: 'task.resumed',
       actor: server,
       from: 'paused',

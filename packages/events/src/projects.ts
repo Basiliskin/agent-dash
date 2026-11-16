@@ -46,6 +46,14 @@ export interface ProjectIssuesSet extends ProjectEventBase<'project.issues_set'>
   issues: ProjectIssueSettings;
 }
 
+/**
+ * The user ticked the project's tool servers on the Projects page: the per-project servers (`"perProject": true` in
+ * `tools/<name>.json`) its cards' tasks get. Board-wide servers are always on and never listed here.
+ */
+export interface ProjectToolServersSet extends ProjectEventBase<'project.tool_servers_set'> {
+  toolServers: string[];
+}
+
 /** A task branch the user deleted, with the commit it pointed at: `git branch <name> <sha>` brings it back. */
 export interface DeletedBranch {
   name: string;
@@ -61,17 +69,36 @@ export interface ProjectBranchesDeleted extends ProjectEventBase<'project.branch
 }
 
 export type ProjectEvent =
-  ProjectCreated | ProjectEdited | ProjectArchived | ProjectRestored | ProjectIssuesSet | ProjectBranchesDeleted;
+  | ProjectCreated
+  | ProjectEdited
+  | ProjectArchived
+  | ProjectRestored
+  | ProjectIssuesSet
+  | ProjectToolServersSet
+  | ProjectBranchesDeleted;
 
 /** A project as the board shows it. */
 export interface ProjectView extends ProjectFields {
   id: ProjectId;
   archived: boolean;
   issues: ProjectIssueSettings;
+  /** The per-project tool servers ticked on, by name; a name whose file is gone or is no longer per-project stays until the next save. */
+  toolServers: string[];
   /** How many cards the project has, Done included. */
   cards: number;
   /** How many of them are open: not Done. */
   openCards: number;
+}
+
+/** One file in `tools/`, as the Projects page's picker lists it. */
+export interface ToolServerView {
+  name: string;
+  /** Off until a project ticks it on; a board-wide server is always on. */
+  perProject: boolean;
+  /** Reached at a URL rather than run on this machine. */
+  remote?: true;
+  /** Why the file cannot be used. */
+  problem?: string;
 }
 
 /** Whether a task branch can go: safe to delete, check first (its work may be nowhere else), or keep. */

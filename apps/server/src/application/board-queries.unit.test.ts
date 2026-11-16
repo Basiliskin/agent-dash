@@ -160,7 +160,15 @@ describe('toAgentView', () => {
   });
 
   it('lists the agent’s tool servers, each with why it cannot be used', () => {
-    const server = { name: 'browser', command: 'b', args: [], env: {}, tools: ['open'] };
+    const server = {
+      name: 'browser',
+      kind: 'local' as const,
+      perProject: false,
+      command: 'b',
+      args: [],
+      env: {},
+      tools: ['open'],
+    };
     const files = [
       { name: 'browser', server },
       { name: 'broken', problem: 'it is not JSON' },

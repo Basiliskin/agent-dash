@@ -75,7 +75,11 @@ function ArchiveButton(props: {
 }
 
 /** Runs one save at a time, and keeps the server's reason when it refuses. */
-function useSave(onSaved: (project: ProjectView) => void) {
+export function useSave(onSaved: (project: ProjectView) => void): {
+  error: string | undefined;
+  busy: boolean;
+  run: (call: () => Promise<ProjectView>) => void;
+} {
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const run = (call: () => Promise<ProjectView>) => {

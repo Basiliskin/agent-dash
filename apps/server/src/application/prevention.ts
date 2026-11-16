@@ -13,7 +13,8 @@ import {
 import { CardAccess } from './card-access.js';
 import { ChainPicker } from './new-cards.js';
 import { FailureAnalyser, MainCheckout, type Checkout } from './sessions/ports.js';
-import { AgentCatalog, ProjectStore, SessionLog, ToolServerCatalog } from './ports.js';
+import { AgentCatalog, ProjectStore, SessionLog } from './ports.js';
+import { ToolServerCatalog, type ToolServer } from './tool-server-ports.js';
 
 /** The checkout of main and the read-only session that analyses a failure in it. */
 @Injectable()
@@ -69,16 +70,18 @@ export class FailureEvidence {
       settings: JSON.stringify({ tools, model, mcp, maxTurns, timeLimitMinutes, taskCostUsd }, null, 2),
       servers: files.map((f) => ({
         name: f.name,
-        file: JSON.stringify(
-          'server' in f
-            ? { command: f.server.command, args: f.server.args, tools: f.server.tools, env: Object.keys(f.server.env) }
-            : { problem: f.problem },
-          null,
-          2,
-        ),
+        file: JSON.stringify('server' in f ? withoutSecrets(f.server) : { problem: f.problem }, null, 2),
       })),
     };
   }
+}
+
+/** A tool server's file as the analysis sees it: its env variable and header names, never their values. */
+function withoutSecrets(server: ToolServer): object {
+  const { tools, perProject } = server;
+  return server.kind === 'local'
+    ? { command: server.command, args: server.args, tools, env: Object.keys(server.env), perProject }
+    : { type: server.type, url: server.url, tools, headers: Object.keys(server.headers), perProject };
 }
 
 /**

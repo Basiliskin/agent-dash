@@ -100,6 +100,19 @@ describe(SqliteCardStore.name, () => {
     expect(store.get(card.id)?.tasks[0]).not.toHaveProperty('sendBackDraft');
   });
 
+  it('keeps the tool servers a task’s latest session got and skipped', () => {
+    const store = new SqliteCardStore(openDatabase(':memory:'));
+    const change = newChange();
+    store.save(change);
+    const { card } = change;
+    const [task] = card.tasks;
+    if (!task) throw new Error('no task');
+    expect(store.get(card.id)?.tasks[0]).not.toHaveProperty('toolServers');
+    const toolServers = { got: ['playwright'], skipped: [{ name: 'db', reason: 'not on for this project' }] };
+    store.save({ card: { ...card, tasks: [{ ...task, status: 'running', toolServers }] }, events: [] });
+    expect(store.get(card.id)?.tasks[0]).toMatchObject({ toolServers });
+  });
+
   it('keeps whether a card is repo work or general work', () => {
     const store = new SqliteCardStore(openDatabase(':memory:'));
     const repo = newChange();
