@@ -1,0 +1,372 @@
+<!doctype html>
+<!--
+  PROTOTYPE — throwaway. Not production code, not wired to the server.
+  Question: when a task fails, how should the board offer an LLM-written send-back comment,
+  and when should that comment be written?
+  Open this file in a browser. Everything is in memory; the "LLM" is canned text with a delay.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>PROTOTYPE · Send-back suggestion</title>
+<style>
+  :root {
+    --bg: #0f0f12; --panel: #18181d; --ink: #ececf1; --dim: #9a9aa6; --line: #2c2c34;
+    --accent: #6d6af5; --bad: #f87171; --bad-bg: #3a1c1f; --ok: #4ade80; --ai: #c4b5fd; --ai-bg: #2a2340;
+    --sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 var(--sans); }
+  .proto-bar { position: sticky; top: 0; z-index: 5; background: #24203a; border-bottom: 1px solid #3d3560; padding: 10px 16px; display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: center; }
+  .proto-bar .tag { background: #f59e0b; color: #111; font-weight: 700; font-size: 11px; padding: 2px 6px; border-radius: 4px; letter-spacing: .05em; }
+  .proto-bar label { color: var(--dim); font-size: 12px; display: flex; gap: 6px; align-items: center; }
+  .seg { display: inline-flex; border: 1px solid #3d3560; border-radius: 8px; overflow: hidden; }
+  .seg button { background: transparent; color: var(--ink); border: 0; padding: 5px 10px; cursor: pointer; font: inherit; font-size: 12px; }
+  .seg button.on { background: var(--accent); color: white; }
+  select, .btn, textarea { font: inherit; color: var(--ink); }
+  select { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; }
+  .layout { display: grid; grid-template-columns: minmax(520px, 1fr) 420px; gap: 0; min-height: calc(100vh - 54px); }
+  .detail { padding: 28px 36px; max-width: 900px; }
+  .side { border-left: 1px solid var(--line); padding: 18px; background: #131317; font-size: 12px; }
+  .side h3 { font-size: 11px; letter-spacing: .08em; color: var(--dim); margin: 14px 0 6px; text-transform: uppercase; }
+  .side pre { white-space: pre-wrap; word-break: break-word; background: #0b0b0e; border: 1px solid var(--line); border-radius: 6px; padding: 8px; margin: 0; max-height: 300px; overflow: auto; }
+  .side .why { color: var(--dim); line-height: 1.5; }
+  .pill { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .06em; padding: 3px 8px; border-radius: 4px; background: var(--bad-bg); color: var(--bad); }
+  h1 { font-size: 26px; margin: 14px 0 6px; }
+  .goal { color: var(--dim); margin: 0 0 16px; }
+  .fail { background: var(--bad-bg); border-radius: 8px; padding: 12px 16px; margin-bottom: 18px; }
+  .fail b { color: #fff; }
+  .chain { border-left: 2px solid var(--line); margin: 0 0 16px 6px; padding-left: 16px; }
+  .chain div { margin: 6px 0; position: relative; }
+  .chain div::before { content: ''; position: absolute; left: -22px; top: 6px; width: 10px; height: 10px; border-radius: 50%; background: var(--line); }
+  .chain .done::before { background: var(--ok); } .chain .failed::before { background: var(--bad); }
+  .chain .note { color: var(--dim); font-size: 13px; margin-left: 0; }
+  .meta { color: var(--dim); margin: 6px 0 18px; }
+  textarea { width: 100%; min-height: 96px; background: #0b0b0e; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; resize: vertical; }
+  textarea:focus { outline: 2px solid var(--accent); }
+  .btn { background: transparent; border: 1px solid var(--line); border-radius: 8px; padding: 7px 14px; cursor: pointer; }
+  .btn:hover { border-color: #555; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: white; }
+  .btn.ai { border-color: #5b4b99; color: var(--ai); }
+  .btn.small { padding: 3px 9px; font-size: 12px; border-radius: 6px; }
+  .btn[disabled] { opacity: .4; cursor: not-allowed; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 10px 0; }
+  .dim { color: var(--dim); } .ai-ink { color: var(--ai); }
+  .chip { display: flex; gap: 8px; align-items: baseline; width: 100%; text-align: left; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin: 6px 0; cursor: pointer; color: var(--ink); font: inherit; }
+  .chip:hover { border-color: #555; }
+  .chip .t { font-size: 11px; font-weight: 700; color: var(--dim); white-space: nowrap; }
+  .chip.ai { border-color: #5b4b99; background: var(--ai-bg); }
+  .chip.ai .t { color: var(--ai); }
+  .card-box { border: 1px solid #5b4b99; background: var(--ai-bg); border-radius: 10px; padding: 12px 14px; margin: 0 0 12px; }
+  .card-box h4 { margin: 0 0 4px; font-size: 12px; color: var(--ai); letter-spacing: .05em; text-transform: uppercase; }
+  .card-box p { margin: 0 0 10px; }
+  .card-box code { color: var(--ai); }
+  .shimmer { color: var(--ai); animation: pulse 1.2s infinite; }
+  @keyframes pulse { 50% { opacity: .4; } }
+  .ghost-wrap { position: relative; }
+  .ghost { position: absolute; inset: 0; padding: 11px 13px; color: #6a6480; pointer-events: none; white-space: pre-wrap; overflow: hidden; }
+  .sent { border: 1px solid #22543a; background: #102418; border-radius: 8px; padding: 10px 14px; margin-top: 10px; }
+  .undo { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 8px 12px; margin: 8px 0; display: flex; justify-content: space-between; align-items: center; }
+  .variant-why { background: #1b1830; border: 1px dashed #3d3560; border-radius: 8px; padding: 8px 12px; color: var(--dim); font-size: 12px; margin-bottom: 18px; }
+  kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font-size: 11px; }
+</style>
+</head>
+<body>
+<div class="proto-bar">
+  <span class="tag">PROTOTYPE</span>
+  <label>Variant <span class="seg" id="variants"></span></label>
+  <label>Written <span class="seg" id="timings"></span></label>
+  <label>Failure <select id="scenario"></select></label>
+  <label>LLM <span class="seg" id="llm"></span></label>
+  <button class="btn small" id="refail">↻ Task fails again</button>
+  <button class="btn small" id="typeFirst" title="Simulates the user typing before the suggestion arrives">✎ I start typing first</button>
+</div>
+
+<div class="layout">
+  <div class="detail" id="detail"></div>
+  <div class="side">
+    <h3>Variant</h3><div class="why" id="variantWhy"></div>
+    <h3>Timing</h3><div class="why" id="timingWhy"></div>
+    <h3>State after last action</h3><pre id="state"></pre>
+    <h3>Events this would record</h3><pre id="events"></pre>
+  </div>
+</div>
+
+<script>
+// ---------- Canned data ----------------------------------------------------------------------------------------
+const ANALYSED = ['turn_limit', 'time_limit', 'session_error', 'resume_failed', 'handoff_note_incomplete'];
+
+const SCENARIOS = {
+  resume_failed: {
+    label: 'resume_failed — interrupted twice (the screenshot)',
+    banner: 'builder failed: Interrupted again after its one resume',
+    diagnosis: 'Not the builder\'s fault: the server restarted twice while it ran (lines 212.0 and 388.4). It had already started on variant D; 6 of 9 files are changed in the worktree, and `npm run check` was never run.',
+    drafts: [
+      'You were interrupted by a server restart. Build what was decided: variant D, suggestions from Both (agent and board replies per reason). Six files are already changed in your worktree; read `git diff` first, keep what is there, finish the rest, then run `npm run check`.',
+      'Pick up from the worktree as it is (git diff shows your half-done variant D). Finish suggested replies from both the agent and the board, get `npm run check` green, then write your handoff note.',
+      'Start over from main\'s state of the worktree, but keep the decision: variant D, replies from both sources. Commit in small steps so another restart costs less.',
+    ],
+  },
+  turn_limit: {
+    label: 'turn_limit — 120 of 120 turns',
+    banner: 'builder failed: Used all 120 turns',
+    diagnosis: 'Turns 40–118 went in a loop: the e2e test for `/cards/:id/reject` failed on a port already in use, and the builder kept re-running the whole suite (lines 41.2, 57.0, 93.1) instead of the one file.',
+    drafts: [
+      'You ran out of turns re-running the full e2e suite on a port clash. Run only `reject.e2e.test.ts`, give it a free port (see `test-support/ports.ts`), and stop to write your handoff note once it passes.',
+      'The code is done; only the e2e test is red because port 4310 is taken. Fix the test\'s port, run that one file, then hand off.',
+      'Skip the e2e test for now, list it under Left in your handoff note, and get `npm run check` green.',
+    ],
+  },
+  time_limit: {
+    label: 'time_limit — 45 of 45 min',
+    banner: 'reviewer failed: Ran for 45 min, its limit',
+    diagnosis: 'The reviewer spent 31 minutes waiting on `npm run check:full` (line 77.0), which runs the duplication check over node_modules because the exclusion was missing in this worktree.',
+    drafts: [
+      'Don\'t run `check:full` again; the builder already ran it green. Review the diff against main, run `npm run check` only, and write your review.',
+      'Review only the files the builder changed (`git diff main --stat`). Skip the slow checks and say so under Risks.',
+    ],
+  },
+  session_error: {
+    label: 'session_error — exit 1',
+    banner: 'builder failed: Session exited with code 1 (API overloaded)',
+    diagnosis: 'Nothing the agent did: the API returned "overloaded" on turn 14 (line 14.3). The worktree has one clean commit.',
+    drafts: [
+      'The session crashed on an API error, not your work. Carry on from your last commit and finish the task.',
+      'Keep going from where you stopped.',
+    ],
+  },
+  handoff_note_incomplete: {
+    label: 'handoff_note_incomplete — no Risks, no Left',
+    banner: 'builder failed: Handoff note is missing Left and Risks',
+    diagnosis: 'The work is committed and checks are green (line 201.0). The final message had Done and Found only, and the one automatic retry repeated the same note.',
+    drafts: [
+      'Your work is fine. Write the handoff note again with all four headings: Done, Found, Left, Risks. If nothing is left, say "Nothing left" and why.',
+      'Write only the missing parts, Left and Risks, under those exact headings; change no code.',
+    ],
+  },
+  cost_limit: {
+    label: 'cost_limit — card over its $5 limit',
+    banner: 'builder failed: The card spent $5.02 of its $5.00 limit',
+    overLimit: true,
+    diagnosis: '', drafts: [],
+  },
+};
+
+const BOARD_REPLIES = {
+  default: ['Keep going from where you stopped', 'Get the checks green, then stop and write your handoff note'],
+  resume_failed: ['Start again from what is already in the worktree', 'Keep going from where you stopped'],
+};
+
+const VARIANTS = {
+  A: { name: 'A · Prefilled box', why: 'The draft goes straight into the comment box. You edit or send it. If you had already typed, it never overwrites: it offers "Replace with suggestion" instead. Closest to what you did by hand in the screenshot.' },
+  B: { name: 'B · Top chip', why: 'The draft becomes the first one-click reply, marked ✦, above the board\'s fixed replies. Click sends it (5 s undo); "Edit" puts it in the box. Same place and gesture as today\'s suggested replies.' },
+  C: { name: 'C · Why + what', why: 'A box above the comment shows what went wrong (with session line ids) and the suggested comment. "Use it" fills the box, "Send as is" sends, "Another" writes a different one. Lets you check the reasoning before trusting it.' },
+  D: { name: 'D · Ghost text', why: 'The draft shows as grey ghost text inside the empty box. Tab accepts it; typing anything hides it. Quietest; easy to miss.' },
+};
+
+const TIMINGS = {
+  auto: { name: 'Auto on failure', why: 'A short read-only session runs as soon as the task fails, for every failure that allows a send-back. Ready by the time you open the card; costs a few cents on every failure, even ones you stop.' },
+  click: { name: 'On click', why: 'Nothing runs until you press "✦ Suggest a comment". No cost unless asked; you wait a few seconds each time.' },
+  analysis: { name: 'With failure analysis', why: 'The failure analysis that already runs (turn/time limit, session error, resume failed, incomplete note) also returns a send-back comment. No extra session, but it arrives only when the whole analysis ends (slow), and other failures get none (falls back to On click).' },
+};
+
+// ---------- State (in memory) ----------------------------------------------------------------------------------
+let s, events, timer, undoTimer, undoTick;
+const ui = { variant: 'A', timing: 'auto', llm: 'normal', scenario: 'resume_failed' };
+
+function reset() {
+  clearTimeout(timer); clearInterval(undoTick); clearTimeout(undoTimer);
+  s = { suggestion: 'none', draftIndex: 0, draft: null, diagnosis: null, box: '', boxFrom: 'empty', userTyped: false, pendingSend: null, sent: null, costUsd: 0, attempts: 0 };
+  events = [`task.failed { kind: "${ui.scenario}" }`];
+  const sc = SCENARIOS[ui.scenario];
+  if (sc.overLimit) { s.suggestion = 'not_offered (over cost limit: send-back refused)'; }
+  else if (ui.timing === 'auto') request('auto');
+  else if (ui.timing === 'analysis') {
+    if (ANALYSED.includes(ui.scenario)) request('analysis');
+    else s.suggestion = 'none (no analysis for this failure: on click)';
+  }
+  render();
+}
+
+function effectiveTiming() {
+  if (ui.timing === 'analysis' && !ANALYSED.includes(ui.scenario)) return 'click';
+  return ui.timing;
+}
+
+function request(by) {
+  const sc = SCENARIOS[ui.scenario];
+  s.suggestion = 'drafting'; s.attempts++;
+  events.push(by === 'analysis' ? 'prevention.requested  (analysis also drafts the comment)' : `sendback.suggestion_requested { by: "${by === 'auto' ? 'server' : 'user'}" }`);
+  const base = ui.llm === 'slow' ? 6000 : 1500;
+  const ms = by === 'analysis' ? base * 2.5 : base;
+  timer = setTimeout(() => {
+    if (ui.llm === 'fail') {
+      s.suggestion = 'failed';
+      events.push('sendback.suggestion_failed { why: "session_error" }');
+    } else {
+      const i = (s.attempts - 1) % sc.drafts.length;
+      s.suggestion = 'ready'; s.draftIndex = i; s.draft = sc.drafts[i]; s.diagnosis = sc.diagnosis;
+      const cost = by === 'analysis' ? 0 : 0.03;
+      s.costUsd = +(s.costUsd + cost).toFixed(2);
+      events.push(by === 'analysis'
+        ? `prevention.analysed { ..., sendBack: { comment, why } }`
+        : `sendback.suggested { comment, why, costUsd: ${cost} }  (outside card budget)`);
+      if (ui.variant === 'A' && !s.userTyped) { s.box = s.draft; s.boxFrom = 'suggestion'; }
+    }
+    render();
+  }, ms);
+  render();
+}
+
+function sendBack(text, via) {
+  if (!text.trim()) return;
+  const edited = s.draft && text !== s.draft && s.boxFrom !== 'board';
+  const from = via === 'chip-board' ? 'board' : (s.draft && (text === s.draft) ? 'suggestion' : (s.draft && s.boxFrom === 'suggestion' ? 'suggestion_edited' : 'user'));
+  const go = () => {
+    s.pendingSend = null; clearInterval(undoTick);
+    s.sent = { text, from };
+    events.push(`card.rejected { comment, suggestion: "${from}" }`);
+    events.push('task.resumed');
+    render();
+  };
+  if (via && via.startsWith('chip')) {
+    s.pendingSend = { text, left: 5 };
+    undoTick = setInterval(() => { s.pendingSend && s.pendingSend.left--; render(); }, 1000);
+    undoTimer = setTimeout(go, 5000);
+    render();
+  } else go();
+}
+
+// ---------- Rendering ------------------------------------------------------------------------------------------
+const $ = (id) => document.getElementById(id);
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const md = (t) => esc(t).replace(/`([^`]+)`/g, '<code>$1</code>');
+
+function seg(el, opts, key) {
+  el.innerHTML = Object.entries(opts).map(([k, v]) => `<button data-k="${k}" class="${ui[key] === k ? 'on' : ''}">${v.name ?? v}</button>`).join('');
+  el.onclick = (e) => { const k = e.target.dataset.k; if (!k) return; ui[key] = k; reset(); };
+}
+
+function suggestButton(label = '✦ Suggest a comment') {
+  if (s.suggestion === 'drafting') return `<span class="shimmer">✦ Writing a suggestion from the failed session…</span>`;
+  if (s.suggestion === 'failed') return `<span class="dim">Couldn't write a suggestion.</span> <button class="btn small ai" data-act="suggest">Try again</button>`;
+  if (s.suggestion === 'ready') return '';
+  if (s.suggestion.startsWith('not_offered')) return `<span class="dim">No suggestion: the card is over its cost limit, so it cannot be sent back. Raise the limit first.</span>`;
+  if (effectiveTiming() === 'click') return `<button class="btn small ai" data-act="suggest">${label}</button>`;
+  return '';
+}
+
+function boardChips() {
+  const list = BOARD_REPLIES[ui.scenario] ?? BOARD_REPLIES.default;
+  if (SCENARIOS[ui.scenario].overLimit) return '';
+  return list.map((t) => `<button class="chip" data-act="chip-board" data-text="${esc(t)}"><span class="t">Send back</span><span>${esc(t)}</span></button>`).join('');
+}
+
+function replyArea() {
+  const v = ui.variant;
+  const disabled = SCENARIOS[ui.scenario].overLimit ? 'disabled' : '';
+  const box = (extra = '') => `<textarea id="box" placeholder="What should the builder do differently?" ${disabled}>${esc(s.box)}</textarea>${extra}`;
+  const sendRow = `<div class="row"><button class="btn" data-act="attach">📎 Attach</button></div>
+    <div class="row"><label class="dim"><input type="checkbox"> Also suggest a change to builder's instructions</label></div>
+    <div class="row"><button class="btn primary" data-act="send" ${disabled}>Send back to builder</button></div>`;
+  const pending = s.pendingSend ? `<div class="undo"><span>Sending back in ${s.pendingSend.left}s: “${esc(s.pendingSend.text.slice(0, 70))}…”</span><button class="btn small" data-act="undo">Undo</button></div>` : '';
+  const label = s.suggestion === 'ready' ? `<span class="ai-ink">✦ Suggested from the failed session</span> <span class="dim">· $0.03 outside budget</span>` : '';
+
+  if (v === 'A') {
+    let note = '';
+    if (s.suggestion === 'ready' && s.boxFrom === 'suggestion') note = `<div class="row">${label} <button class="btn small" data-act="another">Another</button> <button class="btn small" data-act="clear">Clear</button></div>`;
+    else if (s.suggestion === 'ready' && s.userTyped) note = `<div class="row"><span class="ai-ink">✦ A suggestion is ready.</span> <button class="btn small ai" data-act="replace">Replace my text with it</button> <button class="btn small" data-act="peek">Show it</button></div>${s.peek ? `<div class="card-box"><p>${md(s.draft)}</p></div>` : ''}`;
+    return `<div class="row">${suggestButton()}</div>${box()}${note}${pending}${sendRow}<div class="dim" style="margin-top:14px">Quick replies</div>${boardChips()}`;
+  }
+  if (v === 'B') {
+    let top = '';
+    if (s.suggestion === 'ready') top = `<div style="display:flex;gap:6px;align-items:stretch"><button class="chip ai" data-act="chip-ai"><span class="t">✦ Send back</span><span>${md(s.draft)}</span></button><button class="btn small" data-act="use" title="Put it in the box to edit">Edit</button></div>`;
+    else if (s.suggestion !== 'none' || effectiveTiming() === 'click') top = `<div class="row">${suggestButton()}</div>`;
+    return `${top}${boardChips()}${pending}<div style="margin-top:14px"></div>${box()}${sendRow}`;
+  }
+  if (v === 'C') {
+    let card = '';
+    if (s.suggestion === 'ready') card = `<div class="card-box"><h4>✦ What went wrong</h4><p>${md(s.diagnosis)}</p><h4>Suggested comment</h4><p>${md(s.draft)}</p>
+      <div class="row" style="margin:0"><button class="btn small primary" data-act="use">Use it</button><button class="btn small" data-act="sendDraft">Send as is</button><button class="btn small" data-act="another">Another</button><span class="dim">$0.03 outside budget</span></div></div>`;
+    else card = `<div class="row">${suggestButton('✦ Explain the failure and suggest a comment')}</div>`;
+    return `${card}${box()}${pending}${sendRow}<div class="dim" style="margin-top:14px">Quick replies</div>${boardChips()}`;
+  }
+  // D
+  const showGhost = s.suggestion === 'ready' && s.box === '';
+  const ghost = showGhost ? `<div class="ghost">${esc(s.draft)}\n\n<kbd>Tab</kbd> to use</div>` : '';
+  return `<div class="row">${suggestButton()}${s.suggestion === 'ready' ? `<span class="dim">${showGhost ? 'Suggestion shown in the box' : '✦ suggestion hidden while you type'}</span> <button class="btn small" data-act="another">Another</button>` : ''}</div>
+    <div class="ghost-wrap">${box()}${ghost}</div>${pending}${sendRow}<div class="dim" style="margin-top:14px">Quick replies</div>${boardChips()}`;
+}
+
+function render() {
+  seg($('variants'), VARIANTS, 'variant');
+  seg($('timings'), TIMINGS, 'timing');
+  seg($('llm'), { normal: 'normal', slow: 'slow', fail: 'fails' }, 'llm');
+  const sel = $('scenario');
+  if (!sel.options.length) {
+    sel.innerHTML = Object.entries(SCENARIOS).map(([k, v]) => `<option value="${k}">${v.label}</option>`).join('');
+    sel.onchange = () => { ui.scenario = sel.value; reset(); };
+  }
+  sel.value = ui.scenario;
+  const sc = SCENARIOS[ui.scenario];
+  const focused = document.activeElement && document.activeElement.id === 'box';
+  const caret = focused ? document.activeElement.selectionStart : null;
+
+  $('detail').innerHTML = `
+    <div class="variant-why"><b>${VARIANTS[ui.variant].name}</b> · ${TIMINGS[effectiveTiming()].name}${effectiveTiming() !== ui.timing ? ' (no failure analysis for this failure)' : ''}</div>
+    <span class="pill">NEEDS REVIEW</span>
+    <h1>Needs You autosuggestions</h1>
+    <p class="goal">I need each task which is waiting for user input should autosuggest user inputs variants</p>
+    <div class="fail"><b>Task failed</b> ${esc(sc.banner)}</div>
+    <div class="chain">
+      <div class="done"><b>prototyper</b> <span class="dim">Prototype it · done</span><div class="note">Question it answers: which way of offering suggested replies is fastest… Decided: variant D, suggestions from Both.</div></div>
+      <div class="failed"><b>builder</b> <span class="dim">Build what was decided · failed</span></div>
+      <div><b>reviewer</b> <span class="dim">Review the change · pending</span></div>
+    </div>
+    <div class="meta">$0.74 spent${s.costUsd ? ` · suggestions $${s.costUsd.toFixed(2)} (outside budget)` : ''} · $4.26 left of its $5.00 limit</div>
+    ${s.sent ? `<div class="sent">✓ Sent back to builder <span class="dim">(${s.sent.from})</span><br>${md(s.sent.text)}</div><div class="row"><button class="btn small" data-act="refail">↻ Task fails again</button></div>` : replyArea()}
+  `;
+  const box = $('box');
+  if (box) {
+    box.oninput = () => { s.box = box.value; s.userTyped = true; if (s.boxFrom !== 'suggestion' || !box.value) s.boxFrom = box.value ? 'user' : 'empty'; renderSide(); if (ui.variant === 'D') render(); };
+    box.onkeydown = (e) => {
+      if (ui.variant === 'D' && e.key === 'Tab' && s.suggestion === 'ready' && s.box === '') { e.preventDefault(); s.box = s.draft; s.boxFrom = 'suggestion'; render(); $('box').focus(); }
+    };
+    if (focused) { box.focus(); box.selectionStart = box.selectionEnd = caret ?? box.value.length; }
+  }
+  $('detail').onclick = onAct;
+  renderSide();
+}
+
+function renderSide() {
+  $('variantWhy').textContent = VARIANTS[ui.variant].why;
+  $('timingWhy').textContent = TIMINGS[ui.timing].why;
+  const view = { failure: ui.scenario, suggestion: s.suggestion, draft: s.draft, diagnosis: ui.variant === 'C' ? s.diagnosis : '(not shown in this variant)', box: s.box, boxFrom: s.boxFrom, userTypedFirst: s.userTyped, pendingSend: s.pendingSend, sent: s.sent, suggestionCostUsd: s.costUsd, attempts: s.attempts };
+  $('state').textContent = JSON.stringify(view, null, 2);
+  $('events').textContent = events.join('\n');
+}
+
+function onAct(e) {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  switch (b.dataset.act) {
+    case 'suggest': request('click'); break;
+    case 'another': s.boxFrom === 'suggestion' && (s.box = ''); request('click'); break;
+    case 'clear': s.box = ''; s.boxFrom = 'empty'; events.push('(nothing recorded: suggestion dismissed)'); render(); break;
+    case 'replace': s.box = s.draft; s.boxFrom = 'suggestion'; s.userTyped = false; render(); break;
+    case 'peek': s.peek = !s.peek; render(); break;
+    case 'use': s.box = s.draft; s.boxFrom = 'suggestion'; render(); $('box').focus(); break;
+    case 'sendDraft': sendBack(s.draft, 'button'); break;
+    case 'send': sendBack(s.box, 'button'); break;
+    case 'chip-ai': sendBack(s.draft, 'chip-ai'); break;
+    case 'chip-board': s.boxFrom = 'board'; sendBack(b.dataset.text, 'chip-board'); break;
+    case 'undo': clearTimeout(undoTimer); clearInterval(undoTick); s.pendingSend = null; render(); break;
+    case 'refail': reset(); break;
+  }
+}
+
+$('refail').onclick = reset;
+$('typeFirst').onclick = () => { s.box = 'You were interrupted'; s.userTyped = true; s.boxFrom = 'user'; render(); };
+reset();
+</script>
+</body>
+</html>
