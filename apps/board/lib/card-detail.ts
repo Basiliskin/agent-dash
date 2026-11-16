@@ -201,16 +201,27 @@ function isPlainFailure(
   return reason.kind in PLAIN_FAILURES;
 }
 
+/** Failures over a cost limit: the card's, or one run of the task's. */
+const COST_FAILURES = {
+  cost_limit: 'the card reached its cost limit',
+  task_cost_limit: "this run of the task reached its agent's task cost limit",
+} as const;
+
+function isCostFailure(
+  failure: TaskFailureReason,
+): failure is Extract<TaskFailureReason, { kind: keyof typeof COST_FAILURES }> {
+  return failure.kind in COST_FAILURES;
+}
+
 /** Why a task failed, in words. */
 export function failureText(failure: TaskFailureReason): string {
   if (isPlainFailure(failure)) return PLAIN_FAILURES[failure.kind];
+  if (isCostFailure(failure)) return `${COST_FAILURES[failure.kind]} (${failure.limitUsd.toFixed(2)} USD)`;
   switch (failure.kind) {
     case 'turn_limit':
       return `it reached its turn limit (${String(failure.limit)})`;
     case 'handoff_note_incomplete':
       return `its handoff note lacks ${failure.missing.join(', ')}`;
-    case 'cost_limit':
-      return `the card reached its cost limit (${failure.limitUsd.toFixed(2)} USD)`;
     case 'merge_unfinished':
       return `it did not finish merging ${failure.base}: the merge is not committed on its branch`;
     case 'resume_failed':

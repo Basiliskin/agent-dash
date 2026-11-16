@@ -2,7 +2,7 @@ import type { CapacityView } from '@agent-board/events';
 
 /** A page in the sidebar: where it lives, its name, and the icon shown when the sidebar is slim. */
 export interface NavPage {
-  readonly id: 'board' | 'projects' | 'fleet' | 'agents' | 'schedules';
+  readonly id: 'board' | 'projects' | 'fleet' | 'agents' | 'schedules' | 'settings';
   readonly href: string;
   readonly label: string;
   readonly icon: string;
@@ -14,6 +14,7 @@ export const NAV_PAGES: readonly NavPage[] = [
   { id: 'fleet', href: '/fleet', label: 'Fleet', icon: '⚙' },
   { id: 'agents', href: '/agents', label: 'Agents', icon: '◉' },
   { id: 'schedules', href: '/schedules', label: 'Schedules', icon: '⏱' },
+  { id: 'settings', href: '/settings', label: 'Settings', icon: '⚒' },
 ];
 
 /** The sidebar page a path belongs to. A card's page belongs to the Board. */

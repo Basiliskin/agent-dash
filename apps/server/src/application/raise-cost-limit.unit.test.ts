@@ -9,7 +9,7 @@ function newCard(app = fakeApp()) {
   const card = app.cards.save(
     createCard({ title: 'T', goal: 'G', work: { kind: 'repo', repoPath: '/repo' }, tasks }, app.cards.context()),
   );
-  return { app, card, handler: new RaiseCostLimitHandler(app.cards, new CardCost(5, app.log)) };
+  return { app, card, handler: new RaiseCostLimitHandler(app.cards, new CardCost({ cardCostUsd: () => 5 }, app.log)) };
 }
 
 describe(RaiseCostLimitHandler.name, () => {

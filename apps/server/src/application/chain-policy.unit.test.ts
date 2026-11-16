@@ -90,7 +90,7 @@ describe('ChainPolicy cost limit', () => {
       app.agents,
       new WorkPlaces(app.workspaces, app.folders),
       app.cards,
-      new CardCost(12, app.log),
+      new CardCost({ cardCostUsd: () => 12 }, app.log),
     );
     expect(policy.costLimitUsd({})).toBe(12);
   });
@@ -110,5 +110,15 @@ describe('ChainPolicy cost limit', () => {
     expect(() => {
       app.policy.requireCostRoom({ ...card, costLimitUsd: 8 });
     }).not.toThrow();
+  });
+});
+
+describe('ChainPolicy task cost limit', () => {
+  it('gives the agent’s task cost limit now, or none when it has none or cannot be read', async () => {
+    const app = fakeApp();
+    app.agents.taskCost.set('builder', 2);
+    expect(await app.policy.taskCostLimitUsd('builder')).toBe(2);
+    expect(await app.policy.taskCostLimitUsd('reviewer')).toBeUndefined();
+    expect(await app.policy.taskCostLimitUsd('ghost')).toBeUndefined();
   });
 });

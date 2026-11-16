@@ -137,6 +137,11 @@ describe('toAgentView', () => {
     const view = toAgentView({ ...profile, role: '', tools: ['Read'] });
     expect(view).toMatchObject({ summary: '', web: false });
     expect(view).not.toHaveProperty('model');
+    expect(view).not.toHaveProperty('taskCostUsd');
+  });
+
+  it('shows the agent’s task cost limit when it has one', () => {
+    expect(toAgentView({ ...profile, taskCostUsd: 1.5 }).taskCostUsd).toBe(1.5);
   });
 
   it('lists the agent’s tool servers, each with why it cannot be used', () => {

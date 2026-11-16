@@ -394,5 +394,6 @@ export type EventOfType<T extends BoardEventType> = Extract<BoardEvent, { type: 
 export type * from './projects.js';
 export type * from './triggers.js';
 export type * from './agents.js';
+export type * from './limits.js';
 export type * from './session.js';
 export type * from './views.js';

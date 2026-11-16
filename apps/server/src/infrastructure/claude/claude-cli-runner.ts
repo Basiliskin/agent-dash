@@ -29,6 +29,8 @@ interface Session {
   silenced: boolean;
   /** The task's own port, whose app is stopped once the session ends. */
   readonly port?: number;
+  /** Sets the session's time limit anew, in milliseconds of the task's running time. */
+  retime?: (limitMs: number) => void;
 }
 
 /**
@@ -62,6 +64,10 @@ export class ClaudeCliRunner extends TaskRunner implements OnApplicationShutdown
     killGroup(session.child);
     await session.exited;
     return true;
+  }
+
+  retime(taskId: TaskId, timeLimitMinutes: number): void {
+    this.sessions.get(taskId)?.retime?.(timeLimitMinutes * (this.options.minuteMs ?? 60_000));
   }
 
   onApplicationShutdown(): void {
@@ -123,27 +129,20 @@ export class ClaudeCliRunner extends TaskRunner implements OnApplicationShutdown
     time: { limitMs: number; usedMs: number },
   ): void {
     const { child } = session;
-    const startedAt = Date.now();
-    let timedOut: SessionExit['timedOut'];
-    const timer = setTimeout(
-      () => {
-        timedOut = { elapsedMs: time.usedMs + Date.now() - startedAt, limitMs: time.limitMs };
-        killGroup(child);
-      },
-      Math.max(0, time.limitMs - time.usedMs),
-    );
+    const clock = timeLimit(child, time);
+    session.retime = clock.retime;
     let resultSeen = false;
     let afterResult: NodeJS.Timeout | undefined;
     let stoppedAfterResult = false;
     let exited = false;
     const exit = (code: number | null) => {
-      clearTimeout(timer);
+      clock.clear();
       clearTimeout(afterResult);
       if (session.port !== undefined) void stopListeners(session.port);
       if (this.sessions.get(taskId) === session) this.sessions.delete(taskId);
       if (exited || this.stopping || session.silenced) return;
       exited = true;
-      listener.onExit({ code: stoppedAfterResult ? 0 : code, ...(timedOut ? { timedOut } : {}) });
+      listener.onExit({ code: stoppedAfterResult ? 0 : code, ...(clock.timedOut ? { timedOut: clock.timedOut } : {}) });
     };
     if (child.stdout)
       createInterface({ input: child.stdout }).on('line', (line) => {
@@ -184,6 +183,39 @@ export class ClaudeCliRunner extends TaskRunner implements OnApplicationShutdown
     await mkdir(folders.configHome, { recursive: true });
     return folders;
   }
+}
+
+/**
+ * The session's time limit: stops its process group once the task's running time reaches the limit. `retime` sets a
+ * new limit, still counted from the time the task ran before this session.
+ */
+function timeLimit(
+  child: ChildProcess,
+  time: { limitMs: number; usedMs: number },
+): { retime: (limitMs: number) => void; clear: () => void; readonly timedOut: SessionExit['timedOut'] } {
+  const startedAt = Date.now();
+  let timedOut: SessionExit['timedOut'];
+  const arm = (limitMs: number) =>
+    setTimeout(
+      () => {
+        timedOut = { elapsedMs: time.usedMs + Date.now() - startedAt, limitMs };
+        killGroup(child);
+      },
+      Math.max(0, limitMs - time.usedMs - (Date.now() - startedAt)),
+    );
+  let timer = arm(time.limitMs);
+  return {
+    retime: (limitMs) => {
+      clearTimeout(timer);
+      timer = arm(limitMs);
+    },
+    clear: () => {
+      clearTimeout(timer);
+    },
+    get timedOut() {
+      return timedOut;
+    },
+  };
 }
 
 /** Whether a stream-json line is the session's final `result`. */

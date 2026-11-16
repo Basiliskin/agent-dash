@@ -10,9 +10,12 @@ export function capacityLine(capacity: CapacityView): string {
   return parts.join(' · ');
 }
 
-/** An agent's limits in a few words, such as "40 turns · 20 min · web". */
-export function agentLimits(agent: Pick<AgentView, 'maxTurns' | 'timeLimitMinutes' | 'web' | 'model'>): string {
+/** An agent's limits in a few words, such as "40 turns · 20 min · $1.50 a run · web". */
+export function agentLimits(
+  agent: Pick<AgentView, 'maxTurns' | 'timeLimitMinutes' | 'taskCostUsd' | 'web' | 'model'>,
+): string {
   const parts = [`${String(agent.maxTurns)} turns`, `${String(agent.timeLimitMinutes)} min`];
+  if (agent.taskCostUsd !== undefined) parts.push(`$${agent.taskCostUsd.toFixed(2)} a run`);
   if (agent.web) parts.push('web');
   if (agent.model !== undefined) parts.push(agent.model);
   return parts.join(' · ');

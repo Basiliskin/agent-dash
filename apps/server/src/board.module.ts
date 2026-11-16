@@ -5,6 +5,10 @@ import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { CardAccess } from './application/card-access.js';
 import { CardCost, ChainPolicy } from './application/chain-policy.js';
+import { Limits } from './application/limits.js';
+import { limitProviders } from './limits.module.js';
+import { agentProviders } from './agents.module.js';
+import { LimitsController } from './interface/http/limits.controller.js';
 import { WorkPlaces } from './application/work-places.js';
 import { GetBoardHandler, GetCardHandler, GetCardTraceHandler } from './application/card-queries.js';
 import { ListCardFilesHandler, ReadCardFileHandler } from './application/card-files.js';
@@ -19,9 +23,8 @@ import {
   SendBackExtras,
 } from './application/review-card.js';
 import {
-  AgentCatalog,
+  AgentFiles,
   AgentInstructions,
-  AgentFolders,
   WorkFolders,
   AttachmentFiles,
   CardStore,
@@ -69,8 +72,6 @@ import { FileWebhookCatalog } from './infrastructure/file-webhook-catalog.js';
 import { WebhooksController } from './interface/http/webhooks.controller.js';
 import { SchedulesController } from './interface/http/schedules.controller.js';
 import { AgentsController } from './interface/http/agents.controller.js';
-import { CreateAgentHandler } from './application/create-agent.js';
-import { FileAgentFolders } from './infrastructure/file-agent-folders.js';
 import { SqliteTriggerLog } from './infrastructure/sqlite/sqlite-trigger-log.js';
 import {
   DeleteTriggerHandler,
@@ -131,6 +132,7 @@ const DATABASE = Symbol('DATABASE');
     SchedulesController,
     ProjectsController,
     AgentsController,
+    LimitsController,
   ],
   providers: [
     { provide: CONFIG, useFactory: (): ServerConfig => loadConfig(process.env) },
@@ -162,9 +164,9 @@ const DATABASE = Symbol('DATABASE');
       inject: [CONFIG],
     },
     { provide: Publisher, useFactory: (c: ServerConfig) => new GitHubPublisher(c.ghBin), inject: [CONFIG] },
-    { provide: AgentCatalog, useFactory: (c: ServerConfig) => new FileAgentCatalog(c.agentsDir), inject: [CONFIG] },
-    { provide: AgentFolders, useFactory: (c: ServerConfig) => new FileAgentFolders(c.agentsDir), inject: [CONFIG] },
-    CreateAgentHandler,
+    { provide: AgentFiles, useFactory: (c: ServerConfig) => new FileAgentCatalog(c.agentsDir), inject: [CONFIG] },
+    ...limitProviders(CONFIG, DATABASE),
+    ...agentProviders(CONFIG),
     {
       provide: WorkFolders,
       useFactory: (c: ServerConfig) => new DataDirWorkFolders(join(c.dataDir, 'work')),
@@ -202,8 +204,8 @@ const DATABASE = Symbol('DATABASE');
     },
     {
       provide: CardCost,
-      useFactory: (c: ServerConfig, log: SessionLog) => new CardCost(c.cardCostLimitUsd, log),
-      inject: [CONFIG, SessionLog],
+      useFactory: (limits: Limits, log: SessionLog) => new CardCost(limits, log),
+      inject: [Limits, SessionLog],
     },
     {
       provide: LessonDrafter,

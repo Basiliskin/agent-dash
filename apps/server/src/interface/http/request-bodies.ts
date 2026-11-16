@@ -1,5 +1,11 @@
 import { BadRequestException } from '@nestjs/common';
-import type { ProjectFields, ProjectIssueSettings, ScheduleFields, TriggerFields } from '@agent-board/events';
+import type {
+  DefaultLimitValues,
+  ProjectFields,
+  ProjectIssueSettings,
+  ScheduleFields,
+  TriggerFields,
+} from '@agent-board/events';
 import type { NewAgentInput, SkillFile } from '../../domain/new-agent.js';
 
 export interface CreateCardBody {
@@ -154,6 +160,24 @@ function requiredNumber(value: Record<string, unknown>, key: string): number {
   const number = value[key];
   if (typeof number !== 'number') throw new BadRequestException(`${key} must be a number`);
   return number;
+}
+
+const LIMIT_KEYS = ['maxTurns', 'timeLimitMinutes', 'taskCostUsd', 'cardCostUsd'] as const;
+
+/**
+ * Checks the body of `PUT /limits` and `PUT /limits/agents/:name`: each limit to set as a number, and a limit left
+ * out or null to follow the next scope. The rules for each number are the domain's.
+ */
+export function parseLimitsBody(body: unknown): DefaultLimitValues {
+  const values: DefaultLimitValues = {};
+  for (const [key, value] of Object.entries(asObject(body))) {
+    const known = LIMIT_KEYS.find((k) => k === key);
+    if (known === undefined) throw new BadRequestException(`${key} is not a limit`);
+    if (value === null) continue;
+    if (typeof value !== 'number') throw new BadRequestException(`${key} must be a number, or null to clear it`);
+    values[known] = value;
+  }
+  return values;
 }
 
 function asObject(body: unknown): Record<string, unknown> {

@@ -33,6 +33,9 @@ function stuck(card: CardSummaryView): Alert {
 function review(card: CardSummaryView): Alert {
   const failed = [...card.chain].reverse().find((step) => step.status === 'failed');
   if (failed?.failure === 'cost_limit') return { cardId: card.id, title: 'Card cost limit reached', body: card.title };
+  if (failed?.failure === 'task_cost_limit') {
+    return { cardId: card.id, title: `Task cost limit reached: ${failed.agent}`, body: card.title };
+  }
   if (failed) return { cardId: card.id, title: `Task failed: ${failed.agent}`, body: card.title };
   return { cardId: card.id, title: 'Waiting for your review', body: card.title };
 }

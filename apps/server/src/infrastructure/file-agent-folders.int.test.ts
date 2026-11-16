@@ -34,13 +34,12 @@ describe(FileAgentFolders.name, () => {
     const folder = join(dir, 'pdf-forms');
     expect(readFileSync(join(folder, 'skills/pdf-forms/scripts/fill.py'), 'utf8')).toBe('print(1)\n');
     expect(readdirSync(dir)).toEqual(['pdf-forms']);
-    expect(await new FileAgentCatalog(dir).profile('pdf-forms')).toEqual({
+    expect(await new FileAgentCatalog(dir).file('pdf-forms')).toEqual({
       name: 'pdf-forms',
       role: 'Fills in PDF forms.\n',
       tools: ['Bash', 'Read'],
       model: 'sonnet',
-      maxTurns: 60,
-      timeLimitMinutes: 30,
+      limits: { maxTurns: 60, timeLimitMinutes: 30 },
       mcp: [],
       skills: { folder, names: ['pdf-forms'] },
     });

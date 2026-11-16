@@ -75,6 +75,8 @@ export type TaskFailureReason =
   | { kind: 'plan_edit_invalid'; message: string }
   /** The card's sessions, this one included, cost more than the card may spend. */
   | { kind: 'cost_limit'; costUsd: number; limitUsd: number }
+  /** This run of the task cost more than one run of its agent's tasks may. */
+  | { kind: 'task_cost_limit'; costUsd: number; limitUsd: number }
   /** The user stopped the task for good. */
   | { kind: 'stopped_by_user' }
   /** General work's chain ended without a non-empty REPORT.md in the card's folder. */

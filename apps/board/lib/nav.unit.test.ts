@@ -3,7 +3,7 @@ import { NAV_PAGES, activePage, capacityShort } from './nav';
 
 describe('NAV_PAGES', () => {
   it('lists every page once, the Board first', () => {
-    expect(NAV_PAGES.map((p) => p.id)).toEqual(['board', 'projects', 'fleet', 'agents', 'schedules']);
+    expect(NAV_PAGES.map((p) => p.id)).toEqual(['board', 'projects', 'fleet', 'agents', 'schedules', 'settings']);
   });
 });
 

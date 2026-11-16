@@ -23,6 +23,7 @@ import type {
 } from '@agent-board/events';
 import type { Card, Change, Lesson } from '../domain/card.js';
 import type { NewAgent } from '../domain/new-agent.js';
+import type { FileLimits, LimitsChange, SavedLimits } from '../domain/limits.js';
 import type { Project, ProjectChange } from '../domain/project.js';
 import type { PlanUsage } from '../domain/scheduling.js';
 import type { SessionExit } from '../domain/task-outcome.js';
@@ -209,6 +210,11 @@ export abstract class TaskRunner {
    * stopped. Resolves once it has exited, true if it was running.
    */
   abstract stop(taskId: TaskId): Promise<boolean>;
+  /**
+   * Gives the task's running session a new time limit, counted as before over the task's running time. Nothing
+   * when it has no session running.
+   */
+  abstract retime(taskId: TaskId, timeLimitMinutes: number): void;
 }
 
 export abstract class LiveFeed {
@@ -217,25 +223,41 @@ export abstract class LiveFeed {
   abstract subscribe(cardId: CardId, listener: (item: LiveItem) => void): () => void;
 }
 
-/** One agent, read from its folder: what it is told, what it may use, and how long it may run. */
-export interface AgentProfile {
+/** One agent as its folder defines it: what it is told, what it may use, and any limits its agent.json sets. */
+export interface AgentFile {
   readonly name: string;
   readonly role: string;
   readonly tools: readonly string[];
   /** The Claude model; Claude Code's default when absent. */
   readonly model?: string;
-  readonly maxTurns: number;
-  readonly timeLimitMinutes: number;
   /** The tool servers the agent's sessions get, by name; none for most agents. */
   readonly mcp: readonly string[];
   /** The skills its sessions get, kept in `<folder>/skills/<name>/`; absent for an agent without any. */
-  readonly skills?: AgentSkills;
+  readonly skills?: { readonly folder: string; readonly names: readonly string[] };
+  readonly limits: FileLimits;
 }
 
-/** An agent's own skills: its folder, which holds them under `skills/`, and their names. */
-interface AgentSkills {
-  readonly folder: string;
-  readonly names: readonly string[];
+/** One agent with the limits its tasks run with now: its own settings, its file, or the defaults. */
+export interface AgentProfile extends Omit<AgentFile, 'limits'> {
+  readonly maxTurns: number;
+  readonly timeLimitMinutes: number;
+  /** The most one run of its tasks may cost, in US dollars; no limit when absent. */
+  readonly taskCostUsd?: number;
+}
+
+/** The agents' folders. */
+export abstract class AgentFiles {
+  /** Every agent, by name. */
+  abstract list(): Promise<AgentFile[]>;
+  /** One agent; rejects with `UnknownAgentError` when there is none by that name. */
+  abstract file(agent: string): Promise<AgentFile>;
+}
+
+/** The limits the user saved on the Settings page. */
+export abstract class LimitStore {
+  abstract saved(): SavedLimits;
+  /** Writes the scope's new limits and appends their event, in one transaction. */
+  abstract save(change: LimitsChange): void;
 }
 
 /** No agent has this name. */
