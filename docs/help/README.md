@@ -28,7 +28,7 @@ The body is plain Markdown: headings from `##`, lists, tables, code and links. L
 
 ## Getting started
 
-`getting-started.md` is the checklist. Each `##` heading in it is one step, in order, and the step's id is that heading as a slug. Rename a heading and anyone who ticked that step sees it unticked again.
+`getting-started.md` is the checklist. Each `##` heading in it is one step, in order, and the step's id is that heading as a slug, such as `make-your-first-card`. The board ticks each step itself, from what it sees: `claude` runs, a project exists, `gh` is logged in, a card was made, a task started, a card reached Done. Which fact ticks which step is decided in code, by the step's id (`apps/server/src/domain/help.ts`), so renaming a heading or adding a step needs a change there too; a test fails until they match. A heading ending in "(optional)" does not keep the checklist open. The checklist shows at the top of the Help page until every other step is done.
 
 ## Writing them
 

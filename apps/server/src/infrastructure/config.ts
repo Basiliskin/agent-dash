@@ -13,6 +13,8 @@ export interface ServerConfig {
   readonly webhooksDir: string;
   /** Tool server files (`tools/<name>.json`). */
   readonly toolsDir: string;
+  /** The help articles (`docs/help/<id>.md`). */
+  readonly helpDir: string;
   /** The board's own folder, where a tool server's relative command starts. */
   readonly boardDir: string;
   readonly claudeBin: string;
@@ -58,16 +60,20 @@ export function loadConfig(env: Record<string, string | undefined>): ServerConfi
   };
 }
 
-/** The folders of files the user keeps in the repo: agents, chain templates, schedules, webhooks and tool servers. */
+/** The folders of files kept in the repo: agents, chain templates, schedules, webhooks, tool servers and help. */
 function folderConfig(
   env: Record<string, string | undefined>,
-): Pick<ServerConfig, 'agentsDir' | 'templatesDir' | 'schedulesDir' | 'webhooksDir' | 'toolsDir' | 'boardDir'> {
+): Pick<
+  ServerConfig,
+  'agentsDir' | 'templatesDir' | 'schedulesDir' | 'webhooksDir' | 'toolsDir' | 'helpDir' | 'boardDir'
+> {
   return {
     agentsDir: env['AGENT_BOARD_AGENTS_DIR'] ?? join(REPO_ROOT, 'agents'),
     templatesDir: env['AGENT_BOARD_TEMPLATES_DIR'] ?? join(REPO_ROOT, 'templates'),
     schedulesDir: env['AGENT_BOARD_SCHEDULES_DIR'] ?? join(REPO_ROOT, 'schedules'),
     webhooksDir: env['AGENT_BOARD_WEBHOOKS_DIR'] ?? join(REPO_ROOT, 'webhooks'),
     toolsDir: env['AGENT_BOARD_TOOLS_DIR'] ?? join(REPO_ROOT, 'tools'),
+    helpDir: env['AGENT_BOARD_HELP_DIR'] ?? join(REPO_ROOT, 'docs', 'help'),
     boardDir: REPO_ROOT,
   };
 }

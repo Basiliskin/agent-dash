@@ -434,3 +434,4 @@ export type * from './prevention.js';
 export type * from './rules-check.js';
 export type * from './send-back-draft.js';
 export type * from './auto.js';
+export type * from './help.js';
