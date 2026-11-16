@@ -69,6 +69,12 @@
   gap: 8px;
 }
 
+/* Delete's question on a Backlog card's page wraps instead of stretching the header. */
+.card-actions .confirm {
+  max-width: 520px;
+  font-size: 13px;
+}
+
 .send-back {
   position: absolute;
   top: calc(100% - 4px);

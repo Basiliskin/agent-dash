@@ -159,7 +159,10 @@ export class CardsController {
     return this.commands.execute(new RestoreCardCommand(id));
   }
 
-  /** Deletes a Done card for good: it shows nowhere after this. Its events, branches and pull request stay. */
+  /**
+   * Deletes a Done or Backlog card for good: it shows nowhere after this. Its events, attachments, folder, branches
+   * and pull request stay. A card in Ready, Running or Needs review is refused.
+   */
   @Delete(':id')
   delete(@Param('id') id: string): Promise<CardSummaryView> {
     return this.commands.execute(new DeleteCardCommand(id));

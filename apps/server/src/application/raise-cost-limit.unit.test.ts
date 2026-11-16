@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createCard, DomainError } from '../domain/card.js';
+import { CardNotFoundError } from './card-access.js';
 import { CardCost } from './chain-policy.js';
 import { fakeApp } from './fakes.test.js';
 import { RaiseCostLimitCommand, RaiseCostLimitHandler } from './raise-cost-limit.js';
@@ -24,6 +25,12 @@ describe(RaiseCostLimitHandler.name, () => {
       fromUsd: 5,
       toUsd: 9,
     });
+  });
+
+  it('does not find a deleted card', async () => {
+    const { app, card, handler } = newCard();
+    app.cards.save({ card: { ...card, away: { kind: 'deleted', at: 'T' } }, events: [] });
+    await expect(handler.execute(new RaiseCostLimitCommand(card.id, 9))).rejects.toThrow(CardNotFoundError);
   });
 
   it('raises from the card’s own limit once it has one, and never lowers it', async () => {

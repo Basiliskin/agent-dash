@@ -273,12 +273,14 @@ export interface CardArchived extends EventBase<'card.archived', UserActor> {}
 export interface CardRestored extends EventBase<'card.restored', UserActor> {}
 
 /**
- * The user deleted a Done card for good: it leaves the Board and the Archive and cannot be restored. Its events,
- * attachments, branches and pull request are kept.
+ * The user deleted a Done or Backlog card for good: it leaves the Board and the Archive and cannot be restored. Its
+ * events, attachments, folder, branches and pull request are kept.
  */
 export interface CardDeleted extends EventBase<'card.deleted', UserActor> {
   /** The card was archived when it was deleted. */
   wasArchived: boolean;
+  /** The card's column when it was deleted. Absent on events from before Backlog cards could be deleted: all Done. */
+  fromColumn?: 'done' | 'backlog';
 }
 
 export type CardEvent =

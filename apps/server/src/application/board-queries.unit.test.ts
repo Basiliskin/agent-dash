@@ -1,3 +1,4 @@
+import { deleteCard } from '../domain/archive.js';
 import { describe, expect, it } from 'vitest';
 import { createCard, moveCardToReady } from '../domain/card.js';
 import {
@@ -98,6 +99,20 @@ describe(GetFleetHandler.name, () => {
     expect(fleet.tasks[0]).toMatchObject({ agent: 'builder', timeLimitMinutes: 20, maxTurns: 40, cardCostLimitUsd: 5 });
     expect(fleet.tasks[1]).not.toHaveProperty('maxTurns');
     expect(fleet.queue).toMatchObject([{ cardTitle: 'C', agent: 'investigator', waitsFor: 'slot' }]);
+  });
+
+  it('never shows a deleted Backlog card', async () => {
+    const app = fakeApp();
+    const tasks = [{ agent: 'builder', title: 'T' }];
+    const card = app.cards.save(
+      createCard({ title: 'Gone', goal: 'G', work: { kind: 'repo', repoPath: '/r' }, tasks }, app.cards.context()),
+    );
+    app.cards.save(deleteCard(card, app.cards.context()));
+    app.scheduler.fill();
+    await settle();
+    const fleet = await new GetFleetHandler(app.watch, app.scheduler, app.agents).execute();
+    expect(fleet.tasks).toEqual([]);
+    expect(fleet.queue).toEqual([]);
   });
 });
 

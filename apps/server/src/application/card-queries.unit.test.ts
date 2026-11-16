@@ -1,3 +1,4 @@
+import { deleteCard } from '../domain/archive.js';
 import { describe, expect, it } from 'vitest';
 import { createCard, moveCardToReady, type Card } from '../domain/card.js';
 import { pauseTask } from '../domain/control.js';
@@ -100,6 +101,22 @@ describe(`${GetArchiveHandler.name}, answering ${GetArchiveQuery.name}`, () => {
       ['older', '2026-11-01T00:00:00.000Z'],
     ]);
     expect(board.map((t) => t.title)).toEqual(['on board']);
+  });
+
+  it('leaves a deleted Backlog card off the Board, which Jump and the Board’s search read', async () => {
+    const app = fakeApp();
+    const tasks = [{ agent: 'builder', title: 'Build' }];
+    const make = (title: string) =>
+      app.cards.save(
+        createCard({ title, goal: 'G', work: { kind: 'repo', repoPath: '/r' }, tasks }, app.cards.context()),
+      );
+    const gone = make('made by mistake');
+    make('kept');
+    app.cards.save(deleteCard(gone, app.cards.context()));
+
+    const board = await new GetBoardHandler(app.store, app.watch, app.log, app.policy).execute();
+
+    expect(board.map((t) => t.title)).toEqual(['kept']);
   });
 });
 

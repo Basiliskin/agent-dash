@@ -4,9 +4,9 @@ import { DomainError, SERVER, type Card, type Change, type EventContext } from '
 /** The most text one call may add to its card's goal. */
 export const MAX_WEBHOOK_TEXT = 20_000;
 
-/** The webhook's newest card, while it is not Done: a call then makes no new card. */
+/** The webhook's newest card not deleted, while it is not Done: a call then makes no new card. */
 export function openWebhookCard(name: string, cards: readonly Card[]): Card | undefined {
-  const last = cards.filter((card) => card.webhook?.name === name).at(-1);
+  const last = cards.filter((card) => card.webhook?.name === name && card.away?.kind !== 'deleted').at(-1);
   return last?.column === 'done' ? undefined : last;
 }
 

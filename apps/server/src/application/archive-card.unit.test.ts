@@ -52,8 +52,21 @@ describe('archiving, restoring and deleting a card', () => {
     await expect(remove()).rejects.toThrow(CardNotFoundError);
   });
 
-  it('refuses a card that is not Done, and an unknown one', async () => {
+  it('deletes a Backlog card for good, recording its column, in the same save as its event', async () => {
     const { app, card, archive, remove } = doneCard();
+    app.cards.save({ card: { ...card, column: 'backlog' }, events: [] });
+
+    expect(await remove()).toMatchObject({ id: card.id, column: 'backlog' });
+
+    expect(app.store.get(card.id)?.away?.kind).toBe('deleted');
+    expect(app.store.history(card.id).at(-1)).toMatchObject({ type: 'card.deleted', fromColumn: 'backlog' });
+    await expect(archive()).rejects.toThrow(CardNotFoundError);
+  });
+
+  it('refuses a card that is in neither Done nor Backlog, and an unknown one', async () => {
+    const { app, card, archive, remove } = doneCard();
+    app.cards.save({ card: { ...card, column: 'ready' }, events: [] });
+    await expect(remove()).rejects.toThrow('it is in ready');
     app.cards.save({ card: { ...card, column: 'needs_review' }, events: [] });
 
     await expect(archive()).rejects.toThrow(DomainError);

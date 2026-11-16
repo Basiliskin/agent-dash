@@ -19,7 +19,8 @@ export class MoveCardToReadyHandler implements ICommandHandler<MoveCardToReadyCo
 
   execute(command: MoveCardToReadyCommand): Promise<CardSummaryView> {
     return Promise.resolve(command.cardId).then((id) => {
-      this.cards.save(moveCardToReady(this.cards.load(id), this.cards.context()));
+      // A deleted Backlog card is not found: it never starts.
+      this.cards.save(moveCardToReady(this.cards.shown(id), this.cards.context()));
       this.scheduler.fill();
       return toSummaryView(this.cards.load(id));
     });

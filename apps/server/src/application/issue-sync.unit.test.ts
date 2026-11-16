@@ -4,6 +4,7 @@ import type { Card } from '../domain/card.js';
 import { fakeApp, type FakeApp } from './fakes.test.js';
 import { IssueSync, IssueSyncSettings } from './issue-sync.js';
 import { IssueSources } from './project-issues.js';
+import { DeleteCardCommand, DeleteCardHandler } from './archive-card.js';
 
 const issue = (number: number, labels: string[] = ['agent-board'], title = `Issue ${String(number)}`) => ({
   number,
@@ -113,6 +114,30 @@ describe(IssueSync.name, () => {
     const types = (n: number) => eventsOf(app, n).map((e) => e.type);
     expect(types(2)).toEqual(['card.created', 'card.issue_left']);
     expect(types(3)).toEqual(['card.created', 'card.issue_left']);
+  });
+
+  it('makes no new card for an issue whose Backlog card was deleted, stops following it, and says why', async () => {
+    const app = syncApp();
+    app.issues.issues = [issue(1), issue(2)];
+    for (const n of [1, 2]) app.issues.writers.add(n);
+    await app.issueSync.tick();
+    for (const n of [1, 2]) {
+      const card = cardFor(app, n);
+      if (card) await new DeleteCardHandler(app.cards).execute(new DeleteCardCommand(card.id));
+    }
+
+    app.issues.issues = [issue(1, ['agent-board'], 'New title')];
+    app.issues.states.set(2, { open: false, labels: ['agent-board'] });
+    later(app, 5);
+    await app.issueSync.tick();
+
+    expect(app.store.list().filter((card) => card.issue !== undefined)).toHaveLength(2);
+    expect(cardFor(app, 1)?.title).toBe('Issue 1');
+    expect(eventsOf(app, 1).map((e) => e.type)).toEqual(['card.created', 'card.deleted']);
+    expect(eventsOf(app, 2).map((e) => e.type)).toEqual(['card.created', 'card.deleted']);
+    const view = firstView(app);
+    expect(view.problems.map((p) => [p.number, p.problem])).toEqual([[1, 'card deleted']]);
+    expect(view.cards).toEqual([]);
   });
 
   it('leaves a card alone when its issue is open and labelled but missing from the list', async () => {

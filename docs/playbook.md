@@ -170,7 +170,7 @@ Check `npm run status`. "Running 3 of 3" means it waits for a slot. "New starts 
 
 ### Cleaning up
 
-Approving a card removes its worktree and keeps its branch. The board never removes a general-work card's folder: delete `.agent-board/work/<cardId>` yourself when you no longer need it. Worktrees and branches of cards that were never approved stay. Before removing one, check it holds no work:
+Approving a card removes its worktree and keeps its branch. The board never removes a general-work card's folder: delete `.agent-board/work/<cardId>` yourself when you no longer need it. Deleting a card, from Done or from Backlog, removes nothing on disk either: its `attachments/<cardId>/` and, for general work, its `.agent-board/work/<cardId>` folder (with any input files you dropped there) stay until you remove them. A Backlog card has run no task, so it has no worktree or branch to clean up. Worktrees and branches of cards that were never approved stay. Before removing one, check it holds no work:
 
 ```sh
 git rev-list --count main..task/<taskId>    # 0 means nothing would be lost

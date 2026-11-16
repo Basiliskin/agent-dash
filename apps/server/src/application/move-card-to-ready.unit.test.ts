@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DomainError, createCard } from '../domain/card.js';
+import { CardNotFoundError } from './card-access.js';
 import { fakeApp, settle } from './fakes.test.js';
 import { MoveCardToReadyCommand, MoveCardToReadyHandler } from './move-card-to-ready.js';
 
@@ -77,5 +78,13 @@ describe(MoveCardToReadyHandler.name, () => {
     await expect(handler.execute(new MoveCardToReadyCommand(card.id))).rejects.toThrow(DomainError);
     await settle();
     expect(runner.started).toHaveLength(1);
+  });
+
+  it('does not find a deleted Backlog card, so it never starts', async () => {
+    const { handler, card, store, runner } = setup();
+    store.save({ card: { ...card, away: { kind: 'deleted', at: 'T' } }, events: [] });
+    await expect(handler.execute(new MoveCardToReadyCommand(card.id))).rejects.toThrow(CardNotFoundError);
+    await settle();
+    expect(runner.started).toHaveLength(0);
   });
 });

@@ -262,6 +262,10 @@ const EVENTS: [BoardEvent, string][] = [
     'Deleted for good from the Archive page',
   ],
   [
+    { ...base, at: '1109', type: 'card.deleted', actor: user, wasArchived: false, fromColumn: 'backlog' },
+    'Deleted for good from Backlog',
+  ],
+  [
     {
       ...task('b', 'builder'),
       at: '12',
