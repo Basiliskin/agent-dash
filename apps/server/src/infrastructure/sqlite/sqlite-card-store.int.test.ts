@@ -348,6 +348,29 @@ describe(SqliteCardStore.name, () => {
     expect(store.analyses()).toEqual([{ ...analysis, status: 'done', result }]);
   });
 
+  it('keeps a rule check card’s merged cards as the list grows', () => {
+    const store = new SqliteCardStore(openDatabase(':memory:'));
+    const first = { cardId: 'm1', title: 'Add route', pullRequestUrl: 'https://github.com/o/r/pull/1' };
+    const made = createCard(
+      {
+        title: 'Rule check',
+        goal: 'G',
+        work: { kind: 'repo', repoPath: '/r' },
+        tasks: [{ agent: 'builder', title: 'Build' }],
+        rulesCheck: { merged: [first] },
+      },
+      context(),
+    );
+    store.save(made);
+    expect(store.get(made.card.id)?.rulesCheck).toEqual({ merged: [first] });
+    const second = { ...first, cardId: 'm2' };
+    store.save({ card: { ...made.card, goal: 'G2', rulesCheck: { merged: [first, second] } }, events: [] });
+    expect(store.get(made.card.id)).toMatchObject({ goal: 'G2', rulesCheck: { merged: [first, second] } });
+    const plain = newChange();
+    store.save(plain);
+    expect(store.get(plain.card.id)?.rulesCheck).toBeUndefined();
+  });
+
   it('writes none of several changes when one of them fails', () => {
     const db = openDatabase(':memory:');
     const store = new SqliteCardStore(db);

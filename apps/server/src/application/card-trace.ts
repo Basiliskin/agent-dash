@@ -154,7 +154,9 @@ const NOTES = {
   'card.cost_limit_raised': (event: Extract<CardEvent, { type: 'card.cost_limit_raised' }>) =>
     `Raised the card's cost limit from ${usd(event.fromUsd)} to ${usd(event.toUsd)}`,
   'card.pull_request_merged': (event: Extract<CardEvent, { type: 'card.pull_request_merged' }>) =>
-    `Merged pull request ${event.pullRequestUrl} into the default branch`,
+    `Merged pull request ${event.pullRequestUrl} into the default branch${rulesCheckOf(event)}`,
+  'card.rules_check_extended': (event: Extract<CardEvent, { type: 'card.rules_check_extended' }>) =>
+    `Added merged card "${event.merged.title}" (${event.merged.cardId}) to this rule check`,
   'card.branch_updated': (event: Extract<CardEvent, { type: 'card.branch_updated' }>) =>
     `Merged ${event.base} into pull request ${event.pullRequestUrl} cleanly and pushed it`,
   'card.reopened_for_conflicts': (event: Extract<CardEvent, { type: 'card.reopened_for_conflicts' }>) =>
@@ -198,12 +200,20 @@ function created(event: Extract<BoardEvent, { type: 'card.created' }>): string {
   return `Created${madeBy(event)} with ${from}${event.tasks.map((t) => t.agent).join(' → ')}`;
 }
 
+/** Where the merge went for a rule check: its card, or why none. */
+function rulesCheckOf(event: Extract<CardEvent, { type: 'card.pull_request_merged' }>): string {
+  const outcome = event.rulesCheck;
+  if (outcome === undefined) return '';
+  return 'cardId' in outcome ? `; rule check card ${outcome.cardId}` : `; no rule check card: ${outcome.skipped}`;
+}
+
 /** Who made the card, when the server did. */
 function madeBy(event: Extract<BoardEvent, { type: 'card.created' }>): string {
   if (event.scheduledRun) return ` by schedule ${event.scheduledRun.schedule}`;
   if (event.issue) return ` from issue #${String(event.issue.number)}`;
   if (event.webhookCall) return ` by webhook ${event.webhookCall.webhook}`;
   if (event.prevention) return ` by a failure analysis of card ${event.prevention.cardId} (${event.prevention.key})`;
+  if (event.rulesCheck) return ` by a merge of card ${event.rulesCheck.merged.map((m) => m.cardId).join(', ')}`;
   return '';
 }
 

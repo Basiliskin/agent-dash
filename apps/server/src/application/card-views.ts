@@ -63,6 +63,7 @@ function originOf(card: Card): CardOriginView | undefined {
   if (card.issue) return { kind: 'issue', label: `#${String(card.issue.number)}` };
   if (card.webhook) return { kind: 'webhook', label: card.webhook.name };
   if (card.prevention) return { kind: 'prevention', label: card.prevention.key };
+  if (card.rulesCheck) return { kind: 'rules_check', label: `${String(card.rulesCheck.merged.length)} merged` };
   return undefined;
 }
 

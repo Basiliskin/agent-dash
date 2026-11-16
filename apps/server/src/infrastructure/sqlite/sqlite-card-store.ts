@@ -129,13 +129,14 @@ export class SqliteCardStore extends CardStore {
     this.db
       .prepare(
         `INSERT INTO cards (id, title, goal, work, repo_path, column_id, pull_request_url, ready_at, proposal, schedule,
-           issue, webhook, project_id, cost_limit_usd, pull_request_merged_at, attachments, away, prevention, created_seq)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COUNT(*) FROM cards))
+           issue, webhook, project_id, cost_limit_usd, pull_request_merged_at, attachments, away, prevention, rules_check,
+           created_seq)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COUNT(*) FROM cards))
          ON CONFLICT(id) DO UPDATE SET title = excluded.title, goal = excluded.goal, column_id = excluded.column_id,
            pull_request_url = excluded.pull_request_url, ready_at = excluded.ready_at, proposal = excluded.proposal,
            schedule = excluded.schedule, issue = excluded.issue, project_id = excluded.project_id,
            cost_limit_usd = excluded.cost_limit_usd, pull_request_merged_at = excluded.pull_request_merged_at,
-           attachments = excluded.attachments, away = excluded.away`,
+           attachments = excluded.attachments, away = excluded.away, rules_check = excluded.rules_check`,
       )
       .run(
         card.id,
@@ -156,6 +157,7 @@ export class SqliteCardStore extends CardStore {
         jsonOrNull(card.attachments),
         jsonOrNull(card.away),
         jsonOrNull(card.prevention),
+        jsonOrNull(card.rulesCheck),
       );
   }
 
@@ -217,6 +219,7 @@ export class SqliteCardStore extends CardStore {
       ...optionalJson<readonly CardAttachment[]>('attachments', row['attachments']),
       ...optionalJson<NonNullable<Card['away']>>('away', row['away']),
       ...optionalJson<NonNullable<Card['prevention']>>('prevention', row['prevention']),
+      ...optionalJson<NonNullable<Card['rulesCheck']>>('rulesCheck', row['rules_check']),
       tasks,
     };
   }

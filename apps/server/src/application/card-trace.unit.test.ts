@@ -230,6 +230,39 @@ const EVENTS: [BoardEvent, string][] = [
   [
     {
       ...base,
+      at: '1102',
+      type: 'card.pull_request_merged',
+      actor: user,
+      pullRequestUrl: 'https://github.com/o/r/pull/1',
+      rulesCheck: { cardId: 'rc1' },
+    },
+    'Merged pull request https://github.com/o/r/pull/1 into the default branch; rule check card rc1',
+  ],
+  [
+    {
+      ...base,
+      at: '1102',
+      type: 'card.pull_request_merged',
+      actor: user,
+      pullRequestUrl: 'https://github.com/o/r/pull/1',
+      rulesCheck: { skipped: 'It is a prevention card' },
+    },
+    'Merged pull request https://github.com/o/r/pull/1 into the default branch; no rule check card: It is a prevention card',
+  ],
+  [
+    {
+      ...base,
+      at: '1102',
+      type: 'card.rules_check_extended',
+      actor: server,
+      merged: { cardId: 'c9', title: 'Add page', pullRequestUrl: 'https://github.com/o/r/pull/2' },
+      goal: 'G',
+    },
+    'Added merged card "Add page" (c9) to this rule check',
+  ],
+  [
+    {
+      ...base,
       at: '1103',
       type: 'card.branch_updated',
       actor: user,
@@ -525,6 +558,19 @@ const EVENTS: [BoardEvent, string][] = [
       prevention: { cardId: 'f1', taskId: 't1', key: 'checker-browser-one-origin' },
     },
     'Created by a failure analysis of card f1 (checker-browser-one-origin) with builder',
+  ],
+  [
+    {
+      ...base,
+      at: '3201',
+      type: 'card.created',
+      actor: server,
+      title: 'T',
+      goal: 'G',
+      tasks: [{ taskId: 'b', agent: 'builder', title: 'x' }],
+      rulesCheck: { merged: [{ cardId: 'c9', title: 'Add page', pullRequestUrl: 'https://github.com/o/r/pull/2' }] },
+    },
+    'Created by a merge of card c9 with builder',
   ],
   [
     {

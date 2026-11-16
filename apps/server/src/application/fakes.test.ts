@@ -32,6 +32,7 @@ import type {
   PublishInput,
   PullRequestRef,
   PullRequestStatus,
+  MergedPullRequest,
   AgentFile,
   RunListener,
   RunSpec,
@@ -230,12 +231,14 @@ export class FakePublisher extends Publisher {
   }
   readonly merged: string[] = [];
   mergeRefusal: string | undefined;
-  merge(input: { repoPath: string; pullRequestUrl: string }): Promise<void> {
+  /** The files every merged pull request changed. */
+  mergedFiles: string[] = ['src/app.ts'];
+  merge(input: { repoPath: string; pullRequestUrl: string }): Promise<MergedPullRequest> {
     if (this.mergeRefusal !== undefined) {
       return Promise.reject(new MergeRefusedError(input.pullRequestUrl, this.mergeRefusal));
     }
     this.merged.push(input.pullRequestUrl);
-    return Promise.resolve();
+    return Promise.resolve({ files: this.mergedFiles });
   }
   /** What `status` answers. */
   pullRequest: PullRequestStatus = { state: 'open', mergeable: 'clean', base: 'main', head: 'task/pr' };

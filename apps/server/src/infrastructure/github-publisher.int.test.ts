@@ -28,13 +28,14 @@ afterEach(() => {
 
 const PR = 'https://github.com/owner/repo/pull/7';
 
-/** What `gh pr view --json` prints for the pull request. */
-function prJson(fields: { state?: string; mergeable?: string } = {}): string {
+/** What `gh pr view --json` prints for the pull request, with its changed files when asked for. */
+function prJson(fields: { state?: string; mergeable?: string; files?: string[] } = {}): string {
   return JSON.stringify({
     state: fields.state ?? 'OPEN',
     mergeable: fields.mergeable ?? 'MERGEABLE',
     baseRefName: 'main',
     headRefName: 'task/t1',
+    ...(fields.files ? { files: fields.files.map((path) => ({ path, additions: 1, deletions: 0 })) } : {}),
   });
 }
 
@@ -215,9 +216,12 @@ describe(GitHubPublisher.name, () => {
 
   describe('merge', () => {
     it('marks the draft ready, then squash-merges it and deletes its branch, from the repo', async () => {
-      const calls = ghAnswers({ 'pr view': OPEN, 'pr ready': 'ready', 'pr merge': 'merged' });
-      await new GitHubPublisher(FAKE_GH).merge({ repoPath: makeTestRepo(), pullRequestUrl: PR });
-      expect(calls().slice(1)).toEqual([
+      const files = ['README.md', 'src/app.ts'];
+      const calls = ghAnswers({ 'pr view': prJson({ files }), 'pr ready': 'ready', 'pr merge': 'merged' });
+      const merged = await new GitHubPublisher(FAKE_GH).merge({ repoPath: makeTestRepo(), pullRequestUrl: PR });
+      expect(merged).toEqual({ files });
+      expect(calls()).toEqual([
+        ['pr', 'view', PR, '--json', 'state,mergeable,baseRefName,headRefName,files'],
         ['pr', 'ready', PR],
         ['pr', 'merge', '--squash', '--delete-branch', PR],
       ]);
@@ -237,8 +241,9 @@ describe(GitHubPublisher.name, () => {
 
     it('does nothing for a pull request merged on GitHub already', async () => {
       const calls = ghAnswers({ 'pr view': prJson({ state: 'MERGED', mergeable: 'UNKNOWN' }) });
-      await new GitHubPublisher(FAKE_GH).merge({ repoPath: makeTestRepo(), pullRequestUrl: PR });
+      const merged = await new GitHubPublisher(FAKE_GH).merge({ repoPath: makeTestRepo(), pullRequestUrl: PR });
       expect(calls()).toHaveLength(1);
+      expect(merged).toEqual({ files: [] });
     });
 
     it('merges a pull request someone already marked ready', async () => {
