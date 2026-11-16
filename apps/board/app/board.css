@@ -37,6 +37,15 @@
   border-color: var(--ink);
 }
 
+.board-header .filters .filter-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: var(--ok);
+}
+
 .board-header .filters span {
   opacity: 0.6;
   margin-left: 3px;
