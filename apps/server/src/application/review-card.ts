@@ -119,13 +119,13 @@ export class ApproveCardHandler implements ICommandHandler<ApproveCardCommand, C
 
   /**
    * Publishes repo work first: if the push fails, the card stays in Needs review and nothing is recorded.
-   * General work has nothing to publish; its folder stays as it is.
+   * General work has nothing to publish; its folder stays as it is. The worktrees go before the card is saved as
+   * Done, so no page shows Merge PR while this decision still holds the card.
    */
   private async publish(card: Card): Promise<CardSummaryView> {
     const published = await this.keeping.publish(card);
-    const done = this.cards.save(approveCard(card, published, this.cards.context()));
     await this.chain.removeWorktrees(card);
-    return toSummaryView(done);
+    return toSummaryView(this.cards.save(approveCard(card, published, this.cards.context())));
   }
 }
 
@@ -169,9 +169,9 @@ export class StopAtCheckpointHandler implements ICommandHandler<StopAtCheckpoint
     const stopping = await this.keeping.decide(card, command.attachments, (record) =>
       stopAtCheckpoint(card, { note, ...record }, this.cards.context()),
     );
-    const done = this.cards.save(stopping);
+    // As with an approval: the worktrees go first, so the card is not shown Done while still being decided.
     await this.chain.removeWorktrees(card);
-    return toSummaryView(done);
+    return toSummaryView(this.cards.save(stopping));
   }
 }
 
