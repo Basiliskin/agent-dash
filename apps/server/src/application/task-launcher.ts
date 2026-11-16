@@ -92,12 +92,17 @@ export class TaskLauncher {
     return this.policy.workspace(card, task);
   }
 
-  /** Creates the worktree and starts the session. A setup failure fails the task, so the card never hangs. */
+  /**
+   * Creates the worktree and starts the session. A setup failure fails the task, so the card never hangs.
+   * The kit is read before setup, so a missing tool server fails the task at once, and again after it, so limits
+   * saved while the worktree was set up apply: the runner had no session to retime then.
+   */
   async launch(card: Card, task: WorkedTask): Promise<void> {
     try {
-      const kit = await this.briefs.kit(task);
+      await this.briefs.kit(task);
       await this.policy.prepare(card, task);
       if (!this.session.isRunning(card.id, task.id)) return;
+      const kit = await this.briefs.kit(task);
       this.start(card, task, kit, { prompt: this.briefs.prompt(card, task, kit), resume: false });
     } catch (error) {
       await this.session.fail(card.id, `Could not start the task: ${String(error)}`);

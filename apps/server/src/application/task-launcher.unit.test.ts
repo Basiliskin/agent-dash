@@ -91,6 +91,20 @@ describe(TaskLauncher.name, () => {
     });
   });
 
+  it('starts the session with the limits saved while its worktree was set up', async () => {
+    const app = fakeApp();
+    const card = runningCard(app);
+    const prepare = app.workspaces.prepare.bind(app.workspaces);
+    app.workspaces.prepare = async (spec) => {
+      await prepare(spec);
+      app.agents.taskCost.set('builder', 3);
+    };
+
+    await app.launcher.launch(card, workedTask(card.tasks[0] ?? nextTask(card)));
+
+    expect(app.runner.started[0]?.spec.profile).toMatchObject({ name: 'builder', taskCostUsd: 3 });
+  });
+
   it('continues an existing session with the given input', async () => {
     const app = fakeApp();
     const card = runningCard(app);
