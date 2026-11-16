@@ -208,6 +208,10 @@ _Avoid_: Automation, rule
 A card made from a GitHub issue on the board's repo that carries the `agent-board` label. The issue stays the user's; the board only reads it and, on approve, comments once with the pull request.
 _Avoid_: Ticket, imported issue
 
+**Help article**:
+One page of the board's help for someone using it, kept as a Markdown file in `docs/help/`. The Help page lists them all, a page's `?` drawer shows the ones for that page, and Getting started is the checklist among them. How to develop the board is not help; it is in the playbook.
+_Avoid_: Doc, guide, manual, FAQ
+
 **Jump**:
 The ⌘K box over every page that finds a card, project, agent, schedule or page by name and goes there, or runs a card's quick action (Move to Ready, Approve, Merge PR, but not Kill) or New card. With nothing typed it shows the cards that need the user. It finds by name only, not inside goals or sessions.
 _Avoid_: Command palette, search (the Board's list is no longer searched), quick open

@@ -1,0 +1,17 @@
+---
+title: A card does not start
+group: Fix
+order: 170
+pages: board, fleet
+---
+
+A card in **Ready** starts by itself as soon as it can. Look at the foot of the sidebar:
+
+| It says | Why it waits | What happens |
+| --- | --- | --- |
+| **Running 3 of 3** | Every slot is taken | It starts when a running card stops for you or finishes. Change the number of slots with `AGENT_BOARD_MAX_RUNNING` ([Server settings](server-settings.md)) |
+| **new starts wait until plan usage resets** | Your five-hour plan usage is at or above the hold, 80% by default | It starts by itself once the five-hour window resets. The board checks once a minute |
+
+A card in **Backlog** never starts by itself. Open it and click **Move to Ready**.
+
+A card that started but failed while its task was being set up shows "Could not start the task" on the card. See [A task failed](task-failed.md).

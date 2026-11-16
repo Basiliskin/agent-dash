@@ -1,0 +1,32 @@
+---
+title: Agents and templates
+group: Automate
+order: 120
+pages: agents
+---
+
+## Agents
+
+An **agent** is a named role a task is given, such as investigator, planner, builder, reviewer or checker. Each one is a folder under `agents/` in the board's repo:
+
+- `role.md`: its instructions, in plain words.
+- `agent.json`: the tools it may use, its tool servers, and its limits if it has its own.
+- `skills/`: any Claude Code skills only this agent gets.
+
+The **Agents** page shows each agent with its role, tools, skills, limits and the tasks it ran. The board never edits these files by itself: you change them in your editor and commit them like any other file. The two exceptions are below, and both need you to click.
+
+## Make an agent from a skill
+
+**+ Agent from skill** on the Agents page makes a new agent folder from a Claude Code skill folder: a `role.md`, an `agent.json` and a copy of the skill. Nothing commits it: check `git status agents/`, then commit it or delete the folder. Cards use the new agent from the next task they start.
+
+## Lessons
+
+When you send work back, you can have the board draft a change to the agent's instructions from your comment. See [Lessons](lessons.md).
+
+## Templates
+
+A **template** is a named chain a new card can start from. Each is a file in `templates/`, listing its tasks in order; a task can be marked as a checkpoint, where the card stops for you before the rest runs. See [Your first card](first-card.md) for the ones that come with the board.
+
+## Tool servers
+
+A **tool server** gives chosen agents extra tools, such as a headless browser for the checker. Each is a file in `tools/`. An agent gets one only if its `agent.json` names it. A tool server runs on this machine or is reached at a URL, and one marked for a single project stays off until that project ticks it on ([Projects](projects.md)).

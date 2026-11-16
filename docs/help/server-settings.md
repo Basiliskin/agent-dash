@@ -1,0 +1,32 @@
+---
+title: Server settings
+group: Reference
+order: 200
+pages: settings
+---
+
+Most settings are on the **Settings** page. A few are set when you start the board, as environment variables before `npm run dev`:
+
+```sh
+AGENT_BOARD_MAX_RUNNING=5 npm run dev
+```
+
+| Variable | Default | What it does |
+| --- | --- | --- |
+| `PORT`, `BOARD_PORT` | 4311, 4310 | The server's and the board's ports |
+| `AGENT_BOARD_REPO` | the board's repo | The first project's folder, used when the board first starts. New cards with no project picked work here |
+| `AGENT_BOARD_MAX_RUNNING` | 3 | Cards running at once; the rest wait in Ready |
+| `AGENT_BOARD_USAGE_HOLD` | 0.8 | New starts wait while five-hour plan usage is at or above this share |
+| `AGENT_BOARD_CARD_COST_LIMIT_USD` | 5 | The card budget until you set one on the Settings page |
+| `AGENT_BOARD_MAX_TURNS` | 80 | The turn limit until you set one on the Settings page |
+| `AGENT_BOARD_TIME_LIMIT_MINUTES` | 45 | The time limit until you set one on the Settings page |
+| `AGENT_BOARD_STUCK_QUIET_MINUTES` | 5 | A running task looks stuck after this long without output |
+| `AGENT_BOARD_STUCK_REPEATS` | 5 | A running task looks stuck after this many identical tool calls in a row |
+| `AGENT_BOARD_ISSUE_SYNC_MINUTES` | 5 | How often GitHub issues are read; 0 turns it off |
+| `AGENT_BOARD_DATA_DIR` | `.agent-board/` | Where the board keeps its data |
+| `AGENT_BOARD_AGENTS_DIR` | `agents/` | Where agents are read from |
+| `AGENT_BOARD_TEMPLATES_DIR` | `templates/` | Where templates are read from |
+| `AGENT_BOARD_SCHEDULES_DIR` | `schedules/` | Where schedules are read from |
+| `AGENT_BOARD_WEBHOOKS_DIR` | `webhooks/` | Where webhooks are read from |
+| `AGENT_BOARD_TOOLS_DIR` | `tools/` | Where tool servers are read from. A variable a tool server's file names must be set here too, or the board shows a problem with that tool server |
+| `CLAUDE_BIN`, `GH_BIN` | `claude`, `gh` | The CLIs the board calls |
