@@ -75,16 +75,19 @@ const FORMAT = [
   '"dropped":[{"idea":"…","key":"…","why":"…","duplicateOf":"<card id, if a duplicate>"}]}</analysis>',
 ];
 
-/** One line per entry, "[id] kind tool (error) text", keeping the start and the end when it runs too long. */
-export function transcript(lines: readonly SessionLineView[]): string {
+/**
+ * One line per entry, "[id] kind tool (error) text", keeping the start and the end when it runs longer than `max`
+ * characters.
+ */
+export function transcript(lines: readonly SessionLineView[], max = TRANSCRIPT_MAX): string {
   const text = lines
     .filter((l) => l.kind !== 'rate_limit' && l.kind !== 'init')
     .map((l) => [`[${l.id}]`, l.kind, l.toolName, l.isError === true ? '(error)' : undefined, oneLine(l.text)])
     .map((parts) => parts.filter((p) => p !== undefined && p !== '').join(' '))
     .join('\n');
-  if (text.length <= TRANSCRIPT_MAX) return text;
-  const half = TRANSCRIPT_MAX / 2;
-  const cut = text.length - TRANSCRIPT_MAX;
+  if (text.length <= max) return text;
+  const half = max / 2;
+  const cut = text.length - max;
   return `${text.slice(0, half)}\n[… ${String(cut)} characters of the middle left out …]\n${text.slice(-half)}`;
 }
 

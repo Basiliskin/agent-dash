@@ -90,7 +90,18 @@ export function reviewOf(card: Card, history: readonly BoardEvent[], rejectsTo?:
     ...(checkpoint === undefined ? {} : { checkpoint }),
     ...(fixableTask(card) === undefined ? {} : { fixable: true as const }),
     ...suggestionSources(card, reason),
+    ...sendBackDraftOf(card, reason),
   };
+}
+
+/** The send-back comment the server is writing or wrote for the failed task the card waits on. */
+function sendBackDraftOf(
+  card: Card,
+  reason: Extract<BoardEvent, { type: 'card.review_requested' }>['reason'],
+): Pick<CardReviewView, 'sendBackDraft'> {
+  if (reason.kind !== 'task_failed' && reason.kind !== 'resume_failed') return {};
+  const draft = card.tasks.find((t) => t.id === reason.taskId)?.sendBackDraft;
+  return draft === undefined ? {} : { sendBackDraft: draft };
 }
 
 /** What the board suggests replies from: the questions the card waits on, or the replies the reviewed note gave. */

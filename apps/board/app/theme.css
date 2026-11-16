@@ -467,3 +467,10 @@ body {
   margin: 10px 0;
   font-size: 13px;
 }
+
+/* The note under the send-back comment about the comment the server suggested for a failed task. */
+.ui .send-back-draft {
+  margin: 4px 0;
+  font-size: 12.5px;
+  color: var(--dim);
+}

@@ -63,6 +63,13 @@ A rejection with "Also suggest a change to <agent>'s instructions" ticked drafts
 - To try lessons with real `claude`, point `AGENT_BOARD_AGENTS_DIR` at a copy of `agents/` (as in the trial run above), so accepting never touches the committed agents.
 - A draft that failed shows why on the lesson: usually the timeout (2 minutes) or an answer without the expected tags. Draft it again.
 
+### Send-back drafts
+
+Every failed task the card waits on gets a send-back draft, except one the user stopped or one over the card's cost limit. One sonnet turn, with no tools, in `.agent-board/send-back-drafts`, for at most 3 minutes, outside the slots and the card's budget. It reads the card's goal, the failure, the failed session, and the handoff notes and checkpoint decisions of the tasks before it. The board puts the comment in the empty send-back box; text the user typed is never replaced unless they click "Replace my text with the suggested comment".
+
+- A draft that failed shows nothing on the board; `send_back.draft_failed` in the trace says why. Write the comment by hand.
+- A draft still being written when the server stopped is written again at start.
+
 ### Prevention cards
 
 A task that fails with `turn_limit`, `time_limit`, `session_error`, `resume_failed` or `handoff_note_incomplete` gets one failure analysis (see the `runner` skill). It runs outside the slots, one at a time, with sonnet, for at most 40 turns and 15 minutes. It reads a fresh detached checkout of the project's main at `.agent-board/analysis/<analysisId>`: `origin/<base>` after a fetch, or the local default branch when the repo has no origin. The checkout is removed afterwards. It then makes at most 3 prevention cards in Backlog. The failed card lists them, with the ideas it dropped and why.
@@ -151,6 +158,7 @@ Integration and e2e tests never call the real CLIs. They use `apps/server/src/te
 | Every state change, in order | `domain_events` in `.agent-board/board.db` |
 | Every raw line a session printed | `session_lines.raw` in the same database |
 | Lessons, with their draft | `GET /lessons`, or `lessons` in the same database |
+| A failed task's send-back draft | `review.sendBackDraft` on `GET /cards/:id`, or `tasks.send_back_draft` in the same database |
 | Failure analyses, with the cards made and ideas dropped | `preventions` on `GET /cards/:id` of the failed card, or `failure_analyses` in the same database |
 | A failure analysis's checkout of main and its settings file, while it runs | `.agent-board/analysis/<analysisId>` and `.agent-board/analysis/<analysisId>-failure-analysis.json` |
 | A task's working copy | `<repo>-worktrees/<taskId>`, on branch `task/<taskId>` |

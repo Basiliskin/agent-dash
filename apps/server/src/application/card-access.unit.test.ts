@@ -35,6 +35,27 @@ describe(CardAccess.name, () => {
     expect(() => cards.shown(card.id)).toThrow(CardNotFoundError);
   });
 
+  it('tells listeners of each failed task once its failure is saved', () => {
+    const { cards } = fakeApp();
+    const card = cards.save(
+      createCard(
+        { title: 't', goal: 'g', work: { kind: 'repo', repoPath: '/r' }, tasks: [{ agent: 'builder', title: 'B' }] },
+        cards.context(),
+      ),
+    );
+    const failed: string[] = [];
+    cards.onTaskFailed((cardId, taskId) => failed.push(`${cardId}/${taskId}`));
+    const base = { at: 'T', cardId: card.id, actor: { kind: 'server' }, taskId: 't1', agent: 'builder' } as const;
+    cards.save({
+      card,
+      events: [
+        { ...base, id: 'e1', type: 'task.failed', from: 'running', to: 'failed', reason: { kind: 'no_report' } },
+        { ...base, id: 'e2', type: 'task.cancelled', actor: { kind: 'user' }, from: 'pending', to: 'cancelled' },
+      ],
+    });
+    expect(failed).toEqual([`${card.id}/t1`]);
+  });
+
   it('finds a lesson by id and refuses an unknown one', () => {
     const { cards } = fakeApp();
     const card = cards.save(

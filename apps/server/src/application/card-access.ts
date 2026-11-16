@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { BoardEvent, CardId } from '@agent-board/events';
+import type { BoardEvent, CardId, TaskId } from '@agent-board/events';
 import {
   DomainError,
   type Card,
@@ -94,6 +94,16 @@ export class CardAccess {
   /** Calls `listener` with each change once it is saved, such as a task's failure. */
   onSaved(listener: (change: Change) => void): void {
     this.savedListeners.push(listener);
+  }
+
+  /**
+   * Calls `listener` with each failed task once its failure is saved. Every failure goes through a save: a session's
+   * end, a setup failure, or a second interruption at start.
+   */
+  onTaskFailed(listener: (cardId: CardId, taskId: TaskId) => void): void {
+    this.onSaved((change) => {
+      for (const event of change.events) if (event.type === 'task.failed') listener(event.cardId, event.taskId);
+    });
   }
 
   save(change: Change): Card {
