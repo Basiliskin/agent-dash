@@ -63,6 +63,19 @@ describe('Projects', () => {
     expect(app.projects.problemWith('tiny-shop')).toBe('Project tiny-shop is archived');
   });
 
+  it('gives an active project whose folder is a repo, and records a change made elsewhere', async () => {
+    const app = fakeApp();
+    const made = await app.projects.create(SHOP);
+    expect(await app.projects.activeRepo(made.id)).toEqual(made);
+    app.repos.problems.set('/code/shop', 'gone');
+    await expect(app.projects.activeRepo(made.id)).rejects.toThrow('gone');
+    app.projects.archive(made.id, true);
+    await expect(app.projects.activeRepo(made.id)).rejects.toThrow('Project tiny-shop is archived');
+    const event = { id: 'e', type: 'project.restored', at: 'T', projectId: made.id, actor: { kind: 'user' } } as const;
+    app.projects.record({ project: made, event });
+    expect(app.projectStore.events.at(-1)).toBe(event);
+  });
+
   it('archives and restores a project', async () => {
     const app = fakeApp();
     const made = await app.projects.create(SHOP);

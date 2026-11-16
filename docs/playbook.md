@@ -199,7 +199,18 @@ Check `npm run status`. "Running 3 of 3" means it waits for a slot. "New starts 
 
 ### Cleaning up
 
-Approving a card removes its worktree and keeps its branch. The board never removes a general-work card's folder: delete `.agent-board/work/<cardId>` yourself when you no longer need it. Deleting a card, from Done or from Backlog, removes nothing on disk either: its `attachments/<cardId>/` and, for general work, its `.agent-board/work/<cardId>` folder (with any input files you dropped there) stay until you remove them. A Backlog card has run no task, so it has no worktree or branch to clean up. Worktrees and branches of cards that were never approved stay. Before removing one, check it holds no work:
+Approving a card removes its worktree and keeps its branch. The board never removes a general-work card's folder: delete `.agent-board/work/<cardId>` yourself when you no longer need it. Deleting a card, from Done or from Backlog, removes nothing on disk either: its `attachments/<cardId>/` and, for general work, its `.agent-board/work/<cardId>` folder (with any input files you dropped there) stay until you remove them. A Backlog card has run no task, so it has no worktree or branch to clean up.
+
+**Task branches** go from the Branches table under each project on the Projects page. It lists only `task/*` branches, opens on Safe to delete, and says why each one is safe, needs checking first, or is kept (a worktree has it checked out, or its card is not Done). "Select every safe one", then Delete, runs `git branch -D` on each locally; nothing on GitHub changes and no worktree is removed. The table reads origin's branches as last fetched, so `git fetch --prune` first if you pushed or deleted branches elsewhere. Every delete is recorded as `project.branches_deleted` with each branch's tip, so a deleted branch can be brought back:
+
+```sh
+node -e "const {DatabaseSync}=require('node:sqlite');const db=new DatabaseSync('.agent-board/board.db',{readOnly:true});for(const r of db.prepare(\"SELECT at, body FROM domain_events WHERE type='project.branches_deleted' ORDER BY seq\").all())for(const b of JSON.parse(r.body).branches)console.log(r.at, b.name, b.sha)"
+git branch task/<taskId> <sha>    # brings that branch back where it was
+```
+
+The commits stay in `.git` until git prunes unreachable objects (two weeks by default), so bring a branch back before then.
+
+Worktrees of cards that were never approved stay. Before removing one, check it holds no work:
 
 ```sh
 git rev-list --count main..task/<taskId>    # 0 means nothing would be lost

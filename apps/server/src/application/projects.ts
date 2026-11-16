@@ -8,6 +8,7 @@ import {
   editProject,
   setProjectIssues,
   type Project,
+  type ProjectChange,
 } from '../domain/project.js';
 import { CardAccess } from './card-access.js';
 import { ProjectStore, RepoCheck } from './ports.js';
@@ -50,6 +51,20 @@ export class Projects implements OnModuleInit {
     const project = this.store.get(id);
     if (!project) throw new ProjectNotFoundError(id);
     return project;
+  }
+
+  /** The project, when it is active and its folder is a git repo now; refused otherwise. */
+  async activeRepo(id: ProjectId): Promise<Project> {
+    const project = this.get(id);
+    if (project.archived) throw new DomainError(`Project ${project.name} is archived`);
+    const problem = await this.repos.problem(project.folder);
+    if (problem !== undefined) throw new DomainError(problem);
+    return project;
+  }
+
+  /** Records a change that comes from outside this class, such as branches deleted, with its event. */
+  record(change: ProjectChange): void {
+    this.store.save(change);
   }
 
   /** The project by that name, ignoring case. */

@@ -48,6 +48,10 @@ _Avoid_: Hide, close, done-done
 Removing a Done or Backlog card for good, after one confirm: it shows nowhere and cannot be restored. Its events, attachments, folder, branches and pull request are kept, so history is never rewritten. A card in Ready, Running or Needs review cannot be deleted.
 _Avoid_: Trash, purge, remove
 
+**Task branch**:
+The local `task/<taskId>` branch a task works on, kept after the card is approved. The Branches table on the Projects page marks each one Safe to delete (its work exists somewhere else), Check first (its commits may be nowhere else) or Keep (a worktree has it, or its card is not Done), and deletes them locally only.
+_Avoid_: Stale branch, orphan branch, cleanup (alone)
+
 **Task**:
 One agent's step inside a card, with its own workspace, events and review.
 _Avoid_: Stage, child card, subtask, step

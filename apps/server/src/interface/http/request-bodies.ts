@@ -61,6 +61,21 @@ export function parseProjectBody(body: unknown): ProjectFields {
   return { name: requiredText(value, 'name'), description: description.trim(), folder: requiredText(value, 'folder') };
 }
 
+/**
+ * Checks the body of `DELETE /projects/:id/branches`: the branch names, and `confirm` true to let branches that
+ * need checking first go too.
+ */
+export function parseDeleteBranchesBody(body: unknown): { names: string[]; confirm: boolean } {
+  const value = asObject(body);
+  const names = value['branches'];
+  if (!Array.isArray(names) || names.some((n) => typeof n !== 'string')) {
+    throw new BadRequestException('branches must be a list of branch names');
+  }
+  const confirm = value['confirm'] ?? false;
+  if (typeof confirm !== 'boolean') throw new BadRequestException('confirm must be true or false');
+  return { names: names as string[], confirm };
+}
+
 /** Checks the body of `PUT /projects/:id/issues`: whether the sync is on, and the chain issue cards take. */
 export function parseProjectIssuesBody(body: unknown): ProjectIssueSettings {
   const value = asObject(body);
