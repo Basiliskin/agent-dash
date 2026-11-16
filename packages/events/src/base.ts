@@ -61,6 +61,20 @@ export interface HandoffNote {
   found: string;
   left: string;
   risks: string;
+  /** Replies the agent suggests the user might give when the card stops for review after it; at most three. */
+  replies?: SuggestedReply[];
+}
+
+/**
+ * What a suggested reply does once sent: approve the card (at a checkpoint, pass it with the text as the note),
+ * send it back with the text as the comment, or stop the card at its checkpoint with the text as the note.
+ */
+export type ReplyAction = 'approve' | 'send_back' | 'stop';
+
+/** A whole reply the agent suggests, one click away on the board. */
+export interface SuggestedReply {
+  action: ReplyAction;
+  text: string;
 }
 
 /** Why a task failed. */
@@ -92,6 +106,8 @@ export type TaskFailureReason =
 export interface Question {
   text: string;
   recommended: string;
+  /** Other answers the agent thinks likely, at most two; absent when it gave none. */
+  alternatives?: string[];
 }
 
 /** A question of a round with the user's answer to it. */

@@ -5,6 +5,7 @@ import type { AgentView, CardTileView, TemplateView } from '@agent-board/events'
 import {
   BOARD_FILTERS,
   filterCounts,
+  filterDot,
   initialFilter,
   listGroups,
   moveSelection,
@@ -172,10 +173,10 @@ function CardList({ groups, names, selectedId, now, loaded, onSelect, server }: 
   return (
     <div className="board-list">
       {groups.map((group) => (
-        <section key={group.column} aria-label={group.label}>
+        <section key={group.id} aria-label={group.label}>
           <h2 className="group-heading">
             {group.label} <span>{group.cards.length}</span>
-            {group.column === 'done' && <ArchiveMerged cards={group.cards} server={server} />}
+            {group.id === 'done' && <ArchiveMerged cards={group.cards} server={server} />}
           </h2>
           {group.cards.map((card) => (
             <BoardTile
@@ -240,6 +241,7 @@ function BoardHeader(props: HeaderProps): ReactElement {
               props.list.setFilter(f.id);
             }}
           >
+            {filterDot(f.id, counts) && <i className="filter-dot" aria-hidden="true" />}
             {f.label} <span>{counts[f.id]}</span>
           </button>
         ))}

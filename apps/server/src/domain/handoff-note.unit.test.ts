@@ -16,6 +16,74 @@ describe('parseHandoffNote', () => {
     expect(parseHandoffNote(text)).toEqual({ ok: true, note: { done: 'X', found: 'Y', left: 'Z', risks: 'W' } });
   });
 
+  it('reads up to three suggested replies after the four parts, leaving out lines that are not one', () => {
+    const text = [
+      '## Done\nX\n## Found\nY\n## Left\nZ\n## Risks\nW',
+      '## Replies',
+      '- send back: Cap the retries at 5',
+      'Some words that are not a reply',
+      '1. **Approve:** Fine as is',
+      '* Pass: Go with version B',
+      '- stop:   ',
+      '- Stop: Not what I wanted',
+      '- approve: One too many',
+    ].join('\n');
+    expect(parseHandoffNote(text)).toEqual({
+      ok: true,
+      note: {
+        ...{ done: 'X', found: 'Y', left: 'Z', risks: 'W' },
+        replies: [
+          { action: 'send_back', text: 'Cap the retries at 5' },
+          { action: 'approve', text: 'Fine as is' },
+          { action: 'approve', text: 'Go with version B' },
+        ],
+      },
+    });
+  });
+
+  it('leaves replies out of the note when none can be read, and never needs them', () => {
+    const note = { done: 'X', found: 'Y', left: 'Z', risks: 'W' };
+    expect(parseHandoffNote('## Done\nX\n## Found\nY\n## Left\nZ\n## Risks\nW\n## Replies\nnone')).toEqual({
+      ok: true,
+      note,
+    });
+    expect(parseHandoffNote('## Done\nX\n## Replies\n- approve: ok')).toEqual({
+      ok: false,
+      missing: ['found', 'left', 'risks'],
+    });
+  });
+
+  it('starts the replies only on a heading alone on its line', () => {
+    const parts = '## Done\nX\n## Found\nY\n## Left\nZ\n## Risks\nW';
+    for (const heading of [
+      '## Replies',
+      '### **Replies:**',
+      '**Replies**',
+      '**Replies:**',
+      'Replies:',
+      '  replies :',
+    ]) {
+      expect(parseHandoffNote(`${parts}\n${heading}\n- approve: ok`)).toEqual({
+        ok: true,
+        note: { done: 'X', found: 'Y', left: 'Z', risks: 'W', replies: [{ action: 'approve', text: 'ok' }] },
+      });
+    }
+  });
+
+  it('keeps a sentence that starts with "Replies" in its part', () => {
+    const done = 'Built the panel.\nReplies now show on tiles.\nAlso fixed the bar.';
+    expect(parseHandoffNote(`## Done\n${done}\n## Found\nY\n## Left\nZ\n## Risks\nW`)).toEqual({
+      ok: true,
+      note: { done, found: 'Y', left: 'Z', risks: 'W' },
+    });
+    expect(
+      parseHandoffNote('## Done\nX\n## Found\nY\n## Left\nZ\n## Risks\nReplies may be long.\nUndo is short.'),
+    ).toEqual({
+      ok: true,
+      note: { done: 'X', found: 'Y', left: 'Z', risks: 'Replies may be long.\nUndo is short.' },
+    });
+  });
+
   it('lists the parts that are missing or empty', () => {
     expect(parseHandoffNote('## Done\nX\n## Found\n\n## Risks\nY')).toEqual({ ok: false, missing: ['found', 'left'] });
   });

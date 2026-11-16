@@ -95,6 +95,20 @@ describe('reviewOf', () => {
     expect(toDetailView(waits, []).tasks[0]?.questions).toEqual(questions);
   });
 
+  it('carries what the board suggests replies from: the questions asked, or the replies the reviewed note gave', () => {
+    const questions = [{ text: 'Slim?', recommended: 'No', alternatives: ['Yes'] }];
+    const asking = { ...card, tasks: [{ ...done, status: 'asking', questions } as const] };
+    expect(reviewOf(asking, requested({ kind: 'questions', taskId: 't2' }))?.questions).toEqual(questions);
+    const replies = [{ action: 'send_back', text: 'Cap the retries' }] as const;
+    const note = { ...finished.handoffNote, replies: [...replies] };
+    const reviewed = { ...card, tasks: [{ ...finished, handoffNote: note }] };
+    expect(reviewOf(reviewed, requested({ kind: 'chain_finished', lastTaskId: 't2' }))?.replies).toEqual(replies);
+    expect(reviewOf(reviewed, requested({ kind: 'checkpoint', taskId: 't2' }))?.replies).toEqual(replies);
+    const failedAfter = { ...reviewed, tasks: [...reviewed.tasks, { ...done, id: 't3' }] };
+    expect(reviewOf(failedAfter, requested({ kind: 'task_failed', taskId: 't3' }))).not.toHaveProperty('replies');
+    expect(reviewOf(card, requested({ kind: 'chain_finished', lastTaskId: 't2' }))).not.toHaveProperty('replies');
+  });
+
   it('describes the first proposed plan edit with its reason', () => {
     const edit = { kind: 'cancel_task', taskId: 't1' } as const;
     const proposal = { taskId: 't2', agent: 'planner', edits: [{ eventId: 'e1', edit, reason: 'not needed' }] };
