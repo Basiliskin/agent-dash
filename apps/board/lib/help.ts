@@ -37,6 +37,23 @@ export function helpContents(articles: readonly HelpArticleView[], search: strin
   return groups;
 }
 
+/** The Getting started article, whose `##` steps the checklist shows. */
+const GETTING_STARTED = 'getting-started';
+
+/**
+ * The article the Help page shows: the one the hash names, else the first in the contents. With no hash, while the
+ * checklist is showing, Getting started is passed over, since the checklist above already shows its steps.
+ */
+export function shownArticle(
+  articles: readonly HelpArticleView[],
+  picked: string | undefined,
+  checklistShowing: boolean,
+): HelpArticleView | undefined {
+  const named = articles.find((a) => a.id === picked);
+  if (named) return named;
+  return checklistShowing ? articles.find((a) => a.id !== GETTING_STARTED) : articles[0];
+}
+
 /** The articles a page's `?` drawer shows: those that name it, in contents order. */
 export function articlesForPage(articles: readonly HelpArticleView[], page: HelpPageId): HelpArticleView[] {
   return articles.filter((a) => a.pages.includes(page));

@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useState, type ReactElement } from 'react';
 import type { HelpArticleView, HelpStepView } from '@agent-board/events';
-import { checklistLine, goToPage, helpContents, neighbours, stepsLeft } from '../../lib/help';
+import { checklistLine, goToPage, helpContents, neighbours, shownArticle, stepsLeft } from '../../lib/help';
 import { hashPick } from '../../lib/jump';
 import { HelpMarkdown } from '../help-markdown';
 import { serverApi } from '../server-api';
@@ -18,7 +18,8 @@ export function HelpView(): ReactElement {
   const { articles, steps, error } = useHelp();
   const [search, setSearch] = useState('');
   const [picked, open] = usePickedArticle();
-  const article = articles.find((a) => a.id === picked) ?? articles[0];
+  const checklistShowing = stepsLeft(steps) > 0;
+  const article = shownArticle(articles, picked, checklistShowing);
   return (
     <main className="ui help-page">
       <header className="help-head">
@@ -29,7 +30,7 @@ export function HelpView(): ReactElement {
       <div className="help-body">
         <Contents articles={articles} search={search} onSearch={setSearch} picked={article?.id} onOpen={open} />
         <div className="help-article">
-          {stepsLeft(steps) > 0 && <Checklist steps={steps} onOpen={open} />}
+          {checklistShowing && <Checklist steps={steps} onOpen={open} />}
           {article && <Article article={article} articles={articles} onOpen={open} />}
         </div>
       </div>

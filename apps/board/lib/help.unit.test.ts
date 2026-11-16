@@ -9,6 +9,7 @@ import {
   linkedArticle,
   matchesSearch,
   neighbours,
+  shownArticle,
   stepsLeft,
 } from './help';
 
@@ -54,6 +55,27 @@ describe('matchesSearch', () => {
     expect(matchesSearch(AUTO, '')).toBe(true);
     expect(matchesSearch(AUTO, 'ABOUT auto')).toBe(true);
     expect(matchesSearch(AUTO, 'about limits')).toBe(false);
+  });
+});
+
+describe('shownArticle', () => {
+  it('shows the article the hash names, Getting started too, checklist or not', () => {
+    expect(shownArticle(ARTICLES, 'auto', true)).toBe(AUTO);
+    expect(shownArticle(ARTICLES, 'getting-started', true)).toBe(ARTICLES[0]);
+  });
+
+  it('with no hash, passes over Getting started while the checklist shows', () => {
+    expect(shownArticle(ARTICLES, undefined, true)).toBe(INSTALL);
+    expect(shownArticle(ARTICLES, 'gone', true)).toBe(INSTALL);
+  });
+
+  it('with no hash, shows the first article once the checklist is gone', () => {
+    expect(shownArticle(ARTICLES, undefined, false)).toBe(ARTICLES[0]);
+  });
+
+  it('shows none before the articles load', () => {
+    expect(shownArticle([], undefined, true)).toBeUndefined();
+    expect(shownArticle([], undefined, false)).toBeUndefined();
   });
 });
 
