@@ -131,6 +131,10 @@ describe('reviewActions', () => {
     });
   });
 
+  it('offers neither while a one-click reply to the card is being sent', () => {
+    expect(reviewActions(inReview('done'), true)).toMatchObject({ canReject: false, canApprove: false });
+  });
+
   it('says only Approve for general work, which opens no pull request', () => {
     expect(reviewActions({ ...inReview('done'), work: 'general' })).toMatchObject({
       approveLabel: 'Approve',

@@ -138,11 +138,14 @@ export function ControlButtons({ card }: { card: CardDetailView }): ReactElement
   );
 }
 
-/** Send back and Approve, for a card in Needs review. Sending back opens a box for the comment it needs. */
+/**
+ * Send back and Approve, for a card in Needs review. Sending back opens a box for the comment it needs. None while a
+ * one-click reply to the card is being sent, as on the Board.
+ */
 function ReviewButtons({ card }: { card: CardDetailView }): ReactElement | null {
   const [sendingBack, setSendingBack] = useState(false);
   const server = useServerAction();
-  const { canReject } = reviewActions(card);
+  const { canReject } = reviewActions(card, useReplySending(card.id));
   if (!canReject) return null;
   return (
     <div className="card-actions">
