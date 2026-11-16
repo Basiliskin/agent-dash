@@ -366,3 +366,104 @@ body {
   margin: 0;
   font-size: 12.5px;
 }
+
+/* Files waiting to go with a checkpoint note: slim pills under the box, the 📎 button by Pass and Stop. */
+.ui .attachment-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ui .attachment-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px 2px 2px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--quiet-bg);
+  font-size: 12px;
+}
+
+.ui .attachment-pill img {
+  width: 22px;
+  height: 22px;
+  object-fit: cover;
+  border-radius: 50%;
+}
+
+.ui .attachment-pill button {
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--dim);
+}
+
+.ui .attachment-pills .error {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 12.5px;
+}
+
+.ui .checkpoint .attach-end {
+  margin-left: auto;
+}
+
+.ui .checkpoint button.attach {
+  font-size: 12.5px;
+}
+
+/* One-click suggested replies: what each does, its words, and whether the agent or the board wrote it. */
+.ui .replies {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 10px 0;
+}
+
+.ui .replies h3 {
+  margin: 0;
+  font-size: 13px;
+}
+
+.ui .replies button {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  text-align: left;
+}
+
+.ui .replies .reply-tag {
+  flex: none;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.ui .replies .reply-text {
+  flex: 1;
+}
+
+.ui .replies .reply-from {
+  flex: none;
+  font-size: 11px;
+  opacity: 0.7;
+}
+
+.ui .replies.compact button {
+  font-size: 12px;
+  padding: 4px 8px;
+}
+
+/* A tile has little room: each reply keeps to two lines, the rest shows on hover. */
+.ui .replies.compact .reply-text {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.ui .replies-sending {
+  margin: 10px 0;
+  font-size: 13px;
+}

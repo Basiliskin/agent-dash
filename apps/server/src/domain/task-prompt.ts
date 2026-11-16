@@ -1,6 +1,6 @@
 import type { CardWork, ProjectFields } from '@agent-board/events';
-import { attachmentLines, goalAttachments } from './attachments.js';
-import type { Card, Task } from './card.js';
+import { attachmentLines, attachmentPaths, goalAttachments } from './attachments.js';
+import type { Card, CheckpointPassed, Task } from './card.js';
 import { checkpointThen } from './checkpoint.js';
 import { whatToFix, type FixableFailure } from './fix.js';
 import { PLAN_EDIT_INSTRUCTIONS } from './plan-edits.js';
@@ -17,11 +17,11 @@ export function buildTaskPrompt(input: {
   project?: ProjectFields;
   /** The task's own port, when its tool servers include a browser held to it. */
   port?: number;
-  /** The card's attachment folder, where the goal's files are kept. */
+  /** The card's attachment folder, where the files of the goal and of checkpoint notes are kept. */
   attachmentsFolder?: string;
 }): string {
   const { card, task, role, project, port, attachmentsFolder } = input;
-  const chain = card.tasks.length > 1 ? chainSection(card, task) : [];
+  const chain = card.tasks.length > 1 ? chainSection(card, task, attachmentsFolder) : [];
   return [
     role.trim(),
     '',
@@ -40,6 +40,8 @@ export function buildTaskPrompt(input: {
     ...QUESTION_INSTRUCTIONS,
     '',
     ...HANDOFF_INSTRUCTIONS,
+    '',
+    ...REPLY_INSTRUCTIONS,
     ...(card.tasks.length > 1 ? ['', ...PLAN_EDIT_INSTRUCTIONS] : []),
   ].join('\n');
 }
@@ -49,7 +51,7 @@ function projectSection(project: ProjectFields): string[] {
   return [`# Project: ${project.name}`, '', ...(project.description === '' ? [] : [project.description, ''])];
 }
 
-function chainSection(card: Card, task: Task): string[] {
+function chainSection(card: Card, task: Task, folder: string | undefined): string[] {
   const lines = card.tasks.map((t, i) => {
     const mark = t.id === task.id ? ' ← you' : t.status === 'pending' ? '' : ` (${t.status})`;
     return `${String(i + 1)}. ${t.agent}: ${t.title}${mark}`;
@@ -63,7 +65,7 @@ function chainSection(card: Card, task: Task): string[] {
   const notes = before.flatMap((t) => {
     const note = t.handoffNote;
     if (!note) return [];
-    const decision = t.checkpointPassed ? [`The user, at this checkpoint: ${t.checkpointPassed.note}`, ''] : [];
+    const decision = t.checkpointPassed ? decisionLines(t.checkpointPassed, folder) : [];
     return [
       `## Handoff from ${t.agent}: ${t.title}`,
       '',
@@ -76,6 +78,20 @@ function chainSection(card: Card, task: Task): string[] {
     ];
   });
   return ['# Chain', '', ...lines, '', ...notes];
+}
+
+/** What the user said at a checkpoint, with the files they added to it and where each is kept. */
+function decisionLines(passed: CheckpointPassed, folder: string | undefined): string[] {
+  const files = passed.attachments ?? [];
+  const listed =
+    folder === undefined || files.length === 0
+      ? []
+      : [
+          'The note points at these files by their labels. Open each one with your Read tool (it shows pictures too).',
+          'They are read-only: copy one into your working folder only if the task needs it.',
+          ...attachmentPaths(files, folder),
+        ];
+  return [`The user, at this checkpoint: ${passed.note}`, ...listed, ''];
 }
 
 /** Where and how the task works. General work's lines override any code-specific lines in the agent's role. */
@@ -177,6 +193,16 @@ const HANDOFF_INSTRUCTIONS = [
   '## Found',
   '## Left',
   '## Risks',
+];
+
+/**
+ * How an agent suggests replies for the user's review, for its first prompt only: a session sent back or resumed
+ * still has it. Kept to one optional section so a note without it reads as before.
+ */
+const REPLY_INSTRUCTIONS = [
+  'After the note you may add a "## Replies" section: up to 3 whole replies the user might give when the card',
+  'stops for them after you, one per line, each starting with "approve:" or "send back:" (at a checkpoint also',
+  '"stop:"), e.g. "- send back: Cap the retries at 5 and test the fifth". The user can send any of them in one click.',
 ];
 
 /** The input a rejected task's session continues with; `attached` lists the comment's files, from `attachmentLines`. */

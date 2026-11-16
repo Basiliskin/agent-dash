@@ -3,7 +3,7 @@ import type { ChainStep } from '@agent-board/events';
 import { createCard, moveCardToReady, nextTask, startCard, type Card } from '../domain/card.js';
 import { finishTask } from '../domain/chain.js';
 import { fakeApp, settle, type FakeApp } from './fakes.test.js';
-import { ApproveCardCommand, ApproveCardHandler } from './review-card.js';
+import { ApproveCardCommand, ApproveCardHandler, WorkKeeping } from './review-card.js';
 import {
   GetPullRequestHandler,
   GetPullRequestQuery,
@@ -43,7 +43,8 @@ async function approvedCard(app: FakeApp): Promise<Card> {
   return cards.load(inReview.id);
 }
 
-const approve = (app: FakeApp) => new ApproveCardHandler(app.cards, app.publisher, app.launcher, app.policy);
+const approve = (app: FakeApp) =>
+  new ApproveCardHandler(app.cards, new WorkKeeping(app.publisher, app.attachments), app.launcher, app.policy);
 const update = (app: FakeApp) => new UpdatePullRequestHandler(app.cards, app.publisher, app.launcher, app.policy);
 
 describe(GetPullRequestHandler.name, () => {

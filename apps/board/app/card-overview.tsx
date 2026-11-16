@@ -7,6 +7,7 @@ import { cardVersion } from '../lib/card-files';
 import { AttachmentList } from './attachments';
 import { CheckpointDecision } from './checkpoint-decision';
 import { QuestionRound } from './question-round';
+import { SuggestedReplies } from './suggested-replies';
 import { TraceTable } from './trace-view';
 import { WorkFiles } from './work-files';
 
@@ -26,6 +27,7 @@ export function CardOverview({
         </p>
       )}
       {card.proposal && <Proposal proposal={card.proposal} />}
+      <SuggestedReplies card={card} />
       <CheckpointDecision card={card} />
       <QuestionRound card={card} />
       <h2>Goal</h2>

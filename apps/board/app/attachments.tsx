@@ -18,6 +18,7 @@ import {
   insertPlaceholders,
   isImage,
   nextNumber,
+  placeholder,
   toBase64,
   type AttachmentBody,
 } from '../lib/attachments';
@@ -196,8 +197,53 @@ export function AttachmentTray({
   );
 }
 
+/**
+ * The files waiting to go with the message as slim pills, each removable, and why any were refused; the 📎 button
+ * sits elsewhere. `onRemoved` takes the removed file's placeholder out of the text.
+ */
+export function AttachmentPills({
+  draft,
+  onRemoved,
+}: {
+  readonly draft: AttachmentDraft;
+  readonly onRemoved: (attachment: Attachment) => void;
+}): ReactElement | null {
+  if (draft.held.length === 0 && draft.notes.length === 0) return null;
+  return (
+    <div className="attachment-pills">
+      {draft.held.map(({ attachment, preview }) => (
+        <span key={attachment.number} className="attachment-pill" title={chipText(attachment)}>
+          {preview === undefined ? <span aria-hidden="true">📄</span> : <img src={preview} alt="" />}
+          {placeholder(attachment)} {attachment.name}
+          <button
+            type="button"
+            aria-label={`Remove ${attachment.name}`}
+            onClick={() => {
+              draft.remove(attachment);
+              onRemoved(attachment);
+            }}
+          >
+            ×
+          </button>
+        </span>
+      ))}
+      {draft.notes.map((note) => (
+        <p key={note} className="error">
+          {note}
+        </p>
+      ))}
+    </div>
+  );
+}
+
 /** The 📎 button: the files it picks go where the cursor was in the text box last used. */
-function PickButton({ draft, disabled }: { readonly draft: AttachmentDraft; readonly disabled: boolean }) {
+export function PickButton({
+  draft,
+  disabled,
+}: {
+  readonly draft: AttachmentDraft;
+  readonly disabled: boolean;
+}): ReactElement {
   const input = useRef<HTMLInputElement>(null);
   return (
     <>

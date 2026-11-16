@@ -88,8 +88,33 @@ export function reviewOf(card: Card, history: readonly BoardEvent[], rejectsTo?:
     ...(rejectsTo === undefined ? {} : { rejectsTo }),
     ...(checkpoint === undefined ? {} : { checkpoint }),
     ...(fixableTask(card) === undefined ? {} : { fixable: true as const }),
+    ...suggestionSources(card, reason),
   };
 }
+
+/** What the board suggests replies from: the questions the card waits on, or the replies the reviewed note gave. */
+function suggestionSources(
+  card: Card,
+  reason: Extract<BoardEvent, { type: 'card.review_requested' }>['reason'],
+): Pick<CardReviewView, 'questions' | 'replies'> {
+  if (reason.kind === 'questions') {
+    const questions = card.tasks.find((t) => t.id === reason.taskId)?.questions;
+    return questions === undefined ? {} : { questions: [...questions] };
+  }
+  const replies = AFTER_WORK.has(reason.kind) ? lastDone(card)?.handoffNote?.replies : undefined;
+  return replies === undefined ? {} : { replies: [...replies] };
+}
+
+/** The task whose work the user reviews when the card stops after a finished task: the last one done. */
+function lastDone(card: Card): Task | undefined {
+  return card.tasks.filter((t) => t.status === 'done').at(-1);
+}
+
+/**
+ * The stops that come after a task finished its work, where the replies its note suggests are about this stop. A
+ * failed task wrote none, and a note from a task before it is not about the failure.
+ */
+const AFTER_WORK: ReadonlySet<CardReviewView['reason']> = new Set(['chain_finished', 'checkpoint', 'plan_edit']);
 
 function checkpointWait(card: Card): CheckpointWaitView | undefined {
   const task = atCheckpoint(card);
@@ -100,7 +125,7 @@ function checkpointWait(card: Card): CheckpointWaitView | undefined {
 }
 
 function finishedSummary(card: Card): string {
-  const done = card.tasks.filter((t) => t.status === 'done').at(-1)?.handoffNote?.done ?? '';
+  const done = lastDone(card)?.handoffNote?.done ?? '';
   return firstLine(done) || 'The chain finished.';
 }
 

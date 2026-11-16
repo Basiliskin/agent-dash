@@ -66,7 +66,11 @@ describe('a card with a checkpoint', () => {
     expect(noNote.status).toBe(409);
     expect(await noNote.json()).toMatchObject({ message: 'A checkpoint needs a note saying what you decided' });
 
-    const passed = await send('POST', `/cards/${card.id}/approve`, { note: 'Go with this layout' });
+    const pick = { number: 1, name: 'pick.png', mediaType: 'image/png', data: Buffer.from([1, 2]).toString('base64') };
+    const passed = await send('POST', `/cards/${card.id}/approve`, {
+      note: 'Go with this layout, see [image 1]',
+      attachments: [pick],
+    });
     expect(((await passed.json()) as CardSummaryView).column).toBe('running');
     const reviewed = await waitFor(
       card.id,
@@ -74,23 +78,34 @@ describe('a card with a checkpoint', () => {
     );
 
     const [prototype, build] = reviewed.tasks;
-    expect(prototype?.checkpointPassed).toEqual({ note: 'Go with this layout', recordBranch: prototype?.branch });
+    expect(prototype?.checkpointPassed).toMatchObject({
+      note: 'Go with this layout, see [image 1]',
+      recordBranch: prototype?.branch,
+    });
+    expect(reviewed.attachments).toEqual([
+      { number: 1, name: 'pick.png', mediaType: 'image/png', size: 2, taskId: prototype?.id },
+    ]);
     const git = (...args: string[]) => execFileSync('git', args, { cwd: booted.repo, encoding: 'utf8' }).trim();
     // The build branched from the default branch: only its own commit is beyond main, not the prototype's too.
     expect(git('rev-list', '--count', `main..${String(build?.branch)}`)).toBe('1');
     expect(git('rev-list', '--count', `main..${String(prototype?.branch)}`)).toBe('1');
   });
 
-  it('stops at the checkpoint with a note, cancelling the rest of the chain', async () => {
+  it('stops at the checkpoint with a note and its files, cancelling the rest of the chain', async () => {
     const card = await atCheckpoint();
-    const stopped = await send('POST', `/cards/${card.id}/stop`, { note: 'Not worth building' });
+    const why = { number: 1, name: 'why.txt', mediaType: 'text/plain', data: Buffer.from('slow').toString('base64') };
+    const stopped = await send('POST', `/cards/${card.id}/stop`, { note: 'Not worth building', attachments: [why] });
     expect(((await stopped.json()) as CardSummaryView).column).toBe('done');
     const done = await waitFor(card.id, (c) => c.column === 'done');
     expect(statuses(done)).toBe('done cancelled cancelled');
     const trace = (await (await fetch(`${booted.url}/cards/${card.id}/trace`)).json()) as TraceEntryView[];
-    expect(trace.map((e) => e.text)).toContain(
+    const entry = trace.find((e) => e.type === 'card.stopped_at_checkpoint');
+    expect(entry?.text).toBe(
       `Stopped at the checkpoint: Not worth building. Its work is kept on ${String(done.tasks[0]?.branch)}`,
     );
+    expect(entry?.attachments).toEqual([{ number: 1, name: 'why.txt', mediaType: 'text/plain', size: 4 }]);
+    const file = await fetch(`${booted.url}/cards/${card.id}/attachments/1`);
+    expect(await file.text()).toBe('slow');
     expect((await send('POST', `/cards/${card.id}/stop`, { note: 'Again' })).status).toBe(409);
   });
 });

@@ -7,7 +7,6 @@ import {
   withoutProposal,
   type Card,
   type Change,
-  type CheckpointPassed,
   type EventContext,
   type Task,
   type Workspace,
@@ -155,7 +154,7 @@ function requireCheckpoint(card: Card, action: string): { task: Task; next: Task
 }
 
 /** The checkpoint task with the user's decision on it. */
-function decided(card: Card, action: string, decision: CheckpointDecision): { task: Task; passed: CheckpointPassed } {
+function decided(card: Card, action: string, decision: CheckpointDecision): { task: Task; passed: CheckpointDecision } {
   const { task } = requireCheckpoint(card, action);
   const { recordBranch, recordUrl } = decision;
   const record = {

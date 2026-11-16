@@ -13,12 +13,15 @@ const card: Card = {
 };
 
 describe('buildTaskPrompt', () => {
-  it('starts with the role, then the card, then the rules and the handoff headings', () => {
+  it('starts with the role, then the card, then the rules, the handoff headings and the optional replies', () => {
     const prompt = buildTaskPrompt({ card, task, role: 'You are a careful builder.\n' });
     expect(prompt.startsWith('You are a careful builder.\n\n# Card: Add route\n\nAdd GET /health.\n')).toBe(true);
     expect(prompt).toContain('You are the builder for this card.');
     expect(prompt).toContain('Never push.');
-    expect(prompt.endsWith('## Done\n## Found\n## Left\n## Risks')).toBe(true);
+    expect(prompt).toContain(
+      '## Done\n## Found\n## Left\n## Risks\n\nAfter the note you may add a "## Replies" section',
+    );
+    expect(prompt.endsWith('The user can send any of them in one click.')).toBe(true);
   });
 });
 
@@ -211,6 +214,29 @@ describe('buildTaskPrompt around a checkpoint', () => {
     const continuing = prompt(chainOf('continue', true), 'b');
     expect(continuing).toContain('Your branch starts from the work of the tasks before you.');
     expect(continuing).not.toContain('fresh');
+  });
+
+  it('lists the files the user added to the checkpoint note under it, when it knows where they are kept', () => {
+    const c = chainOf('fresh', true);
+    const [first, second] = c.tasks;
+    if (!first || !second) throw new Error('no tasks');
+    const shot = { number: 2, name: 'pick.png', mediaType: 'image/png', size: 9 };
+    const withFiles: Card = {
+      ...c,
+      tasks: [{ ...first, checkpointPassed: { note: 'Like [image 2]', attachments: [shot] } }, second],
+    };
+    const build = (folder?: string) =>
+      buildTaskPrompt({
+        card: withFiles,
+        task: second,
+        role: 'Role',
+        ...(folder ? { attachmentsFolder: folder } : {}),
+      });
+    expect(build('/att')).toContain('The user, at this checkpoint: Like [image 2]\nThe note points at these files');
+    expect(build('/att')).toContain('[image 2] pick.png: /att/2-pick.png');
+    expect(build()).not.toContain('pick.png');
+    const plain = buildTaskPrompt({ card: c, task: second, role: 'Role', attachmentsFolder: '/att' });
+    expect(plain).not.toContain('The note points at these files');
   });
 
   it('reads the branch from the task when no record was kept, and says nothing of branches for general work', () => {

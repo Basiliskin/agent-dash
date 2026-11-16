@@ -36,6 +36,10 @@ _Avoid_: Repo (the folder itself), workspace
 One piece of work the user asked for, shown as a single item on the board.
 _Avoid_: Ticket, issue, job, parent task
 
+**To merge**:
+The Board's filter and group, just above Done, for Done cards whose pull request has not been merged from the Board yet. Its chip has a dot while any card waits there. It is how the Board shows them, not a card column: on the server the card is Done, and Merge PR moves it into the Done group.
+_Avoid_: Waiting for merge, pending merge, approved
+
 **Archive**:
 Where the user puts a Done card away so it leaves the Board: a page that lists archived cards, with search, filters by project and pull request, and Restore. Archiving changes nothing on GitHub.
 _Avoid_: Hide, close, done-done
@@ -61,7 +65,7 @@ A step in a template after which the card stops for the user's review although t
 _Avoid_: Gate, pause point, approval step
 
 **Attachment**:
-A file the user adds to a card's goal, a send-back comment or a question answer, such as a pasted screenshot, for the agents to read. It never changes once sent. Goal attachments reach every task in the card; the others reach the task they answer.
+A file the user adds to a card's goal, a send-back comment, a question answer or a checkpoint note, such as a pasted screenshot, for the agents to read. It never changes once sent. Goal attachments reach every task in the card; a checkpoint note's reach every task after the checkpoint, with the note; the others reach the task they answer.
 _Avoid_: Upload, asset, file (alone)
 
 **Toast**:
@@ -95,6 +99,10 @@ _Avoid_: Learning, feedback, agent diff
 **Handoff note**:
 What every task ends with, in four parts: Done, Found, Left and Risks. The next task in a chain cannot start until all four are present.
 _Avoid_: Summary, final message
+
+**Suggested reply**:
+A whole reply to a card that needs you, sent with one click: answers to a question round, an approval, a send-back comment, or the note that passes or stops a checkpoint. The agent can write some (other answers under a question, a Replies section after its handoff note); the board keeps its own for each kind of stop. A sent one waits a few seconds, with Undo, before it reaches the server.
+_Avoid_: Quick reply, canned response, autocomplete
 
 **Review**:
 The user's approve-or-reject decision on a finished card, or on a plan edit.
