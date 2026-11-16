@@ -1,0 +1,1018 @@
+<!doctype html>
+<!--
+  PROTOTYPE — throwaway. Not production code, not imported by the board.
+  Question: when a card needs you, which way of offering suggested replies makes answering fastest,
+  and where should the suggestions come from (the agent, the board's fixed replies per reason, or both)?
+  Open this file in a browser. Everything is in memory; reload to start over.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>PROTOTYPE · Needs you suggestions</title>
+    <style>
+      :root {
+        --bg: #f6f6f8;
+        --panel: #fff;
+        --ink: #18181b;
+        --dim: #6b6b76;
+        --line: #e4e4e7;
+        --accent: #4f46e5;
+        --accent-ink: #fff;
+        --ok: #15803d;
+        --ok-bg: #dcfce7;
+        --bad: #dc2626;
+        --bad-bg: #fee2e2;
+        --warn: #b45309;
+        --warn-bg: #fef3c7;
+        --plan: #7c3aed;
+        --plan-bg: #ede9fe;
+        --info: #2563eb;
+        --info-bg: #dbeafe;
+        --quiet-bg: #f0f0f3;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0f0f12;
+          --panel: #18181d;
+          --ink: #ececf1;
+          --dim: #9a9aa6;
+          --line: #2a2a32;
+          --accent: #818cf8;
+          --accent-ink: #0f0f12;
+          --ok: #4ade80;
+          --ok-bg: #12301f;
+          --bad: #f87171;
+          --bad-bg: #3a1616;
+          --warn: #fbbf24;
+          --warn-bg: #3a2a0c;
+          --plan: #a78bfa;
+          --plan-bg: #2a1f45;
+          --info: #60a5fa;
+          --info-bg: #14254a;
+          --quiet-bg: #23232a;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          14px/1.45 ui-sans-serif,
+          system-ui,
+          -apple-system,
+          'Segoe UI',
+          sans-serif;
+      }
+      .banner {
+        background: var(--warn-bg);
+        color: var(--warn);
+        padding: 6px 16px;
+        font-weight: 600;
+      }
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 16px;
+        align-items: center;
+        padding: 12px 16px;
+        border-bottom: 1px solid var(--line);
+        background: var(--panel);
+      }
+      header .group {
+        display: flex;
+        gap: 4px;
+        align-items: center;
+      }
+      header .group > span {
+        color: var(--dim);
+        margin-right: 4px;
+      }
+      .seg {
+        border: 1px solid var(--line);
+        background: var(--panel);
+        color: var(--ink);
+        padding: 4px 10px;
+        border-radius: 6px;
+        cursor: pointer;
+        font: inherit;
+      }
+      .seg.on {
+        background: var(--accent);
+        color: var(--accent-ink);
+        border-color: var(--accent);
+      }
+      main {
+        display: grid;
+        grid-template-columns: 340px 1fr 340px;
+        gap: 16px;
+        padding: 16px;
+        align-items: start;
+      }
+      .panel {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 12px;
+      }
+      h2 {
+        font-size: 13px;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--dim);
+        margin: 0 0 8px;
+      }
+      .tile {
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 8px 10px;
+        margin-bottom: 8px;
+        cursor: pointer;
+      }
+      .tile.on {
+        outline: 2px solid var(--accent);
+      }
+      .tile.sent {
+        opacity: 0.5;
+      }
+      .tile .t {
+        font-weight: 600;
+      }
+      .pill {
+        display: inline-block;
+        font-size: 11px;
+        padding: 1px 6px;
+        border-radius: 999px;
+        margin-right: 4px;
+      }
+      .k-questions {
+        background: var(--info-bg);
+        color: var(--info);
+      }
+      .k-checkpoint {
+        background: var(--warn-bg);
+        color: var(--warn);
+      }
+      .k-review {
+        background: var(--ok-bg);
+        color: var(--ok);
+      }
+      .k-failed {
+        background: var(--bad-bg);
+        color: var(--bad);
+      }
+      .k-plan {
+        background: var(--plan-bg);
+        color: var(--plan);
+      }
+      .dim {
+        color: var(--dim);
+      }
+      .ctx {
+        background: var(--quiet-bg);
+        border-radius: 8px;
+        padding: 8px 10px;
+        white-space: pre-wrap;
+        margin: 8px 0 12px;
+      }
+      textarea,
+      input[type='text'] {
+        width: 100%;
+        font: inherit;
+        color: var(--ink);
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 6px 8px;
+      }
+      .q {
+        margin-bottom: 14px;
+      }
+      .q > p {
+        margin: 0 0 6px;
+        font-weight: 600;
+      }
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 6px;
+      }
+      .chip {
+        border: 1px solid var(--line);
+        background: var(--quiet-bg);
+        color: var(--ink);
+        border-radius: 999px;
+        padding: 3px 10px;
+        cursor: pointer;
+        font: inherit;
+        font-size: 13px;
+        text-align: left;
+      }
+      .chip:hover {
+        border-color: var(--accent);
+      }
+      .chip.rec {
+        border-color: var(--accent);
+      }
+      .chip .src {
+        font-size: 10px;
+        color: var(--dim);
+        margin-left: 6px;
+      }
+      .chip .act {
+        font-size: 10px;
+        font-weight: 700;
+        margin-right: 6px;
+      }
+      .act-pass,
+      .act-approve {
+        color: var(--ok);
+      }
+      .act-stop,
+      .act-reject {
+        color: var(--bad);
+      }
+      .row {
+        display: flex;
+        gap: 8px;
+        margin-top: 10px;
+        align-items: center;
+      }
+      button.primary,
+      button.secondary {
+        font: inherit;
+        padding: 6px 12px;
+        border-radius: 6px;
+        cursor: pointer;
+        border: 1px solid var(--accent);
+      }
+      button.primary {
+        background: var(--accent);
+        color: var(--accent-ink);
+      }
+      button.secondary {
+        background: var(--panel);
+        color: var(--ink);
+        border-color: var(--line);
+      }
+      button.hint {
+        box-shadow: 0 0 0 3px var(--info-bg);
+      }
+      button:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+      .radio {
+        display: block;
+        padding: 4px 6px;
+        border-radius: 6px;
+        cursor: pointer;
+      }
+      .radio:hover {
+        background: var(--quiet-bg);
+      }
+      .ghostwrap {
+        position: relative;
+      }
+      .ghostwrap .ghost,
+      .ghostwrap textarea {
+        font: inherit;
+        padding: 6px 8px;
+        border-radius: 6px;
+        width: 100%;
+        min-height: 54px;
+        white-space: pre-wrap;
+        word-wrap: break-word;
+      }
+      .ghostwrap .ghost {
+        position: absolute;
+        inset: 0;
+        border: 1px solid transparent;
+        color: var(--dim);
+        pointer-events: none;
+        opacity: 0.7;
+      }
+      .ghostwrap .ghost .typed {
+        color: transparent;
+      }
+      .ghostwrap textarea {
+        position: relative;
+        background: transparent;
+      }
+      .kbd {
+        font-size: 11px;
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        padding: 0 4px;
+        background: var(--quiet-bg);
+      }
+      .quick {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        margin-top: 6px;
+      }
+      .quick button {
+        text-align: left;
+      }
+      .tile .quick button {
+        font-size: 12px;
+        padding: 4px 8px;
+      }
+      .toast {
+        position: fixed;
+        bottom: 16px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: var(--ink);
+        color: var(--bg);
+        padding: 8px 14px;
+        border-radius: 8px;
+        display: flex;
+        gap: 12px;
+        align-items: center;
+      }
+      .toast button {
+        font: inherit;
+        background: none;
+        border: none;
+        color: var(--accent);
+        cursor: pointer;
+        font-weight: 700;
+      }
+      pre {
+        font-size: 11.5px;
+        white-space: pre-wrap;
+        word-break: break-word;
+        margin: 0;
+      }
+      .log li {
+        margin-bottom: 6px;
+      }
+      .about {
+        margin: 0 0 12px;
+        color: var(--dim);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="banner">PROTOTYPE: Needs you suggestions. Throwaway, in-memory, reload to reset.</div>
+    <header>
+      <div class="group" id="styles"><span>Style</span></div>
+      <div class="group" id="sources"><span>Suggestions from</span></div>
+      <button class="seg" id="reset">Reset cards</button>
+    </header>
+    <main>
+      <section class="panel">
+        <h2>Needs you</h2>
+        <div id="list"></div>
+      </section>
+      <section class="panel">
+        <p class="about" id="about"></p>
+        <div id="detail"></div>
+      </section>
+      <section class="panel">
+        <h2>What the server would get</h2>
+        <ol class="log" id="log"></ol>
+        <h2 style="margin-top: 16px">State</h2>
+        <pre id="state"></pre>
+      </section>
+    </main>
+    <div id="toast"></div>
+
+    <script>
+      // ---- Styles of offering suggestions --------------------------------------------------------------
+      const STYLES = {
+        chips: {
+          label: 'A · Chips fill the box',
+          about:
+            'Each suggestion is a chip under its box. Clicking one puts its words in the box (you can still edit) and, for a note or comment, highlights the button it goes with. You still press the button.',
+        },
+        choices: {
+          label: 'B · Pick one, or write your own',
+          about:
+            'Each question or note is a short list of choices with the recommended one picked, plus "Something else…" that opens a box. Feels like a form; fastest when you agree.',
+        },
+        ghost: {
+          label: 'C · Autocomplete as you type',
+          about:
+            'The box shows the best suggestion as grey text. Tab takes it, ↑/↓ cycles through the others, typing narrows them to the ones that start with what you typed. Closest to "autosuggest"; nothing to click.',
+        },
+        quick: {
+          label: 'D · One-click replies, on the list too',
+          about:
+            'Each suggestion is a whole reply: one click sends it (with a few seconds to undo). They show on the Needs you list too, so many cards can be answered without opening them. "Write my own…" opens the usual box.',
+        },
+      };
+      const SOURCES = {
+        agent: 'The agent',
+        board: 'Board replies per reason',
+        both: 'Both',
+      };
+
+      // ---- Cards waiting on the user --------------------------------------------------------------------
+      // Each input has suggestions from the agent (it wrote them in its final message) and from the board
+      // (fixed replies for this kind of stop). Notes and comments have suggestions tied to an action.
+      function freshCards() {
+        return [
+          {
+            id: 'c1',
+            title: 'Export board to CSV',
+            kind: 'questions',
+            kindLabel: 'Questions',
+            agent: 'prototyper',
+            context: 'prototyper asks before going on.',
+            inputs: [
+              {
+                prompt: 'Which columns go in the CSV? e.g. title, column, cost, last event time',
+                agent: [
+                  { text: 'Title, column, cost and last event time', rec: true },
+                  { text: 'Every field on the card, including the goal' },
+                  { text: 'Title and column only' },
+                ],
+                board: [{ text: 'Your recommendation' }, { text: 'Ask me again after the prototype' }],
+              },
+              {
+                prompt: 'Should done cards be included?',
+                agent: [
+                  { text: 'Yes, all of them', rec: true },
+                  { text: 'Only cards done in the last 30 days' },
+                  { text: 'No' },
+                ],
+                board: [{ text: 'Your recommendation' }, { text: 'Ask me again after the prototype' }],
+              },
+            ],
+            actions: [{ id: 'answer', label: 'Send answers', primary: true }],
+          },
+          {
+            id: 'c2',
+            title: 'Dark mode for card page',
+            kind: 'checkpoint',
+            kindLabel: 'Checkpoint',
+            agent: 'prototyper',
+            context:
+              "Try it: open apps/board/prototype-dark/dark-prototype.html\nprototyper's Found: version B keeps contrast best on code blocks.",
+            inputs: [
+              {
+                prompt: 'Your note (the next task reads it)',
+                agent: [
+                  { text: 'Go with version B', action: 'pass', rec: true },
+                  { text: 'Go with version A, but with B’s code blocks', action: 'pass' },
+                  { text: 'Neither: keep the current theme', action: 'stop' },
+                ],
+                board: [
+                  { text: 'Looks right, go on', action: 'pass' },
+                  { text: 'Not what I wanted, stop here', action: 'stop' },
+                ],
+              },
+            ],
+            actions: [
+              { id: 'pass', label: 'Pass checkpoint', primary: true },
+              { id: 'stop', label: 'Stop here' },
+            ],
+          },
+          {
+            id: 'c3',
+            title: 'Retry failed webhooks',
+            kind: 'review',
+            kindLabel: 'Chain finished',
+            agent: 'reviewer',
+            context:
+              "reviewer's Risks: no backoff cap, a dead endpoint is retried forever.\nreviewer's Left: no test for the 5th retry.",
+            inputs: [
+              {
+                prompt: 'Comment (needed to send back)',
+                agent: [
+                  {
+                    text: 'Cap the backoff at 5 tries and add the test for the 5th retry',
+                    action: 'reject',
+                    rec: true,
+                  },
+                  { text: 'Fine as is, open the PR', action: 'approve' },
+                ],
+                board: [
+                  { text: 'Approve as is', action: 'approve' },
+                  { text: 'Fix what the Risks section names', action: 'reject' },
+                  { text: 'Finish what the Left section names', action: 'reject' },
+                ],
+              },
+            ],
+            actions: [
+              { id: 'approve', label: 'Approve & open PR', primary: true },
+              { id: 'reject', label: 'Send back' },
+            ],
+          },
+          {
+            id: 'c4',
+            title: 'Paginate the events API',
+            kind: 'failed',
+            kindLabel: 'Task failed',
+            agent: 'builder',
+            context:
+              'builder failed: it reached its turn limit (60).\nLast tool call: npm run check (red, 2 lint errors).',
+            inputs: [
+              {
+                prompt: 'Comment (needed to send back)',
+                agent: [],
+                board: [
+                  { text: 'Keep going from where you stopped', action: 'reject', rec: true },
+                  { text: 'Fix the failing check first, then stop and hand off', action: 'reject' },
+                  { text: 'Narrow it: only the cursor, no page size option', action: 'reject' },
+                ],
+              },
+            ],
+            actions: [{ id: 'reject', label: 'Send back', primary: true }],
+          },
+          {
+            id: 'c5',
+            title: 'Split the runner module',
+            kind: 'plan',
+            kindLabel: 'Plan edits',
+            agent: 'planner',
+            context:
+              'planner proposes:\n- add builder after 2: move kill/resume to its own service. Reason: it is half the file.',
+            inputs: [
+              {
+                prompt: 'Comment (needed to send back)',
+                agent: [
+                  { text: 'Yes, add it', action: 'approve', rec: true },
+                  { text: 'Do it inside task 2 instead of a new task', action: 'reject' },
+                ],
+                board: [
+                  { text: 'Apply the plan edits', action: 'approve' },
+                  { text: 'Keep the plan as it was', action: 'reject' },
+                ],
+              },
+            ],
+            actions: [
+              { id: 'approve', label: 'Approve plan edits', primary: true },
+              { id: 'reject', label: 'Send back' },
+            ],
+          },
+        ];
+      }
+
+      // ---- State ---------------------------------------------------------------------------------------
+      const state = {
+        style: 'chips',
+        source: 'both',
+        selected: 'c1',
+        cards: freshCards(),
+        values: {}, // `${cardId}:${i}` -> text in the box
+        picked: {}, // `${cardId}:${i}` -> suggestion text picked last (for action hints)
+        cycle: {}, // ghost style: `${cardId}:${i}` -> index among matching suggestions
+        other: {}, // choices style: `${cardId}:${i}` -> true when "Something else" is open
+        own: {}, // quick style: cardId -> true when "Write my own" is open
+        sent: [], // what the server would get
+        undo: undefined, // { cardId, timer }
+      };
+
+      function suggestionsFor(input) {
+        const fromAgent = input.agent.map((s) => ({ ...s, src: 'agent' }));
+        const fromBoard = input.board.map((s) => ({ ...s, src: 'board', rec: false }));
+        let list =
+          state.source === 'agent' ? fromAgent : state.source === 'board' ? fromBoard : [...fromAgent, ...fromBoard];
+        // The board's own replies stand in when the agent gave none, so the box never starts empty-handed.
+        if (state.source === 'agent' && list.length === 0)
+          list = input.board.map((s, i) => ({ ...s, src: 'board', rec: i === 0 }));
+        if (!list.some((s) => s.rec) && list.length) list[0] = { ...list[0], rec: true };
+        // Drop duplicates by words.
+        const seen = new Set();
+        return list.filter((s) => (seen.has(s.text) ? false : (seen.add(s.text), true)));
+      }
+      const key = (card, i) => `${card.id}:${i}`;
+      const valueOf = (card, i) => state.values[key(card, i)] ?? '';
+      const isSent = (card) => state.sent.some((s) => s.cardId === card.id);
+
+      function hintedAction(card) {
+        if (card.inputs.length !== 1) return undefined;
+        const s = suggestionsFor(card.inputs[0]).find((x) => x.text === valueOf(card, 0));
+        return s?.action;
+      }
+
+      function send(card, actionId) {
+        const entry = { cardId: card.id, title: card.title, action: actionId };
+        if (card.kind === 'questions') {
+          entry.answers = card.inputs.map((inp, i) => ({ question: inp.prompt, answer: valueOf(card, i) }));
+        } else entry.note = valueOf(card, 0);
+        state.sent.push(entry);
+        clearTimeout(state.undo?.timer);
+        state.undo = {
+          cardId: card.id,
+          timer: setTimeout(() => {
+            state.undo = undefined;
+            render();
+          }, 5000),
+        };
+        const next = state.cards.find((c) => !isSent(c));
+        if (next) state.selected = next.id;
+        render();
+      }
+      function undo() {
+        if (!state.undo) return;
+        state.sent = state.sent.filter((s) => s.cardId !== state.undo.cardId);
+        state.selected = state.undo.cardId;
+        clearTimeout(state.undo.timer);
+        state.undo = undefined;
+        render();
+      }
+
+      // ---- Rendering -----------------------------------------------------------------------------------
+      const h = (tag, props = {}, ...kids) => {
+        const el = document.createElement(tag);
+        for (const [k, v] of Object.entries(props)) {
+          if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+          else if (k === 'class') el.className = v;
+          else if (v !== undefined && v !== false) el.setAttribute(k, v === true ? '' : v);
+        }
+        for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid);
+        return el;
+      };
+
+      function chipEl(s, onClick) {
+        return h(
+          'button',
+          { class: `chip${s.rec ? ' rec' : ''}`, title: s.rec ? 'Recommended' : '', onclick: onClick },
+          s.action ? h('span', { class: `act act-${s.action}` }, s.action.toUpperCase()) : null,
+          s.rec ? '★ ' : '',
+          s.text,
+          state.source === 'both' ? h('span', { class: 'src' }, s.src) : null,
+        );
+      }
+
+      function actionButtons(card) {
+        const hint = hintedAction(card);
+        const filled = card.inputs.every((_, i) => valueOf(card, i).trim() !== '');
+        return h(
+          'div',
+          { class: 'row' },
+          card.actions.map((a) =>
+            h(
+              'button',
+              {
+                class: `${a.primary ? 'primary' : 'secondary'}${hint === a.id ? ' hint' : ''}`,
+                // Approving needs no comment; everything else does.
+                disabled: a.id !== 'approve' && !filled,
+                onclick: () => send(card, a.id),
+              },
+              a.label,
+            ),
+          ),
+        );
+      }
+
+      // A: chips under a box
+      function inputChips(card, inp, i) {
+        const ta = h('textarea', {
+          rows: 2,
+          oninput: (e) => {
+            state.values[key(card, i)] = e.target.value;
+            renderSide();
+            renderActionsOnly(card);
+          },
+        });
+        ta.value = valueOf(card, i);
+        return h(
+          'div',
+          { class: 'q' },
+          h('p', {}, inp.prompt),
+          ta,
+          h(
+            'div',
+            { class: 'chips' },
+            suggestionsFor(inp).map((s) =>
+              chipEl(s, () => {
+                state.values[key(card, i)] = s.text;
+                render();
+              }),
+            ),
+          ),
+        );
+      }
+
+      // B: radio choices plus "Something else…"
+      function inputChoices(card, inp, i) {
+        const k = key(card, i);
+        const sugg = suggestionsFor(inp);
+        if (state.values[k] === undefined && !state.other[k]) state.values[k] = sugg.find((s) => s.rec)?.text ?? '';
+        const name = `r-${k}`;
+        const rows = sugg.map((s) =>
+          h(
+            'label',
+            { class: 'radio' },
+            h('input', {
+              type: 'radio',
+              name,
+              checked: !state.other[k] && state.values[k] === s.text,
+              onchange: () => {
+                state.other[k] = false;
+                state.values[k] = s.text;
+                render();
+              },
+            }),
+            ' ',
+            s.action
+              ? h(
+                  'span',
+                  { class: `act act-${s.action}`, style: 'font-size:10px;font-weight:700' },
+                  s.action.toUpperCase() + ' ',
+                )
+              : '',
+            s.text,
+            s.rec ? h('span', { class: 'dim' }, '  (recommended)') : '',
+            state.source === 'both' ? h('span', { class: 'dim', style: 'font-size:11px' }, `  · ${s.src}`) : '',
+          ),
+        );
+        const otherRow = h(
+          'label',
+          { class: 'radio' },
+          h('input', {
+            type: 'radio',
+            name,
+            checked: !!state.other[k],
+            onchange: () => {
+              state.other[k] = true;
+              state.values[k] = '';
+              render();
+            },
+          }),
+          ' Something else…',
+        );
+        let box = null;
+        if (state.other[k]) {
+          box = h('textarea', {
+            rows: 2,
+            oninput: (e) => {
+              state.values[k] = e.target.value;
+              renderSide();
+              renderActionsOnly(card);
+            },
+          });
+          box.value = state.values[k];
+          setTimeout(() => box.focus(), 0);
+        }
+        return h('div', { class: 'q' }, h('p', {}, inp.prompt), rows, otherRow, box);
+      }
+
+      // C: ghost text autocomplete
+      function inputGhost(card, inp, i) {
+        const k = key(card, i);
+        const typed = valueOf(card, i);
+        const all = suggestionsFor(inp);
+        const matching = all.filter((s) => s.text.toLowerCase().startsWith(typed.toLowerCase()) && s.text !== typed);
+        const idx = matching.length ? (state.cycle[k] ?? 0) % matching.length : 0;
+        const best = matching[idx];
+        const rest = best ? best.text.slice(typed.length) : '';
+        const ghost = h('div', { class: 'ghost' }, h('span', { class: 'typed' }, typed), rest);
+        const ta = h('textarea', {
+          rows: 2,
+          oninput: (e) => {
+            state.values[k] = e.target.value;
+            state.cycle[k] = 0;
+            const pos = e.target.selectionStart;
+            render();
+            const again = document.querySelector(`[data-k="${k}"]`);
+            again.focus();
+            again.setSelectionRange(pos, pos);
+          },
+          onkeydown: (e) => {
+            if (e.key === 'Tab' && best) {
+              e.preventDefault();
+              state.values[k] = best.text;
+              state.cycle[k] = 0;
+            } else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && matching.length > 1) {
+              e.preventDefault();
+              state.cycle[k] = (idx + (e.key === 'ArrowDown' ? 1 : matching.length - 1)) % matching.length;
+            } else return;
+            render();
+            const again = document.querySelector(`[data-k="${k}"]`);
+            again.focus();
+            again.setSelectionRange(again.value.length, again.value.length);
+          },
+          'data-k': k,
+        });
+        ta.value = typed;
+        const status = best
+          ? h(
+              'span',
+              {},
+              h('span', { class: 'kbd' }, 'Tab'),
+              ' take it',
+              matching.length > 1
+                ? [' · ', h('span', { class: 'kbd' }, '↑↓'), ` ${idx + 1} of ${matching.length}`]
+                : '',
+              best.action ? ` · goes with ${best.action}` : '',
+              state.source === 'both' ? ` · from ${best.src}` : '',
+            )
+          : 'No suggestion starts with that';
+        return h(
+          'div',
+          { class: 'q' },
+          h('p', {}, inp.prompt),
+          h('div', { class: 'ghostwrap' }, ghost, ta),
+          h('div', { class: 'dim', style: 'font-size:12px;margin-top:4px' }, status),
+        );
+      }
+
+      // D: one-click whole replies
+      function quickReplies(card, compact) {
+        if (card.kind === 'questions') {
+          // A whole reply = one combination of answers. Offer the recommended set, then each question's alternatives.
+          const recs = card.inputs.map((inp) => suggestionsFor(inp).find((s) => s.rec)?.text ?? '');
+          const combos = [{ label: 'Take all recommended answers', answers: recs, rec: true }];
+          if (!compact)
+            card.inputs.forEach((inp, i) =>
+              suggestionsFor(inp)
+                .filter((s) => !s.rec)
+                .forEach((s) => {
+                  const a = [...recs];
+                  a[i] = s.text;
+                  combos.push({ label: `Recommended, but Q${i + 1}: ${s.text}`, answers: a });
+                }),
+            );
+          return h(
+            'div',
+            { class: 'quick' },
+            combos.map((c) =>
+              h(
+                'button',
+                {
+                  class: c.rec ? 'primary' : 'secondary',
+                  onclick: (e) => {
+                    e.stopPropagation();
+                    c.answers.forEach((a, i) => (state.values[key(card, i)] = a));
+                    send(card, 'answer');
+                  },
+                },
+                c.label,
+              ),
+            ),
+          );
+        }
+        const list = suggestionsFor(card.inputs[0]);
+        const shown = compact ? list.slice(0, 2) : list;
+        return h(
+          'div',
+          { class: 'quick' },
+          shown.map((s) =>
+            h(
+              'button',
+              {
+                class: s.rec ? 'primary' : 'secondary',
+                onclick: (e) => {
+                  e.stopPropagation();
+                  state.values[key(card, 0)] = s.text;
+                  send(card, s.action);
+                },
+              },
+              h('span', { class: `act act-${s.action}` }, s.action.toUpperCase()),
+              s.text,
+              state.source === 'both' && !compact
+                ? h('span', { class: 'dim', style: 'font-size:11px' }, `  · ${s.src}`)
+                : '',
+            ),
+          ),
+        );
+      }
+
+      function renderList() {
+        const list = document.getElementById('list');
+        list.replaceChildren(
+          ...state.cards.map((c) =>
+            h(
+              'div',
+              {
+                class: `tile${c.id === state.selected ? ' on' : ''}${isSent(c) ? ' sent' : ''}`,
+                onclick: () => {
+                  state.selected = c.id;
+                  render();
+                },
+              },
+              h('div', {}, h('span', { class: `pill k-${c.kind}` }, c.kindLabel), h('span', { class: 'dim' }, c.agent)),
+              h('div', { class: 't' }, c.title),
+              isSent(c) ? h('div', { class: 'dim' }, 'Sent') : state.style === 'quick' ? quickReplies(c, true) : null,
+            ),
+          ),
+        );
+      }
+
+      function renderDetail() {
+        const card = state.cards.find((c) => c.id === state.selected);
+        const box = document.getElementById('detail');
+        document.getElementById('about').textContent = STYLES[state.style].about;
+        if (!card) return box.replaceChildren();
+        const head = [
+          h('div', {}, h('span', { class: `pill k-${card.kind}` }, card.kindLabel), h('strong', {}, card.title)),
+          h('div', { class: 'ctx' }, card.context),
+        ];
+        if (isSent(card))
+          return box.replaceChildren(...head, h('p', { class: 'dim' }, 'Sent. Use Undo in the toast, or Reset cards.'));
+        let body;
+        if (state.style === 'quick') {
+          body = [
+            quickReplies(card, false),
+            h(
+              'button',
+              {
+                class: 'chip',
+                style: 'margin-top:10px',
+                onclick: () => {
+                  state.own[card.id] = !state.own[card.id];
+                  render();
+                },
+              },
+              state.own[card.id] ? 'Hide my own' : 'Write my own…',
+            ),
+            state.own[card.id]
+              ? h(
+                  'div',
+                  { style: 'margin-top:10px' },
+                  card.inputs.map((inp, i) => inputChips(card, inp, i)),
+                  h('div', { id: 'actions' }, actionButtons(card)),
+                )
+              : null,
+          ];
+        } else {
+          const make = { chips: inputChips, choices: inputChoices, ghost: inputGhost }[state.style];
+          body = [card.inputs.map((inp, i) => make(card, inp, i)), h('div', { id: 'actions' }, actionButtons(card))];
+        }
+        box.replaceChildren(...head, ...body.flat());
+      }
+
+      function renderActionsOnly(card) {
+        const slot = document.getElementById('actions');
+        if (slot) slot.replaceChildren(actionButtons(card));
+      }
+
+      function renderSide() {
+        document
+          .getElementById('log')
+          .replaceChildren(
+            ...state.sent.map((s) =>
+              h(
+                'li',
+                {},
+                h('strong', {}, `${s.title}: ${s.action}`),
+                h('pre', {}, JSON.stringify(s.answers ?? s.note, null, 1)),
+              ),
+            ),
+          );
+        const { undo: _u, cards: _c, ...shown } = state;
+        document.getElementById('state').textContent = JSON.stringify(shown, null, 1);
+        const t = document.getElementById('toast');
+        if (state.undo) {
+          const c = state.cards.find((x) => x.id === state.undo.cardId);
+          t.replaceChildren(h('div', { class: 'toast' }, `Sent: ${c.title}`, h('button', { onclick: undo }, 'Undo')));
+        } else t.replaceChildren();
+      }
+
+      function renderHeader() {
+        const seg = (id, items, current, set) =>
+          document
+            .getElementById(id)
+            .replaceChildren(
+              document.getElementById(id).firstChild,
+              ...Object.entries(items).map(([k, v]) =>
+                h(
+                  'button',
+                  { class: `seg${k === current ? ' on' : ''}`, onclick: () => (set(k), render()) },
+                  typeof v === 'string' ? v : v.label,
+                ),
+              ),
+            );
+        seg('styles', STYLES, state.style, (k) => {
+          state.style = k;
+          state.values = {};
+          state.other = {};
+          state.cycle = {};
+        });
+        seg('sources', SOURCES, state.source, (k) => {
+          state.source = k;
+          state.values = {};
+          state.other = {};
+        });
+      }
+
+      function render() {
+        renderHeader();
+        renderList();
+        renderDetail();
+        renderSide();
+      }
+
+      document.getElementById('reset').onclick = () => {
+        state.cards = freshCards();
+        state.sent = [];
+        state.values = {};
+        state.other = {};
+        state.own = {};
+        state.selected = 'c1';
+        render();
+      };
+      render();
+    </script>
+  </body>
+</html>
