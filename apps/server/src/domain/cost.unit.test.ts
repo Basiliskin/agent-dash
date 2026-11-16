@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import type { SessionLineSummary } from '@agent-board/events';
+import type { BoardEvent, SessionLineSummary, SessionLineView } from '@agent-board/events';
 import { DomainError } from './card.js';
-import { cardSpendUsd, costLimitOf, raiseCostLimit, requireCostRoom, usd, withinCostLimit } from './cost.js';
+import {
+  cardSpendUsd,
+  costLimitOf,
+  raiseCostLimit,
+  requireCostRoom,
+  taskRunSpendUsd,
+  usd,
+  withinCostLimit,
+  withinTaskCostLimit,
+} from './cost.js';
 import { context, reviewCard } from './fixtures.test.js';
 
 const result = (costUsd?: number): SessionLineSummary => ({
@@ -82,5 +91,50 @@ describe('raiseCostLimit', () => {
     const done = { ...reviewCard(), column: 'done' } as const;
 
     expect(() => raiseCostLimit(done, 9, 5, context())).toThrow('is Done: it runs no more sessions');
+  });
+});
+
+describe('taskRunSpendUsd', () => {
+  const line = (taskId: string, at: string, costUsd: number): SessionLineView => ({
+    id: `${taskId}-${at}`,
+    taskId,
+    at,
+    kind: 'result',
+    text: 'ok',
+    costUsd,
+  });
+  const lines = [line('t1', '1', 1), line('t2', '2', 4), line('t1', '3', 2), line('t1', '5', 0.5)];
+
+  it('counts the task’s sessions since it last started or was sent back, and no other task’s', () => {
+    const events = [
+      { type: 'task.started', taskId: 't1', at: '0' },
+      { type: 'task.reopened', taskId: 't1', at: '3' },
+      { type: 'task.resumed', taskId: 't1', at: '4' },
+      { type: 'task.started', taskId: 't2', at: '4' },
+      { type: 'card.cost_limit_raised', at: '4' },
+    ] as BoardEvent[];
+    expect(taskRunSpendUsd(events, lines, 't1')).toBe(2.5);
+  });
+
+  it('counts every session of a task with no recorded start', () => {
+    expect(taskRunSpendUsd([], lines, 't1')).toBe(3.5);
+  });
+});
+
+describe('withinTaskCostLimit', () => {
+  const succeeded = { kind: 'succeeded', resultText: 'done' } as const;
+
+  it('fails a run that cost more than its agent’s task cost limit', () => {
+    expect(withinTaskCostLimit(succeeded, 1.6, 1.5)).toEqual({
+      kind: 'failed',
+      reason: { kind: 'task_cost_limit', costUsd: 1.6, limitUsd: 1.5 },
+    });
+  });
+
+  it('keeps the outcome with no limit, at or under it, and keeps an earlier failure', () => {
+    expect(withinTaskCostLimit(succeeded, 100, undefined)).toBe(succeeded);
+    expect(withinTaskCostLimit(succeeded, 1.5, 1.5)).toBe(succeeded);
+    const failed = { kind: 'failed', reason: { kind: 'stopped_by_user' } } as const;
+    expect(withinTaskCostLimit(failed, 9, 1)).toBe(failed);
   });
 });

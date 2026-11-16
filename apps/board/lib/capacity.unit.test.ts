@@ -23,4 +23,8 @@ describe('agentLimits', () => {
   it('adds web access and the model when the agent has them', () => {
     expect(agentLimits({ ...agent, web: true, model: 'opus' })).toBe('80 turns · 45 min · web · opus');
   });
+
+  it('adds the task cost limit when the agent has one', () => {
+    expect(agentLimits({ ...agent, taskCostUsd: 1.5 })).toBe('80 turns · 45 min · $1.50 a run');
+  });
 });

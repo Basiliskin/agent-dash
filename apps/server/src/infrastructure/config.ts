@@ -24,8 +24,11 @@ export interface ServerConfig {
   readonly maxRunning: number;
   /** New starts wait while five-hour plan usage is at or above this share, 0 to 1. */
   readonly usageHold: number;
-  /** The most one card's sessions may cost in all, in US dollars. */
+  /** The most one card's sessions may cost in all, in US dollars, until the user sets a default on the Settings page. */
   readonly cardCostLimitUsd: number;
+  /** The turn and time limits of an agent whose agent.json sets none, until the user sets a default. */
+  readonly maxTurns: number;
+  readonly timeLimitMinutes: number;
   /** A running task looks stuck after this many minutes without a session line. */
   readonly stuckQuietMinutes: number;
   /** A running task looks stuck after this many identical tool calls in a row. */
@@ -73,12 +76,21 @@ function schedulingConfig(
   env: Record<string, string | undefined>,
 ): Pick<
   ServerConfig,
-  'maxRunning' | 'usageHold' | 'cardCostLimitUsd' | 'stuckQuietMinutes' | 'stuckRepeats' | 'issueSyncMinutes'
+  | 'maxRunning'
+  | 'usageHold'
+  | 'cardCostLimitUsd'
+  | 'maxTurns'
+  | 'timeLimitMinutes'
+  | 'stuckQuietMinutes'
+  | 'stuckRepeats'
+  | 'issueSyncMinutes'
 > {
   return {
     maxRunning: Number(env['AGENT_BOARD_MAX_RUNNING'] ?? 3),
     usageHold: Number(env['AGENT_BOARD_USAGE_HOLD'] ?? 0.8),
     cardCostLimitUsd: Number(env['AGENT_BOARD_CARD_COST_LIMIT_USD'] ?? 5),
+    maxTurns: Number(env['AGENT_BOARD_MAX_TURNS'] ?? 80),
+    timeLimitMinutes: Number(env['AGENT_BOARD_TIME_LIMIT_MINUTES'] ?? 45),
     stuckQuietMinutes: Number(env['AGENT_BOARD_STUCK_QUIET_MINUTES'] ?? 5),
     stuckRepeats: Number(env['AGENT_BOARD_STUCK_REPEATS'] ?? 5),
     issueSyncMinutes: Number(env['AGENT_BOARD_ISSUE_SYNC_MINUTES'] ?? 5),

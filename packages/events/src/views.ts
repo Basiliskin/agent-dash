@@ -282,6 +282,8 @@ export interface AgentView {
   model?: string;
   maxTurns: number;
   timeLimitMinutes: number;
+  /** The most one run of the agent's tasks may cost, in US dollars; no limit when absent. */
+  taskCostUsd?: number;
   /** The tool servers the agent's sessions get, each with why it cannot be used when its file has a problem. */
   servers: { name: string; problem?: string }[];
 }
