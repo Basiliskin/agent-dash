@@ -15,6 +15,7 @@ import {
   type TaskTab,
 } from '../lib/card-page';
 import { duration } from '../lib/fleet';
+import { skippedServerLine } from '../lib/tool-servers';
 import { SessionTurns } from './session-turns';
 import { ReplayView } from './replay-view';
 
@@ -108,6 +109,11 @@ function Handoff({ task }: { task: TaskView }): ReactElement {
   return (
     <>
       {task.failure && <p className="card-why tone-bad">Failed: {failureText(task.failure)}</p>}
+      {task.skippedToolServers?.map((skipped) => (
+        <p key={skipped.name} className="dim">
+          {skippedServerLine(skipped)}
+        </p>
+      ))}
       {note ? (
         <dl className="handoff">
           {(['done', 'found', 'left', 'risks'] as const).map((part) => (

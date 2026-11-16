@@ -22,11 +22,24 @@ describe(FileToolServerCatalog.name, () => {
     });
     const catalog = new FileToolServerCatalog(dir, '/board', { BROWSER_KEY: 's3cret' });
     expect(await catalog.list()).toEqual([
-      { name: 'abs', server: { name: 'abs', command: '/usr/bin/srv', args: [], env: {}, tools: ['open'] } },
+      {
+        name: 'abs',
+        server: {
+          name: 'abs',
+          kind: 'local',
+          perProject: false,
+          command: '/usr/bin/srv',
+          args: [],
+          env: {},
+          tools: ['open'],
+        },
+      },
       {
         name: 'browser',
         server: {
           name: 'browser',
+          kind: 'local',
+          perProject: false,
           command: '/board/node_modules/.bin/srv',
           args: ['--a'],
           env: { KEY: 's3cret' },
@@ -51,14 +64,71 @@ describe(FileToolServerCatalog.name, () => {
     );
     expect(problems).toEqual([
       expect.stringContaining('it is not JSON') as string,
-      'it needs "command": the program to run',
+      'it needs "command" (the program to run) or "url" (the server to reach)',
       '"args" must be a list of text',
       'it needs "tools": the tools agents may call',
       '"env" must map each variable to the server environment variable holding its value',
       "its variable KEY needs UNSET_VAR set in the server's environment",
-      'it needs "command": the program to run',
+      'it needs "tools": the tools agents may call',
     ]);
     expect(await new FileToolServerCatalog(join(dir, 'missing'), '/board', {}).list()).toEqual([]);
+  });
+
+  it('reads a remote server with its headers from the environment, and marks per-project servers', async () => {
+    const dir = folder({
+      'docs.json': JSON.stringify({
+        url: 'https://mcp.example.com/mcp',
+        type: 'http',
+        headers: { Authorization: 'DOCS_TOKEN' },
+        tools: ['search'],
+        perProject: true,
+      }),
+      'local.json': server({ perProject: true }),
+    });
+    const catalog = new FileToolServerCatalog(dir, '/board', { DOCS_TOKEN: 'Bearer t0k' });
+    expect(await catalog.list()).toEqual([
+      {
+        name: 'docs',
+        server: {
+          name: 'docs',
+          kind: 'remote',
+          perProject: true,
+          type: 'http',
+          url: 'https://mcp.example.com/mcp',
+          headers: { Authorization: 'Bearer t0k' },
+          tools: ['search'],
+        },
+      },
+      { name: 'local', server: expect.objectContaining({ kind: 'local', perProject: true }) as object },
+    ]);
+  });
+
+  it('lists a remote server it cannot use with why, still saying when it is per-project', async () => {
+    const remote = (fields: object) =>
+      JSON.stringify({ url: 'https://x.dev/mcp', type: 'sse', tools: ['a'], ...fields });
+    const dir = folder({
+      'a.json': remote({ command: 'srv' }),
+      'b.json': remote({ type: 'ws' }),
+      'c.json': remote({ url: 'ftp://x.dev' }),
+      'd.json': remote({ url: 'not a url' }),
+      'e.json': remote({ env: {} }),
+      'f.json': remote({ headers: { Authorization: 'UNSET_TOKEN' }, perProject: true }),
+      'g.json': remote({ headers: 'Bearer x' }),
+      'h.json': remote({ perProject: 'yes' }),
+    });
+    const files = await new FileToolServerCatalog(dir, '/board', {}).list();
+    expect(files.map((f) => ('problem' in f ? f.problem : 'usable'))).toEqual([
+      'it has both "command" and "url": a server is run here or reached at a URL, not both',
+      '"type" must be "http" or "sse" for a server at a URL',
+      '"url" must be an http or https address',
+      '"url" must be an http or https address',
+      '"args" and "env" are for a server run here, not one at a URL',
+      "its header Authorization needs UNSET_TOKEN set in the server's environment",
+      '"headers" must map each header to the server environment variable holding its value',
+      '"perProject" must be true or false',
+    ]);
+    expect(files.find((f) => f.name === 'f')).toMatchObject({ perProject: true });
+    expect(files.find((f) => f.name === 'a')).not.toHaveProperty('perProject');
   });
 
   it('reads the Playwright server committed in this repo, holding its browser to the task’s port', async () => {
@@ -66,9 +136,10 @@ describe(FileToolServerCatalog.name, () => {
     const [playwright] = await new FileToolServerCatalog(tools, '/board', {}).list();
     expect(playwright).toMatchObject({
       name: 'playwright',
-      server: { command: '/board/node_modules/.bin/playwright-mcp' },
+      server: { command: '/board/node_modules/.bin/playwright-mcp', perProject: false },
     });
-    const args = playwright && 'server' in playwright ? playwright.server.args : [];
+    const args =
+      playwright && 'server' in playwright && playwright.server.kind === 'local' ? playwright.server.args : [];
     expect(args).toContain('http://localhost:{{port}};http://127.0.0.1:{{port}}');
     expect(args).toContain('--isolated');
   });

@@ -9,6 +9,7 @@ import type {
   LessonDraft,
   LessonId,
   LessonStatus,
+  SkippedToolServer,
   TaskFailureReason,
   TaskId,
 } from '@agent-board/events';
@@ -39,4 +40,10 @@ export interface FailureAnalysis {
   readonly status: FailureAnalysisStatus;
   readonly requestedAt: IsoTimestamp;
   readonly result?: FailureAnalysisResult;
+}
+
+/** What a task's latest session was given of the tool servers its agent names. */
+export interface TaskToolServers {
+  readonly got: readonly string[];
+  readonly skipped: readonly SkippedToolServer[];
 }

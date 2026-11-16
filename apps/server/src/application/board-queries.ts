@@ -1,15 +1,8 @@
 import { QueryHandler, type IQueryHandler } from '@nestjs/cqrs';
 import type { AgentRunView, AgentView, CapacityView, FleetView, TemplateView } from '@agent-board/events';
 import { agentRecord, agentRuns } from './agent-record.js';
-import {
-  AgentCatalog,
-  CardStore,
-  SessionLog,
-  TemplateCatalog,
-  ToolServerCatalog,
-  type AgentProfile,
-  type ToolServerFile,
-} from './ports.js';
+import { AgentCatalog, CardStore, SessionLog, TemplateCatalog, type AgentProfile } from './ports.js';
+import { ToolServerCatalog, type ToolServerFile } from './tool-server-ports.js';
 import { TaskScheduler } from './task-scheduler.js';
 import { TaskWatch } from './task-watch.js';
 import { agentServerStatus } from './tool-servers.js';

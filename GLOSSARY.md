@@ -19,7 +19,7 @@ The agent that runs a card's app and looks at it in a browser, reporting what it
 _Avoid_: Tester, QA agent
 
 **Tool server**:
-An MCP server the user lets chosen agents use, such as a headless browser. Agents get none unless their files name it.
+An MCP server the user lets chosen agents use, such as a headless browser. Agents get none unless their files name it. One runs on this machine (`command`) or is reached at a URL (`url`, a remote server). A per-project one (`"perProject": true`) is off until a project ticks it on; the others are board-wide, on for every card.
 _Avoid_: Plugin, integration, connector
 
 **Reviewer agent**:

@@ -38,29 +38,25 @@ import {
   ScheduleCatalog,
   IssueTracker,
   TaskPorts,
-  ToolServerCatalog,
   WebhookCatalog,
   TemplateCatalog,
   Workspaces,
 } from './application/ports.js';
+import { ToolServerCatalog } from './application/tool-server-ports.js';
 import { ChainPicker, NewCards } from './application/new-cards.js';
 import { Attachments, ReadAttachmentHandler } from './application/attachments.js';
 import { Projects, StartRepo } from './application/projects.js';
 import {
   ArchiveProjectHandler,
   SetProjectIssuesHandler,
+  SetProjectToolServersHandler,
+  GetToolServersHandler,
   CreateProjectHandler,
   EditProjectHandler,
   GetProjectsHandler,
 } from './application/project-commands.js';
 import { GitRepoCheck } from './infrastructure/git-repo-check.js';
-import { GitTaskBranches } from './infrastructure/git-task-branches.js';
-import { TaskBranches } from './application/branches/ports.js';
-import {
-  DeleteProjectBranchesHandler,
-  GetProjectBranchesHandler,
-  ProjectBranches,
-} from './application/project-branches.js';
+import { branchProviders } from './branches.module.js';
 import { SqliteProjectStore } from './infrastructure/sqlite/sqlite-project-store.js';
 import { ProjectsController } from './interface/http/projects.controller.js';
 import { GetSchedulesHandler } from './application/schedule-queries.js';
@@ -151,11 +147,10 @@ const DATABASE = Symbol('DATABASE');
     EditProjectHandler,
     ArchiveProjectHandler,
     SetProjectIssuesHandler,
+    SetProjectToolServersHandler,
+    GetToolServersHandler,
     GetProjectsHandler,
-    { provide: TaskBranches, useClass: GitTaskBranches },
-    ProjectBranches,
-    GetProjectBranchesHandler,
-    DeleteProjectBranchesHandler,
+    ...branchProviders(),
     { provide: SessionLog, useFactory: (db: DatabaseSync) => new SqliteSessionLog(db), inject: [DATABASE] },
     { provide: TriggerLog, useFactory: (db: DatabaseSync) => new SqliteTriggerLog(db), inject: [DATABASE] },
     TriggerChecks,

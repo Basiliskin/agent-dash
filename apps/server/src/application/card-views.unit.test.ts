@@ -167,6 +167,11 @@ describe('reviewOf', () => {
       checkpoint: 'fresh',
       checkpointPassed: { note: 'B' },
     });
+    const skipped = [{ name: 'db', reason: 'not on for this project' }];
+    const picked = { ...checkpoint, toolServers: { got: ['playwright'], skipped } };
+    expect(toDetailView({ ...card, tasks: [picked] }, []).tasks[0]?.skippedToolServers).toEqual(skipped);
+    const allGot = { ...checkpoint, toolServers: { got: ['playwright'], skipped: [] } };
+    expect(toDetailView({ ...card, tasks: [allGot] }, []).tasks[0]).not.toHaveProperty('skippedToolServers');
   });
 
   it('is nothing outside Needs review, or without a review request', () => {

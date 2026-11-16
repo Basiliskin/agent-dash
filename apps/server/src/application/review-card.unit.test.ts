@@ -48,6 +48,17 @@ function chainInReview(app: FakeApp): Card {
   return app.cards.save(finishTask(running, { kind: 'succeeded', resultText: HANDOFF }, app.cards.context(), RULES));
 }
 
+/** The card's saved column each time one of its worktrees is removed. */
+function columnsAtRemoval(app: FakeApp, card: Card): string[] {
+  const columns: string[] = [];
+  const remove = app.workspaces.remove.bind(app.workspaces);
+  app.workspaces.remove = (spec) => {
+    columns.push(app.store.get(card.id)?.column ?? 'missing');
+    return remove(spec);
+  };
+  return columns;
+}
+
 function approve(app: FakeApp): ApproveCardHandler {
   return new ApproveCardHandler(app.cards, new WorkKeeping(app.publisher, app.attachments), app.launcher, app.policy);
 }
@@ -118,6 +129,15 @@ describe(ApproveCardHandler.name, () => {
     const card = cardInReview(app);
     const view = await approve(app).execute(new ApproveCardCommand(card.id));
     expect(view.column).toBe('done');
+  });
+
+  it('removes the worktrees before the card is saved as Done, so no page offers Merge PR mid-decision', async () => {
+    const app = fakeApp();
+    const card = cardInReview(app);
+    const columns = columnsAtRemoval(app, card);
+    await approve(app).execute(new ApproveCardCommand(card.id));
+    expect(columns).toEqual(['needs_review']);
+    expect(app.store.get(card.id)?.column).toBe('done');
   });
 
   it('refuses a card whose task failed, before publishing anything', async () => {
@@ -333,6 +353,14 @@ describe(StopAtCheckpointHandler.name, () => {
     expect(app.publisher.kept).toHaveLength(1);
     expect(app.store.get(card.id)?.tasks.map((t) => t.status)).toEqual(['done', 'cancelled', 'cancelled']);
     expect(app.workspaces.removed).toHaveLength(1);
+  });
+
+  it('removes the worktree before the card is saved as Done', async () => {
+    const app = fakeApp();
+    const card = cardInReview(app, HANDOFF, PROTOTYPE);
+    const columns = columnsAtRemoval(app, card);
+    await stop(app).execute(new StopAtCheckpointCommand(card.id, 'Not worth it'));
+    expect(columns).toEqual(['needs_review']);
   });
 
   it('keeps the note’s files as a record of the decision', async () => {

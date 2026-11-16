@@ -1,5 +1,6 @@
 // Ports: what the application needs from the outside world. Infrastructure implements them.
 // Abstract classes rather than interfaces, so each one is also Nest's injection token.
+import type { ToolServer } from './tool-server-ports.js';
 import type {
   Attachment,
   BoardEvent,
@@ -288,33 +289,6 @@ export abstract class AgentCatalog {
 export abstract class AgentFolders {
   /** Writes `agents/<name>/` whole: role.md, agent.json and the skill; refuses a folder that exists. */
   abstract create(agent: NewAgent): Promise<void>;
-}
-
-/**
- * A tool server (an MCP server) an agent's sessions may use, as the user described it in its file, with its
- * secrets read from the server's environment.
- */
-export interface ToolServer {
-  readonly name: string;
-  readonly command: string;
-  /** May hold `{{port}}`, the task's own port, and `{{outputDir}}`, a folder of the task's for files it writes. */
-  readonly args: readonly string[];
-  readonly env: Readonly<Record<string, string>>;
-  /** The server's tools agents may call; the session is denied every other one. */
-  readonly tools: readonly string[];
-}
-
-/** A tool server file, or why it cannot be used. */
-export type ToolServerFile = { name: string; server: ToolServer } | { name: string; problem: string };
-
-export abstract class ToolServerCatalog {
-  /** Every tool server file, by name. */
-  abstract list(): Promise<ToolServerFile[]>;
-}
-
-/** Whether a server is told the task's port, so the task needs one. */
-export function usesPort(server: ToolServer): boolean {
-  return server.args.some((arg) => arg.includes('{{port}}'));
 }
 
 /** A port of the task's own, for an app it starts: the same one each time the task's session runs. */

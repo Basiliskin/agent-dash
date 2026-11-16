@@ -18,7 +18,7 @@ import { QuestionRound } from './question-round';
 import { AttachmentList, useAttachmentDraft } from './attachments';
 import { ReviewComment } from './review-comment';
 import { serverApi } from './server-api';
-import { SuggestedReplies } from './suggested-replies';
+import { SuggestedReplies, useReplySending } from './suggested-replies';
 import type { ServerAction } from './use-server-action';
 
 interface DetailProps {
@@ -98,6 +98,7 @@ function Chain({ card }: { readonly card: CardDetailView }): ReactElement {
   );
 }
 
+/** The card's buttons for its column; none while a one-click reply to it is being sent. */
 function DetailActions({
   card,
   server,
@@ -105,6 +106,8 @@ function DetailActions({
   readonly card: CardDetailView;
   readonly server: ServerAction;
 }): ReactElement | null {
+  const sending = useReplySending(card.id);
+  if (sending) return null;
   if (questionRound(card)) {
     return (
       <>

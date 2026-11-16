@@ -66,14 +66,17 @@ function describeAnyEvent(card: Card, event: BoardEvent): string {
   if (isPreventionEvent(event)) return describePreventionEvent(event);
   if (isSendBackDraftEvent(event)) return describeSendBackDraftEvent(event);
   if (isCheckpointEvent(event)) return describeCheckpointEvent(event);
-  if (event.type === 'card.questions_answered') {
-    return `${event.auto === true ? 'Auto answered' : 'You answered'}: ${answers(event.answers)}`;
-  }
+  if (event.type === 'card.questions_answered') return answered(event);
+  if (event.type === 'task.tool_servers_picked') return toolServersPicked(event);
   if ('taskId' in event) return describeTaskEvent(event);
   if (event.type === 'chain.plan_edit_proposed') {
     return `Proposed: ${describePlanEdit(card, event.edit)}. Reason: ${event.reason}`;
   }
   return describeCardEvent(event);
+}
+
+function answered(event: Extract<BoardEvent, { type: 'card.questions_answered' }>): string {
+  return `${event.auto === true ? 'Auto answered' : 'You answered'}: ${answers(event.answers)}`;
 }
 
 /** A round's answers on one line each, numbered, after their questions. */
@@ -259,7 +262,7 @@ const PLAIN_TASK = {
   'task.cancelled': 'Cancelled by an approved plan edit',
 } as const;
 
-function describeTaskEvent(event: Exclude<TaskEvent, CheckpointEvent>): string {
+function describeTaskEvent(event: Exclude<TaskEvent, CheckpointEvent | { type: 'task.tool_servers_picked' }>): string {
   if (event.type === 'task.started')
     return event.branch === undefined ? 'Started in the card’s folder' : `Started on ${event.branch}`;
   if (event.type === 'task.finished') return `Finished: ${firstLine(event.handoffNote.done)}`;
@@ -271,6 +274,13 @@ function describeTaskEvent(event: Exclude<TaskEvent, CheckpointEvent>): string {
   if (event.type === 'task.asked') return `Asked you: ${event.questions.map((q) => firstLine(q.text)).join(' · ')}`;
   if (event.type === 'task.resumed') return RESUMED[event.from];
   return PLAIN_TASK[event.type];
+}
+
+/** Which tool servers a session got, and which it skipped with why: "Tool servers: playwright; skipped db: …". */
+function toolServersPicked(event: Extract<TaskEvent, { type: 'task.tool_servers_picked' }>): string {
+  const got = event.got.length === 0 ? 'none' : event.got.join(', ');
+  const skipped = event.skipped.map((s) => `; skipped ${s.name}: ${s.reason}`).join('');
+  return `Tool servers: ${got}${skipped}`;
 }
 
 const RESUMED = {

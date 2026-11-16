@@ -48,8 +48,20 @@ describe('openDatabase', () => {
        INSERT INTO projects VALUES ('p1', 'shop', '', '/code/shop', 0, 0);`,
     );
     old.close();
-    const row = openDatabase(path).prepare('SELECT issues_on, issues_chain FROM projects').get();
-    expect(row).toEqual({ issues_on: 1, issues_chain: 'build' });
+    const row = openDatabase(path).prepare('SELECT issues_on, issues_chain, tool_servers FROM projects').get();
+    expect(row).toEqual({ issues_on: 1, issues_chain: 'build', tool_servers: '[]' });
+  });
+
+  it('gives tasks from an earlier version no record of their tool servers', () => {
+    const path = join(mkdtempSync(join(tmpdir(), 'board-')), 'board.db');
+    const old = new DatabaseSync(path);
+    old.exec(
+      `CREATE TABLE tasks (id TEXT PRIMARY KEY, card_id TEXT NOT NULL, position INTEGER NOT NULL, agent TEXT NOT NULL,
+        title TEXT NOT NULL, status TEXT NOT NULL);
+       INSERT INTO tasks VALUES ('t1', 'c1', 0, 'builder', 'Build', 'done');`,
+    );
+    old.close();
+    expect(openDatabase(path).prepare('SELECT tool_servers FROM tasks').get()).toEqual({ tool_servers: null });
   });
 });
 

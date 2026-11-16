@@ -10,6 +10,8 @@ export interface Project extends ProjectFields {
   readonly id: ProjectId;
   readonly archived: boolean;
   readonly issues: ProjectIssueSettings;
+  /** The per-project tool servers ticked on, by name: its cards' tasks get them when their agents name them. */
+  readonly toolServers: readonly string[];
 }
 
 /** A project's new state and the event that explains it. Saved together or not at all. */
@@ -29,7 +31,13 @@ export function projectFields(input: ProjectFields): ProjectFields {
 /** A new project. The user makes one on the Projects page; the server makes the first, from its own repo. */
 export function createProject(input: ProjectFields, ctx: EventContext, byServer = false): ProjectChange {
   const fields = projectFields(input);
-  const project: Project = { id: ctx.nextId(), ...fields, archived: false, issues: DEFAULT_ISSUE_SETTINGS };
+  const project: Project = {
+    id: ctx.nextId(),
+    ...fields,
+    archived: false,
+    issues: DEFAULT_ISSUE_SETTINGS,
+    toolServers: [],
+  };
   return {
     project,
     event: {
@@ -79,6 +87,36 @@ export function setProjectIssues(project: Project, input: ProjectIssueSettings, 
   return {
     project: { ...project, issues },
     event: { id: ctx.nextId(), type: 'project.issues_set', at: ctx.at, projectId: project.id, actor: USER, issues },
+  };
+}
+
+/**
+ * The user ticks the project's per-project tool servers on or off. `perProject` names every server in `tools/` that
+ * is per-project now: the server checks each tick against it, so a tick for a file that is gone, or no longer
+ * per-project, is refused rather than saved.
+ */
+export function setProjectToolServers(
+  project: Project,
+  ticked: readonly string[],
+  perProject: readonly string[],
+  ctx: EventContext,
+): ProjectChange {
+  const toolServers = [...new Set(ticked)].sort();
+  const unknown = toolServers.find((name) => !perProject.includes(name));
+  if (unknown !== undefined) throw new DomainError(`tools/${unknown}.json is not a per-project tool server`);
+  if (toolServers.join('\n') === [...project.toolServers].sort().join('\n')) {
+    throw new DomainError('The tool servers are already so');
+  }
+  return {
+    project: { ...project, toolServers },
+    event: {
+      id: ctx.nextId(),
+      type: 'project.tool_servers_set',
+      at: ctx.at,
+      projectId: project.id,
+      actor: USER,
+      toolServers,
+    },
   };
 }
 

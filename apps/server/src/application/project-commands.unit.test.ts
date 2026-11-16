@@ -11,6 +11,10 @@ import {
   GetProjectsQuery,
   SetProjectIssuesCommand,
   SetProjectIssuesHandler,
+  SetProjectToolServersCommand,
+  SetProjectToolServersHandler,
+  GetToolServersHandler,
+  GetToolServersQuery,
 } from './project-commands.js';
 
 const SHOP = { name: 'tiny-shop', description: '', folder: '/code/shop' };
@@ -24,6 +28,7 @@ describe('project commands', () => {
       ...SHOP,
       archived: false,
       issues: { on: true, chain: 'build' },
+      toolServers: [],
       cards: 0,
       openCards: 0,
     });
@@ -47,5 +52,25 @@ describe('project commands', () => {
       'ghost',
     );
     expect(app.projects.get(made.id).issues).toEqual({ on: false, chain: 'reviewer' });
+  });
+
+  it('ticks a project’s per-project tool servers, and lists every server for the picker', async () => {
+    const app = fakeApp();
+    const made = await app.projects.create(SHOP);
+    app.toolServers.files = [
+      { name: 'db', problem: 'its header A needs B set', perProject: true },
+      { name: 'playwright', problem: 'unreadable' },
+    ];
+    expect(new GetToolServersQuery()).toBeInstanceOf(GetToolServersQuery);
+    expect(await new GetToolServersHandler(app.toolServers).execute()).toEqual([
+      { name: 'db', perProject: true, problem: 'its header A needs B set' },
+      { name: 'playwright', perProject: false, problem: 'unreadable' },
+    ]);
+    const handler = new SetProjectToolServersHandler(app.projects, app.toolServers);
+    expect((await handler.execute(new SetProjectToolServersCommand(made.id, ['db']))).toolServers).toEqual(['db']);
+    await expect(handler.execute(new SetProjectToolServersCommand(made.id, ['playwright']))).rejects.toThrow(
+      'tools/playwright.json is not a per-project tool server',
+    );
+    expect(app.projects.get(made.id).toolServers).toEqual(['db']);
   });
 });

@@ -19,6 +19,7 @@ import type {
   ScheduleView,
   WebhookView,
   TemplateView,
+  ToolServerView,
   TraceEntryView,
   WorkFileContentView,
   WorkFileView,
@@ -96,6 +97,10 @@ interface ServerApi {
   editProject(id: string, fields: ProjectFields): Promise<ProjectView>;
   archiveProject(id: string, archived: boolean): Promise<ProjectView>;
   setProjectIssues(id: string, settings: ProjectIssueSettings): Promise<ProjectView>;
+  /** Every file in `tools/`, for the Projects page's picker. */
+  toolServers(): Promise<ToolServerView[]>;
+  /** Ticks the project's per-project tool servers on; the others are off for its cards. */
+  setProjectToolServers(id: string, toolServers: readonly string[]): Promise<ProjectView>;
   /** Makes (`name` in the body) or changes a schedule's or webhook's file; answers with every one of its kind. */
   saveTrigger(kind: 'schedule' | 'webhook', name: string | undefined, body: TriggerBody): Promise<unknown>;
   deleteTrigger(kind: 'schedule' | 'webhook', name: string): Promise<unknown>;
@@ -179,6 +184,9 @@ export const serverApi: ServerApi = {
   editProject: (id, fields) => call(`/projects/${id}`, { method: 'PUT', body: JSON.stringify(fields) }),
   archiveProject: (id, archived) => call(`/projects/${id}/${archived ? 'archive' : 'restore'}`, { method: 'POST' }),
   setProjectIssues: (id, settings) => call(`/projects/${id}/issues`, { method: 'PUT', body: JSON.stringify(settings) }),
+  toolServers: () => call('/tool-servers'),
+  setProjectToolServers: (id, toolServers) =>
+    call(`/projects/${id}/tool-servers`, { method: 'PUT', body: JSON.stringify({ toolServers }) }),
   saveTrigger: (kind, name, body) =>
     call(name === undefined ? `/${kind}s` : `/${kind}s/${encodeURIComponent(name)}`, {
       method: name === undefined ? 'POST' : 'PUT',

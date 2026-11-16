@@ -29,6 +29,7 @@ describe('Projects', () => {
       ...SHOP,
       archived: false,
       issues: { on: true, chain: 'build' },
+      toolServers: [],
     });
     expect(app.projectStore.events.map((e) => e.type)).toEqual(['project.created']);
     await expect(app.projects.create({ ...SHOP, name: 'TINY-SHOP' })).rejects.toThrow(
@@ -93,7 +94,15 @@ describe('Projects', () => {
     app.store.cards.set(gone.id, { ...gone, column: 'done', away: { kind: 'deleted', at: 'T' } });
     repoCard(app, '/elsewhere');
     expect(app.projects.views()).toEqual([
-      { id: made.id, ...SHOP, archived: false, issues: { on: true, chain: 'build' }, cards: 2, openCards: 1 },
+      {
+        id: made.id,
+        ...SHOP,
+        archived: false,
+        issues: { on: true, chain: 'build' },
+        toolServers: [],
+        cards: 2,
+        openCards: 1,
+      },
     ]);
   });
 

@@ -27,9 +27,9 @@ import type {
   SendBackDraft,
 } from '@agent-board/events';
 import { DomainError } from './domain-error.js';
-import type { FailureAnalysis, Lesson } from './types.js';
+import type { FailureAnalysis, Lesson, TaskToolServers } from './types.js';
 
-export type { FailureAnalysis, Lesson } from './types.js';
+export type { FailureAnalysis, Lesson, TaskToolServers } from './types.js';
 
 export interface Task {
   readonly id: TaskId;
@@ -59,6 +59,8 @@ export interface Task {
   readonly updatesFrom?: string;
   /** The send-back comment the server writes when the task fails; sending the task back drops it. */
   readonly sendBackDraft?: SendBackDraft;
+  /** The tool servers its latest session got, and those its agent names that it did not get, with why. */
+  readonly toolServers?: TaskToolServers;
 }
 
 /** A checkpoint the user decided on: what they said, any files they added to it, and where its work is kept. */
@@ -233,11 +235,8 @@ function origin(input: NewCard): {
   if (prevention) return { card: { prevention }, event: { prevention }, actor: SERVER };
   if (rulesCheck) return { card: { rulesCheck }, event: { rulesCheck }, actor: SERVER };
   if (scheduledRun) {
-    return {
-      card: { schedule: { name: scheduledRun.schedule, dueAt: scheduledRun.dueAt } },
-      event: { scheduledRun },
-      actor: SERVER,
-    };
+    const schedule = { name: scheduledRun.schedule, dueAt: scheduledRun.dueAt };
+    return { card: { schedule }, event: { scheduledRun }, actor: SERVER };
   }
   if (issue) return { card: { issue: { number: issue.number, url: issue.url } }, event: { issue }, actor: SERVER };
   if (webhookCall) {

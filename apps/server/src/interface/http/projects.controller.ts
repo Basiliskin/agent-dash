@@ -8,9 +8,15 @@ import {
   EditProjectCommand,
   GetProjectsQuery,
   SetProjectIssuesCommand,
+  SetProjectToolServersCommand,
 } from '../../application/project-commands.js';
 import { BoardErrorFilter } from './board-error.filter.js';
-import { parseDeleteBranchesBody, parseProjectBody, parseProjectIssuesBody } from './request-bodies.js';
+import {
+  parseDeleteBranchesBody,
+  parseProjectBody,
+  parseProjectIssuesBody,
+  parseProjectToolServersBody,
+} from './request-bodies.js';
 
 /** The projects cards work on: made, changed and archived from the board. */
 @Controller('projects')
@@ -55,6 +61,15 @@ export class ProjectsController {
   @Put(':id/issues')
   setIssues(@Param('id') id: string, @Body() body: unknown): Promise<ProjectView> {
     return this.commands.execute(new SetProjectIssuesCommand(id, parseProjectIssuesBody(body)));
+  }
+
+  /**
+   * Ticks the project's per-project tool servers on, `{ toolServers }`; the others are off for its cards. Refused for
+   * a name that is not a per-project server in `tools/`. Sessions already running keep what they started with.
+   */
+  @Put(':id/tool-servers')
+  setToolServers(@Param('id') id: string, @Body() body: unknown): Promise<ProjectView> {
+    return this.commands.execute(new SetProjectToolServersCommand(id, parseProjectToolServersBody(body)));
   }
 
   /** The project's local `task/*` branches, each with whether it is safe to delete; refused for an archived project. */

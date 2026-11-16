@@ -32,7 +32,7 @@ Settings are environment variables. The full list, with defaults, is `loadConfig
 | `AGENT_BOARD_TEMPLATES_DIR` | `templates/` | Where chain templates are read from |
 | `AGENT_BOARD_SCHEDULES_DIR` | `schedules/` | Where schedule files are read from |
 | `AGENT_BOARD_WEBHOOKS_DIR` | `webhooks/` | Where webhook files are read from |
-| `AGENT_BOARD_TOOLS_DIR` | `tools/` | Where tool server files are read from. A relative `command` in one starts at this repo |
+| `AGENT_BOARD_TOOLS_DIR` | `tools/` | Where tool server files are read from. A relative `command` in one starts at this repo. A variable a file names in `env` or `headers` must be set here, or the server shows a problem |
 | `AGENT_BOARD_ISSUE_SYNC_MINUTES` | 5 | How often GitHub issues on each project's repo are read; 0 turns the sync off |
 | `AGENT_BOARD_MAX_RUNNING` | 3 | Cards running at once; the rest wait in Ready |
 | `AGENT_BOARD_USAGE_HOLD` | 0.8 | New starts wait while five-hour plan usage is at or above this |

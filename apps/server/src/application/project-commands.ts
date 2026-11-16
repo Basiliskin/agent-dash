@@ -1,7 +1,9 @@
 import { CommandHandler, QueryHandler, type ICommandHandler, type IQueryHandler } from '@nestjs/cqrs';
-import type { ProjectFields, ProjectId, ProjectIssueSettings, ProjectView } from '@agent-board/events';
+import type { ProjectFields, ProjectId, ProjectIssueSettings, ProjectView, ToolServerView } from '@agent-board/events';
 import { ChainPicker } from './new-cards.js';
+import { ToolServerCatalog } from './tool-server-ports.js';
 import { Projects } from './projects.js';
+import { toolServerViews } from './tool-servers.js';
 
 /** The user makes a project: a name, a description for the agents, and the repo's folder. */
 export class CreateProjectCommand {
@@ -31,6 +33,18 @@ export class SetProjectIssuesCommand {
     readonly issues: ProjectIssueSettings,
   ) {}
 }
+
+/** The user ticks a project's per-project tool servers on; the rest are off for its cards. */
+export class SetProjectToolServersCommand {
+  constructor(
+    readonly projectId: ProjectId,
+    readonly toolServers: readonly string[],
+  ) {}
+}
+
+/** Every file in `tools/`, for the Projects page's picker. */
+// eslint-disable-next-line @typescript-eslint/no-extraneous-class -- a query without parameters is still its own type for the bus
+export class GetToolServersQuery {}
 
 /** Every project with its card counts. */
 // eslint-disable-next-line @typescript-eslint/no-extraneous-class -- a query without parameters is still its own type for the bus
@@ -74,6 +88,30 @@ export class SetProjectIssuesHandler implements ICommandHandler<SetProjectIssues
   async execute(command: SetProjectIssuesCommand): Promise<ProjectView> {
     await this.chains.check(command.issues.chain.trim());
     return this.projects.view(this.projects.setIssues(command.projectId, command.issues));
+  }
+}
+
+@CommandHandler(SetProjectToolServersCommand)
+export class SetProjectToolServersHandler implements ICommandHandler<SetProjectToolServersCommand, ProjectView> {
+  constructor(
+    private readonly projects: Projects,
+    private readonly toolServers: ToolServerCatalog,
+  ) {}
+
+  /** Refuses a name that is not a per-project server in `tools/` now, before anything is recorded. */
+  async execute(command: SetProjectToolServersCommand): Promise<ProjectView> {
+    const perProject = toolServerViews(await this.toolServers.list()).filter((s) => s.perProject);
+    const names = perProject.map((s) => s.name);
+    return this.projects.view(this.projects.setToolServers(command.projectId, command.toolServers, names));
+  }
+}
+
+@QueryHandler(GetToolServersQuery)
+export class GetToolServersHandler implements IQueryHandler<GetToolServersQuery, ToolServerView[]> {
+  constructor(private readonly toolServers: ToolServerCatalog) {}
+
+  async execute(): Promise<ToolServerView[]> {
+    return toolServerViews(await this.toolServers.list());
   }
 }
 

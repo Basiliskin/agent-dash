@@ -9,6 +9,7 @@ import {
   editProject,
   projectFields,
   setProjectIssues,
+  setProjectToolServers,
 } from './project.js';
 
 const FIELDS = { name: ' tiny-shop ', description: ' A cart service. ', folder: ' /code/tiny-shop ' };
@@ -35,6 +36,7 @@ describe('createProject', () => {
       folder: '/code/tiny-shop',
       archived: false,
       issues: DEFAULT_ISSUE_SETTINGS,
+      toolServers: [],
     });
     expect(DEFAULT_ISSUE_SETTINGS).toEqual({ on: true, chain: 'build' });
     expect(event).toEqual({
@@ -119,5 +121,30 @@ describe('setProjectIssues', () => {
     expect(() => setProjectIssues(off, { on: false, chain: 'checker' }, laterContext())).toThrow(
       'The issue settings are already so',
     );
+  });
+});
+
+describe('setProjectToolServers', () => {
+  it('ticks per-project servers on, sorted, refusing one that is not per-project and a change to nothing', () => {
+    const { project } = createProject(FIELDS, context());
+    const { project: set, event } = setProjectToolServers(
+      project,
+      ['db', 'docs', 'db'],
+      ['db', 'docs'],
+      laterContext(),
+    );
+    expect(set.toolServers).toEqual(['db', 'docs']);
+    expect(event).toMatchObject({
+      type: 'project.tool_servers_set',
+      actor: { kind: 'user' },
+      toolServers: ['db', 'docs'],
+    });
+    expect(() => setProjectToolServers(project, ['playwright'], ['db'], laterContext())).toThrow(
+      'tools/playwright.json is not a per-project tool server',
+    );
+    expect(() => setProjectToolServers(set, ['docs', 'db'], ['db', 'docs'], laterContext())).toThrow(
+      'The tool servers are already so',
+    );
+    expect(setProjectToolServers(set, [], [], laterContext()).project.toolServers).toEqual([]);
   });
 });
