@@ -56,9 +56,7 @@ export interface Task {
 }
 
 /** A checkpoint the user decided on: what they said, and where its work is kept. */
-export interface CheckpointPassed extends CheckpointRecord {
-  readonly note: string;
-}
+export type CheckpointPassed = CheckpointRecord & { readonly note: string };
 
 export interface Card {
   readonly id: CardId;
@@ -86,6 +84,8 @@ export interface Card {
   readonly costLimitUsd?: number;
   /** Every file the user added to the card, in number order; those without a task came with the goal. */
   readonly attachments?: readonly CardAttachment[];
+  /** The Done card left the Board: archived (on the Archive page), or deleted for good (shown nowhere), and when. */
+  readonly away?: { readonly kind: 'archived' | 'deleted'; readonly at: IsoTimestamp };
 }
 
 /** The issue behind an issue card: whether it has left (closed or unlabelled), and the comment made on approve. */

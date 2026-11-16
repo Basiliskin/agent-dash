@@ -86,6 +86,8 @@ export interface CardTileView extends CardSummaryView {
   pullRequestUrl?: string;
   /** The user merged that pull request from the board. */
   pullRequestMerged?: true;
+  /** When the user archived the card; only cards on the Archive page have it. */
+  archivedAt?: IsoTimestamp;
 }
 
 /** Where a card the server made came from: "nightly-deps", "#5", "build-failed". */

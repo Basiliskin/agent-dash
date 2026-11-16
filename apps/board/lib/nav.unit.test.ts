@@ -3,7 +3,15 @@ import { NAV_PAGES, activePage, capacityShort } from './nav';
 
 describe('NAV_PAGES', () => {
   it('lists every page once, the Board first', () => {
-    expect(NAV_PAGES.map((p) => p.id)).toEqual(['board', 'projects', 'fleet', 'agents', 'schedules', 'settings']);
+    expect(NAV_PAGES.map((p) => p.id)).toEqual([
+      'board',
+      'archive',
+      'projects',
+      'fleet',
+      'agents',
+      'schedules',
+      'settings',
+    ]);
   });
 });
 
@@ -11,6 +19,7 @@ describe('activePage', () => {
   it('finds the page a path belongs to, and its sub-paths', () => {
     expect(activePage('/fleet')).toBe('fleet');
     expect(activePage('/agents/builder')).toBe('agents');
+    expect(activePage('/archive')).toBe('archive');
   });
 
   it('counts the Board, a card page and unknown paths as the Board', () => {

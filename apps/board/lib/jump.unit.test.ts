@@ -125,6 +125,7 @@ describe('jumpItems', () => {
   it('lists every page, and the quick actions of the tiles but Kill, after New card', () => {
     expect(items.filter((i) => i.kind === 'page').map((i) => i.label)).toEqual([
       'Board',
+      'Archive',
       'Projects',
       'Fleet',
       'Agents',
@@ -165,7 +166,16 @@ describe('jumpGroups', () => {
       ['Needs you', ['card:f', 'card:s', 'card:c']],
       [
         'Go to',
-        ['page:board', 'page:projects', 'page:fleet', 'page:agents', 'page:schedules', 'page:settings', 'new_card'],
+        [
+          'page:board',
+          'page:archive',
+          'page:projects',
+          'page:fleet',
+          'page:agents',
+          'page:schedules',
+          'page:settings',
+          'new_card',
+        ],
       ],
     ]);
     expect(jumpGroups(sources, '')[0]?.items[0]?.detail).toBe('agent-dash · waiting on you');

@@ -1,0 +1,102 @@
+/* The Archive page: a header, the search and filters, and a row per archived card. */
+.archive-page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.archive-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  padding: 12px 20px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+
+.archive-head h1 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.archive-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 20px;
+}
+
+.archive-filters input {
+  flex: 1 1 240px;
+}
+
+.archive-page > .error,
+.archive-empty {
+  padding: 0 20px;
+}
+
+.archive-bulk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 0 20px 10px 32px;
+  font-size: 12.5px;
+}
+
+.archive-bulk label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--dim);
+}
+
+.archive-list {
+  list-style: none;
+  margin: 0;
+  padding: 0 20px 20px;
+  overflow-y: auto;
+}
+
+.archive-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--panel);
+  margin-bottom: 8px;
+}
+
+.archive-what {
+  flex: 1 1 260px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.archive-title {
+  font-weight: 600;
+}
+
+.archive-what .dim,
+.archive-facts {
+  font-size: 12.5px;
+}
+
+.archive-facts {
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.archive-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+}

@@ -3,10 +3,25 @@ export interface Toast {
   readonly id: number;
   readonly text: string;
   readonly tone: 'ok' | 'bad';
+  /** A button on the toast, such as Undo; the toast stays longer so there is time to click it. */
+  readonly action?: ToastAction;
+}
+
+export interface ToastAction {
+  readonly label: string;
+  readonly run: () => void;
 }
 
 /** How long a toast stays before it goes by itself. */
 export const TOAST_MS = 2500;
+
+/** How long a toast with a button stays. */
+export const ACTION_TOAST_MS = 6000;
+
+/** How long this toast stays before it goes by itself. */
+export function toastMs(toast: Pick<Toast, 'action'>): number {
+  return toast.action ? ACTION_TOAST_MS : TOAST_MS;
+}
 
 /** The most toasts shown at once; older ones make way. */
 export const MAX_TOASTS = 3;

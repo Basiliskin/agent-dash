@@ -2,8 +2,10 @@
 
 import type { ReactElement } from 'react';
 import type { CardTileView, ChainStepView } from '@agent-board/events';
+import { canPutAway, deleteQuestion } from '../lib/archive';
 import { cardAction, cardBadges, cardFacts, cardTone } from '../lib/board';
 import { ActButton } from './act-button';
+import { ConfirmButton } from './confirm-button';
 import { serverApi } from './server-api';
 import type { ServerAction } from './use-server-action';
 
@@ -29,7 +31,6 @@ interface TileProps {
 /** One card in the list: why it waits, what it is doing, its chain, and its one quick action. */
 export function BoardTile({ card, project, selected, now, onSelect, server }: TileProps): ReactElement {
   const tone = cardTone(card);
-  const action = cardAction(card);
   return (
     <article
       className={`tile${tone ? ` tone-${tone}` : ''}${selected ? ' selected' : ''}`}
@@ -53,6 +54,17 @@ export function BoardTile({ card, project, selected, now, onSelect, server }: Ti
         <ChainPips chain={card.chain} />
         <span className="tile-facts">{cardFacts(card, now)}</span>
       </div>
+      <TileActions card={card} server={server} />
+    </article>
+  );
+}
+
+/** The tile's quick action, and Archive and Delete once the card is Done. */
+function TileActions({ card, server }: { readonly card: CardTileView; readonly server: ServerAction }) {
+  const action = cardAction(card);
+  if (action.kind === 'none' && !canPutAway(card)) return null;
+  return (
+    <div className="tile-actions">
       {action.kind !== 'none' && (
         <ActButton
           server={server}
@@ -64,7 +76,42 @@ export function BoardTile({ card, project, selected, now, onSelect, server }: Ti
           call={() => QUICK_CALLS[action.kind](card.id)}
         />
       )}
-    </article>
+      {canPutAway(card) && <PutAwayButtons card={card} server={server} />}
+    </div>
+  );
+}
+
+/** Archive and Delete on a Done card. Delete asks first, since nothing brings the card back. */
+export function PutAwayButtons(props: {
+  readonly card: CardTileView;
+  readonly server: ServerAction;
+  /** Restore in place of Archive, for a card already archived. */
+  readonly archived?: boolean;
+}): ReactElement {
+  const { card, server, archived = false } = props;
+  return (
+    <>
+      <ActButton
+        server={server}
+        id={`archive:${card.id}`}
+        label={archived ? 'Restore' : 'Archive'}
+        busyLabel={archived ? 'Restoring…' : 'Archiving…'}
+        toast={archived ? 'Restored to the Board' : 'Archived'}
+        call={() => serverApi.archive(card.id, !archived)}
+        undo={{
+          call: () => serverApi.archive(card.id, archived),
+          toast: archived ? 'Archived again' : 'Back on the Board',
+        }}
+      />
+      <ConfirmButton
+        label="Delete"
+        ask={deleteQuestion(card)}
+        busy={server.busy}
+        onYes={() => {
+          server.act(() => serverApi.deleteCard(card.id), { key: `delete:${card.id}`, toast: 'Deleted for good' });
+        }}
+      />
+    </>
   );
 }
 

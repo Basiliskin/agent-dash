@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { createCard, moveCardToReady } from '../domain/card.js';
+import { createCard, moveCardToReady, type Card } from '../domain/card.js';
 import { pauseTask } from '../domain/control.js';
 import { finishedChain } from '../domain/fixtures.test.js';
 import { CardNotFoundError } from './card-access.js';
 import {
+  GetArchiveHandler,
+  GetArchiveQuery,
   GetBoardHandler,
   GetBoardQuery,
   GetCardHandler,
@@ -76,6 +78,31 @@ describe(GetBoardHandler.name, () => {
   });
 });
 
+describe(`${GetArchiveHandler.name}, answering ${GetArchiveQuery.name}`, () => {
+  it('lists archived cards, newest archived first; the Board and the Archive both leave deleted cards out', async () => {
+    const app = fakeApp();
+    const make = (title: string, away?: Card['away']) =>
+      app.cards.save({
+        card: { ...finishedChain(), id: title, title, column: 'done', ...(away === undefined ? {} : { away }) },
+        events: [],
+      });
+    make('on board');
+    make('older', { kind: 'archived', at: '2026-11-01T00:00:00.000Z' });
+    make('newer', { kind: 'archived', at: '2026-11-02T00:00:00.000Z' });
+    make('gone', { kind: 'deleted', at: '2026-11-03T00:00:00.000Z' });
+    const deps = [app.store, app.watch, app.log, app.policy] as const;
+
+    const archive = await new GetArchiveHandler(...deps).execute();
+    const board = await new GetBoardHandler(...deps).execute();
+
+    expect(archive.map((t) => [t.title, t.archivedAt])).toEqual([
+      ['newer', '2026-11-02T00:00:00.000Z'],
+      ['older', '2026-11-01T00:00:00.000Z'],
+    ]);
+    expect(board.map((t) => t.title)).toEqual(['on board']);
+  });
+});
+
 describe(GetCardHandler.name, () => {
   it('returns the card with its session lines', async () => {
     const { cards, log, policy, card, folders } = appWithCard();
@@ -125,6 +152,17 @@ describe(GetCardHandler.name, () => {
     });
     const view = await new GetCardHandler(cards, log, policy, folders).execute(new GetCardQuery(card.id));
     expect(view).toMatchObject({ review: { reason: 'chain_finished', rejectsTo: 'builder' }, costUsd: 0.4 });
+  });
+
+  it('does not find a card deleted for good, nor its trace', async () => {
+    const { cards, store, log, policy, folders, card } = appWithCard();
+    store.save({ card: { ...card, away: { kind: 'deleted', at: 'T' } }, events: [] });
+    await expect(new GetCardHandler(cards, log, policy, folders).execute(new GetCardQuery(card.id))).rejects.toThrow(
+      CardNotFoundError,
+    );
+    await expect(new GetCardTraceHandler(cards, store, log).execute(new GetCardTraceQuery(card.id))).rejects.toThrow(
+      CardNotFoundError,
+    );
   });
 
   it('refuses an unknown card', async () => {

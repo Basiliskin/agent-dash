@@ -10,6 +10,13 @@ interface ActOptions {
   readonly done?: () => void;
   /** Shown in a toast once the call succeeds, for a button whose result is not plain to see. */
   readonly toast?: string;
+  /** An Undo on that toast: the call that takes it back, and the toast once it has. */
+  readonly undo?: Undo;
+}
+
+export interface Undo {
+  readonly call: () => Promise<unknown>;
+  readonly toast: string;
 }
 
 type Act = (action: () => Promise<unknown>, options?: ActOptions) => void;
@@ -38,7 +45,14 @@ export function useServerAction(onDone: () => void = () => undefined): ServerAct
     action()
       .then(
         () => {
-          if (options.toast !== undefined) show(options.toast);
+          const { undo } = options;
+          const undoAction = undo && {
+            label: 'Undo',
+            run: () => {
+              act(undo.call, { toast: undo.toast });
+            },
+          };
+          if (options.toast !== undefined) show(options.toast, 'ok', undoAction);
           options.done?.();
           onDone();
         },

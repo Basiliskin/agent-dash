@@ -34,6 +34,16 @@ export const SERVER_URL = process.env['NEXT_PUBLIC_SERVER_URL'] ?? 'http://local
 
 interface ServerApi {
   board(): Promise<CardTileView[]>;
+  /** The archived cards, the most recently archived first. */
+  archived(): Promise<CardTileView[]>;
+  /** Moves a Done card from the Board to the Archive page, or back. */
+  archive(id: string, archived: boolean): Promise<CardSummaryView>;
+  /** Deletes a Done card for good. */
+  deleteCard(id: string): Promise<CardSummaryView>;
+  /** Archives or restores several cards, one after another; stops at the first the server refuses. */
+  archiveMany(ids: readonly string[], archived: boolean): Promise<void>;
+  /** Deletes several Done cards for good, one after another; stops at the first the server refuses. */
+  deleteMany(ids: readonly string[]): Promise<void>;
   card(id: string): Promise<CardDetailView>;
   createCard(input: NewCardInput, attachments?: readonly AttachmentBody[]): Promise<CardSummaryView>;
   moveToReady(id: string): Promise<CardSummaryView>;
@@ -102,6 +112,11 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const serverApi: ServerApi = {
   board: () => call('/cards'),
+  archived: () => call('/cards/archived'),
+  archive: (id, archived) => call(`/cards/${id}/${archived ? 'archive' : 'restore'}`, { method: 'POST' }),
+  deleteCard: (id) => call(`/cards/${id}`, { method: 'DELETE' }),
+  archiveMany: (ids, archived) => inTurn(ids, (id) => serverApi.archive(id, archived)),
+  deleteMany: (ids) => inTurn(ids, (id) => serverApi.deleteCard(id)),
   card: (id) => call(`/cards/${id}`),
   createCard: (input, attachments = []) =>
     call('/cards', { method: 'POST', body: JSON.stringify({ ...input, attachments }) }),
@@ -155,3 +170,8 @@ export const serverApi: ServerApi = {
     }),
   liveUrl: (id) => `${SERVER_URL}/cards/${id}/live`,
 };
+
+/** Calls `each` for every id, waiting for one answer before the next call. */
+async function inTurn(ids: readonly string[], each: (id: string) => Promise<unknown>): Promise<void> {
+  for (const id of ids) await each(id);
+}

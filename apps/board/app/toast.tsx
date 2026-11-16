@@ -1,9 +1,9 @@
 'use client';
 
 import { createContext, useCallback, useContext, useRef, useState, type ReactElement, type ReactNode } from 'react';
-import { TOAST_MS, addToast, dropToast, type Toast } from '../lib/toasts';
+import { addToast, dropToast, toastMs, type Toast, type ToastAction } from '../lib/toasts';
 
-type Show = (text: string, tone?: Toast['tone']) => void;
+type Show = (text: string, tone?: Toast['tone'], action?: ToastAction) => void;
 
 const ToastContext = createContext<Show | undefined>(undefined);
 
@@ -18,12 +18,13 @@ export function useToast(): Show {
 export function ToastProvider({ children }: { children: ReactNode }): ReactElement {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const nextId = useRef(0);
-  const show = useCallback<Show>((text, tone = 'ok') => {
+  const show = useCallback<Show>((text, tone = 'ok', action) => {
     const id = ++nextId.current;
-    setToasts((now) => addToast(now, { id, text, tone }));
+    const toast: Toast = { id, text, tone, ...(action ? { action } : {}) };
+    setToasts((now) => addToast(now, toast));
     setTimeout(() => {
       setToasts((now) => dropToast(now, id));
-    }, TOAST_MS);
+    }, toastMs(toast));
   }, []);
   return (
     <ToastContext.Provider value={show}>
@@ -32,6 +33,18 @@ export function ToastProvider({ children }: { children: ReactNode }): ReactEleme
         {toasts.map((t) => (
           <div key={t.id} className={`toast ${t.tone}`}>
             {t.text}
+            {t.action && (
+              <button
+                type="button"
+                className="toast-action"
+                onClick={() => {
+                  t.action?.run();
+                  setToasts((now) => dropToast(now, t.id));
+                }}
+              >
+                {t.action.label}
+              </button>
+            )}
           </div>
         ))}
       </div>

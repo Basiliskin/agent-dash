@@ -94,6 +94,14 @@ body {
   color: var(--bad);
 }
 
+/* A button's question once more before it acts, with Yes and No. */
+.ui .confirm {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
 .ui input,
 .ui textarea,
 .ui select {

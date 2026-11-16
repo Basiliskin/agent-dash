@@ -138,6 +138,10 @@ const NOTES = {
     `Merged ${event.base} into pull request ${event.pullRequestUrl} cleanly and pushed it`,
   'card.reopened_for_conflicts': (event: Extract<CardEvent, { type: 'card.reopened_for_conflicts' }>) =>
     `Reopened: pull request ${event.pullRequestUrl} conflicts with ${event.base}, so the ${event.agent} resolves them`,
+  'card.archived': () => 'Archived: moved from the Board to the Archive page',
+  'card.restored': () => 'Restored from the Archive page to the Board',
+  'card.deleted': (event: Extract<CardEvent, { type: 'card.deleted' }>) =>
+    `Deleted for good${event.wasArchived ? ' from the Archive page' : ''}`,
 } as const;
 
 function isNoteEvent(event: CardEvent): event is NoteEvent {
