@@ -1,7 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { isAbsolute, join, resolve } from 'node:path';
 import { ToolServerCatalog, type ToolServer, type ToolServerFile } from '../application/ports.js';
-import { AGENT_NAME } from './file-agent-catalog.js';
+import { AGENT_NAME } from '../domain/new-agent.js';
 
 /**
  * Reads tool servers from `tools/<name>.json`. Never writes them. Each file holds the server's `command` (a path

@@ -32,4 +32,4 @@ TypeScript is pinned to 6.0 because typescript-eslint does not support 7 yet.
 
 - Every state change is a command that writes the new state and appends its event in one SQLite transaction. A change without an event is a bug.
 - Tasks work only inside their own git worktree, on their own branch. Agents never push; the server pushes when the user approves a card.
-- Agents are folders of files under `agents/`. The UI never writes them; the server writes an agent's `role.md` only when the user accepts a lesson.
+- Agents are folders of files under `agents/`. The UI never writes them. The server writes an agent's `role.md` only when the user accepts a lesson, and makes a new agent folder only when the user creates one from a skill on the Agents page; it never changes or deletes an existing agent otherwise.

@@ -126,6 +126,20 @@ function Settings({ agent }: { readonly agent: AgentView }): ReactElement {
           </dd>
         </>
       )}
+      {agent.skills && (
+        <>
+          <dt>Skills</dt>
+          <dd>
+            {agent.skills.map((skill) => (
+              <div key={skill}>
+                <code>
+                  agents/{agent.name}/skills/{skill}/
+                </code>
+              </div>
+            ))}
+          </dd>
+        </>
+      )}
       <dt>Files</dt>
       <dd>
         <code>agents/{agent.name}/role.md</code> and <code>agents/{agent.name}/agent.json</code>. Edit them to change

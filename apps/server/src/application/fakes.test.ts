@@ -10,12 +10,14 @@ import type {
   SessionLineView,
   TaskId,
   TriggerEvent,
+  AgentEvent,
   TriggerFields,
   WorkFileContentView,
   WorkFileView,
 } from '@agent-board/events';
 import { attachmentFileName } from '../domain/attachments.js';
 import type { Card, Change, Lesson } from '../domain/card.js';
+import type { NewAgent } from '../domain/new-agent.js';
 import { Attachments } from './attachments.js';
 import type { Project, ProjectChange } from '../domain/project.js';
 import type { PlanUsage } from '../domain/scheduling.js';
@@ -48,6 +50,7 @@ import {
   NotOnGitHubError,
   WebhookCatalog,
   TriggerLog,
+  AgentFolders,
   type ScheduleFile,
   type TrackedIssue,
   type WebhookFile,
@@ -435,11 +438,24 @@ export class FakeWebhooks extends WebhookCatalog {
   }
 }
 
-/** The record of schedule and webhook changes, in memory. */
+/** The record of schedule, webhook and agent changes, in memory. */
 export class FakeTriggerLog extends TriggerLog {
-  readonly events: TriggerEvent[] = [];
-  append(event: TriggerEvent): void {
+  readonly events: (TriggerEvent | AgentEvent)[] = [];
+  append(event: TriggerEvent | AgentEvent): void {
     this.events.push(event);
+  }
+}
+
+/** New agent folders, kept in memory; the agents they make join the fake catalog. */
+export class FakeAgentFolders extends AgentFolders {
+  readonly made: NewAgent[] = [];
+  constructor(private readonly agents: FakeAgents) {
+    super();
+  }
+  create(agent: NewAgent): Promise<void> {
+    this.made.push(agent);
+    this.agents.names.push(agent.name);
+    return Promise.resolve();
   }
 }
 

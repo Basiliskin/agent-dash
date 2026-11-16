@@ -179,6 +179,20 @@ describe(ClaudeCliRunner.name, () => {
     expect(await runner.stop('t1')).toBe(false);
   });
 
+  it('gives an agent with skills its folder as a plugin, the Skill tool, and read access to its skills', async () => {
+    const record = join(mkdtempSync(join(tmpdir(), 'rec-')), 'record.json');
+    vi.stubEnv('FAKE_CLAUDE_RECORD', record);
+    await runSession({ skills: { folder: '/agents/pdf-forms', names: ['pdf-forms'] } });
+    const { args } = JSON.parse(readFileSync(record, 'utf8')) as { args: string[] };
+    expect(args[args.indexOf('--plugin-dir') + 1]).toBe('/agents/pdf-forms');
+    expect(args[args.indexOf('--tools') + 1]).toBe('Bash,Read,Edit,Write,Glob,Grep,TodoWrite,Skill');
+    const settingsPath = args[args.indexOf('--settings') + 1] ?? '';
+    const settings = JSON.parse(readFileSync(settingsPath, 'utf8')) as {
+      sandbox: { filesystem: { allowRead: string[] } };
+    };
+    expect(settings.sandbox.filesystem.allowRead).toContain('/agents/pdf-forms/skills');
+  });
+
   it('continues the task’s session when resuming', async () => {
     const record = join(mkdtempSync(join(tmpdir(), 'rec-')), 'record.json');
     vi.stubEnv('FAKE_CLAUDE_RECORD', record);

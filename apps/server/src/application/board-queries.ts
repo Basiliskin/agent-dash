@@ -111,5 +111,6 @@ export function toAgentView(
     maxTurns: profile.maxTurns,
     timeLimitMinutes: profile.timeLimitMinutes,
     servers: agentServerStatus(profile, servers),
+    ...(profile.skills === undefined ? {} : { skills: [...profile.skills.names] }),
   };
 }

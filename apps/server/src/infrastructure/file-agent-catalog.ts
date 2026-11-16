@@ -1,14 +1,13 @@
-import { readdir, readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { access, readdir, readFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
 import { AgentCatalog, UnknownAgentError, type AgentProfile } from '../application/ports.js';
-
-/** A folder name that can be an agent. */
-export const AGENT_NAME = /^[a-z][a-z0-9-]*$/;
+import { AGENT_NAME, SKILL_FILE } from '../domain/new-agent.js';
 
 /**
  * Reads agents from `agents/<name>/role.md` and `agents/<name>/agent.json`. Never writes them.
- * agent.json holds `tools` (a list), `maxTurns` and `timeLimitMinutes` (positive numbers) and, optionally, `model`
- * and `mcp`: the names of the tool servers under `tools/` its sessions get.
+ * agent.json holds `tools` (a list), `maxTurns` and `timeLimitMinutes` (positive numbers) and, optionally, `model`,
+ * `mcp`: the names of the tool servers under `tools/` its sessions get, and `skills`: the names of the skill folders
+ * under `agents/<name>/skills/`, each with its SKILL.md, that its sessions get.
  */
 export class FileAgentCatalog extends AgentCatalog {
   constructor(private readonly agentsDir: string) {
@@ -30,18 +29,39 @@ export class FileAgentCatalog extends AgentCatalog {
     ]).catch((error: unknown) => {
       throw (error as NodeJS.ErrnoException).code === 'ENOENT' ? new UnknownAgentError(agent) : error;
     });
-    return { name: agent, role, ...readSettings(JSON.parse(json) as unknown, agent) };
+    const { skills, ...settings } = readSettings(JSON.parse(json) as unknown, agent);
+    return { name: agent, role, ...settings, ...(await this.skills(folder, skills, agent)) };
+  }
+
+  /** The agent's skills and its folder, by its full path for `claude`; refused if one is missing its SKILL.md. */
+  private async skills(folder: string, names: readonly string[], agent: string): Promise<Pick<AgentProfile, 'skills'>> {
+    if (names.length === 0) return {};
+    await Promise.all(
+      names.map((name) =>
+        access(join(folder, 'skills', name, SKILL_FILE)).catch(() => {
+          throw new Error(
+            `agents/${agent}/agent.json lists the skill ${name}, but skills/${name}/${SKILL_FILE} is missing`,
+          );
+        }),
+      ),
+    );
+    return { skills: { folder: resolve(folder), names } };
   }
 }
 
-function readSettings(config: unknown, agent: string): Omit<AgentProfile, 'name' | 'role'> {
+function readSettings(
+  config: unknown,
+  agent: string,
+): Omit<AgentProfile, 'name' | 'role' | 'skills'> & { skills: string[] } {
   const fields = (typeof config === 'object' && config !== null ? config : {}) as Record<string, unknown>;
   const problem = (what: string) => new Error(`agents/${agent}/agent.json needs ${what}`);
-  const { tools, model, maxTurns, timeLimitMinutes, mcp = [] } = fields;
+  const { tools, model, maxTurns, timeLimitMinutes, mcp = [], skills = [] } = fields;
   if (!isTextList(tools)) throw problem('"tools": a list of tool names');
   if (!isPositive(maxTurns)) throw problem('"maxTurns": a positive number');
   if (!isPositive(timeLimitMinutes)) throw problem('"timeLimitMinutes": a positive number');
-  return { tools, maxTurns, timeLimitMinutes, ...optionalSettings(model, mcp, problem) };
+  const named = isTextList(skills) && skills.every((name) => AGENT_NAME.test(name));
+  if (!named) throw problem('"skills" to be a list of skill folder names, when given');
+  return { tools, maxTurns, timeLimitMinutes, skills, ...optionalSettings(model, mcp, problem) };
 }
 
 /** The settings an agent.json may leave out: its model, and the tool servers it gets (none by default). */

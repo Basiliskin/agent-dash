@@ -40,6 +40,17 @@ describe('sessionSettings', () => {
     expect(settings.permissions.allow).toContain('Edit(//wt/**)');
   });
 
+  it('lets the session read the agent’s skills folder, with Bash and the read tools, but never write it', () => {
+    const settings = sessionSettings({ ...base, tools: ['Bash', 'Read', 'Skill'], skills: '/agents/pdf/skills' }) as {
+      sandbox: { filesystem: { allowRead: string[]; allowWrite: string[] } };
+      permissions: { allow: string[] };
+    };
+    expect(settings.sandbox.filesystem.allowRead).toContain('/agents/pdf/skills');
+    expect(settings.sandbox.filesystem.allowWrite).not.toContain('/agents/pdf/skills');
+    expect(settings.permissions.allow).toContain('Read(//agents/pdf/skills/**)');
+    expect(settings.permissions.allow).toContain('Skill');
+  });
+
   it('allows the file tools only under the task’s own worktree, and the read tools only where Bash may read', () => {
     const settings = sessionSettings({ ...base, tools: ['Bash', 'Glob', 'Write', 'Edit'] }) as {
       permissions: { allow: string[] };
@@ -77,6 +88,11 @@ describe('general work', () => {
     expect(sessionTools(['Read', 'Write'], 'general')).toEqual(['Read', 'Write', 'Edit']);
     expect(sessionTools(['Read'], 'repo')).toEqual(['Read']);
   });
+
+  it('adds Skill once for an agent with skills of its own', () => {
+    expect(sessionTools(['Read'], 'repo', true)).toEqual(['Read', 'Skill']);
+    expect(sessionTools(['Read', 'Skill'], 'general', true)).toEqual(['Read', 'Skill', 'Write', 'Edit']);
+  });
 });
 
 describe('sessionArgs', () => {
@@ -110,6 +126,21 @@ describe('sessionArgs', () => {
     expect(args.join(' ')).toContain('--verbose --resume s1 --permission-mode');
     expect(args.slice(-2)).toEqual(['--model', 'sonnet']);
     expect(args).not.toContain('--session-id');
+    expect(args).not.toContain('--plugin-dir');
+  });
+
+  it('loads the agent’s folder as a plugin when it has skills of its own', () => {
+    const args = sessionArgs({
+      prompt: 'Do it',
+      sessionId: 's1',
+      settingsPath: '/s.json',
+      mcpConfig: NO_SERVERS,
+      tools: ['Read', 'Skill'],
+      resume: false,
+      maxTurns: 30,
+      pluginDir: '/agents/pdf-forms',
+    });
+    expect(args.slice(-2)).toEqual(['--plugin-dir', '/agents/pdf-forms']);
   });
 });
 

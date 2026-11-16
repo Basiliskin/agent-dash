@@ -15,12 +15,14 @@ import type {
   SessionLineSummary,
   SessionLineView,
   TaskId,
+  AgentEvent,
   TriggerEvent,
   TriggerFields,
   WorkFileContentView,
   WorkFileView,
 } from '@agent-board/events';
 import type { Card, Change, Lesson } from '../domain/card.js';
+import type { NewAgent } from '../domain/new-agent.js';
 import type { Project, ProjectChange } from '../domain/project.js';
 import type { PlanUsage } from '../domain/scheduling.js';
 import type { SessionExit } from '../domain/task-outcome.js';
@@ -226,6 +228,14 @@ export interface AgentProfile {
   readonly timeLimitMinutes: number;
   /** The tool servers the agent's sessions get, by name; none for most agents. */
   readonly mcp: readonly string[];
+  /** The skills its sessions get, kept in `<folder>/skills/<name>/`; absent for an agent without any. */
+  readonly skills?: AgentSkills;
+}
+
+/** An agent's own skills: its folder, which holds them under `skills/`, and their names. */
+interface AgentSkills {
+  readonly folder: string;
+  readonly names: readonly string[];
 }
 
 /** No agent has this name. */
@@ -241,6 +251,12 @@ export abstract class AgentCatalog {
   abstract list(): Promise<AgentProfile[]>;
   /** One agent; rejects with `UnknownAgentError` when there is none by that name. */
   abstract profile(agent: string): Promise<AgentProfile>;
+}
+
+/** Makes new agent folders. Existing agents change only by hand, or by an accepted lesson. */
+export abstract class AgentFolders {
+  /** Writes `agents/<name>/` whole: role.md, agent.json and the skill; refuses a folder that exists. */
+  abstract create(agent: NewAgent): Promise<void>;
 }
 
 /**
@@ -358,9 +374,9 @@ export abstract class WebhookCatalog {
   abstract makeSecret(name: string): Promise<string>;
 }
 
-/** The record of the user's changes to schedule and webhook files, beside the card events. */
+/** The record of the user's changes to schedule, webhook and agent files, beside the card events. */
 export abstract class TriggerLog {
-  abstract append(event: TriggerEvent): void;
+  abstract append(event: TriggerEvent | AgentEvent): void;
 }
 
 /** An open GitHub issue carrying the `agent-board` label. */

@@ -21,6 +21,7 @@ import {
 import {
   AgentCatalog,
   AgentInstructions,
+  AgentFolders,
   WorkFolders,
   AttachmentFiles,
   CardStore,
@@ -67,6 +68,9 @@ import { FileToolServerCatalog } from './infrastructure/file-tool-server-catalog
 import { FileWebhookCatalog } from './infrastructure/file-webhook-catalog.js';
 import { WebhooksController } from './interface/http/webhooks.controller.js';
 import { SchedulesController } from './interface/http/schedules.controller.js';
+import { AgentsController } from './interface/http/agents.controller.js';
+import { CreateAgentHandler } from './application/create-agent.js';
+import { FileAgentFolders } from './infrastructure/file-agent-folders.js';
 import { SqliteTriggerLog } from './infrastructure/sqlite/sqlite-trigger-log.js';
 import {
   DeleteTriggerHandler,
@@ -126,6 +130,7 @@ const DATABASE = Symbol('DATABASE');
     WebhooksController,
     SchedulesController,
     ProjectsController,
+    AgentsController,
   ],
   providers: [
     { provide: CONFIG, useFactory: (): ServerConfig => loadConfig(process.env) },
@@ -158,6 +163,8 @@ const DATABASE = Symbol('DATABASE');
     },
     { provide: Publisher, useFactory: (c: ServerConfig) => new GitHubPublisher(c.ghBin), inject: [CONFIG] },
     { provide: AgentCatalog, useFactory: (c: ServerConfig) => new FileAgentCatalog(c.agentsDir), inject: [CONFIG] },
+    { provide: AgentFolders, useFactory: (c: ServerConfig) => new FileAgentFolders(c.agentsDir), inject: [CONFIG] },
+    CreateAgentHandler,
     {
       provide: WorkFolders,
       useFactory: (c: ServerConfig) => new DataDirWorkFolders(join(c.dataDir, 'work')),
