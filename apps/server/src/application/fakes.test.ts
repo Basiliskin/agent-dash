@@ -16,7 +16,7 @@ import type {
   WorkFileView,
 } from '@agent-board/events';
 import { attachmentFileName } from '../domain/attachments.js';
-import type { Card, Change, Lesson } from '../domain/card.js';
+import type { Card, Change, FailureAnalysis, Lesson } from '../domain/card.js';
 import type { NewAgent } from '../domain/new-agent.js';
 import { Attachments } from './attachments.js';
 import type { Project, ProjectChange } from '../domain/project.js';
@@ -29,7 +29,6 @@ import type {
   AgentProfile,
   BranchUpdate,
   CardSpec,
-  DraftAnswer,
   PublishInput,
   PullRequestRef,
   PullRequestStatus,
@@ -66,7 +65,6 @@ import {
   RepoCheck,
   Clock,
   IdGenerator,
-  LessonDrafter,
   LiveFeed,
   GitHubError,
   MergeRefusedError,
@@ -80,6 +78,7 @@ import {
   Workspaces,
   type NewAttachment,
 } from './ports.js';
+import { FailureAnalyser, LessonDrafter, MainCheckout, type Checkout, type DraftAnswer } from './sessions/ports.js';
 import { LessonDrafting } from './lesson-drafting.js';
 import { CardBackground, TaskBriefs, TaskLauncher } from './task-launcher.js';
 import { ChainPicker, NewCards } from './new-cards.js';
@@ -100,10 +99,21 @@ export class InMemoryCardStore extends CardStore {
   list(): Card[] {
     return [...this.cards.values()];
   }
+  readonly analysesById = new Map<string, FailureAnalysis>();
+  /** Makes the next `saveAll` throw before writing anything. */
+  failSaveAll = false;
   save(change: Change): void {
     this.cards.set(change.card.id, change.card);
     this.events.push(...change.events);
     for (const lesson of change.lessons ?? []) this.lessonsById.set(lesson.id, lesson);
+    for (const analysis of change.analyses ?? []) this.analysesById.set(analysis.id, analysis);
+  }
+  saveAll(changes: readonly Change[]): void {
+    if (this.failSaveAll) throw new Error('disk full');
+    for (const change of changes) this.save(change);
+  }
+  analyses(): FailureAnalysis[] {
+    return [...this.analysesById.values()];
   }
   lessons(): Lesson[] {
     return [...this.lessonsById.values()];
@@ -432,6 +442,50 @@ export class FakeDrafter extends LessonDrafter {
   draft(prompt: string): Promise<DraftAnswer> {
     this.prompts.push(prompt);
     return this.fail ? Promise.reject(new Error('claude exited with 1')) : Promise.resolve(this.answer);
+  }
+}
+
+/** Checkouts at `/analysis/<id>` of main at commit abc123, remembering which were opened and closed. */
+export class FakeCheckout extends MainCheckout {
+  readonly opened: { repoPath: string; analysisId: string }[] = [];
+  readonly closed: string[] = [];
+  fail = false;
+  failClose = false;
+  open(input: { repoPath: string; analysisId: string }): Promise<Checkout> {
+    if (this.fail) return Promise.reject(new Error('git fetch failed: no network'));
+    this.opened.push(input);
+    const path = `/analysis/${input.analysisId}`;
+    return Promise.resolve({
+      path,
+      base: 'main',
+      commit: 'abc123',
+      close: () => {
+        if (this.failClose) return Promise.reject(new Error('git worktree remove failed'));
+        this.closed.push(path);
+        return Promise.resolve();
+      },
+    });
+  }
+}
+
+/** Answers every analysis with `answer`, or what it makes of the prompt; fails when `fail` is set. Counts how many ran at once. */
+export class FakeAnalyser extends FailureAnalyser {
+  readonly prompts: string[] = [];
+  answer: DraftAnswer | ((prompt: string) => DraftAnswer) = {
+    text: '<analysis>{"proposals":[]}</analysis>',
+    costUsd: 0.25,
+  };
+  fail = false;
+  running = 0;
+  mostAtOnce = 0;
+  async analyse(input: { prompt: string }): Promise<DraftAnswer> {
+    this.prompts.push(input.prompt);
+    this.running += 1;
+    this.mostAtOnce = Math.max(this.mostAtOnce, this.running);
+    await new Promise((resolve) => setImmediate(resolve));
+    this.running -= 1;
+    if (this.fail) throw new Error('claude exited with 1');
+    return typeof this.answer === 'function' ? this.answer(input.prompt) : this.answer;
   }
 }
 

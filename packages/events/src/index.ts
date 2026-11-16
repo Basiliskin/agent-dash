@@ -25,6 +25,7 @@ export type * from './base.js';
 export type * from './task-events.js';
 import type { CardTransition, EventBase, ServerActor, UserActor, AgentActor } from './envelope.js';
 import type { TaskEvent } from './task-events.js';
+import type { PreventionEvent, PreventionLink } from './prevention.js';
 
 // ---------------------------------------------------------------------------
 // Card events
@@ -73,6 +74,8 @@ export interface CardCreated extends EventBase<'card.created', UserActor | Serve
   webhookCall?: WebhookCall;
   /** Files the user added to the goal; every task gets them. */
   attachments?: Attachment[];
+  /** The failed task a failure analysis made this prevention card for. */
+  prevention?: PreventionLink;
 }
 
 /** Backlog → Ready. The user is ready for the chain to start, or a schedule's or webhook's card is. */
@@ -408,7 +411,7 @@ export type LessonEvent =
 // ---------------------------------------------------------------------------
 
 /** Every event in the log. Narrow on `type`. */
-export type BoardEvent = CardEvent | TaskEvent | ChainEvent | LessonEvent;
+export type BoardEvent = CardEvent | TaskEvent | ChainEvent | LessonEvent | PreventionEvent;
 
 export type BoardEventType = BoardEvent['type'];
 
@@ -421,3 +424,4 @@ export type * from './agents.js';
 export type * from './limits.js';
 export type * from './session.js';
 export type * from './views.js';
+export type * from './prevention.js';

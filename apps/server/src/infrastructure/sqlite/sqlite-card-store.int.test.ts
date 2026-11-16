@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { FailureAnalysisResult } from '@agent-board/events';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -306,6 +307,56 @@ describe(SqliteCardStore.name, () => {
       store.save(duplicate);
     }).toThrow();
     expect(store.get(created.card.id)).toBeUndefined();
+    expect(db.prepare('SELECT COUNT(*) AS n FROM domain_events').get()?.['n']).toBe(0);
+  });
+
+  it('keeps a prevention card’s link and a failure analysis, and saves several changes at once', () => {
+    const store = new SqliteCardStore(openDatabase(':memory:'));
+    const failed = newChange();
+    const made = createCard(
+      {
+        title: 'One origin',
+        goal: 'G',
+        work: { kind: 'repo', repoPath: '/r' },
+        tasks: [{ agent: 'builder', title: 'Build' }],
+        prevention: { cardId: failed.card.id, taskId: 't1', key: 'checker-browser-one-origin' },
+      },
+      context(),
+    );
+    const analysis = {
+      id: 'a1',
+      cardId: failed.card.id,
+      taskId: 't1',
+      agent: 'checker',
+      failure: { kind: 'turn_limit', turns: 61, limit: 60 },
+      status: 'analysing',
+      requestedAt: 'then',
+    } as const;
+    store.save({ ...failed, analyses: [analysis] });
+    expect(store.analyses()).toEqual([analysis]);
+    const result: FailureAnalysisResult = {
+      kind: 'done',
+      made: [],
+      dropped: [],
+      costUsd: 0.3,
+      base: 'main',
+      commit: 'c',
+    };
+    store.saveAll([made, { card: failed.card, events: [], analyses: [{ ...analysis, status: 'done', result }] }]);
+    expect(store.get(made.card.id)?.prevention).toEqual(made.card.prevention);
+    expect(store.get(failed.card.id)?.prevention).toBeUndefined();
+    expect(store.analyses()).toEqual([{ ...analysis, status: 'done', result }]);
+  });
+
+  it('writes none of several changes when one of them fails', () => {
+    const db = openDatabase(':memory:');
+    const store = new SqliteCardStore(db);
+    const first = newChange();
+    const second = newChange();
+    expect(() => {
+      store.saveAll([first, { ...second, events: [...second.events, ...first.events] }]);
+    }).toThrow();
+    expect(store.list()).toEqual([]);
     expect(db.prepare('SELECT COUNT(*) AS n FROM domain_events').get()?.['n']).toBe(0);
   });
 

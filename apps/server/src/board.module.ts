@@ -28,7 +28,6 @@ import {
   RepoCheck,
   Clock,
   IdGenerator,
-  LessonDrafter,
   LiveFeed,
   Publisher,
   SessionLog,
@@ -95,6 +94,7 @@ import { GetLessonsHandler } from './application/lesson-queries.js';
 import { AcceptLessonHandler, DiscardLessonHandler, RedraftLessonHandler } from './application/review-lesson.js';
 import { SchedulerTimer } from './infrastructure/scheduler-timer.js';
 import { ClaudeCliRunner } from './infrastructure/claude/claude-cli-runner.js';
+import { LessonDrafter } from './application/sessions/ports.js';
 import { ClaudeLessonDrafter } from './infrastructure/claude/claude-lesson-drafter.js';
 import { loadConfig, type ServerConfig } from './infrastructure/config.js';
 import { FileAgentCatalog } from './infrastructure/file-agent-catalog.js';

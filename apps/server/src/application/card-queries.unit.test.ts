@@ -1,6 +1,6 @@
 import { deleteCard } from '../domain/archive.js';
 import { describe, expect, it } from 'vitest';
-import { createCard, moveCardToReady, type Card } from '../domain/card.js';
+import { createCard, moveCardToReady, type Card, type FailureAnalysis } from '../domain/card.js';
 import { pauseTask } from '../domain/control.js';
 import { finishedChain } from '../domain/fixtures.test.js';
 import { CardNotFoundError } from './card-access.js';
@@ -128,6 +128,53 @@ describe(GetCardHandler.name, () => {
     expect(view).toMatchObject({ id: card.id, goal: 'G', sessionLines: [{ text: 'x' }] });
     expect(view).not.toHaveProperty('rejectsTo');
     expect(view).not.toHaveProperty('folder');
+    expect(view).not.toHaveProperty('prevention');
+    expect(view).not.toHaveProperty('preventions');
+  });
+
+  it('links a failed card and its prevention cards both ways', async () => {
+    const { cards, store, log, policy, card, folders } = appWithCard();
+    const made = createCard(
+      {
+        title: 'One origin',
+        goal: 'G',
+        work: { kind: 'repo', repoPath: '/r' },
+        tasks: [{ agent: 'builder', title: 'B' }],
+        prevention: { cardId: card.id, taskId: 't', key: 'one-origin' },
+      },
+      cards.context(),
+    );
+    const analysis: FailureAnalysis = {
+      id: 'a',
+      cardId: card.id,
+      taskId: 't',
+      agent: 'builder',
+      failure: { kind: 'time_limit', elapsedMs: 1, limitMs: 1 },
+      status: 'done',
+      requestedAt: 'T',
+      result: {
+        kind: 'done',
+        made: [{ cardId: made.card.id, key: 'one-origin', title: 'One origin' }],
+        dropped: [],
+        costUsd: 0.5,
+        base: 'main',
+        commit: 'abc',
+      },
+    };
+    store.save({ ...made, analyses: [analysis] });
+    const handler = new GetCardHandler(cards, log, policy, folders);
+    expect((await handler.execute(new GetCardQuery(made.card.id))).prevention).toEqual({
+      cardId: card.id,
+      cardTitle: card.title,
+      taskId: 't',
+      key: 'one-origin',
+    });
+    expect((await handler.execute(new GetCardQuery(card.id))).preventions).toEqual([
+      expect.objectContaining({
+        status: 'done',
+        made: [{ cardId: made.card.id, key: 'one-origin', title: 'One origin', column: 'backlog' }],
+      }),
+    ]);
   });
 
   it('gives a general-work card its folder and no repo', async () => {

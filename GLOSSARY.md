@@ -96,6 +96,18 @@ _Avoid_: Rerun, playback
 A proposed change to one agent's instructions, drafted from a rejection comment. It changes nothing until the user accepts it.
 _Avoid_: Learning, feedback, agent diff
 
+**Failure analysis**:
+The read-only session the server runs once when a task fails on its limits or a crash. It reads the failed session against a fresh checkout of the project's main and proposes prevention cards, saying which ideas it dropped and why. Its cost shows on the failed card, outside the card's budget.
+_Avoid_: Post-mortem, root cause analysis, retro
+
+**Prevention card**:
+A card the server makes in Backlog from a failure analysis, with the build chain, to stop a failure happening again. It names the failed card and task, the failed card lists it, and it never starts without the user. Its own failures make no more prevention cards.
+_Avoid_: Fix card, follow-up, remediation
+
+**Prevention key**:
+A prevention card's short, stable name for its idea, such as `checker-browser-one-origin`. While a card with a key is not Done, no other prevention card gets that key.
+_Avoid_: Fingerprint, dedupe id
+
 **Handoff note**:
 What every task ends with, in four parts: Done, Found, Left and Risks. The next task in a chain cannot start until all four are present.
 _Avoid_: Summary, final message

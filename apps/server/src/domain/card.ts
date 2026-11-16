@@ -10,9 +10,6 @@ import type {
   EventId,
   HandoffNote,
   IsoTimestamp,
-  LessonDraft,
-  LessonId,
-  LessonStatus,
   ProjectId,
   PlanEdit,
   Question,
@@ -24,8 +21,12 @@ import type {
   TaskId,
   TaskStatus,
   CardAttachment,
+  PreventionLink,
 } from '@agent-board/events';
 import { DomainError } from './domain-error.js';
+import type { FailureAnalysis, Lesson } from './types.js';
+
+export type { FailureAnalysis, Lesson } from './types.js';
 
 export interface Task {
   readonly id: TaskId;
@@ -86,6 +87,8 @@ export interface Card {
   readonly attachments?: readonly CardAttachment[];
   /** The Done card left the Board: archived (on the Archive page), or deleted for good (shown nowhere), and when. */
   readonly away?: { readonly kind: 'archived' | 'deleted'; readonly at: IsoTimestamp };
+  /** The failed task a failure analysis made this prevention card for. Its own failures make no more cards. */
+  readonly prevention?: PreventionLink;
 }
 
 /** The issue behind an issue card: whether it has left (closed or unlabelled), and the comment made on approve. */
@@ -127,21 +130,8 @@ export interface Change {
   readonly events: readonly BoardEvent[];
   /** Lessons asked for or changed by the same command, written in the same transaction. */
   readonly lessons?: readonly Lesson[];
-}
-
-/** A proposed change to one agent's instructions, drafted from a rejection comment. */
-export interface Lesson {
-  readonly id: LessonId;
-  readonly cardId: CardId;
-  /** The task the rejection reopened; the lesson is for its agent. */
-  readonly taskId: TaskId;
-  readonly agent: string;
-  readonly comment: string;
-  readonly status: LessonStatus;
-  readonly requestedAt: IsoTimestamp;
-  /** The reopened task's handoff note as it was when rejected; reopening clears it from the task. */
-  readonly handoffNote?: HandoffNote;
-  readonly draft?: LessonDraft;
+  /** Failure analyses asked for or settled by the same command, written in the same transaction. */
+  readonly analyses?: readonly FailureAnalysis[];
 }
 
 export { DomainError };
@@ -174,6 +164,8 @@ export interface NewCard {
   readonly issue?: IssueLink;
   /** The webhook call creating the card; the server creates it then too. */
   readonly webhookCall?: WebhookCall;
+  /** The failed task a failure analysis is making this card for; the server creates it then too. */
+  readonly prevention?: PreventionLink;
 }
 
 export function createCard(input: NewCard, ctx: EventContext): Change {
@@ -217,13 +209,17 @@ export function createCard(input: NewCard, ctx: EventContext): Change {
   return { card, events: [event] };
 }
 
-/** What a schedule run or an issue adds to a new card and its event; a card the user creates has neither. */
+/**
+ * What a schedule run, an issue, a webhook call or a failure analysis adds to a new card and its event; a card the
+ * user creates has none of them.
+ */
 function origin(input: NewCard): {
-  card: Pick<Card, 'schedule' | 'issue' | 'webhook'>;
-  event: { scheduledRun?: ScheduledRun; issue?: IssueLink; webhookCall?: WebhookCall };
+  card: Pick<Card, 'schedule' | 'issue' | 'webhook' | 'prevention'>;
+  event: { scheduledRun?: ScheduledRun; issue?: IssueLink; webhookCall?: WebhookCall; prevention?: PreventionLink };
   actor: typeof SERVER | typeof USER;
 } {
-  const { scheduledRun, issue, webhookCall } = input;
+  const { scheduledRun, issue, webhookCall, prevention } = input;
+  if (prevention) return { card: { prevention }, event: { prevention }, actor: SERVER };
   if (scheduledRun) {
     return {
       card: { schedule: { name: scheduledRun.schedule, dueAt: scheduledRun.dueAt } },

@@ -62,6 +62,7 @@ function originOf(card: Card): CardOriginView | undefined {
   if (card.schedule) return { kind: 'schedule', label: card.schedule.name };
   if (card.issue) return { kind: 'issue', label: `#${String(card.issue.number)}` };
   if (card.webhook) return { kind: 'webhook', label: card.webhook.name };
+  if (card.prevention) return { kind: 'prevention', label: card.prevention.key };
   return undefined;
 }
 

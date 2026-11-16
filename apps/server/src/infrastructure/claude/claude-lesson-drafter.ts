@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { LessonDrafter, type DraftAnswer } from '../../application/ports.js';
+import { LessonDrafter, type DraftAnswer } from '../../application/sessions/ports.js';
 
 export interface ClaudeLessonDrafterOptions {
   /** The `claude` executable; tests point this at the fake. */
