@@ -1,0 +1,565 @@
+<!doctype html>
+<!--
+  PROTOTYPE — throwaway, not production code.
+  Question: when a card's pull request is merged, what card should the server make to ask
+  "should a deterministic rule now hold what this card settled?" — which merges make one,
+  one card per merge or one that collects them, where it lands, with which chain, and what
+  stops it from looping. Everything is in memory; reload to start over.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>PROTOTYPE · Rule check card after a merge</title>
+    <style>
+      body {
+        font:
+          14px/1.45 system-ui,
+          sans-serif;
+        margin: 0;
+        background: #f6f6f4;
+        color: #222;
+      }
+      header {
+        background: #2b2b2b;
+        color: #fff;
+        padding: 10px 16px;
+      }
+      header b {
+        background: #e3b341;
+        color: #000;
+        padding: 1px 6px;
+        border-radius: 3px;
+        margin-right: 8px;
+      }
+      main {
+        display: grid;
+        grid-template-columns: 340px 1fr 420px;
+        gap: 12px;
+        padding: 12px;
+      }
+      section {
+        background: #fff;
+        border: 1px solid #ddd;
+        border-radius: 6px;
+        padding: 10px 12px;
+      }
+      h2 {
+        font-size: 13px;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: #666;
+        margin: 4px 0 8px;
+      }
+      fieldset {
+        border: 1px solid #e3e3e3;
+        border-radius: 4px;
+        margin: 0 0 8px;
+        padding: 6px 8px;
+      }
+      legend {
+        font-weight: 600;
+        font-size: 12px;
+      }
+      label {
+        display: block;
+        font-size: 13px;
+      }
+      button {
+        font: inherit;
+        font-size: 12px;
+        padding: 3px 8px;
+        margin: 2px 2px 2px 0;
+        cursor: pointer;
+      }
+      .cols {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 6px;
+      }
+      .col {
+        background: #f1f1ee;
+        border-radius: 4px;
+        padding: 6px;
+        min-height: 120px;
+      }
+      .col h3 {
+        margin: 0 0 6px;
+        font-size: 12px;
+        color: #555;
+      }
+      .tile {
+        background: #fff;
+        border: 1px solid #d6d6d6;
+        border-radius: 4px;
+        padding: 5px 6px;
+        margin-bottom: 6px;
+        font-size: 12px;
+      }
+      .tile.rc {
+        border-left: 4px solid #6a5acd;
+      }
+      .tile.prev {
+        border-left: 4px solid #d9822b;
+      }
+      .tile .meta {
+        color: #777;
+        font-size: 11px;
+      }
+      .tile.flash {
+        outline: 2px solid #6a5acd;
+      }
+      .events div {
+        font:
+          12px ui-monospace,
+          monospace;
+        border-bottom: 1px dotted #ddd;
+        padding: 2px 0;
+      }
+      .events .new {
+        background: #fff7d6;
+      }
+      .ev-skip {
+        color: #a33;
+      }
+      pre {
+        font:
+          11px/1.35 ui-monospace,
+          monospace;
+        background: #fafafa;
+        border: 1px solid #eee;
+        padding: 6px;
+        max-height: 340px;
+        overflow: auto;
+        white-space: pre-wrap;
+      }
+      .goal {
+        white-space: pre-wrap;
+        font-size: 12px;
+        background: #f4f2ff;
+        border: 1px solid #d9d4ff;
+        padding: 6px;
+        border-radius: 4px;
+      }
+      .note {
+        color: #666;
+        font-size: 12px;
+      }
+      #goal {
+        white-space: pre-wrap;
+      }
+      .new-card label {
+        display: inline-block;
+        margin-right: 8px;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <b>PROTOTYPE</b>Rule check card after each merged pull request — push the cases with the buttons, change the
+      policy on the left and watch what the server would make.
+    </header>
+    <main>
+      <div>
+        <section>
+          <h2>Policy</h2>
+          <fieldset>
+            <legend>1. Which merges make one</legend>
+            <label
+              ><input type="radio" name="trigger" value="board" checked /> Merge PR on the Board only (the only merge
+              the server sees)</label
+            >
+            <label
+              ><input type="radio" name="trigger" value="done" /> Also a card reaching Done with no pull request
+              (non-GitHub repo)</label
+            >
+          </fieldset>
+          <fieldset>
+            <legend>2. One card or many</legend>
+            <label><input type="radio" name="group" value="each" checked /> One new card per merge</label>
+            <label
+              ><input type="radio" name="group" value="collect" /> Collect: add to the project's open Backlog rule check
+              card; a new one once it leaves Backlog</label
+            >
+            <label
+              ><input type="radio" name="group" value="batch" /> Batch: one card per
+              <input id="batchN" type="number" value="3" min="2" style="width: 40px" /> merges (they wait unseen until
+              then)</label
+            >
+          </fieldset>
+          <fieldset>
+            <legend>3. Skip</legend>
+            <label><input type="checkbox" checked disabled /> A rule check card's own merge (loop guard, always)</label>
+            <label
+              ><input type="checkbox" id="skipPrev" /> A prevention card's merge (it already proved itself with a
+              test)</label
+            >
+            <label><input type="checkbox" id="skipDocs" checked /> A merge that changed only docs (*.md)</label>
+            <label><input type="checkbox" id="skipProjectOff" checked /> Projects with the setting turned off</label>
+          </fieldset>
+          <fieldset>
+            <legend>4. Where it lands</legend>
+            <label
+              ><input type="radio" name="lands" value="backlog" checked /> Backlog (nothing starts without you)</label
+            >
+            <label
+              ><input type="radio" name="lands" value="ready" /> Ready (starts on its own when a slot is free)</label
+            >
+          </fieldset>
+          <fieldset>
+            <legend>5. Chain</legend>
+            <label
+              ><input type="radio" name="chain" value="build" checked /> build: builder → reviewer (builder decides and
+              adds the rule, or says none)</label
+            >
+            <label
+              ><input type="radio" name="chain" value="decide" /> investigator (read-only, proposes rules) ✋checkpoint
+              → builder → reviewer</label
+            >
+          </fieldset>
+          <p class="note">
+            Changing the policy does not rewrite what already happened; it applies to the next action. Use Reset to
+            replay a scenario under a new policy.
+          </p>
+        </section>
+        <section style="margin-top: 12px">
+          <h2>Scenarios</h2>
+          <button data-s="three">Three merges in a row</button>
+          <button data-s="loop">Merge a rule check card (loop guard)</button>
+          <button data-s="prev">Merge a prevention card</button>
+          <button data-s="docs">Merge a docs-only card</button>
+          <button data-s="leave">Collect card leaves Backlog, then another merge</button>
+          <button data-s="del">Delete the open rule check card, then merge</button>
+          <button data-s="nogh">Card Done on a non-GitHub project</button>
+          <button data-s="off">Merge on a project with the setting off</button>
+          <br /><button id="reset" style="margin-top: 6px">Reset</button>
+        </section>
+      </div>
+
+      <div>
+        <section class="new-card">
+          <h2>Make a card (already Done, as if its chain ran)</h2>
+          <label
+            >Project
+            <select id="ncProject"></select
+          ></label>
+          <label
+            >Kind
+            <select id="ncKind">
+              <option value="normal">normal</option>
+              <option value="prevention">prevention</option>
+            </select></label
+          >
+          <label><input type="checkbox" id="ncDocs" /> changed only docs</label>
+          <button id="ncAdd">Add Done card</button>
+        </section>
+        <section style="margin-top: 12px">
+          <h2>Board</h2>
+          <div class="cols" id="board"></div>
+        </section>
+        <section style="margin-top: 12px">
+          <h2>Last rule check card's goal</h2>
+          <div id="goal" class="note">None made yet.</div>
+        </section>
+      </div>
+
+      <div>
+        <section>
+          <h2>Events (newest first)</h2>
+          <div class="events" id="events"></div>
+        </section>
+        <section style="margin-top: 12px">
+          <h2>Full state</h2>
+          <pre id="state"></pre>
+        </section>
+      </div>
+    </main>
+
+    <script>
+      const PROJECTS = [
+        { id: 'p1', name: 'agent-dash', github: true, rulesCheck: true },
+        { id: 'p2', name: 'notes (no GitHub)', github: false, rulesCheck: true },
+        { id: 'p3', name: 'side-project (setting off)', github: true, rulesCheck: false },
+      ];
+      let S, flashId, newEventsFrom;
+      function reset() {
+        S = { cards: [], events: [], pendingBatch: {}, nextCard: 1, nextPr: 40 };
+        flashId = null;
+        newEventsFrom = 0;
+      }
+      reset();
+
+      const pol = () => ({
+        trigger: document.querySelector('[name=trigger]:checked').value,
+        group: document.querySelector('[name=group]:checked').value,
+        batchN: Math.max(2, +document.getElementById('batchN').value || 3),
+        skipPrev: document.getElementById('skipPrev').checked,
+        skipDocs: document.getElementById('skipDocs').checked,
+        skipProjectOff: document.getElementById('skipProjectOff').checked,
+        lands: document.querySelector('[name=lands]:checked').value,
+        chain: document.querySelector('[name=chain]:checked').value,
+      });
+      const proj = (id) => PROJECTS.find((p) => p.id === id);
+      const card = (id) => S.cards.find((c) => c.id === id);
+      const ev = (type, cardId, extra = {}) => S.events.push({ n: S.events.length + 1, type, cardId, ...extra });
+
+      function addDone(projectId, kind, docsOnly) {
+        const p = proj(projectId);
+        const id = 'C' + S.nextCard++;
+        const c = {
+          id,
+          title: `${kind === 'prevention' ? 'Prevention: ' : ''}Work ${id}`,
+          projectId,
+          kind,
+          docsOnly,
+          column: 'done',
+          tasks: [],
+        };
+        if (p.github) {
+          c.pullRequest = '#' + S.nextPr++;
+          c.merged = false;
+        }
+        S.cards.push(c);
+        ev('card.created', id, { kind });
+        ev(
+          'card.approved',
+          id,
+          c.pullRequest ? { pullRequest: c.pullRequest } : { note: 'no GitHub: Done, branch left for you' },
+        );
+        if (!p.github) afterMerge(c, 'done_without_pr');
+        return c;
+      }
+
+      function mergePr(id) {
+        const c = card(id);
+        if (!c.pullRequest || c.merged) return;
+        c.merged = true;
+        ev('card.pull_request_merged', id, { pullRequest: c.pullRequest });
+        afterMerge(c, 'merged');
+      }
+
+      // The rule under test: what happens after a card's work lands.
+      function afterMerge(c, how) {
+        const P = pol();
+        const p = proj(c.projectId);
+        const skip = (why) => ev('rules_check.skipped', c.id, { why });
+        if (how === 'done_without_pr' && P.trigger !== 'done')
+          return skip('Done without a pull request; policy counts only merges');
+        if (c.kind === 'rules_check') return skip('it is a rule check card (loop guard)');
+        if (c.kind === 'prevention' && P.skipPrev) return skip('prevention card');
+        if (c.docsOnly && P.skipDocs) return skip('changed only docs');
+        if (!p.rulesCheck && P.skipProjectOff) return skip(`project ${p.name} has rule checks off`);
+
+        const source = { cardId: c.id, title: c.title, pullRequest: c.pullRequest ?? '(no PR)' };
+        if (P.group === 'collect') {
+          const open = S.cards.find(
+            (x) => x.kind === 'rules_check' && x.projectId === c.projectId && x.column === 'backlog' && !x.deleted,
+          );
+          if (open) {
+            open.sources.push(source);
+            open.goal = goalFor(open.sources);
+            ev('card.rules_check_extended', open.id, { added: c.id, now: open.sources.length });
+            flashId = open.id;
+            return;
+          }
+        }
+        if (P.group === 'batch') {
+          const q = (S.pendingBatch[c.projectId] ??= []);
+          q.push(source);
+          if (q.length < P.batchN) return ev('rules_check.queued', c.id, { waiting: `${q.length}/${P.batchN}` });
+          S.pendingBatch[c.projectId] = [];
+          return makeRulesCard(c.projectId, q, P);
+        }
+        makeRulesCard(c.projectId, [source], P);
+      }
+
+      function makeRulesCard(projectId, sources, P) {
+        const id = 'C' + S.nextCard++;
+        const chain =
+          P.chain === 'build'
+            ? ['builder: Add the rule, or say none is needed', 'reviewer: Review the change']
+            : ['investigator: Propose rules ✋', 'builder: Add the chosen rules', 'reviewer: Review the change'];
+        const rc = {
+          id,
+          title: 'Rule check: ' + sources.map((s) => s.title).join(', '),
+          projectId,
+          kind: 'rules_check',
+          column: P.lands,
+          chain,
+          sources: [...sources],
+          goal: goalFor(sources),
+          docsOnly: false,
+        };
+        S.cards.push(rc);
+        ev('card.created', id, { kind: 'rules_check', column: P.lands, from: sources.map((s) => s.cardId) });
+        flashId = id;
+      }
+
+      function goalFor(sources) {
+        const list = sources.map((s) => `- ${s.title} (${s.cardId}, pull request ${s.pullRequest})`).join('\n');
+        return (
+          `These cards' work was merged:\n${list}\n\n` +
+          `Read each one's diff and handoff notes. For anything they settled that an agent could quietly undo later ` +
+          `(a layer rule, a naming rule, a forbidden call, a shape every file must have), decide whether a deterministic ` +
+          `check should hold it: an ESLint rule, a dependency-cruiser rule, a type, a test, a hook.\n\n` +
+          `If one should, add it with a test that fails on the old pattern, and pass npm run check:full. ` +
+          `If none should, change nothing and say why under Found, one line per card.`
+        );
+      }
+
+      function move(id, column) {
+        const c = card(id);
+        const from = c.column;
+        c.column = column;
+        ev('card.moved', id, { from, to: column });
+      }
+      function finish(id) {
+        const c = card(id);
+        c.column = 'done';
+        ev(
+          'card.approved',
+          id,
+          c.projectId && proj(c.projectId).github ? { pullRequest: (c.pullRequest = '#' + S.nextPr++) } : {},
+        );
+        if (c.pullRequest) c.merged = false;
+        else afterMerge(c, 'done_without_pr');
+      }
+      function del(id) {
+        const c = card(id);
+        c.deleted = true;
+        ev('card.deleted', id, { fromColumn: c.column });
+      }
+
+      // ---------- scenarios ----------
+      const SCEN = {
+        three: () => {
+          for (let i = 0; i < 3; i++) mergePr(addDone('p1', 'normal', false).id);
+        },
+        loop: () => {
+          const c = addDone('p1', 'normal', false);
+          mergePr(c.id);
+          const rc = S.cards.findLast((x) => x.kind === 'rules_check');
+          if (!rc) return;
+          if (rc.column === 'backlog') move(rc.id, 'ready');
+          move(rc.id, 'running');
+          finish(rc.id);
+          mergePr(rc.id);
+        },
+        prev: () => mergePr(addDone('p1', 'prevention', false).id),
+        docs: () => mergePr(addDone('p1', 'normal', true).id),
+        leave: () => {
+          mergePr(addDone('p1', 'normal', false).id);
+          const rc = S.cards.findLast((x) => x.kind === 'rules_check' && x.column === 'backlog');
+          if (rc) move(rc.id, 'ready');
+          mergePr(addDone('p1', 'normal', false).id);
+        },
+        del: () => {
+          mergePr(addDone('p1', 'normal', false).id);
+          const rc = S.cards.findLast((x) => x.kind === 'rules_check' && x.column === 'backlog' && !x.deleted);
+          if (rc) del(rc.id);
+          mergePr(addDone('p1', 'normal', false).id);
+        },
+        nogh: () => addDone('p2', 'normal', false),
+        off: () => mergePr(addDone('p3', 'normal', false).id),
+      };
+
+      function act(fn) {
+        newEventsFrom = S.events.length;
+        flashId = null;
+        fn();
+        render();
+      }
+
+      // ---------- render ----------
+      const COLS = ['backlog', 'ready', 'running', 'needs_review', 'done'];
+      function render() {
+        const b = document.getElementById('board');
+        b.innerHTML = '';
+        for (const col of COLS) {
+          const d = document.createElement('div');
+          d.className = 'col';
+          d.innerHTML = `<h3>${col.replace('_', ' ')}</h3>`;
+          for (const c of S.cards.filter((x) => x.column === col && !x.deleted)) {
+            const t = document.createElement('div');
+            t.className =
+              'tile' +
+              (c.kind === 'rules_check' ? ' rc' : c.kind === 'prevention' ? ' prev' : '') +
+              (c.id === flashId ? ' flash' : '');
+            const p = proj(c.projectId);
+            let meta = `${c.id} · ${p.name}`;
+            if (c.docsOnly) meta += ' · docs only';
+            if (c.pullRequest) meta += ` · PR ${c.pullRequest}${c.merged ? ' merged' : ''}`;
+            if (c.kind === 'rules_check') meta += ` · from ${c.sources.map((s) => s.cardId).join(', ')}`;
+            t.innerHTML = `<div>${c.title}</div><div class="meta">${meta}</div>`;
+            const btn = (label, f) => {
+              const x = document.createElement('button');
+              x.textContent = label;
+              x.onclick = () => act(f);
+              t.appendChild(x);
+            };
+            if (col === 'done' && c.pullRequest && !c.merged) btn('Merge PR', () => mergePr(c.id));
+            if (col === 'backlog') {
+              btn('Move to Ready', () => move(c.id, 'ready'));
+              btn('Delete', () => del(c.id));
+            }
+            if (col === 'ready') btn('Start', () => move(c.id, 'running'));
+            if (col === 'running') btn('Finish → review', () => move(c.id, 'needs_review'));
+            if (col === 'needs_review') btn('Approve', () => finish(c.id));
+            if (c.kind === 'rules_check') {
+              const g = document.createElement('button');
+              g.textContent = 'Show goal';
+              g.onclick = () => showGoal(c);
+              t.appendChild(g);
+            }
+            d.appendChild(t);
+          }
+          b.appendChild(d);
+        }
+        const last = S.cards.findLast((x) => x.kind === 'rules_check' && !x.deleted);
+        if (last) showGoal(last);
+        else document.getElementById('goal').textContent = 'None made yet.';
+
+        document.getElementById('events').innerHTML =
+          [...S.events]
+            .reverse()
+            .map((e) => {
+              const { n, type, cardId, ...rest } = e;
+              const cls = (n > newEventsFrom ? 'new ' : '') + (type === 'rules_check.skipped' ? 'ev-skip' : '');
+              return `<div class="${cls}">${n}. ${type} <b>${cardId}</b> ${Object.keys(rest).length ? JSON.stringify(rest) : ''}</div>`;
+            })
+            .join('') || '<span class="note">No events yet.</span>';
+        document.getElementById('state').textContent = JSON.stringify(
+          { policy: pol(), projects: PROJECTS, ...S },
+          null,
+          2,
+        );
+      }
+      function showGoal(c) {
+        document.getElementById('goal').innerHTML = `<b>${c.id} · ${c.column}</b>\nChain: ${c.chain.join(' → ')}\n\n`;
+        const g = document.createElement('div');
+        g.className = 'goal';
+        g.textContent = c.goal;
+        document.getElementById('goal').appendChild(g);
+      }
+
+      // ---------- wiring ----------
+      document.getElementById('ncProject').innerHTML = PROJECTS.map(
+        (p) => `<option value="${p.id}">${p.name}</option>`,
+      ).join('');
+      document.getElementById('ncAdd').onclick = () =>
+        act(() =>
+          addDone(
+            document.getElementById('ncProject').value,
+            document.getElementById('ncKind').value,
+            document.getElementById('ncDocs').checked,
+          ),
+        );
+      document.querySelectorAll('[data-s]').forEach((b) => (b.onclick = () => act(SCEN[b.dataset.s])));
+      document.getElementById('reset').onclick = () => {
+        reset();
+        render();
+      };
+      document.querySelectorAll('input').forEach((i) => (i.onchange = render));
+      render();
+    </script>
+  </body>
+</html>
