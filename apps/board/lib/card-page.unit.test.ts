@@ -1,54 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { CardDetailView, SessionLineView, TaskView, TraceEntryView } from '@agent-board/events';
-import {
-  OVERVIEW,
-  SESSION_FILTERS,
-  filterSession,
-  initialPane,
-  initialTab,
-  linesOf,
-  originText,
-  railNote,
-  sessionCounts,
-  taskRun,
-  taskTabs,
-} from './card-page';
+import { OVERVIEW, initialPane, initialTab, linesOf, originText, railNote, taskRun, taskTabs } from './card-page';
 
-const line = (id: string, kind: SessionLineView['kind'], text: string, extra: Partial<SessionLineView> = {}) =>
-  ({ id, taskId: 't1', at: '2026-11-14T10:00:00Z', kind, text, ...extra }) satisfies SessionLineView;
-
-const lines = [
-  line('1', 'init', 'start'),
-  line('2', 'assistant_text', 'Reading the store'),
-  line('3', 'tool_call', 'Read store.ts'),
-  line('4', 'tool_result', 'export class Store', { isError: false }),
-  line('5', 'tool_result', 'Build failed', { isError: true }),
-  line('6', 'permission_denied', 'git push'),
-  line('7', 'other', 'thinking'),
-  line('8', 'result', 'Done'),
-];
-
-describe('session filters', () => {
-  it('lists the chips in order', () => {
-    expect(SESSION_FILTERS.map((f) => f.key)).toEqual(['messages', 'tools', 'errors', 'all']);
-  });
-
-  it('counts what each filter shows', () => {
-    expect(sessionCounts(lines)).toEqual({ messages: 2, tools: 4, errors: 2, all: 8 });
-  });
-
-  it('shows what the agent said, the tools, the errors, or everything', () => {
-    const ids = (filter: Parameters<typeof filterSession>[1]) => filterSession(lines, filter, '').map((l) => l.id);
-    expect(ids('messages')).toEqual(['2', '8']);
-    expect(ids('tools')).toEqual(['3', '4', '5', '6']);
-    expect(ids('errors')).toEqual(['5', '6']);
-    expect(ids('all')).toHaveLength(8);
-  });
-
-  it('narrows to lines containing the search, ignoring case and spaces around it', () => {
-    expect(filterSession(lines, 'all', '  STORE ').map((l) => l.id)).toEqual(['2', '3', '4']);
-  });
-});
+const line = (id: string, kind: SessionLineView['kind'], text: string) =>
+  ({ id, taskId: 't1', at: '2026-11-14T10:00:00Z', kind, text }) satisfies SessionLineView;
 
 const result = (taskId: string, turns?: number, durationMs?: number, costUsd?: number): TraceEntryView => ({
   at: 'T',

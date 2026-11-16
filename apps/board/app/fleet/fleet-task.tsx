@@ -6,7 +6,7 @@ import type { FleetTaskView } from '@agent-board/events';
 import { linesOf } from '../../lib/card-page';
 import { meters, statusText, troubles } from '../../lib/fleet';
 import { ControlButtons } from '../card-header';
-import { CardSession } from '../card-session';
+import { SessionTurns } from '../session-turns';
 import { useLiveCard } from '../use-live-card';
 import '../card.css';
 
@@ -14,7 +14,7 @@ interface PaneProps {
   readonly task: FleetTaskView;
 }
 
-/** The picked task: its card and step, Pause/Resume/Kill, what is wrong, its limits as meters, and its live session. */
+/** The picked task: its card and step, Pause/Resume/Kill, what is wrong, its limits as meters, and its live session as turns. */
 export function FleetTaskPane({ task }: PaneProps): ReactElement {
   const { card, error } = useLiveCard(task.cardId);
   return (
@@ -49,7 +49,11 @@ export function FleetTaskPane({ task }: PaneProps): ReactElement {
         ))}
       </div>
       {error && <p className="error">{error}</p>}
-      {card ? <CardSession lines={linesOf(card, task.taskId)} start="all" /> : <p className="dim">Loading…</p>}
+      {card ? (
+        <SessionTurns lines={linesOf(card, task.taskId)} running={task.status === 'running'} />
+      ) : (
+        <p className="dim">Loading…</p>
+      )}
     </>
   );
 }

@@ -15,7 +15,7 @@ import {
   type TaskTab,
 } from '../lib/card-page';
 import { duration } from '../lib/fleet';
-import { CardSession } from './card-session';
+import { SessionTurns } from './session-turns';
 import { ReplayView } from './replay-view';
 
 interface RailProps {
@@ -95,7 +95,7 @@ export function TaskPane({ card, task, trace }: TaskPaneProps): ReactElement {
         ))}
       </div>
       {tab === 'handoff' && <Handoff task={task} />}
-      {tab === 'session' && <CardSession lines={lines} />}
+      {tab === 'session' && <SessionTurns lines={lines} running={task.status === 'running'} />}
       {tab === 'replay' && <ReplayView lines={lines} />}
       {tab === 'details' && <Details task={task} run={taskRun(trace, task.id)} />}
     </div>

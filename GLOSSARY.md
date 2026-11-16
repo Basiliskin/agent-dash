@@ -96,6 +96,14 @@ _Avoid_: Audit log, history, timeline
 Playing a finished task's session back on its card, line by line in its own rhythm, to see how the agent got there. Nothing runs again.
 _Avoid_: Rerun, playback
 
+**Turn**:
+One message from the agent and the tool uses after it, until it speaks again. Fleet shows a task's session as turns, newest first, with the newest pinned open.
+_Avoid_: Step, round
+
+**Tool use**:
+One tool call in a session and the output it got back, shown as a single row; it is waiting until the output arrives.
+_Avoid_: Tool step, action
+
 **Lesson**:
 A proposed change to one agent's instructions, drafted from a rejection comment. It changes nothing until the user accepts it.
 _Avoid_: Learning, feedback, agent diff

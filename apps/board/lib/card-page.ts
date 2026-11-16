@@ -3,46 +3,6 @@ import { money } from './board';
 import { duration } from './fleet';
 import { preventionOrigin } from './prevention';
 
-/** The session filters on a task's Session tab, in the order the chips show them. */
-export const SESSION_FILTERS = [
-  { key: 'messages', label: 'Messages' },
-  { key: 'tools', label: 'Tools' },
-  { key: 'errors', label: 'Errors' },
-  { key: 'all', label: 'All' },
-] as const;
-
-export type SessionFilter = (typeof SESSION_FILTERS)[number]['key'];
-
-/** Whether a session line belongs under a filter: what the agent said, the tools it used, what went wrong, or all. */
-function belongs(line: SessionLineView, filter: SessionFilter): boolean {
-  switch (filter) {
-    case 'messages':
-      return line.kind === 'assistant_text' || line.kind === 'result';
-    case 'tools':
-      return line.kind === 'tool_call' || line.kind === 'tool_result' || line.kind === 'permission_denied';
-    case 'errors':
-      return line.isError === true || line.kind === 'permission_denied';
-    case 'all':
-      return true;
-  }
-}
-
-/** How many of the lines each filter shows, for the counts on the chips. */
-export function sessionCounts(lines: readonly SessionLineView[]): Record<SessionFilter, number> {
-  const count = (filter: SessionFilter) => lines.filter((line) => belongs(line, filter)).length;
-  return { messages: count('messages'), tools: count('tools'), errors: count('errors'), all: lines.length };
-}
-
-/** The lines a filter shows, narrowed to those whose text contains the search, ignoring case. */
-export function filterSession(
-  lines: readonly SessionLineView[],
-  filter: SessionFilter,
-  search: string,
-): SessionLineView[] {
-  const wanted = search.trim().toLowerCase();
-  return lines.filter((line) => belongs(line, filter) && line.text.toLowerCase().includes(wanted));
-}
-
 /** What a task's sessions reported, summed over its runs: a task sent back runs more than once. */
 export interface TaskRun {
   readonly turns: number;
