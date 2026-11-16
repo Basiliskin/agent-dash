@@ -305,14 +305,14 @@ describe('setCardAuto', () => {
     const change = setCardAuto(card(), false, context());
     expect(change.card.auto).toBe(false);
     expect(change.events).toEqual([
-      { id: 'id-1', type: 'card.auto_set', at: context().at, cardId: 'c', actor: { kind: 'user' }, auto: false },
+      { id: 'id-1', type: 'card.auto_set', at: context().at, cardId: 'c', actor: { kind: 'user' }, on: false },
     ]);
   });
 
   it('makes the card follow Settings again with null', () => {
     const change = setCardAuto(card({ auto: true }), null, context());
     expect(change.card).not.toHaveProperty('auto');
-    expect(change.events[0]).toMatchObject({ auto: null });
+    expect(change.events[0]).toMatchObject({ on: null });
   });
 
   it('refuses a deleted card', () => {

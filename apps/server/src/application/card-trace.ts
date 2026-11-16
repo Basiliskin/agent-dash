@@ -56,7 +56,8 @@ function agentOf(card: Card, taskId: string): string {
 
 function describeEvent(card: Card, event: BoardEvent): string {
   const text = describeAnyEvent(card, event);
-  return 'auto' in event && event.auto === true && event.type !== 'card.questions_answered' ? `Auto: ${text}` : text;
+  // Only a decision Auto made has the `auto` key (`ByAuto`); the card switch's own event names its value `on`.
+  return 'auto' in event && event.type !== 'card.questions_answered' ? `Auto: ${text}` : text;
 }
 
 function describeAnyEvent(card: Card, event: BoardEvent): string {

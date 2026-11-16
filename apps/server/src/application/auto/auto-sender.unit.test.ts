@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { AUTO_WAIT_MS } from '../../domain/auto.js';
-import { autoApp, events, idle, stopped } from './auto-fakes.test.js';
+import { autoApp, events, finishRunning, idle, stopped, type AutoApp } from './auto-fakes.test.js';
 import { finishTask } from '../../domain/chain.js';
 import { PULL_REQUEST_CHECK_MS } from './auto-replies.js';
 import { AutoSender } from './auto-sender.js';
+import { UpdatePullRequestCommand, UpdatePullRequestHandler } from '../update-pull-request.js';
 import { RULES } from './auto-fakes.test.js';
 
 describe(AutoSender.name, () => {
@@ -57,4 +58,59 @@ describe(AutoSender.name, () => {
     await app.timers.pass(PULL_REQUEST_CHECK_MS);
     expect(app.timers.live(PULL_REQUEST_CHECK_MS)).toHaveLength(1);
   });
+
+  it('approves the conflicts fixed, and leaves the pull request alone after, with no fresh word from GitHub', async () => {
+    const app = await conflicting();
+    await app.timers.pass(AUTO_WAIT_MS);
+    expect(app.publisher.updated).toHaveLength(1);
+
+    const card = finishRunning(app, onlyCard(app));
+    await app.timers.pass(AUTO_WAIT_MS);
+    expect(app.store.get(card.id)?.column).toBe('done');
+    expect(events(app, 'card.approved')).toHaveLength(2);
+    expect(app.replies.view().cards[card.id]?.pending).toBeUndefined();
+    await app.timers.pass(AUTO_WAIT_MS);
+    expect(app.publisher.updated).toHaveLength(1);
+  });
+
+  it('runs Update from main once when the branch is already up to date, not again every few seconds', async () => {
+    const app = await conflicting();
+    app.publisher.updateOutcome = 'up_to_date';
+    await app.timers.pass(AUTO_WAIT_MS);
+    await app.timers.pass(AUTO_WAIT_MS);
+    expect(app.publisher.updated).toHaveLength(1);
+    expect(app.replies.view().cards[onlyCard(app)]?.pending).toBeUndefined();
+  });
+
+  it('forgets the conflicts once the user runs Update from main after pressing Undo', async () => {
+    const app = await conflicting();
+    const id = onlyCard(app);
+    app.replies.undo(id);
+    await new UpdatePullRequestHandler(app.cards, app.publisher, app.launcher, app.policy).execute(
+      new UpdatePullRequestCommand(id),
+    );
+    finishRunning(app, id);
+    await app.timers.pass(AUTO_WAIT_MS);
+    expect(app.store.get(id)?.column).toBe('done');
+    expect(app.replies.view().cards[id]?.pending).toBeUndefined();
+  });
 });
+
+/** A Done card whose pull request GitHub says conflicts, with Auto's Update from main waiting to be sent. */
+async function conflicting(): Promise<AutoApp> {
+  const app = autoApp();
+  const card = stopped(app);
+  await app.replies.sendNow(card.id);
+  app.publisher.pullRequest = { ...app.publisher.pullRequest, mergeable: 'conflicts' };
+  app.publisher.updateOutcome = 'conflicts';
+  app.replies.onApplicationBootstrap();
+  await idle();
+  expect(app.replies.view().cards[card.id]?.pending?.reply).toBe('Update from main');
+  return app;
+}
+
+function onlyCard(app: AutoApp): string {
+  const [card] = app.cards.all();
+  if (!card) throw new Error('no card');
+  return card.id;
+}

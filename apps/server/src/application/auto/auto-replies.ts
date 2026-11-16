@@ -1,5 +1,5 @@
 import { Injectable, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common';
-import type { AutoBoardView, AutoView, CardId, EventId, IsoTimestamp } from '@agent-board/events';
+import type { AutoBoardView, AutoView, BoardEvent, CardId, EventId, IsoTimestamp } from '@agent-board/events';
 import { AUTO_WAIT_MS, autoReplyFailed, undoAutoReply, type AutoDecision, type AutoReply } from '../../domain/auto.js';
 import { DomainError, type Card } from '../../domain/card.js';
 import { CardAccess } from '../card-access.js';
@@ -9,6 +9,12 @@ import { Timers } from './ports.js';
 
 /** How often Auto asks GitHub whether the pull requests it watches conflict with their base. */
 export const PULL_REQUEST_CHECK_MS = 60_000;
+
+/** Events after which a card's pull request no longer conflicts as GitHub last said, or a task is resolving it. */
+const UPDATES_FROM_BASE: ReadonlySet<BoardEvent['type']> = new Set([
+  'card.branch_updated',
+  'card.reopened_for_conflicts',
+]);
 
 /** A reply Auto will send when its wait ends, unless the user presses Undo. */
 interface Pending {
@@ -40,6 +46,7 @@ export class AutoReplies implements OnApplicationBootstrap, OnApplicationShutdow
     private readonly timers: Timers,
   ) {
     cards.onSaved((change) => {
+      if (change.events.some((e) => UPDATES_FROM_BASE.has(e.type))) state.forgetConflicts(change.card.id);
       this.consider(change.card.id);
     });
   }
@@ -139,6 +146,8 @@ export class AutoReplies implements OnApplicationBootstrap, OnApplicationShutdow
     this.sending.add(cardId);
     try {
       await this.sender.send(cardId, decision.reply);
+      // An Update from main that found the branch up to date saves no event, so the conflicts are forgotten here.
+      if (decision.reply.kind === 'update_from_main') this.state.forgetConflicts(cardId);
     } catch (error) {
       this.recordFailure(cardId, waiting, error);
     } finally {

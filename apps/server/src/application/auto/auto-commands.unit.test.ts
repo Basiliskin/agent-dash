@@ -55,7 +55,7 @@ describe(`Auto’s commands and ${GetAutoQuery.name}`, () => {
 
     const own = await new SetCardAutoHandler(app.cards, app.replies).execute(new SetCardAutoCommand(card.id, true));
     expect(own.cards[card.id]).toMatchObject({ on: true, own: true, pending: { reply: 'Approve' } });
-    expect(events(app, 'card.auto_set')).toEqual([expect.objectContaining({ auto: true })]);
+    expect(events(app, 'card.auto_set')).toEqual([expect.objectContaining({ on: true })]);
 
     const follows = await new SetCardAutoHandler(app.cards, app.replies).execute(new SetCardAutoCommand(card.id, null));
     expect(follows.cards[card.id]).toEqual({ on: false, held: 'Auto is off for this card' });

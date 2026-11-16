@@ -19,6 +19,11 @@ export class PullRequestConflicts {
     return this.conflicting.has(id);
   }
 
+  /** The card's branch was just updated from its base, or a task now resolves its conflicts: they are not known now. */
+  forget(id: CardId): void {
+    this.conflicting.delete(id);
+  }
+
   /** Asks GitHub about each card's pull request. One GitHub cannot answer for, or is still working out, stays as it was. */
   async refresh(cards: readonly Card[]): Promise<void> {
     await Promise.all(
@@ -64,6 +69,14 @@ export class AutoState {
       overCostLimit: !this.chain.hasCostRoom(card),
       conflicts: this.conflicts.has(card.id),
     });
+  }
+
+  /**
+   * The card's pull request was updated from its base, or a task was added to resolve its conflicts: the conflicts
+   * GitHub last reported are gone or being fixed, so Auto waits for GitHub to report them again.
+   */
+  forgetConflicts(id: CardId): void {
+    this.conflicts.forget(id);
   }
 
   /** Asks GitHub about the pull requests of the Done cards Auto answers for: the cards it asked about. */

@@ -19,7 +19,7 @@ import { AutoSender } from './auto-sender.js';
 import { AutoState, PullRequestConflicts } from './auto-state.js';
 import { AutoSettingStore, Timers } from './ports.js';
 
-const HANDOFF = '## Done\nA\n## Found\nB\n## Left\nC\n## Risks\nD';
+export const HANDOFF = '## Done\nA\n## Found\nB\n## Left\nC\n## Risks\nD';
 const ASK = '## Questions\n1. Slim sidebar? For example icons only.\nRecommended: No';
 export const BUILDER: ChainStep[] = [{ agent: 'builder', title: 'Build' }];
 
@@ -142,3 +142,9 @@ export const SAVED: AutoSettingSaved = {
   from: true,
   to: true,
 };
+
+/** The card's running task, such as the one resolving conflicts, finishes with a handoff: the chain is done. */
+export function finishRunning(app: AutoApp, id: string): Card {
+  const running = app.cards.load(id);
+  return app.cards.save(finishTask(running, { kind: 'succeeded', resultText: HANDOFF }, app.cards.context(), RULES));
+}

@@ -4,9 +4,7 @@ import type { AutoEvent, BoardEvent } from '@agent-board/events';
 export function describeAutoEvent(event: AutoEvent): string {
   switch (event.type) {
     case 'card.auto_set':
-      return event.auto === null
-        ? 'Auto follows Settings again'
-        : `Turned Auto ${event.auto ? 'on' : 'off'} for this card`;
+      return event.on === null ? 'Auto follows Settings again' : `Turned Auto ${event.on ? 'on' : 'off'} for this card`;
     case 'card.auto_undone':
       return `Undid Auto’s reply: ${event.reply}`;
     case 'card.auto_failed':

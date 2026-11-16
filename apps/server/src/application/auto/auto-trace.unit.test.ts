@@ -17,7 +17,7 @@ const user = { kind: 'user' } as const;
 
 describe('describeAutoEvent', () => {
   it('says what the user did to the card’s Auto, and which of Auto’s replies did not go', () => {
-    const set = (auto: boolean | null): AutoEvent => ({ ...base, type: 'card.auto_set', actor: user, auto });
+    const set = (on: boolean | null): AutoEvent => ({ ...base, type: 'card.auto_set', actor: user, on });
     expect(isAutoEvent(set(true))).toBe(true);
     const lines: AutoEvent[] = [
       set(true),
@@ -46,7 +46,7 @@ describe('describeAutoEvent', () => {
 describe('the trace of what Auto decided', () => {
   it('names Auto on the decisions it made for the user', () => {
     const events: BoardEvent[] = [
-      { ...base, type: 'card.auto_set', actor: user, auto: false },
+      { ...base, type: 'card.auto_set', actor: user, on: true },
       {
         ...base,
         type: 'card.rejected',
@@ -71,7 +71,7 @@ describe('the trace of what Auto decided', () => {
       { ...base, type: 'card.approved', actor: user, from: 'needs_review', to: 'done' },
     ];
     expect(cardTrace(card, events, []).map((e) => e.text)).toEqual([
-      'Turned Auto off for this card',
+      'Turned Auto on for this card',
       'Auto: Rejected: Free the port',
       'Auto answered: 1. Slim? No',
       'Approved',

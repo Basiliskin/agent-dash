@@ -23,9 +23,12 @@ export interface AutoSettingSaved {
   to: boolean;
 }
 
-/** The user set the card's own Auto switch, or with `auto: null` made it follow Settings again. */
+/**
+ * The user set the card's own Auto switch, or with `on: null` made it follow Settings again. Named `on`, not `auto`,
+ * so it is never read as the `auto: true` that marks a decision Auto made.
+ */
 export interface CardAutoSet extends EventBase<'card.auto_set', UserActor> {
-  auto: boolean | null;
+  on: boolean | null;
 }
 
 /** The user pressed Undo on Auto's reply before it was sent: that stop waits for them. */

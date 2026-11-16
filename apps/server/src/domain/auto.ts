@@ -181,7 +181,7 @@ export function setCardAuto(card: Card, auto: boolean | null, ctx: EventContext)
   delete rest.auto;
   return {
     card: auto === null ? rest : { ...rest, auto },
-    events: [{ id: ctx.nextId(), type: 'card.auto_set', at: ctx.at, cardId: card.id, actor: USER, auto }],
+    events: [{ id: ctx.nextId(), type: 'card.auto_set', at: ctx.at, cardId: card.id, actor: USER, on: auto }],
   };
 }
 
