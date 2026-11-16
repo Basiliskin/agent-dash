@@ -100,6 +100,84 @@
   gap: 8px;
 }
 
+/* Under the picked project: its task branches, filtered and ticked, with a footer that stays in view. */
+.project-branches {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 32px;
+}
+
+.project-branches h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.project-branches > p {
+  margin: 0;
+}
+
+.branch-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.branch-filters button {
+  border-radius: 999px;
+}
+
+.branch-filters button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--bg);
+  border-color: var(--ink);
+}
+
+.branch-filters span {
+  opacity: 0.6;
+  margin-left: 3px;
+}
+
+.branch-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+
+.branch-table th {
+  text-align: left;
+  color: var(--dim);
+  font-weight: 500;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.branch-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+.branches-foot {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 8%);
+}
+
+.branches-foot .spacer {
+  flex: 1;
+}
+
 @media (max-width: 720px) {
   .projects-page {
     height: auto;

@@ -1,6 +1,6 @@
 /** Projects: the named repos the board's cards work on. Types only. */
 
-import type { EventId, IsoTimestamp } from './base.js';
+import type { AgentName, CardColumn, CardId, EventId, IsoTimestamp, TaskId } from './base.js';
 
 export type ProjectId = string;
 
@@ -46,7 +46,22 @@ export interface ProjectIssuesSet extends ProjectEventBase<'project.issues_set'>
   issues: ProjectIssueSettings;
 }
 
-export type ProjectEvent = ProjectCreated | ProjectEdited | ProjectArchived | ProjectRestored | ProjectIssuesSet;
+/** A task branch the user deleted, with the commit it pointed at: `git branch <name> <sha>` brings it back. */
+export interface DeletedBranch {
+  name: string;
+  sha: string;
+}
+
+/**
+ * The user deleted task branches on the Projects page: the server ran `git branch -D` on each, locally only. Their
+ * worktrees, remote branches and pull requests are untouched.
+ */
+export interface ProjectBranchesDeleted extends ProjectEventBase<'project.branches_deleted'> {
+  branches: DeletedBranch[];
+}
+
+export type ProjectEvent =
+  ProjectCreated | ProjectEdited | ProjectArchived | ProjectRestored | ProjectIssuesSet | ProjectBranchesDeleted;
 
 /** A project as the board shows it. */
 export interface ProjectView extends ProjectFields {
@@ -57,4 +72,46 @@ export interface ProjectView extends ProjectFields {
   cards: number;
   /** How many of them are open: not Done. */
   openCards: number;
+}
+
+/** Whether a task branch can go: safe to delete, check first (its work may be nowhere else), or keep. */
+export type BranchStatus = 'safe' | 'check' | 'keep';
+
+/**
+ * Where else a branch's work exists: in the card's merged pull request, on origin, in the base by patch id, or in a
+ * later task's branch of the same card.
+ */
+export type BranchPlace = 'merged_pr' | 'origin' | 'in_base' | 'later_branch';
+
+/** One `task/<taskId>` branch in a project's repo, with what the server says of deleting it. */
+export interface BranchView {
+  name: string;
+  taskId: TaskId;
+  /** The card whose task made the branch; absent when no card in the database has it. */
+  card?: { id: CardId; title: string; column: CardColumn; away?: 'archived' | 'deleted' };
+  /** The agent of that task. */
+  agent?: AgentName;
+  /** When the branch's last commit was made. */
+  lastCommitAt: IsoTimestamp;
+  places: BranchPlace[];
+  status: BranchStatus;
+  /** Why, in words, such as "Every commit is already in main". */
+  reason: string;
+}
+
+/** A project's task branches, and how much of its `.git` they take. */
+export interface ProjectBranchesView {
+  projectId: ProjectId;
+  /** The branch work is compared with, such as "main". */
+  base: string;
+  /** What the objects only task branches hold take on disk. */
+  branchesBytes: number;
+  /** What the whole `.git` object store takes. */
+  gitBytes: number;
+  branches: BranchView[];
+}
+
+/** What deleting branches did: each one deleted, with its tip. */
+export interface BranchesDeletedView {
+  deleted: DeletedBranch[];
 }
