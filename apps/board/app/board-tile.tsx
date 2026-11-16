@@ -98,6 +98,10 @@ export function PutAwayButtons(props: {
         busyLabel={archived ? 'Restoring…' : 'Archiving…'}
         toast={archived ? 'Restored to the Board' : 'Archived'}
         call={() => serverApi.archive(card.id, !archived)}
+        undo={{
+          call: () => serverApi.archive(card.id, archived),
+          toast: archived ? 'Archived again' : 'Back on the Board',
+        }}
       />
       <ConfirmButton
         label="Delete"

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_TOASTS, TOAST_MS, addToast, dropToast, type Toast } from './toasts';
+import { ACTION_TOAST_MS, MAX_TOASTS, TOAST_MS, addToast, dropToast, toastMs, type Toast } from './toasts';
 
 const toast = (id: number): Toast => ({ id, text: `t${String(id)}`, tone: 'ok' });
 
@@ -25,5 +25,13 @@ describe('dropToast', () => {
 describe('TOAST_MS', () => {
   it('keeps a toast long enough to read', () => {
     expect(TOAST_MS).toBeGreaterThanOrEqual(2000);
+  });
+});
+
+describe('toastMs', () => {
+  it('keeps a toast with a button, such as Undo, longer than a plain one', () => {
+    expect(toastMs({})).toBe(TOAST_MS);
+    expect(toastMs({ action: { label: 'Undo', run: () => undefined } })).toBe(ACTION_TOAST_MS);
+    expect(ACTION_TOAST_MS).toBeGreaterThan(TOAST_MS);
   });
 });

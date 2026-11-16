@@ -233,6 +233,16 @@
   opacity: 0.7;
 }
 
+/* A button beside a heading, such as Archive all merged; it reads as a button, not as the heading. */
+.ui .group-heading .group-action {
+  margin-left: 12px;
+  font-size: 12px;
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: normal;
+  padding: 2px 9px;
+}
+
 .board-list .empty {
   padding: 24px 2px;
   color: var(--dim);

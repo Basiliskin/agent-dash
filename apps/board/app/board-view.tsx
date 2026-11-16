@@ -12,6 +12,8 @@ import {
   type CardGroup,
 } from '../lib/board';
 import { ANY_PROJECT, defaultProjectId, keepsProject, pickedProjectName, projectNames } from '../lib/projects';
+import { archiveMergedLabel, countOf, mergedCards } from '../lib/archive';
+import { ActButton } from './act-button';
 import { BoardDetail } from './board-detail';
 import { BoardTile } from './board-tile';
 import { JumpButton } from './jump';
@@ -173,6 +175,7 @@ function CardList({ groups, names, selectedId, now, loaded, onSelect, server }: 
         <section key={group.column} aria-label={group.label}>
           <h2 className="group-heading">
             {group.label} <span>{group.cards.length}</span>
+            {group.column === 'done' && <ArchiveMerged cards={group.cards} server={server} />}
           </h2>
           {group.cards.map((card) => (
             <BoardTile
@@ -189,6 +192,24 @@ function CardList({ groups, names, selectedId, now, loaded, onSelect, server }: 
       ))}
       {loaded && groups.length === 0 && <p className="empty">Nothing here.</p>}
     </div>
+  );
+}
+
+/** Archives every Done card whose pull request was merged from the board, with an Undo. */
+function ArchiveMerged(props: { readonly cards: readonly CardTileView[]; readonly server: ServerAction }) {
+  const ids = mergedCards(props.cards).map((card) => card.id);
+  if (ids.length === 0) return null;
+  return (
+    <ActButton
+      server={props.server}
+      id="archive-merged"
+      className="group-action"
+      label={archiveMergedLabel(ids.length)}
+      busyLabel="Archiving…"
+      toast={`Archived ${countOf(ids.length)}`}
+      undo={{ call: () => serverApi.archiveMany(ids, false), toast: 'Back on the Board' }}
+      call={() => serverApi.archiveMany(ids, true)}
+    />
   );
 }
 

@@ -12,9 +12,30 @@ export interface ArchiveFilter {
   /** A project's id, or every project. */
   readonly project: string;
   readonly pullRequest: PullRequestState | 'any';
+  /** How long ago the card was archived. */
+  readonly archived: ArchivedWhen;
 }
 
-export const NO_FILTER: ArchiveFilter = { query: '', project: ANY_PROJECT, pullRequest: 'any' };
+/** When a card was archived: within the past week, the past 30 days, or before that. */
+export type ArchivedWhen = 'any' | 'week' | 'month' | 'older';
+
+export const NO_FILTER: ArchiveFilter = { query: '', project: ANY_PROJECT, pullRequest: 'any', archived: 'any' };
+
+export const ARCHIVED_WHEN_CHOICES: readonly { value: ArchivedWhen; label: string }[] = [
+  { value: 'any', label: 'Archived any time' },
+  { value: 'week', label: 'In the past week' },
+  { value: 'month', label: 'In the past 30 days' },
+  { value: 'older', label: 'Over 30 days ago' },
+];
+
+const DAY_MS = 86_400_000;
+
+function archivedWithin(card: Pick<CardTileView, 'archivedAt'>, when: ArchivedWhen, now: Date): boolean {
+  if (when === 'any') return true;
+  const age = now.getTime() - new Date(card.archivedAt ?? 0).getTime();
+  if (when === 'week') return age <= 7 * DAY_MS;
+  return when === 'month' ? age <= 30 * DAY_MS : age > 30 * DAY_MS;
+}
 
 /** The choices of the pull request filter, worded like the tiles' badges. */
 export const PULL_REQUEST_CHOICES: readonly { value: ArchiveFilter['pullRequest']; label: string }[] = [
@@ -39,11 +60,13 @@ export function filterArchive(
   cards: readonly CardTileView[],
   filter: ArchiveFilter,
   names: ReadonlyMap<string, string>,
+  now: Date,
 ): CardTileView[] {
   const words = filter.query.toLowerCase().split(/\s+/).filter(Boolean);
   return cards.filter((card) => {
     if (filter.project !== ANY_PROJECT && card.projectId !== filter.project) return false;
     if (filter.pullRequest !== 'any' && pullRequestState(card) !== filter.pullRequest) return false;
+    if (!archivedWithin(card, filter.archived, now)) return false;
     const text = `${card.title} ${names.get(card.projectId ?? '') ?? ''}`.toLowerCase();
     return words.every((word) => text.includes(word));
   });
@@ -68,4 +91,47 @@ export function archivedFacts(card: Pick<CardTileView, 'archivedAt' | 'costUsd'>
 export function archiveCount(shown: number, total: number): string {
   const noun = total === 1 ? 'archived card' : 'archived cards';
   return shown === total ? `${String(total)} ${noun}` : `${String(shown)} of ${String(total)} ${noun}`;
+}
+
+/** The Done cards whose pull request was merged from the board: what "Archive all merged" puts away. */
+export function mergedCards(cards: readonly CardTileView[]): CardTileView[] {
+  return cards.filter((card) => canPutAway(card) && pullRequestState(card) === 'merged');
+}
+
+/** The Done heading's button, with how many cards it archives. */
+export function archiveMergedLabel(count: number): string {
+  return `Archive all merged (${String(count)})`;
+}
+
+/** The ids picked after a click on one row's box: added when it was not picked, taken out when it was. */
+export function togglePicked(picked: ReadonlySet<string>, id: string): Set<string> {
+  const next = new Set(picked);
+  if (next.has(id)) next.delete(id);
+  else next.add(id);
+  return next;
+}
+
+/** The picked cards still shown: a filter or another tab's change can hide or remove some. */
+export function pickedShown(shown: readonly CardTileView[], picked: ReadonlySet<string>): CardTileView[] {
+  return shown.filter((card) => picked.has(card.id));
+}
+
+/** What the confirm before deleting several cards at once says. */
+export function deleteManyQuestion(
+  cards: readonly Pick<CardTileView, 'pullRequestUrl' | 'pullRequestMerged'>[],
+): string {
+  const open = cards.filter((card) => pullRequestState(card) === 'open').length;
+  const warning =
+    open === 0
+      ? ''
+      : ` ${String(open)} of them still ${open === 1 ? 'has its' : 'have their'} pull request open on GitHub.`;
+  return (
+    `Delete ${countOf(cards.length)} for good? They leave the Archive and cannot be restored. ` +
+    `Their history, attachments and branches are kept.${warning}`
+  );
+}
+
+/** "1 card", "3 cards". */
+export function countOf(n: number): string {
+  return `${String(n)} ${n === 1 ? 'card' : 'cards'}`;
 }

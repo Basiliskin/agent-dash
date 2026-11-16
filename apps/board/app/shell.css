@@ -194,6 +194,19 @@
   font-size: 13px;
 }
 
+.toast-action {
+  pointer-events: auto;
+  margin-left: 12px;
+  font: inherit;
+  font-weight: 600;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .toast.ok {
   color: var(--ok);
   background: var(--ok-bg);

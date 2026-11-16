@@ -76,6 +76,8 @@ describe('Projects', () => {
     repoCard(app, SHOP.folder, made.id);
     const done = repoCard(app, SHOP.folder, made.id);
     app.store.cards.set(done.id, { ...done, column: 'done' });
+    const gone = repoCard(app, SHOP.folder, made.id);
+    app.store.cards.set(gone.id, { ...gone, column: 'done', away: { kind: 'deleted', at: 'T' } });
     repoCard(app, '/elsewhere');
     expect(app.projects.views()).toEqual([
       { id: made.id, ...SHOP, archived: false, issues: { on: true, chain: 'build' }, cards: 2, openCards: 1 },

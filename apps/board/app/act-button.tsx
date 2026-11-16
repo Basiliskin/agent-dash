@@ -1,7 +1,7 @@
 'use client';
 
 import type { MouseEvent, ReactElement } from 'react';
-import type { ServerAction } from './use-server-action';
+import type { ServerAction, Undo } from './use-server-action';
 
 interface ActButtonProps {
   readonly server: ServerAction;
@@ -14,6 +14,8 @@ interface ActButtonProps {
   readonly done?: () => void;
   /** Shown in a toast once the call succeeds. */
   readonly toast?: string;
+  /** An Undo on the toast, for a call that can be taken back. */
+  readonly undo?: Undo;
   readonly className?: string;
   readonly disabled?: boolean;
 }
@@ -37,6 +39,7 @@ export function ActButton(props: ActButtonProps): ReactElement {
           key: props.id,
           ...(props.done ? { done: props.done } : {}),
           ...(props.toast === undefined ? {} : { toast: props.toast }),
+          ...(props.undo ? { undo: props.undo } : {}),
         });
       }}
     >

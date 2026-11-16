@@ -1,9 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import type { CardTileView } from '@agent-board/events';
 import {
+  ARCHIVED_WHEN_CHOICES,
   NO_FILTER,
   PULL_REQUEST_CHOICES,
   archiveCount,
+  archiveMergedLabel,
+  countOf,
+  deleteManyQuestion,
+  mergedCards,
+  pickedShown,
+  togglePicked,
   archivedFacts,
   canPutAway,
   deleteQuestion,
@@ -56,19 +63,36 @@ describe('pullRequestState', () => {
 
 describe('filterArchive', () => {
   it('shows every card with no filter', () => {
-    expect(ids(filterArchive(cards, NO_FILTER, names))).toEqual(['a', 'b', 'c', 'd']);
+    expect(ids(filterArchive(cards, NO_FILTER, names, NOW))).toEqual(['a', 'b', 'c', 'd']);
   });
 
   it('finds every typed word in the title or the project’s name, in any case', () => {
-    expect(ids(filterArchive(cards, { ...NO_FILTER, query: '  MENU ' }, names))).toEqual(['b', 'd']);
-    expect(ids(filterArchive(cards, { ...NO_FILTER, query: 'menu website' }, names))).toEqual(['d']);
-    expect(ids(filterArchive(cards, { ...NO_FILTER, query: 'agent-dash' }, names))).toEqual(['a', 'b']);
+    expect(ids(filterArchive(cards, { ...NO_FILTER, query: '  MENU ' }, names, NOW))).toEqual(['b', 'd']);
+    expect(ids(filterArchive(cards, { ...NO_FILTER, query: 'menu website' }, names, NOW))).toEqual(['d']);
+    expect(ids(filterArchive(cards, { ...NO_FILTER, query: 'agent-dash' }, names, NOW))).toEqual(['a', 'b']);
   });
 
   it('narrows to one project and to what came of the pull request', () => {
-    expect(ids(filterArchive(cards, { ...NO_FILTER, project: 'p1' }, names))).toEqual(['a', 'b']);
-    expect(ids(filterArchive(cards, { ...NO_FILTER, pullRequest: 'none' }, names))).toEqual(['c', 'd']);
-    expect(ids(filterArchive(cards, { ...NO_FILTER, project: 'p1', pullRequest: 'open' }, names))).toEqual(['b']);
+    expect(ids(filterArchive(cards, { ...NO_FILTER, project: 'p1' }, names, NOW))).toEqual(['a', 'b']);
+    expect(ids(filterArchive(cards, { ...NO_FILTER, pullRequest: 'none' }, names, NOW))).toEqual(['c', 'd']);
+    expect(ids(filterArchive(cards, { ...NO_FILTER, project: 'p1', pullRequest: 'open' }, names, NOW))).toEqual(['b']);
+  });
+
+  it('narrows to when the card was archived', () => {
+    const at = (days: number) => new Date(NOW.getTime() - days * 86_400_000).toISOString();
+    const dated = [
+      tile('w', 'This week', { archivedAt: at(2) }),
+      tile('m', 'This month', { archivedAt: at(20) }),
+      tile('o', 'Long ago', { archivedAt: at(45) }),
+      tile('u', 'Unknown'),
+    ];
+    const when = (archived: (typeof ARCHIVED_WHEN_CHOICES)[number]['value']) =>
+      ids(filterArchive(dated, { ...NO_FILTER, archived }, names, NOW));
+    expect(when('any')).toEqual(['w', 'm', 'o', 'u']);
+    expect(when('week')).toEqual(['w']);
+    expect(when('month')).toEqual(['w', 'm']);
+    expect(when('older')).toEqual(['o', 'u']);
+    expect(ARCHIVED_WHEN_CHOICES.map((c) => c.value)).toEqual(['any', 'week', 'month', 'older']);
   });
 
   it('offers each pull request state once, with any first', () => {
@@ -101,5 +125,39 @@ describe('archiveCount', () => {
     expect(archiveCount(4, 4)).toBe('4 archived cards');
     expect(archiveCount(1, 1)).toBe('1 archived card');
     expect(archiveCount(2, 4)).toBe('2 of 4 archived cards');
+  });
+});
+
+describe('mergedCards', () => {
+  it('is the Done cards whose pull request was merged from the board', () => {
+    const running = tile('r', 'Running', { column: 'running', pullRequestUrl: URL, pullRequestMerged: true });
+    expect(ids(mergedCards([...cards, running]))).toEqual(['a']);
+    expect(archiveMergedLabel(3)).toBe('Archive all merged (3)');
+  });
+});
+
+describe('picking several cards', () => {
+  it('adds a card to the picked ones, or takes it out when it was picked', () => {
+    const one = togglePicked(new Set(), 'a');
+    expect([...one]).toEqual(['a']);
+    expect([...togglePicked(one, 'b')]).toEqual(['a', 'b']);
+    expect([...togglePicked(one, 'a')]).toEqual([]);
+  });
+
+  it('keeps only the picked cards still shown', () => {
+    expect(ids(pickedShown(cards.slice(0, 2), new Set(['b', 'c'])))).toEqual(['b']);
+  });
+
+  it('asks before deleting them, counting the pull requests still open', () => {
+    const open = tile('o', 'Open', { pullRequestUrl: URL });
+    expect(
+      deleteManyQuestion([tile('x', 'Merged', { pullRequestUrl: URL, pullRequestMerged: true }), tile('y', 'None')]),
+    ).toBe(
+      'Delete 2 cards for good? They leave the Archive and cannot be restored. ' +
+        'Their history, attachments and branches are kept.',
+    );
+    expect(deleteManyQuestion([open])).toMatch(/Delete 1 card for good\?.* 1 of them still has its pull request open/);
+    expect(deleteManyQuestion([open, open])).toMatch(/2 of them still have their pull request open on GitHub\.$/);
+    expect(countOf(1)).toBe('1 card');
   });
 });

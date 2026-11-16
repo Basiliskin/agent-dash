@@ -73,7 +73,8 @@ export class Projects implements OnModuleInit {
 
   /** The project as the board shows it, with how many cards it has. */
   view(project: Project): ProjectView {
-    const own = this.cards.all().filter((c) => c.projectId === project.id);
+    // A card deleted for good no longer counts; an archived one still does.
+    const own = this.cards.all().filter((c) => c.projectId === project.id && c.away?.kind !== 'deleted');
     return { ...project, cards: own.length, openCards: own.filter((c) => c.column !== 'done').length };
   }
 
