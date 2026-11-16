@@ -39,7 +39,9 @@ export function CardOverview({
         <>
           <h2>Pull request</h2>
           <p>
-            <a href={card.pullRequestUrl}>{card.pullRequestUrl}</a>
+            <a href={card.pullRequestUrl} target="_blank" rel="noreferrer">
+              {card.pullRequestUrl}
+            </a>
             {card.pullRequestMerged === true && <span className="dim"> · merged from the board</span>}
           </p>
         </>
