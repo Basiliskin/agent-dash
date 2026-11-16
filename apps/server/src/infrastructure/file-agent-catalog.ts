@@ -33,7 +33,10 @@ export class FileAgentCatalog extends AgentCatalog {
     return { name: agent, role, ...settings, ...(await this.skills(folder, skills, agent)) };
   }
 
-  /** The agent's skills and its folder, by its full path for `claude`; refused if one is missing its SKILL.md. */
+  /**
+   * The agent's skills and its folder, by its full path for `claude`. Refused if a listed skill has no SKILL.md, or
+   * if `skills/` holds a folder not listed, since `--plugin-dir` hands sessions every skill there.
+   */
   private async skills(folder: string, names: readonly string[], agent: string): Promise<Pick<AgentProfile, 'skills'>> {
     if (names.length === 0) return {};
     await Promise.all(
@@ -45,6 +48,13 @@ export class FileAgentCatalog extends AgentCatalog {
         }),
       ),
     );
+    const folders = await readdir(join(folder, 'skills'), { withFileTypes: true });
+    const unlisted = folders.find((entry) => entry.isDirectory() && !names.includes(entry.name));
+    if (unlisted !== undefined) {
+      throw new Error(
+        `agents/${agent}/skills/${unlisted.name} is not listed in agent.json's "skills"; list it or remove it, since its sessions would get every skill there`,
+      );
+    }
     return { skills: { folder: resolve(folder), names } };
   }
 }

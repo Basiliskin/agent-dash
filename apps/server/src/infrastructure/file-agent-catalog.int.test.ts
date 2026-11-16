@@ -81,6 +81,9 @@ describe(FileAgentCatalog.name, () => {
       'f/agent.json': settings({ mcp: 'playwright' }),
       'g/agent.json': settings({ skills: ['../x'] }),
       'h/agent.json': settings({ skills: ['pdf-forms'] }),
+      'i/agent.json': settings({ skills: ['pdf-forms'] }),
+      'i/skills/pdf-forms/SKILL.md': 's',
+      'i/skills/stray/SKILL.md': 's',
     };
     const roles = Object.fromEntries(Object.keys(files).map((path) => [path.replace('agent.json', 'role.md'), 'r']));
     const catalog = new FileAgentCatalog(agentsDir({ ...files, ...roles }));
@@ -91,6 +94,7 @@ describe(FileAgentCatalog.name, () => {
     await expect(catalog.profile('e')).rejects.toThrow('needs "model"');
     await expect(catalog.profile('f')).rejects.toThrow('needs "mcp" to be a list of tool server names');
     await expect(catalog.profile('g')).rejects.toThrow('needs "skills" to be a list of skill folder names');
+    await expect(catalog.profile('i')).rejects.toThrow('agents/i/skills/stray is not listed');
     await expect(catalog.profile('h')).rejects.toThrow(
       'lists the skill pdf-forms, but skills/pdf-forms/SKILL.md is missing',
     );
