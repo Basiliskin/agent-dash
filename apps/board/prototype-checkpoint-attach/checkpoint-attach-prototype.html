@@ -1,0 +1,276 @@
+<!doctype html>
+<!--
+  PROTOTYPE — throwaway, not production code.
+  Question: Should the checkpoint note take pasted, dropped and picked files the way the new-card goal does,
+  where should the 📎 and thumbnails sit in the checkpoint box, and what do the later tasks then read?
+  Open this file in a browser. Everything lives in memory; reload to start over.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>PROTOTYPE · Checkpoint note with attachments</title>
+<style>
+  :root {
+    --bg: #131316; --panel: #1c1c21; --ink: #ececf1; --dim: #9a9aa6; --line: #34343c;
+    --accent: #4f46e5; --plan: #8b7cf6; --bad: #f87171; --quiet-bg: #26262c; --field: #0e0e11;
+    font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-size: 14px; }
+  .proto-bar { position: sticky; top: 0; z-index: 5; display: flex; gap: 8px; align-items: center; padding: 10px 16px;
+    background: #3b1d5e; border-bottom: 1px solid var(--plan); flex-wrap: wrap; }
+  .proto-bar strong { margin-right: 8px; }
+  .proto-bar button.on { background: var(--plan); border-color: var(--plan); color: #fff; }
+  .wrap { display: grid; grid-template-columns: minmax(420px, 640px) minmax(360px, 1fr); gap: 24px; padding: 20px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--dim); margin: 0 0 8px; }
+  .dim { color: var(--dim); }
+  code { font-family: ui-monospace, Menlo, monospace; font-size: 13px; }
+  button { font: inherit; color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: 8px;
+    padding: 8px 14px; cursor: pointer; }
+  button:disabled { opacity: .45; cursor: default; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  button.link { border: 0; padding: 0; color: #8b9cff; text-decoration: underline; }
+  .checkpoint { border: 1px solid var(--plan); border-radius: 10px; padding: 16px 20px; background: var(--panel); }
+  .checkpoint p { margin: 0 0 10px; }
+  textarea { width: 100%; box-sizing: border-box; font: inherit; color: var(--ink); background: var(--field);
+    border: 1px solid var(--line); border-radius: 8px; padding: 10px; resize: vertical; }
+  textarea:focus { outline: 2px solid #3b6fe0; }
+  .row { display: flex; gap: 8px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
+  .error { color: var(--bad); font-size: 12.5px; margin: 4px 0 0; }
+  .dragging { outline: 2px dashed var(--plan) !important; }
+
+  /* attachments, as in theme.css */
+  .attachments { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; padding: 0; list-style: none; }
+  .attachments li { position: relative; }
+  .attachment { display: inline-flex; flex-direction: column; gap: 2px; max-width: 160px; }
+  .attachment img { width: 96px; height: 72px; object-fit: cover; border: 1px solid var(--line); border-radius: 6px; background: var(--quiet-bg); }
+  .attachment-chip { padding: 4px 8px; overflow: hidden; border: 1px solid var(--line); border-radius: 6px; background: var(--quiet-bg);
+    font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+  .attachment small { color: var(--dim); font-size: 11px; }
+  .attachment-remove { position: absolute; top: -6px; right: -6px; width: 18px; height: 18px; padding: 0; border-radius: 50%;
+    background: var(--panel); color: var(--dim); font-size: 12px; line-height: 1; }
+  .attachment-tray { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+  .attachment-tray .attachments { margin: 0; }
+  button.attach { font-size: 12.5px; padding: 5px 10px; }
+
+  /* version B: everything inside one framed field */
+  .field-b { border: 1px solid var(--line); border-radius: 8px; background: var(--field); }
+  .field-b:focus-within { outline: 2px solid #3b6fe0; }
+  .field-b textarea { border: 0; outline: 0; background: transparent; }
+  .field-b .inner { display: flex; align-items: flex-end; gap: 8px; padding: 0 8px 6px; }
+  .field-b .inner .attachments { flex: 1; margin: 0; }
+  .field-b button.clip { border: 0; padding: 4px 6px; font-size: 16px; color: var(--dim); }
+  .field-b button.clip:hover { color: var(--ink); }
+
+  /* version C: thin strip */
+  .strip { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 4px 2px 2px; border: 1px solid var(--line);
+    border-radius: 999px; background: var(--quiet-bg); font-size: 12px; }
+  .pill img { width: 22px; height: 22px; object-fit: cover; border-radius: 50%; }
+  .pill .ico { width: 22px; text-align: center; }
+  .pill button { border: 0; padding: 0 4px; color: var(--dim); }
+
+  .side pre { white-space: pre-wrap; background: var(--field); border: 1px solid var(--line); border-radius: 8px; padding: 12px;
+    font-size: 12px; margin: 0 0 16px; max-height: 380px; overflow: auto; }
+  .trace { border-left: 2px solid var(--line); padding-left: 12px; margin-bottom: 16px; }
+  .trace p { margin: 0 0 4px; }
+  .hint { font-size: 12.5px; color: var(--dim); margin: 0 0 14px; line-height: 1.5; }
+  .fake { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+  .fake button { font-size: 12px; padding: 4px 8px; }
+</style>
+</head>
+<body>
+<div class="proto-bar">
+  <strong>PROTOTYPE</strong>
+  <span class="dim">Layout:</span>
+  <button data-v="A">A · Tray under the box (like New card)</button>
+  <button data-v="B">B · Inside the box</button>
+  <button data-v="C">C · Slim pills + 📎 by the buttons</button>
+  <button id="reset" style="margin-left:auto">Reset</button>
+</div>
+
+<div class="wrap">
+  <div>
+    <p class="hint">
+      Paste a screenshot (⌘V) into the note, drop files on it, or use 📎. Each file puts <code>[image N]</code> or
+      <code>[file N]</code> at the cursor; numbers carry on after the card's goal file <code>[image 1]</code>.
+      Removing a file takes its label out of the note. At most 10 files, 10 MB each.
+    </p>
+    <div class="fake">
+      <span class="dim" style="align-self:center;font-size:12px">No file handy?</span>
+      <button id="fake-img">+ fake screenshot</button>
+      <button id="fake-log">+ fake server.log</button>
+      <button id="fake-big">+ fake 12 MB video</button>
+    </div>
+    <p class="dim">$0.62 spent · updated 1h ago</p>
+    <section class="checkpoint" id="box"></section>
+  </div>
+
+  <div class="side">
+    <h2>What every later task reads (chain section of its prompt)</h2>
+    <pre id="prompt"></pre>
+    <h2>Card trace</h2>
+    <div id="trace" class="trace"><p class="dim">Nothing decided yet.</p></div>
+    <h2>State</h2>
+    <pre id="state"></pre>
+  </div>
+</div>
+
+<input type="file" id="picker" multiple hidden />
+
+<script>
+const MAX_FILES = 10, MAX_BYTES = 10 * 1024 * 1024;
+const FOLDER = '/…/.agent-board/attachments/<card>';
+const GOAL = [{ number: 1, name: 'image.png', mediaType: 'image/png', size: 182400 }];
+
+let s;
+function reset() {
+  (s?.held ?? []).forEach((h) => h.preview && URL.revokeObjectURL(h.preview));
+  s = { version: s?.version ?? 'A', note: '', held: [], notes: [], cursor: 0, decided: null, sent: [] };
+}
+reset();
+
+const isImage = (t) => t.startsWith('image/');
+const label = (a) => `[${isImage(a.mediaType) ? 'image' : 'file'} ${a.number}]`;
+const size = (n) => n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : (n / 1024).toFixed(1) + ' KB';
+const safe = (n) => n.replace(/[^A-Za-z0-9._-]+/g, '-').slice(-80);
+
+function add(files) {
+  if (s.decided) return;
+  const used = [...GOAL, ...s.sent, ...s.held.map((h) => h.a)];
+  let next = Math.max(0, ...used.map((a) => a.number)) + 1;
+  const added = []; s.notes = [];
+  for (const f of files) {
+    if (f.size > MAX_BYTES) s.notes.push(`${f.name} is over 10 MB, not attached`);
+    else if (s.held.length + added.length >= MAX_FILES) s.notes.push(`${f.name} not attached: at most 10 files a message`);
+    else {
+      const a = { number: next++, name: f.name, mediaType: f.type || 'application/octet-stream', size: f.size };
+      added.push({ a, preview: isImage(a.mediaType) && f instanceof Blob ? URL.createObjectURL(f) : f.preview });
+    }
+  }
+  s.held.push(...added);
+  if (added.length) {
+    const before = s.note.slice(0, s.cursor), after = s.note.slice(s.cursor);
+    const lead = before === '' || /\s$/.test(before) ? '' : ' ';
+    const trail = /^\s/.test(after) ? '' : ' ';
+    const ins = lead + added.map((h) => label(h.a)).join(' ') + trail;
+    s.note = before + ins + after; s.cursor += ins.length;
+  }
+  render(true);
+}
+function remove(n) {
+  const h = s.held.find((x) => x.a.number === n);
+  s.held = s.held.filter((x) => x !== h);
+  s.note = s.note.split(label(h.a) + ' ').join('').split(label(h.a)).join('');
+  s.cursor = Math.min(s.cursor, s.note.length);
+  render();
+}
+function decide(stop) {
+  s.decided = { stop, note: s.note.trim(), files: s.held.map((h) => h.a), previews: s.held.map((h) => h.preview) };
+  s.sent = s.held.map((h) => h.a);
+  render();
+}
+
+const esc = (t) => t.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+function face(h, removable) {
+  const img = h.preview ? `<img src="${h.preview}" alt="">` : `<span class="attachment-chip">${esc(h.a.name)} · ${size(h.a.size)}</span>`;
+  const x = removable ? `<button class="attachment-remove" data-rm="${h.a.number}" aria-label="Remove ${esc(h.a.name)}">×</button>` : '';
+  return `<li><span class="attachment" title="${esc(h.a.name)} · ${size(h.a.size)}">${img}<small>${label(h.a).slice(1, -1)}</small></span>${x}</li>`;
+}
+function pills() {
+  return `<div class="strip">${s.held.map((h) => `<span class="pill">${h.preview ? `<img src="${h.preview}">` : '<span class="ico">📄</span>'}
+    ${label(h.a)} ${esc(h.a.name)}<button data-rm="${h.a.number}" aria-label="Remove">×</button></span>`).join('')}</div>`;
+}
+const errs = () => s.notes.map((n) => `<p class="error">${esc(n)}</p>`).join('');
+
+function render(focus) {
+  document.querySelectorAll('[data-v]').forEach((b) => b.classList.toggle('on', b.dataset.v === s.version));
+  const box = document.getElementById('box');
+  const cmd = `cd '/Users/…/agent-dash-worktrees/59f27a96' && open apps/board/prototype-archive/archive-prototype.html`;
+  const head = `<p>Try it: <code>${cmd}</code> <button class="link">Copy command</button></p>
+    <p class="dim">builder starts fresh from the default branch, with your note and this work's branch to read.</p>`;
+  if (s.decided) {
+    box.innerHTML = head + `<p><strong>${s.decided.stop ? 'Stopped at the checkpoint' : 'Checkpoint passed'}.</strong>
+      <span class="dim">Reset to try again.</span></p>`;
+  } else {
+    const blocked = s.note.trim() === '';
+    const ph = 'What did you decide? The next task reads this (needed to pass or stop)';
+    const ta = (rows) => `<textarea id="note" rows="${rows}" placeholder="${ph}">${esc(s.note)}</textarea>`;
+    const clipA = `<button class="attach" id="pick">📎 Attach</button>`;
+    const decideBtns = `<button class="primary" id="pass" ${blocked ? 'disabled' : ''}>Pass checkpoint</button>
+      <button id="stop" ${blocked ? 'disabled' : ''}>Stop here</button>`;
+    let body;
+    if (s.version === 'A') {
+      body = ta(3) + `<div class="attachment-tray"><ul class="attachments">${s.held.map((h) => face(h, true)).join('')}</ul>${clipA}${errs()}</div>`
+        + `<div class="row">${decideBtns}</div>`;
+    } else if (s.version === 'B') {
+      body = `<div class="field-b">${ta(3)}<div class="inner"><ul class="attachments">${s.held.map((h) => face(h, true)).join('')}</ul>
+        <button class="clip" id="pick" title="Attach files">📎</button></div></div>${errs()}<div class="row">${decideBtns}</div>`;
+    } else {
+      body = ta(3) + pills() + errs() + `<div class="row">${decideBtns}<span style="flex:1"></span>${clipA}</div>`;
+    }
+    box.innerHTML = head + body;
+    const note = document.getElementById('note');
+    note.oninput = () => { s.note = note.value; s.cursor = note.selectionStart; render(true); };
+    ['keyup', 'click', 'select'].forEach((ev) => note.addEventListener(ev, () => { s.cursor = note.selectionStart; }));
+    note.onpaste = (e) => { if (e.clipboardData.files.length) { e.preventDefault(); s.cursor = note.selectionStart; add([...e.clipboardData.files]); } };
+    note.ondragover = (e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); note.classList.add('dragging'); } };
+    note.ondragleave = () => note.classList.remove('dragging');
+    note.ondrop = (e) => { if (e.dataTransfer.files.length) { e.preventDefault(); s.cursor = note.selectionStart; add([...e.dataTransfer.files]); } };
+    document.getElementById('pick').onclick = () => document.getElementById('picker').click();
+    document.getElementById('pass').onclick = () => decide(false);
+    document.getElementById('stop').onclick = () => decide(true);
+    box.querySelectorAll('[data-rm]').forEach((b) => (b.onclick = () => remove(+b.dataset.rm)));
+    if (focus) { note.focus(); note.setSelectionRange(s.cursor, s.cursor); }
+  }
+  renderSide();
+}
+
+function renderSide() {
+  const note = s.decided ? s.decided.note : s.note.trim() || '(your note)';
+  const files = s.decided ? s.decided.files : s.held.map((h) => h.a);
+  const lines = [
+    '## Handoff from prototyper: Prototype it', '',
+    'Done: Built the archive prototype… Try it: `open apps/board/prototype-archive/archive-prototype.html`',
+    'Found: …', 'Left: …', 'Risks: …', '',
+    `The user, at this checkpoint: ${note}`, '',
+  ];
+  if (files.length) {
+    lines.push('Files the user attached to this note. Open each one with your Read tool (it shows pictures too).',
+      'They are read-only: copy one into your working folder only if the task needs it.', '');
+    files.forEach((a) => lines.push(`${label(a)} ${a.name}: ${FOLDER}/${a.number}-${safe(a.name)}`));
+  }
+  document.getElementById('prompt').textContent = (s.decided ? '' : '— preview, before you decide —\n\n') + lines.join('\n');
+
+  const tr = document.getElementById('trace');
+  if (s.decided) {
+    const faces = s.decided.files.map((a, i) => face({ a, preview: s.decided.previews[i] }, false)).join('');
+    tr.innerHTML = `<p><strong>${s.decided.stop ? 'card.checkpoint_stopped' : 'card.checkpoint_passed'}</strong> · prototyper</p>
+      <p>The user, at this checkpoint: ${esc(s.decided.note)}</p>${faces ? `<ul class="attachments">${faces}</ul>` : ''}`;
+  } else tr.innerHTML = '<p class="dim">Nothing decided yet.</p>';
+
+  document.getElementById('state').textContent = JSON.stringify({
+    version: s.version,
+    cardAttachments: [...GOAL.map((a) => ({ ...a, taskId: undefined })), ...s.sent.map((a) => ({ ...a, taskId: 'prototyper (checkpoint task)' }))],
+    note: s.note, cursor: s.cursor,
+    held: s.held.map((h) => h.a), refused: s.notes, decided: s.decided && { stop: s.decided.stop, note: s.decided.note },
+  }, null, 2);
+}
+
+document.querySelectorAll('[data-v]').forEach((b) => (b.onclick = () => { s.version = b.dataset.v; render(); }));
+document.getElementById('reset').onclick = () => { reset(); render(); };
+document.getElementById('picker').onchange = (e) => { const f = [...e.target.files]; e.target.value = ''; add(f); };
+
+function fakeImage() {
+  const c = document.createElement('canvas'); c.width = 320; c.height = 200;
+  const g = c.getContext('2d'); g.fillStyle = '#1c1c21'; g.fillRect(0, 0, 320, 200);
+  g.fillStyle = '#8b7cf6'; g.fillRect(20, 20, 280, 40); g.fillStyle = '#ececf1'; g.font = '16px sans-serif';
+  g.fillText('Screenshot ' + new Date().toLocaleTimeString(), 30, 46);
+  return { name: 'Screenshot.png', type: 'image/png', size: 84000, preview: c.toDataURL() };
+}
+document.getElementById('fake-img').onclick = () => add([fakeImage()]);
+document.getElementById('fake-log').onclick = () => add([{ name: 'server.log', type: 'text/plain', size: 245760 }]);
+document.getElementById('fake-big').onclick = () => add([{ name: 'repro.mov', type: 'video/quicktime', size: 12 * 1048576 }]);
+render();
+</script>
+</body>
+</html>
