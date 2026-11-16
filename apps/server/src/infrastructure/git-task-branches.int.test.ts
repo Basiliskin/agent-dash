@@ -96,6 +96,36 @@ describe(GitTaskBranches.name, () => {
     expect(facts.get('task/at-local-main')).toMatchObject({ ahead: 1, inBase: false });
   });
 
+  it('compares with main, not the checked-out feature branch, when origin has no HEAD', async () => {
+    const repo = makeTestRepo();
+    branchWith(repo, 'task/on-feature', 'feature.txt');
+    gitIn(repo, 'checkout', '-q', '-b', 'feature');
+    gitIn(repo, 'merge', '-q', '--squash', 'task/on-feature');
+    gitIn(repo, 'commit', '-q', '-m', 'squash into feature');
+    const read = await branches.read(repo);
+    expect(read.base).toBe('main');
+    expect(read.branches[0]).toMatchObject({ name: 'task/on-feature', ahead: 1, inBase: false });
+  });
+
+  it('compares with main on a detached HEAD, and with master when there is no main', async () => {
+    const repo = makeTestRepo();
+    branchWith(repo, 'task/one', 'one.txt');
+    gitIn(repo, 'checkout', '-q', '--detach', 'task/one');
+    const read = await branches.read(repo);
+    expect(read.base).toBe('main');
+    expect(read.branches[0]).toMatchObject({ name: 'task/one', ahead: 1, inBase: false });
+    gitIn(repo, 'branch', '-m', 'main', 'master');
+    expect((await branches.read(repo)).base).toBe('master');
+  });
+
+  it('refuses in plain words when origin has no HEAD and there is no main or master', async () => {
+    const repo = makeTestRepo();
+    gitIn(repo, 'checkout', '-q', '-b', 'trunk');
+    gitIn(repo, 'branch', '-D', 'main');
+    gitIn(repo, 'branch', 'task/one');
+    await expect(branches.read(repo)).rejects.toThrow(/no main or master branch/);
+  });
+
   it('says how much the task branches alone take, and the whole object store', async () => {
     const repo = makeTestRepo();
     const empty = await branches.read(repo);

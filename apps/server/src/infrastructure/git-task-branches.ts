@@ -1,6 +1,7 @@
 import { TaskBranches, type TaskBranchesRead } from '../application/branches/ports.js';
 import { TASK_BRANCH_PREFIX, type BranchFacts } from '../domain/branches.js';
-import { defaultBranch, git, lastLines } from './git-base.js';
+import { DomainError } from '../domain/card.js';
+import { git, lastLines } from './git-base.js';
 
 /** Branches read at once; each takes a few git calls. */
 const AT_ONCE = 8;
@@ -19,7 +20,7 @@ interface Ref {
  */
 export class GitTaskBranches extends TaskBranches {
   async read(repoPath: string): Promise<TaskBranchesRead> {
-    const base = await defaultBranch(repoPath);
+    const base = await baseBranch(repoPath);
     const onOrigin = await exists(repoPath, `refs/remotes/origin/${base}`);
     const baseRef = onOrigin ? `refs/remotes/origin/${base}` : `refs/heads/${base}`;
     const refs = await localTaskRefs(repoPath);
@@ -43,6 +44,23 @@ export class GitTaskBranches extends TaskBranches {
       throw new Error(`Could not delete ${name}: ${lastLines(error)}`);
     });
   }
+}
+
+/**
+ * The branch task branches are compared with: the one `origin/HEAD` points at, else `main` or `master`, locally or on
+ * origin. Never the checked-out branch, which may be a feature branch or a detached HEAD.
+ */
+async function baseBranch(repoPath: string): Promise<string> {
+  const head = await git(repoPath, ['symbolic-ref', '--short', 'refs/remotes/origin/HEAD']).catch(() => '');
+  if (head) return head.replace(/^origin\//, '');
+  for (const name of ['main', 'master']) {
+    if ((await exists(repoPath, `refs/heads/${name}`)) || (await exists(repoPath, `refs/remotes/origin/${name}`))) {
+      return name;
+    }
+  }
+  throw new DomainError(
+    'Cannot tell which branch to compare task branches with: origin has no HEAD and there is no main or master branch. Run `git remote set-head origin --auto` in the project folder.',
+  );
 }
 
 async function exists(repoPath: string, ref: string): Promise<boolean> {
