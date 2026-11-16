@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import type { ToolServer } from '../../application/ports.js';
+import type { ToolServer } from '../../application/tool-server-ports.js';
 
 export interface SessionSettingsInput {
   /** The repo whose worktree the task works in; absent for general work, which has no git. */
@@ -86,15 +86,20 @@ function serverRules(servers: readonly ToolServer[]): string[] {
 export const NO_SERVERS = '{"mcpServers":{}}';
 
 /**
- * The `--mcp-config` contents for the session's tool servers, with `{{port}}` and `{{outputDir}}` in their
- * arguments replaced by the task's own.
+ * The `--mcp-config` contents for the session's tool servers, with `{{port}}` and `{{outputDir}}` in a local server's
+ * arguments replaced by the task's own. A remote server gets its type, URL and headers as they are.
  */
 export function mcpConfig(servers: readonly ToolServer[], task: { port?: number; outputDir: string }): string {
   const fill = (arg: string) =>
     arg
       .replaceAll('{{port}}', task.port === undefined ? '' : String(task.port))
       .replaceAll('{{outputDir}}', task.outputDir);
-  const entries = servers.map((s) => [s.name, { command: s.command, args: s.args.map(fill), env: { ...s.env } }]);
+  const entries = servers.map((s) => [
+    s.name,
+    s.kind === 'local'
+      ? { command: s.command, args: s.args.map(fill), env: { ...s.env } }
+      : { type: s.type, url: s.url, headers: { ...s.headers } },
+  ]);
   return JSON.stringify({ mcpServers: Object.fromEntries(entries) as object });
 }
 

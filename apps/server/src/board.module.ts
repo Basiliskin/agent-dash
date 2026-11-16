@@ -36,17 +36,19 @@ import {
   ScheduleCatalog,
   IssueTracker,
   TaskPorts,
-  ToolServerCatalog,
   WebhookCatalog,
   TemplateCatalog,
   Workspaces,
 } from './application/ports.js';
+import { ToolServerCatalog } from './application/tool-server-ports.js';
 import { ChainPicker, NewCards } from './application/new-cards.js';
 import { Attachments, ReadAttachmentHandler } from './application/attachments.js';
 import { Projects, StartRepo } from './application/projects.js';
 import {
   ArchiveProjectHandler,
   SetProjectIssuesHandler,
+  SetProjectToolServersHandler,
+  GetToolServersHandler,
   CreateProjectHandler,
   EditProjectHandler,
   GetProjectsHandler,
@@ -148,6 +150,8 @@ const DATABASE = Symbol('DATABASE');
     EditProjectHandler,
     ArchiveProjectHandler,
     SetProjectIssuesHandler,
+    SetProjectToolServersHandler,
+    GetToolServersHandler,
     GetProjectsHandler,
     { provide: TaskBranches, useClass: GitTaskBranches },
     ProjectBranches,

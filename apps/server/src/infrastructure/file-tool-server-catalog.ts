@@ -1,13 +1,22 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { isAbsolute, join, resolve } from 'node:path';
-import { ToolServerCatalog, type ToolServer, type ToolServerFile } from '../application/ports.js';
+import {
+  ToolServerCatalog,
+  type LocalToolServer,
+  type RemoteToolServer,
+  type ToolServer,
+  type ToolServerFile,
+} from '../application/tool-server-ports.js';
 import { AGENT_NAME } from '../domain/new-agent.js';
 
 /**
- * Reads tool servers from `tools/<name>.json`. Never writes them. Each file holds the server's `command` (a path
- * relative to the board's folder, or a command on the PATH), its `args`, the `tools` agents may call and, in `env`,
- * the environment variables it gets, each named by the server environment variable that holds its value, as a
- * webhook names its secret. A file that cannot be read, or whose variable is not set, is listed with the reason.
+ * Reads tool servers from `tools/<name>.json`. Never writes them. A local server's file holds its `command` (a path
+ * relative to the board's folder, or a command on the PATH), its `args` and, in `env`, the environment variables it
+ * gets, each named by the server environment variable that holds its value, as a webhook names its secret. A remote
+ * server's file holds its `url`, its `type` (`http` or `sse`) and, in `headers`, the headers it is sent, named the
+ * same way. Every file lists the `tools` agents may call, and `"perProject": true` makes the server off until a
+ * project ticks it on. A file that cannot be read, or whose variable is not set, is listed with the reason. The
+ * network is never checked.
  */
 export class FileToolServerCatalog extends ToolServerCatalog {
   constructor(
@@ -31,24 +40,51 @@ export class FileToolServerCatalog extends ToolServerCatalog {
   }
 
   private async read(name: string): Promise<ToolServerFile> {
+    let fields: Record<string, unknown> = {};
     try {
-      const fields = JSON.parse(await readFile(join(this.toolsDir, `${name}.json`), 'utf8')) as unknown;
+      const json = JSON.parse(await readFile(join(this.toolsDir, `${name}.json`), 'utf8')) as unknown;
+      fields = (typeof json === 'object' && json !== null ? json : {}) as Record<string, unknown>;
       return { name, server: this.server(name, fields) };
     } catch (error) {
-      return {
-        name,
-        problem: error instanceof SyntaxError ? `it is not JSON: ${error.message}` : (error as Error).message,
-      };
+      const problem = error instanceof SyntaxError ? `it is not JSON: ${error.message}` : (error as Error).message;
+      return { name, problem, ...(fields['perProject'] === true ? { perProject: true } : {}) };
     }
   }
 
-  private server(name: string, json: unknown): ToolServer {
-    const fields = (typeof json === 'object' && json !== null ? json : {}) as Record<string, unknown>;
-    const { command, args = [], tools, env = {} } = fields;
-    if (typeof command !== 'string' || command === '') throw new Error('it needs "command": the program to run');
-    if (!isTextList(args)) throw new Error('"args" must be a list of text');
+  private server(name: string, fields: Record<string, unknown>): ToolServer {
+    const { command, url, tools, perProject = false } = fields;
+    if (typeof perProject !== 'boolean') throw new Error('"perProject" must be true or false');
     if (!isTextList(tools) || tools.length === 0) throw new Error('it needs "tools": the tools agents may call');
-    return { name, command: this.path(command), args, tools, env: this.secrets(env) };
+    if (command !== undefined && url !== undefined) {
+      throw new Error('it has both "command" and "url": a server is run here or reached at a URL, not both');
+    }
+    const base = { name, tools, perProject };
+    return url === undefined ? this.local(base, fields) : this.remote(base, fields);
+  }
+
+  private local(
+    base: Pick<ToolServer, 'name' | 'tools' | 'perProject'>,
+    fields: Record<string, unknown>,
+  ): LocalToolServer {
+    const { command, args = [], env = {} } = fields;
+    if (typeof command !== 'string' || command === '') {
+      throw new Error('it needs "command" (the program to run) or "url" (the server to reach)');
+    }
+    if (!isTextList(args)) throw new Error('"args" must be a list of text');
+    return { ...base, kind: 'local', command: this.path(command), args, env: this.secrets('env', 'variable', env) };
+  }
+
+  private remote(
+    base: Pick<ToolServer, 'name' | 'tools' | 'perProject'>,
+    fields: Record<string, unknown>,
+  ): RemoteToolServer {
+    const { url, type, headers = {} } = fields;
+    if (typeof url !== 'string' || !isWebAddress(url)) throw new Error('"url" must be an http or https address');
+    if (type !== 'http' && type !== 'sse') throw new Error('"type" must be "http" or "sse" for a server at a URL');
+    if (fields['args'] !== undefined || fields['env'] !== undefined) {
+      throw new Error('"args" and "env" are for a server run here, not one at a URL');
+    }
+    return { ...base, kind: 'remote', type, url, headers: this.secrets('headers', 'header', headers) };
   }
 
   /** A command with a folder in it is a path from the board's folder; a bare name is looked up on the PATH. */
@@ -56,20 +92,25 @@ export class FileToolServerCatalog extends ToolServerCatalog {
     return isAbsolute(command) || !command.includes('/') ? command : resolve(this.baseDir, command);
   }
 
-  private secrets(env: unknown): Record<string, string> {
-    if (typeof env !== 'object' || env === null || Array.isArray(env)) {
-      throw new Error('"env" must map each variable to the server environment variable holding its value');
+  /** Each value of `env` or `headers`, read from the server environment variable the file names for it. */
+  private secrets(field: string, what: string, values: unknown): Record<string, string> {
+    if (typeof values !== 'object' || values === null || Array.isArray(values)) {
+      throw new Error(`"${field}" must map each ${what} to the server environment variable holding its value`);
     }
     return Object.fromEntries(
-      Object.entries(env as Record<string, unknown>).map(([key, from]) => {
+      Object.entries(values as Record<string, unknown>).map(([key, from]) => {
         const value = typeof from === 'string' ? this.env[from] : undefined;
         if (value === undefined || value === '') {
-          throw new Error(`its variable ${key} needs ${String(from)} set in the server's environment`);
+          throw new Error(`its ${what} ${key} needs ${String(from)} set in the server's environment`);
         }
         return [key, value];
       }),
     );
   }
+}
+
+function isWebAddress(url: string): boolean {
+  return URL.canParse(url) && ['http:', 'https:'].includes(new URL(url).protocol);
 }
 
 function isTextList(value: unknown): value is string[] {

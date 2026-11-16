@@ -34,12 +34,14 @@ function preventionApp() {
   const checkout = new FakeCheckout();
   const analyser = new FakeAnalyser();
   analyser.answer = { text: answer(WORKED_EXAMPLE), costUsd: 0.6 };
-  app.agents.servers.set('builder', ['playwright', 'broken']);
+  app.agents.servers.set('builder', ['playwright', 'broken', 'docs']);
   app.toolServers.files = [
     {
       name: 'playwright',
       server: {
         name: 'playwright',
+        kind: 'local',
+        perProject: false,
         command: 'npx',
         args: ['--port', '{{port}}'],
         env: { TOKEN: 'secret-value' },
@@ -47,6 +49,18 @@ function preventionApp() {
       },
     },
     { name: 'broken', problem: 'unreadable' },
+    {
+      name: 'docs',
+      server: {
+        name: 'docs',
+        kind: 'remote',
+        perProject: true,
+        type: 'http',
+        url: 'https://docs.dev/mcp',
+        headers: { Authorization: 'Bearer header-secret' },
+        tools: ['search'],
+      },
+    },
   ];
   const evidence = new FailureEvidence(app.log, app.agents, app.toolServers, app.chains);
   const make = () => new Prevention(app.cards, evidence, new AnalysisSession(checkout, analyser), app.projectStore);
@@ -110,6 +124,9 @@ describe(Prevention.name, () => {
     expect(prompt).toContain('Role of builder.');
     expect(prompt).toContain('"TOKEN"');
     expect(prompt).not.toContain('secret-value');
+    expect(prompt).toContain('"Authorization"');
+    expect(prompt).toContain('https://docs.dev/mcp');
+    expect(prompt).not.toContain('header-secret');
     expect(prompt).toContain('"problem": "unreadable"');
     expect(prompt).toContain('read-only checkout of main at abc123');
 
@@ -201,6 +218,7 @@ describe(Prevention.name, () => {
       folder: '/repo',
       archived: false,
       issues: DEFAULT_ISSUE_SETTINGS,
+      toolServers: [],
     };
     app.projectStore.projects.set('p1', { ...project, archived: true });
     await failOnTurns(app, running(app, { projectId: 'p1' }));

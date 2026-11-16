@@ -26,6 +26,7 @@ function project(id: string, more: Partial<ProjectView> = {}): ProjectView {
     folder: `/code/${id}`,
     archived: false,
     issues,
+    toolServers: [],
     cards: 0,
     openCards: 0,
     ...more,

@@ -7,6 +7,7 @@ import {
   createProject,
   editProject,
   setProjectIssues,
+  setProjectToolServers,
   type Project,
   type ProjectChange,
 } from '../domain/project.js';
@@ -90,7 +91,8 @@ export class Projects implements OnModuleInit {
   view(project: Project): ProjectView {
     // A card deleted for good no longer counts; an archived one still does.
     const own = this.cards.all().filter((c) => c.projectId === project.id && c.away?.kind !== 'deleted');
-    return { ...project, cards: own.length, openCards: own.filter((c) => c.column !== 'done').length };
+    const openCards = own.filter((c) => c.column !== 'done').length;
+    return { ...project, toolServers: [...project.toolServers], cards: own.length, openCards };
   }
 
   async create(fields: ProjectFields): Promise<Project> {
@@ -117,6 +119,13 @@ export class Projects implements OnModuleInit {
   /** Turns the project's issue sync on or off, or sets the chain its issue cards take; the name is checked first. */
   setIssues(id: ProjectId, issues: ProjectIssueSettings): Project {
     const change = setProjectIssues(this.get(id), issues, this.cards.context());
+    this.store.save(change);
+    return change.project;
+  }
+
+  /** Ticks the project's per-project tool servers on; `perProject` names those in `tools/` now. */
+  setToolServers(id: ProjectId, ticked: readonly string[], perProject: readonly string[]): Project {
+    const change = setProjectToolServers(this.get(id), ticked, perProject, this.cards.context());
     this.store.save(change);
     return change.project;
   }

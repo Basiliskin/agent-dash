@@ -83,6 +83,15 @@ export function parseProjectIssuesBody(body: unknown): ProjectIssueSettings {
   return { on: value['on'], chain: requiredText(value, 'chain') };
 }
 
+/** The per-project tool servers the Projects page ticked on: `{ toolServers: string[] }`. */
+export function parseProjectToolServersBody(body: unknown): string[] {
+  const { toolServers } = asObject(body);
+  if (!Array.isArray(toolServers) || toolServers.some((n) => typeof n !== 'string')) {
+    throw new BadRequestException('toolServers must be a list of tool server names');
+  }
+  return toolServers as string[];
+}
+
 /** Checks the body of `POST /cards/:id/reject`: the comment for the agent, and whether to ask for a lesson. */
 /** A webhook's card as the Schedules page sends it; the domain trims it and checks what a card needs. */
 export function parseTriggerBody(body: unknown): TriggerFields {

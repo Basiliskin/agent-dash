@@ -233,6 +233,7 @@ function toTaskView(task: Task): TaskView {
     ...(task.questions === undefined ? {} : { questions: [...task.questions] }),
     ...(task.checkpoint === undefined ? {} : { checkpoint: task.checkpoint }),
     ...(task.checkpointPassed === undefined ? {} : { checkpointPassed: task.checkpointPassed }),
+    ...(task.toolServers?.skipped.length ? { skippedToolServers: [...task.toolServers.skipped] } : {}),
   };
 }
 

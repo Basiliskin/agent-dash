@@ -117,6 +117,43 @@
   margin: 0;
 }
 
+.project-tool-servers {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  max-width: 640px;
+  margin-top: 32px;
+}
+
+.project-tool-servers h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.project-tool-servers p {
+  margin: 0;
+}
+
+.project-tool-servers ul {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.project-tool-servers li {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.project-tool-servers li.gone > span {
+  text-decoration: line-through;
+}
+
 .branch-filters {
   display: flex;
   flex-wrap: wrap;

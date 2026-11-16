@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { CardId, TaskId } from '@agent-board/events';
-import { runningTask, type Card, type TaskOutcome } from '../domain/card.js';
+import { runningTask, type Card, type TaskOutcome, type TaskToolServers } from '../domain/card.js';
+import { pickToolServers } from '../domain/tool-server-picks.js';
 import { currentRunMs } from '../domain/control.js';
 import { finishTask } from '../domain/chain.js';
 import { agentCanFix } from '../domain/fix.js';
@@ -71,6 +72,12 @@ export class TaskSession {
   /** Whether the task is still running: the user may have paused or killed it while its worktree was set up. */
   isRunning(cardId: CardId, taskId: TaskId): boolean {
     return this.cards.load(cardId).tasks.some((t) => t.id === taskId && t.status === 'running');
+  }
+
+  /** Records the tool servers the task's next session gets and skips, when they changed since its last session. */
+  pickToolServers(cardId: CardId, taskId: TaskId, picked: TaskToolServers): void {
+    const change = pickToolServers(this.cards.load(cardId), taskId, picked, this.cards.context());
+    if (change.events.length > 0) this.cards.save(change);
   }
 
   /** Fails the running task without a session result, for example when its worktree could not be set up. */

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createCard, moveCardToReady, nextTask, startCard, type Card } from '../domain/card.js';
 import { workedTask } from '../domain/review.js';
 import { fakeApp, type FakeApp } from './fakes.test.js';
+import type { ToolServer } from './tool-server-ports.js';
 import { CardBackground, TaskBriefs, TaskLauncher } from './task-launcher.js';
 
 function runningCard(app: FakeApp): Card {
@@ -133,8 +134,10 @@ describe(TaskLauncher.name, () => {
 });
 
 describe('a task whose agent has tool servers', () => {
-  const browser = {
+  const browser: ToolServer = {
     name: 'browser',
+    kind: 'local',
+    perProject: false,
     command: '/bin/browser',
     args: ['--allowed-origins', 'http://localhost:{{port}}'],
     env: {},
@@ -178,6 +181,62 @@ describe('a task whose agent has tool servers', () => {
       kind: 'session_error',
       message: "Could not start the task: Error: builder's tool server browser cannot be used: it is not JSON",
     });
+  });
+
+  const db: ToolServer = {
+    name: 'db',
+    kind: 'remote',
+    perProject: true,
+    type: 'http',
+    url: 'https://db.dev/mcp',
+    headers: {},
+    tools: ['query'],
+  };
+
+  it('gets a per-project server only once the card’s project ticks it on, read again at each resume', async () => {
+    const app = fakeApp();
+    app.agents.servers.set('builder', ['browser', 'db']);
+    app.toolServers.files = [
+      { name: 'browser', server: browser },
+      { name: 'db', server: db },
+    ];
+    const project = await app.projects.create({ name: 'shop', description: '', folder: '/repo' });
+    const card = { ...runningCard(app), projectId: project.id };
+    const task = workedTask(card.tasks[0] ?? nextTask(card));
+    await app.launcher.launch(card, task);
+    expect(app.runner.started[0]?.spec.servers).toEqual([browser]);
+    expect(app.store.get(card.id)?.tasks[0]?.toolServers).toEqual({
+      got: ['browser'],
+      skipped: [{ name: 'db', reason: 'not on for this project' }],
+    });
+
+    app.projects.setToolServers(project.id, ['db'], ['db']);
+    await app.launcher.resume(card, task, 'Go on');
+    expect(app.runner.started[1]?.spec.servers).toEqual([browser, db]);
+    await app.launcher.resume(card, task, 'Go on again');
+    const picked = app.store.history(card.id).filter((e) => e.type === 'task.tool_servers_picked');
+    expect(picked).toMatchObject([
+      { got: ['browser'], skipped: [{ name: 'db' }] },
+      { got: ['browser', 'db'], skipped: [] },
+    ]);
+  });
+
+  it('skips a per-project server on a card with no project, and records nothing for an agent without servers', async () => {
+    const app = fakeApp();
+    app.agents.servers.set('builder', ['db']);
+    app.toolServers.files = [{ name: 'db', problem: 'its header A needs B set', perProject: true }];
+    const card = runningCard(app);
+    await app.launcher.launch(card, workedTask(card.tasks[0] ?? nextTask(card)));
+    expect(app.runner.started[0]?.spec).not.toHaveProperty('servers');
+    expect(app.store.get(card.id)?.tasks[0]?.toolServers).toEqual({
+      got: [],
+      skipped: [{ name: 'db', reason: 'the card has no project' }],
+    });
+
+    const plain = fakeApp();
+    const other = runningCard(plain);
+    await plain.launcher.launch(other, workedTask(other.tasks[0] ?? nextTask(other)));
+    expect(plain.store.history(other.id).some((e) => e.type === 'task.tool_servers_picked')).toBe(false);
   });
 });
 

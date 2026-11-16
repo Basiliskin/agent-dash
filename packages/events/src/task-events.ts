@@ -108,6 +108,26 @@ export interface TaskCancelled extends TaskTransition<'task.cancelled', 'pending
   stopEventId?: EventId;
 }
 
+/** A tool server an agent names that its session did not get, and why: "not on for this project". */
+export interface SkippedToolServer {
+  name: string;
+  reason: string;
+}
+
+/**
+ * running → running. A session of the task is about to start or resume: the tool servers it got, and those its agent
+ * names that it did not get because the card's project has not ticked them on. Recorded when they change.
+ */
+export interface TaskToolServersPicked extends TaskTransition<
+  'task.tool_servers_picked',
+  'running',
+  'running',
+  ServerActor
+> {
+  got: string[];
+  skipped: SkippedToolServer[];
+}
+
 export type TaskEvent =
   | TaskStarted
   | TaskFinished
@@ -121,4 +141,5 @@ export type TaskEvent =
   | TaskAsked
   | TaskRequeued
   | TaskFailed
+  | TaskToolServersPicked
   | TaskCancelled;
