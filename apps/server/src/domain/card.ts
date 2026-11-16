@@ -96,6 +96,8 @@ export interface Card {
   readonly prevention?: PreventionLink;
   /** The merged cards this rule check card asks about. Its own merge makes no rule check card. */
   readonly rulesCheck?: RulesCheckLink;
+  /** The card's own Auto switch, once the user set it; the card follows Settings without it. */
+  readonly auto?: boolean;
 }
 
 /** The issue behind an issue card: whether it has left (closed or unlabelled), and the comment made on approve. */

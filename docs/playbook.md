@@ -70,6 +70,14 @@ Every failed task the card waits on gets a send-back draft, except one the user 
 - A draft that failed shows nothing on the board; `send_back.draft_failed` in the trace says why. Write the comment by hand.
 - A draft still being written when the server stopped is written again at start.
 
+### Auto
+
+Auto is on by default (Settings page), so a card that stops for an obvious reply goes on by itself five seconds later: answers, plan edits, a failed task sent back (twice at most per task), approval with its draft pull request, and Update from main for a pull request that conflicts. Turn it off in Settings for every card, or with the switch on one card. A tile shows Auto's reply with a countdown, Undo and Send now; after Undo, or when Auto cannot answer, the card shows why on its tile and waits in Needs you.
+
+- The wait is the server's, in memory: closing the board does not stop Auto, and a restart gives every waiting reply a fresh five seconds.
+- `GET /auto` shows, per card, the reply waiting (`pending`), what Auto waits for (`waiting`, such as the send-back draft) or why it left the stop to you (`held`). In the trace, Auto's decisions start with "Auto:", and `card.auto_undone` and `card.auto_failed` say which replies did not go.
+- E2e tests boot with Auto off (`bootApp`); pass `{ auto: true }` to test it.
+
 ### Prevention cards
 
 A task that fails with `turn_limit`, `time_limit`, `session_error`, `resume_failed` or `handoff_note_incomplete` gets one failure analysis (see the `runner` skill). It runs outside the slots, one at a time, with sonnet, for at most 40 turns and 15 minutes. It reads a fresh detached checkout of the project's main at `.agent-board/analysis/<analysisId>`: `origin/<base>` after a fetch, or the local default branch when the repo has no origin. The checkout is removed afterwards. It then makes at most 3 prevention cards in Backlog. The failed card lists them, with the ideas it dropped and why.

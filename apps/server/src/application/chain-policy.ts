@@ -57,6 +57,16 @@ export class ChainPolicy {
     this.cost.requireRoom(card);
   }
 
+  /** Whether the card may still start a session: the server refuses send-backs and answers past its limit. */
+  hasCostRoom(card: Card): boolean {
+    try {
+      this.cost.requireRoom(card);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   /** The most one run of the agent's tasks may cost now; no limit when none is set, or the agent cannot be read. */
   async taskCostLimitUsd(agent: string): Promise<number | undefined> {
     const profile = await this.agents.profile(agent).catch(() => undefined);

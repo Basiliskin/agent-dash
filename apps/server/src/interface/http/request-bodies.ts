@@ -214,6 +214,20 @@ function requiredText(value: Record<string, unknown>, key: string): string {
 }
 
 /** A query parameter that must be a non-empty string. */
+/** Checks the body of `PUT /auto`: `{ "on": true }` or `{ "on": false }`. */
+export function parseAutoSettingBody(body: unknown): boolean {
+  const on = asObject(body)['on'];
+  if (typeof on !== 'boolean') throw new BadRequestException('on must be true or false');
+  return on;
+}
+
+/** Checks the body of `PUT /cards/:id/auto`: the card's own switch, or `null` to follow Settings. */
+export function parseCardAutoBody(body: unknown): boolean | null {
+  const auto = asObject(body)['auto'];
+  if (typeof auto !== 'boolean' && auto !== null) throw new BadRequestException('auto must be true, false or null');
+  return auto;
+}
+
 export function requiredQuery(value: unknown, name: string): string {
   if (typeof value !== 'string' || value === '') throw new BadRequestException(`${name} is required`);
   return value;

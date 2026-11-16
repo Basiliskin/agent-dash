@@ -1,10 +1,14 @@
 import type { CardColumn, CardReviewView, CardTileView, IsoTimestamp, TaskView } from '@agent-board/events';
+import { autoHandles } from './auto';
 import { columnLabel } from './board-columns';
 import { duration, flagLabel } from './fleet';
 
-/** A card waits on the user: it is in Needs review, or its running task looks stuck. */
+/**
+ * A card waits on the user: it is in Needs review and Auto is not answering it, or its running task looks stuck
+ * (Auto never acts on that).
+ */
 export function needsYou(card: CardTileView): boolean {
-  return card.column === 'needs_review' || card.flag === 'looks_stuck';
+  return (card.column === 'needs_review' && !autoHandles(card)) || card.flag === 'looks_stuck';
 }
 
 /** The list's filters, left to right, and which cards each keeps. To merge holds Done cards whose pull request is still open. */

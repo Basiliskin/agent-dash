@@ -28,6 +28,7 @@ import type { TaskEvent } from './task-events.js';
 import type { PreventionEvent, PreventionLink } from './prevention.js';
 import type { RulesCheckLink, RulesCheckMerge, RulesCheckOutcome } from './rules-check.js';
 import type { SendBackDraftEvent } from './send-back-draft.js';
+import type { AutoEvent, ByAuto } from './auto.js';
 
 // ---------------------------------------------------------------------------
 // Card events
@@ -149,7 +150,7 @@ export interface CardReviewRequested extends CardTransition<
  * Needs review → Done. The user approved the card's work.
  * On GitHub repos the server pushed the branch and opened a draft pull request.
  */
-export interface CardApproved extends CardTransition<'card.approved', 'needs_review', 'done', UserActor> {
+export interface CardApproved extends CardTransition<'card.approved', 'needs_review', 'done', UserActor>, ByAuto {
   /** Present when the server opened a draft pull request. */
   pullRequestUrl?: string;
   comment?: string;
@@ -159,12 +160,8 @@ export interface CardApproved extends CardTransition<'card.approved', 'needs_rev
  * Needs review → Running. The user approved a card that still has tasks to run: the chain continues
  * with the next task, after applying the plan edits the last task proposed, if any.
  */
-export interface CardChainContinued extends CardTransition<
-  'card.chain_continued',
-  'needs_review',
-  'running',
-  UserActor
-> {
+export interface CardChainContinued
+  extends CardTransition<'card.chain_continued', 'needs_review', 'running', UserActor>, ByAuto {
   /** The proposal events whose edits were applied. */
   appliedPlanEditEventIds: EventId[];
   nextTaskId: TaskId;
@@ -200,7 +197,7 @@ export interface CardStoppedAtCheckpoint
  * Needs review → Running. The user rejected; the comment goes to one task's agent as input:
  * the task that proposed plan edits or failed, or else the last task that can change files.
  */
-export interface CardRejected extends CardTransition<'card.rejected', 'needs_review', 'running', UserActor> {
+export interface CardRejected extends CardTransition<'card.rejected', 'needs_review', 'running', UserActor>, ByAuto {
   comment: string;
   /** The task whose agent receives the comment. */
   returnedToTaskId: TaskId;
@@ -209,12 +206,8 @@ export interface CardRejected extends CardTransition<'card.rejected', 'needs_rev
 }
 
 /** Needs review → Running. The user answered a question round; the asking task continues with the answers. */
-export interface CardQuestionsAnswered extends CardTransition<
-  'card.questions_answered',
-  'needs_review',
-  'running',
-  UserActor
-> {
+export interface CardQuestionsAnswered
+  extends CardTransition<'card.questions_answered', 'needs_review', 'running', UserActor>, ByAuto {
   taskId: TaskId;
   agent: AgentName;
   answers: AnsweredQuestion[];
@@ -263,7 +256,7 @@ export interface CardRulesCheckExtended extends EventBase<'card.rules_check_exte
  * The user updated a Done card's pull request from its base branch, and git merged it in cleanly: the server
  * committed the merge on the pull request's branch and pushed it.
  */
-export interface CardBranchUpdated extends EventBase<'card.branch_updated', UserActor> {
+export interface CardBranchUpdated extends EventBase<'card.branch_updated', UserActor>, ByAuto {
   pullRequestUrl: string;
   /** The branch merged in, such as "main". */
   base: string;
@@ -274,12 +267,8 @@ export interface CardBranchUpdated extends EventBase<'card.branch_updated', User
  * cleanly: a new task, the last one, merges the base in and resolves the conflicts. Approving the card again
  * pushes its work to the same pull request.
  */
-export interface CardReopenedForConflicts extends CardTransition<
-  'card.reopened_for_conflicts',
-  'done',
-  'running',
-  UserActor
-> {
+export interface CardReopenedForConflicts
+  extends CardTransition<'card.reopened_for_conflicts', 'done', 'running', UserActor>, ByAuto {
   pullRequestUrl: string;
   base: string;
   /** The task added to resolve the conflicts. */
@@ -427,7 +416,8 @@ export type LessonEvent =
 // ---------------------------------------------------------------------------
 
 /** Every event in the log. Narrow on `type`. */
-export type BoardEvent = CardEvent | TaskEvent | ChainEvent | LessonEvent | PreventionEvent | SendBackDraftEvent;
+export type BoardEvent =
+  CardEvent | TaskEvent | ChainEvent | LessonEvent | PreventionEvent | SendBackDraftEvent | AutoEvent;
 
 export type BoardEventType = BoardEvent['type'];
 
@@ -443,3 +433,4 @@ export type * from './views.js';
 export type * from './prevention.js';
 export type * from './rules-check.js';
 export type * from './send-back-draft.js';
+export type * from './auto.js';

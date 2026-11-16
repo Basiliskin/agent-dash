@@ -3,11 +3,15 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 import type { CapacityView, CardTileView, LessonView, ProjectView } from '@agent-board/events';
+import { withAuto } from '../lib/auto';
 import { ANY_PROJECT } from '../lib/projects';
 import { serverApi } from './server-api';
 import { usePolling, useServerError } from './use-polling';
 
-/** What every page shares: the cards, capacity and lessons polled every two seconds, the projects, and the picked project. */
+/**
+ * What every page shares: the cards (with what Auto does with each), capacity and lessons polled every two seconds,
+ * the projects, and the picked project.
+ */
 export interface ShellData {
   readonly cards: CardTileView[] | undefined;
   readonly capacity: CapacityView | undefined;
@@ -83,7 +87,10 @@ function usePollError(): { error: string | undefined; failed: (e: unknown) => vo
   return { error, failed, worked };
 }
 
-/** The cards, capacity and lessons, read every two seconds and whenever `reload` is called. */
+/**
+ * The cards, with what Auto does with each, capacity and lessons, read every two seconds and whenever `reload` is
+ * called.
+ */
 function usePolledBoard(poll: { failed: (e: unknown) => void; worked: () => void }) {
   const [cards, setCards] = useState<CardTileView[]>();
   const [capacity, setCapacity] = useState<CapacityView>();
@@ -93,7 +100,9 @@ function usePolledBoard(poll: { failed: (e: unknown) => void; worked: () => void
   const reload = useCallback(async () => {
     setNow(new Date());
     await Promise.all([
-      serverApi.board().then(setCards),
+      Promise.all([serverApi.board(), serverApi.auto()]).then(([board, auto]) => {
+        setCards(withAuto(board, auto));
+      }),
       serverApi.capacity().then(setCapacity),
       serverApi.lessons().then(setLessons),
     ]).then(worked, failed);

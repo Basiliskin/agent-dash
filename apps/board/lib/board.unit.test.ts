@@ -57,6 +57,13 @@ describe('needsYou and the filters', () => {
     expect(BOARD_FILTERS.map((f) => f.label)).toEqual(['Needs you', 'Running', 'Queued', 'To merge', 'Done', 'All']);
   });
 
+  it('leaves out a card in Needs review while Auto answers it, and keeps it once the stop is yours again', () => {
+    const answering = tile('a', 'needs_review', { auto: { on: true, pending: { reply: 'Approve', dueAt: 'x' } } });
+    const drafting = tile('w', 'needs_review', { auto: { on: true, waiting: 'Waiting for the send-back draft' } });
+    const undone = tile('u', 'needs_review', { auto: { on: true, held: 'You pressed Undo' } });
+    expect([answering, drafting, undone].filter(needsYou).map((c) => c.id)).toEqual(['u']);
+  });
+
   it('puts a Done card whose pull request is still open in To merge, and only there', () => {
     expect(listGroups(cards, 'to_merge').flatMap((g) => g.cards.map((c) => c.id))).toEqual(['m']);
     expect(listGroups(cards, 'done').flatMap((g) => g.cards.map((c) => c.id))).toEqual(['d', 'g']);

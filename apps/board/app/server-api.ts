@@ -1,5 +1,6 @@
 import type {
   AgentView,
+  AutoBoardView,
   BranchesDeletedView,
   BranchUpdateView,
   CapacityView,
@@ -103,6 +104,16 @@ interface ServerApi {
   limits(): Promise<LimitsView>;
   /** Saves the default limits (no agent) or one agent's; answers with the whole page. */
   saveLimits(agent: string | undefined, body: LimitsBody): Promise<LimitsView>;
+  /** The switch in Settings, and what Auto does with every card. */
+  auto(): Promise<AutoBoardView>;
+  /** Turns Auto on or off in Settings. */
+  saveAuto(on: boolean): Promise<AutoBoardView>;
+  /** Sets the card's own Auto switch; null makes it follow Settings again. */
+  setCardAuto(id: string, auto: boolean | null): Promise<AutoBoardView>;
+  /** Stops the reply Auto is about to send: the stop waits for the user. */
+  undoAuto(id: string): Promise<AutoBoardView>;
+  /** Sends the reply Auto is about to send without waiting. */
+  sendAutoNow(id: string): Promise<AutoBoardView>;
   liveUrl(id: string): string;
 }
 
@@ -181,6 +192,11 @@ export const serverApi: ServerApi = {
       method: 'PUT',
       body: JSON.stringify(body),
     }),
+  auto: () => call('/auto'),
+  saveAuto: (on) => call('/auto', { method: 'PUT', body: JSON.stringify({ on }) }),
+  setCardAuto: (id, auto) => call(`/cards/${id}/auto`, { method: 'PUT', body: JSON.stringify({ auto }) }),
+  undoAuto: (id) => call(`/cards/${id}/auto/undo`, { method: 'POST' }),
+  sendAutoNow: (id) => call(`/cards/${id}/auto/send`, { method: 'POST' }),
   liveUrl: (id) => `${SERVER_URL}/cards/${id}/live`,
 };
 

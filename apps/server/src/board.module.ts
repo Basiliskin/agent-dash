@@ -7,6 +7,8 @@ import { CardAccess } from './application/card-access.js';
 import { CardCost, ChainPolicy } from './application/chain-policy.js';
 import { Limits } from './application/limits.js';
 import { limitProviders } from './limits.module.js';
+import { autoProviders } from './auto.module.js';
+import { AutoController } from './interface/http/auto.controller.js';
 import { agentProviders } from './agents.module.js';
 import { LimitsController } from './interface/http/limits.controller.js';
 import { WorkPlaces } from './application/work-places.js';
@@ -134,6 +136,7 @@ const DATABASE = Symbol('DATABASE');
     ProjectsController,
     AgentsController,
     LimitsController,
+    AutoController,
   ],
   providers: [
     { provide: CONFIG, useFactory: (): ServerConfig => loadConfig(process.env) },
@@ -171,6 +174,7 @@ const DATABASE = Symbol('DATABASE');
     { provide: Publisher, useFactory: (c: ServerConfig) => new GitHubPublisher(c.ghBin), inject: [CONFIG] },
     { provide: AgentFiles, useFactory: (c: ServerConfig) => new FileAgentCatalog(c.agentsDir), inject: [CONFIG] },
     ...limitProviders(CONFIG, DATABASE),
+    ...autoProviders(DATABASE),
     ...agentProviders(CONFIG),
     ...archiveProviders(),
     ...reviewProviders(),

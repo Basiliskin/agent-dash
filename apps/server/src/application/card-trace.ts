@@ -1,4 +1,5 @@
 import type {
+  AutoEvent,
   BoardEvent,
   CardEvent,
   LessonEvent,
@@ -11,6 +12,7 @@ import type {
   TraceEntryView,
 } from '@agent-board/events';
 import { usd } from '../domain/cost.js';
+import { describeAutoEvent, isAutoEvent } from './auto/auto-trace.js';
 import type { Card } from '../domain/card.js';
 import { describePlanEdit } from '../domain/plan.js';
 
@@ -53,11 +55,19 @@ function agentOf(card: Card, taskId: string): string {
 }
 
 function describeEvent(card: Card, event: BoardEvent): string {
+  const text = describeAnyEvent(card, event);
+  return 'auto' in event && event.auto === true && event.type !== 'card.questions_answered' ? `Auto: ${text}` : text;
+}
+
+function describeAnyEvent(card: Card, event: BoardEvent): string {
+  if (isAutoEvent(event)) return describeAutoEvent(event);
   if (isLessonEvent(event)) return describeLessonEvent(event);
   if (isPreventionEvent(event)) return describePreventionEvent(event);
   if (isSendBackDraftEvent(event)) return describeSendBackDraftEvent(event);
   if (isCheckpointEvent(event)) return describeCheckpointEvent(event);
-  if (event.type === 'card.questions_answered') return `You answered: ${answers(event.answers)}`;
+  if (event.type === 'card.questions_answered') {
+    return `${event.auto === true ? 'Auto answered' : 'You answered'}: ${answers(event.answers)}`;
+  }
   if ('taskId' in event) return describeTaskEvent(event);
   if (event.type === 'chain.plan_edit_proposed') {
     return `Proposed: ${describePlanEdit(card, event.edit)}. Reason: ${event.reason}`;
@@ -192,7 +202,9 @@ function describeNoteEvent(event: NoteEvent): string {
   return (NOTES[event.type] as (e: NoteEvent) => string)(event);
 }
 
-function describeCardEvent(event: Exclude<CardEvent, CheckpointEvent | { type: 'card.questions_answered' }>): string {
+function describeCardEvent(
+  event: Exclude<CardEvent, CheckpointEvent | AutoEvent | { type: 'card.questions_answered' }>,
+): string {
   if (isNoteEvent(event)) return describeNoteEvent(event);
   switch (event.type) {
     case 'card.created':

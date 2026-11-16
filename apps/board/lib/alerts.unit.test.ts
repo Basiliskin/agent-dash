@@ -29,6 +29,13 @@ describe('newAlerts', () => {
     expect(newAlerts([stuck], [stuck])).toEqual([]);
   });
 
+  it('waits for Auto: no alert while Auto answers the card, one once it leaves the stop to the user', () => {
+    const answering = { ...card('needs_review'), auto: { on: true, pending: { reply: 'Approve', dueAt: 'x' } } };
+    const undone = { ...card('needs_review'), auto: { on: true, held: 'You pressed Undo' } };
+    expect(newAlerts([card('running')], [answering])).toEqual([]);
+    expect(newAlerts([answering], [undone]).map((a) => a.title)).toEqual(['Waiting for your review']);
+  });
+
   it('says why a card arrived in Needs review', () => {
     const before = [card('running')];
     const titles = (chain: ChainStepView[]) => newAlerts(before, [card('needs_review', chain)]).map((a) => a.title);

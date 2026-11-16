@@ -1,0 +1,31 @@
+.auto-note {
+  margin: 6px 0 0;
+  font-size: 0.85em;
+  color: var(--dim);
+}
+
+.auto-note.pending {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  color: inherit;
+}
+
+.auto-note.held {
+  color: var(--warn);
+}
+
+.auto-switch {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.auto-toggle.on {
+  border-color: var(--accent);
+  color: var(--accent);
+}

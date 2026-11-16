@@ -1,0 +1,40 @@
+import type { AutoBoardView, AutoView, CardTileView, IsoTimestamp } from '@agent-board/events';
+
+/** The board's cards with what Auto does with each, from `GET /auto`. A card Auto does not know keeps none. */
+export function withAuto(cards: readonly CardTileView[], auto: AutoBoardView | undefined): CardTileView[] {
+  return cards.map((card) => {
+    const view = auto?.cards[card.id];
+    return view === undefined ? card : { ...card, auto: view };
+  });
+}
+
+/** Auto is answering the card's stop: its reply waits to be sent, or it waits for something it needs first. */
+export function autoHandles(card: Pick<CardTileView, 'auto'>): boolean {
+  return card.auto?.pending !== undefined || card.auto?.waiting !== undefined;
+}
+
+/** What the card shows about Auto: its reply and how long until it goes, what it waits for, or why the stop is yours. */
+export type AutoNote =
+  | { readonly kind: 'pending'; readonly text: string; readonly seconds: number }
+  | { readonly kind: 'waiting' | 'held'; readonly text: string };
+
+export function autoNote(auto: AutoView | undefined, now: Date): AutoNote | undefined {
+  if (auto?.pending) {
+    return { kind: 'pending', text: auto.pending.reply, seconds: secondsUntil(auto.pending.dueAt, now) };
+  }
+  if (auto?.waiting !== undefined) return { kind: 'waiting', text: auto.waiting };
+  // A card whose Auto is off says so on its switch; the stop's line would only repeat it.
+  if (auto?.held !== undefined && auto.on) return { kind: 'held', text: auto.held };
+  return undefined;
+}
+
+/** Whole seconds until `at`, never below zero. */
+function secondsUntil(at: IsoTimestamp, now: Date): number {
+  return Math.max(0, Math.ceil((Date.parse(at) - now.getTime()) / 1000));
+}
+
+/** What the card's Auto switch says: on or off, and whether that is the card's own setting or Settings'. */
+export function autoSwitchText(auto: Pick<AutoView, 'on' | 'own'>): string {
+  const where = auto.own === undefined ? 'follows Settings' : 'this card only';
+  return `Auto ${auto.on ? 'on' : 'off'} · ${where}`;
+}

@@ -132,6 +132,10 @@ _Avoid_: Summary, final message
 A whole reply to a card that needs you, sent with one click: answers to a question round, an approval, a send-back comment, or the note that passes or stops a checkpoint. The agent can write some (other answers under a question, a Replies section after its handoff note); the board keeps its own for each kind of stop. A sent one waits a few seconds, with Undo, before it reaches the server.
 _Avoid_: Quick reply, canned response, autocomplete
 
+**Auto**:
+A switch, on by default, in Settings and on each card, that lets the server send the reply a person would at a stop that has an obvious one: the recommended answers, applying plan edits, sending a failed task back with its send-back draft (twice at most), approving finished work, and Update from main when a pull request conflicts. Each reply waits five seconds with Undo and Send now; the server keeps that wait, so it works with no board open. A card follows Settings until the user sets its own switch. Checkpoints, Merge PR, a card over its cost limit, a task the user killed and a task that looks stuck still wait for the user. The events Auto's replies record say `auto`.
+_Avoid_: Autopilot, auto-approve, automation (that word is avoided for triggers too)
+
 **Send-back draft**:
 The comment the server writes, when a task fails, for the user to send it back with: from the failure, the failed session and the earlier tasks' handoff notes and checkpoint decisions. The board puts it in the empty send-back box and never over the user's own text. Its cost is outside the card's budget. Not written when the user stopped the task or the card is over its cost limit.
 _Avoid_: Auto-reply, suggested comment, retry prompt

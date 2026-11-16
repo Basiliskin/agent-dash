@@ -8,6 +8,7 @@ import { goalAttachments } from '../lib/attachments';
 import { columnLabel } from '../lib/board-columns';
 import { controlActions, costRoom, lessonLabel, questionRound } from '../lib/card-detail';
 import { ActButton } from './act-button';
+import { AutoNote, AutoSwitch } from './auto-controls';
 import { ApproveButton } from './approve-button';
 import { PullRequestActions } from './pull-request-actions';
 import { CheckpointDecision } from './checkpoint-decision';
@@ -45,6 +46,8 @@ export function BoardDetail({ tile, now, server }: DetailProps): ReactElement {
           <strong>{reviewLabel(tile.review)}</strong> {tile.review.summary}
         </div>
       )}
+      <AutoNote card={tile} server={server} />
+      <AutoSwitch card={tile} server={server} />
       {card && <Chain card={card} />}
       <p className="detail-facts">
         {money(tile.costUsd)} spent · updated {ago(tile.updatedAt, now)}
