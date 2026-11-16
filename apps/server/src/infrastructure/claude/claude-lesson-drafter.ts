@@ -3,6 +3,7 @@ import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { LessonDrafter, type DraftAnswer } from '../../application/sessions/ports.js';
+import { readAnswer } from './session-answer.js';
 
 export interface ClaudeLessonDrafterOptions {
   /** The `claude` executable; tests point this at the fake. */
@@ -30,7 +31,7 @@ export class ClaudeLessonDrafter extends LessonDrafter {
       timeout: this.options.timeoutMs,
       maxBuffer: 10 * 1024 * 1024,
     });
-    return readAnswer(stdout);
+    return readAnswer(stdout, 'drafting');
   }
 }
 
@@ -55,15 +56,4 @@ export function draftArgs(prompt: string, model: string): string[] {
     '{"mcpServers":{}}',
     '--no-session-persistence',
   ];
-}
-
-/** The session's result, printed as one JSON document: its text and cost. A session that ended with an error rejects. */
-function readAnswer(stdout: string): DraftAnswer {
-  const result = JSON.parse(stdout) as { is_error?: unknown; result?: unknown; total_cost_usd?: unknown };
-  if (result.is_error === true || typeof result.result !== 'string') {
-    const why = typeof result.result === 'string' ? result.result : 'no result';
-    throw new Error(`The drafting session failed: ${why}`);
-  }
-  const costUsd = typeof result.total_cost_usd === 'number' ? result.total_cost_usd : 0;
-  return { text: result.result, costUsd };
 }

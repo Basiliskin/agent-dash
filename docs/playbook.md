@@ -63,6 +63,25 @@ A rejection with "Also suggest a change to <agent>'s instructions" ticked drafts
 - To try lessons with real `claude`, point `AGENT_BOARD_AGENTS_DIR` at a copy of `agents/` (as in the trial run above), so accepting never touches the committed agents.
 - A draft that failed shows why on the lesson: usually the timeout (2 minutes) or an answer without the expected tags. Draft it again.
 
+### Prevention cards
+
+A task that fails with `turn_limit`, `time_limit`, `session_error`, `resume_failed` or `handoff_note_incomplete` gets one failure analysis (see the `runner` skill). It runs outside the slots, one at a time, with sonnet, for at most 40 turns and 15 minutes. It reads a fresh detached checkout of the project's main at `.agent-board/analysis/<analysisId>`: `origin/<base>` after a fetch, or the local default branch when the repo has no origin. The checkout is removed afterwards. It then makes at most 3 prevention cards in Backlog. The failed card lists them, with the ideas it dropped and why.
+
+- Nothing starts on its own. Read each prevention card's goal, then move the ones you want to Ready.
+- An analysis that failed shows why on the failed card: usually a failed fetch, the timeout, or an answer without `<analysis>…</analysis>`. Nothing reruns it, except a server restart while it was still running.
+- A failure on a prevention card never asks for an analysis. Neither does a task's second failure after a reject.
+
+**Trying it with real `claude` on the worked example** (card `5edcf28a…`, checker task `21b73172…`, `turn_limit`). This costs one sonnet session, and it never touches the real board:
+
+1. Copy `.agent-board/board.db` to `<temp>/data/board.db`. Start a board on the copy once and stop it, so the copy gets the `failure_analyses` table: `AGENT_BOARD_DATA_DIR=<temp>/data PORT=4401 BOARD_PORT=4400 npm run dev`.
+2. In the copy only, mark the task as analysing. The server reruns every analysis still analysing when it starts. This writes no event, which is fine in a throwaway copy and never on the real board:
+   ```sh
+   node -e "const {DatabaseSync}=require('node:sqlite');const db=new DatabaseSync(process.argv[1]);db.prepare(\"INSERT INTO failure_analyses SELECT 'trial-1', card_id, id, agent, ?, 'analysing', ?, NULL, 0 FROM tasks WHERE id LIKE '21b73172%'\").run(JSON.stringify({kind:'turn_limit',turns:61,limit:60}),new Date().toISOString())" <temp>/data/board.db
+   ```
+3. Start again, the same way, with `AGENT_BOARD_AGENTS_DIR=<copy of agents>` added.
+4. Wait on the card page of `5edcf28a…` until its prevention list says done or failed. Expect roughly four ideas, three of them made: one origin for the checker's browser, a file-input rule in the checker's role, sandbox tips for background servers, and checker tasks kept to the browser. Check that every idea cites session line ids that the card page shows, and that nothing main already fixes was proposed.
+5. Delete `<temp>`. Its cards exist only in the copy.
+
 ### Agents from skills
 
 "+ Agent from skill" on the Agents page writes `<AGENT_BOARD_AGENTS_DIR>/<name>/`: `role.md`, `agent.json` with `"skills"`, and the skill copied to `skills/<skill>/`. Nothing commits it: check `git status agents/` and commit it yourself, or delete the folder. The new agent shows on the page at once; cards pick it up from the next task they start.
@@ -132,6 +151,8 @@ Integration and e2e tests never call the real CLIs. They use `apps/server/src/te
 | Every state change, in order | `domain_events` in `.agent-board/board.db` |
 | Every raw line a session printed | `session_lines.raw` in the same database |
 | Lessons, with their draft | `GET /lessons`, or `lessons` in the same database |
+| Failure analyses, with the cards made and ideas dropped | `preventions` on `GET /cards/:id` of the failed card, or `failure_analyses` in the same database |
+| A failure analysis's checkout of main and its settings file, while it runs | `.agent-board/analysis/<analysisId>` and `.agent-board/analysis/<analysisId>-failure-analysis.json` |
 | A task's working copy | `<repo>-worktrees/<taskId>`, on branch `task/<taskId>` |
 | A general-work card's folder, with its `REPORT.md` | `.agent-board/work/<cardId>`, shown on the card page; drop input files there while the card waits in Backlog |
 | The sandbox and permission rules a task ran with | `.agent-board/settings/<taskId>.json` |
