@@ -1,0 +1,332 @@
+<!doctype html>
+<!-- PROTOTYPE, throwaway. Answers: what does Auto do at each kind of stop, how do the global and per-card switches
+     combine, and where does a card still need you? Open this file in a browser; nothing talks to the server. -->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>PROTOTYPE · Auto setting</title>
+<style>
+  :root { --bg:#0f1115; --panel:#181b22; --line:#2a2f3a; --text:#e6e8ee; --dim:#8b93a5; --accent:#7aa2ff; --ok:#4cc38a; --warn:#f0b54a; --bad:#ef6b6b; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.45 system-ui, sans-serif; background:var(--bg); color:var(--text); }
+  header { padding:12px 20px; border-bottom:1px solid var(--line); display:flex; gap:16px; align-items:center; flex-wrap:wrap; }
+  header h1 { font-size:16px; margin:0; }
+  .proto { background:var(--warn); color:#000; font-weight:700; padding:2px 8px; border-radius:4px; font-size:12px; }
+  main { display:grid; grid-template-columns: 320px 1fr 380px; gap:16px; padding:16px 20px; }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px; }
+  h2 { font-size:13px; text-transform:uppercase; letter-spacing:.05em; color:var(--dim); margin:0 0 10px; }
+  h3 { font-size:15px; margin:0; }
+  button { background:#232835; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:4px 9px; cursor:pointer; font:inherit; font-size:13px; }
+  button:hover:not(:disabled) { border-color:var(--accent); }
+  button:disabled { opacity:.35; cursor:default; }
+  button.primary { background:var(--accent); color:#000; border-color:var(--accent); }
+  .toggle { display:inline-flex; align-items:center; gap:6px; cursor:pointer; user-select:none; }
+  .switch { width:34px; height:18px; border-radius:9px; background:#3a4050; position:relative; transition:.15s; }
+  .switch::after { content:''; position:absolute; top:2px; left:2px; width:14px; height:14px; border-radius:50%; background:#fff; transition:.15s; }
+  .switch.on { background:var(--ok); } .switch.on::after { left:18px; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:6px 0; }
+  .opt { margin:10px 0; padding-top:8px; border-top:1px dashed var(--line); }
+  .opt label { display:block; margin:3px 0; cursor:pointer; }
+  .opt .q { font-weight:600; margin-bottom:2px; }
+  .hint { color:var(--dim); font-size:12px; }
+  .card { border:1px solid var(--line); border-radius:8px; padding:10px; margin-bottom:12px; background:#1d212b; }
+  .card.needs { border-color:var(--warn); box-shadow:0 0 0 1px var(--warn) inset; }
+  .card.auto { border-color:var(--accent); }
+  .badge { font-size:11px; padding:1px 7px; border-radius:10px; border:1px solid var(--line); color:var(--dim); white-space:nowrap; }
+  .badge.col { color:var(--text); }
+  .badge.on { color:var(--ok); border-color:var(--ok); }
+  .badge.off { color:var(--dim); }
+  .badge.warn { color:var(--warn); border-color:var(--warn); }
+  .badge.bad { color:var(--bad); border-color:var(--bad); }
+  .chain { display:flex; gap:4px; flex-wrap:wrap; margin:6px 0; }
+  .task { font-size:12px; padding:2px 6px; border-radius:4px; background:#262b37; border:1px solid var(--line); }
+  .task.running { border-color:var(--accent); color:var(--accent); }
+  .task.done { color:var(--ok); } .task.failed { color:var(--bad); border-color:var(--bad); }
+  .task.cp::after { content:' ⏸'; }
+  .stop { margin:6px 0; padding:6px 8px; border-radius:6px; background:#262b37; }
+  .pending { background:#1c2742; border:1px solid var(--accent); }
+  .needsbox { background:#2d2616; border:1px solid var(--warn); }
+  .bar { height:3px; background:var(--accent); border-radius:2px; transition:width .2s linear; }
+  .events button { font-size:12px; }
+  .chips { display:flex; gap:8px; }
+  .chip { padding:3px 10px; border-radius:12px; border:1px solid var(--line); }
+  .chip.dot::before { content:'● '; color:var(--warn); }
+  pre { font-size:11px; background:#0b0d11; padding:8px; border-radius:6px; overflow:auto; max-height:360px; margin:0; }
+  .log { font-size:12px; max-height:300px; overflow:auto; }
+  .log div { padding:2px 0; border-bottom:1px solid #20242e; }
+  .log .who { display:inline-block; width:48px; color:var(--dim); }
+  .log .auto { color:var(--accent); } .log .user { color:var(--ok); } .log .agent { color:var(--text); } .log .server { color:var(--warn); }
+</style>
+</head>
+<body>
+<header>
+  <span class="proto">PROTOTYPE</span>
+  <h1>Auto: who answers when a card stops?</h1>
+  <div class="chips" id="chips"></div>
+  <span class="toggle" id="globalToggle"></span>
+  <button id="reset">Reset</button>
+</header>
+<main>
+  <section>
+    <h2>Open decisions (try each)</h2>
+    <div id="policy"></div>
+  </section>
+  <section>
+    <h2>Cards · push an event, watch Auto answer</h2>
+    <div id="cards"></div>
+  </section>
+  <section>
+    <h2>Log</h2>
+    <div class="log" id="log"></div>
+    <h2 style="margin-top:14px">Full state</h2>
+    <pre id="state"></pre>
+  </section>
+</main>
+<script>
+// ---------- State: everything lives here, in memory ----------
+const POLICY_DEFAULTS = {
+  cardSwitch: 'follow',     // 'follow': a card follows the global switch until you flip its own; 'copy': a card takes the global value when made
+  approveFinal: 'auto',     // a finished chain: 'auto' approves (opens/updates the PR), 'stop' waits for you
+  checkpoints: 'stop',      // a checkpoint: 'auto' passes it, 'stop' waits for you
+  mergePR: 'stop',          // a Done card's PR: 'auto' merges it once it can, 'stop' leaves Merge PR to you
+  retries: 2,               // how many times Auto sends a failed task back before it gives up and asks you
+  undoSec: 5,               // the wait, with Undo, before Auto's reply reaches the server (0 = at once)
+};
+let S;
+function fresh() {
+  const g = true; // global Auto: default on
+  S = {
+    globalAuto: g,
+    policy: { ...(S ? S.policy : POLICY_DEFAULTS) },
+    cards: [
+      card(1, 'Add dark mode', [['builder'], ['reviewer']], 0),
+      card(2, 'New settings menu', [['prototyper', true], ['builder'], ['reviewer']], 0),
+      { ...card(3, 'Fix login redirect', [['builder'], ['reviewer']], -1), column: 'Done', pr: 'open' },
+      { ...card(4, 'Rewrite billing (Auto off here)', [['investigator'], ['builder'], ['reviewer']], 0), own: false },
+    ],
+    log: [],
+  };
+  if (S.policy.cardSwitch === 'copy') S.cards.forEach((c) => { if (c.own === null) c.own = S.globalAuto; });
+}
+function card(id, title, chain, running) {
+  return {
+    id, title, column: 'Running',
+    own: null, // null = follow global (only in 'follow' mode)
+    tasks: chain.map(([agent, cp], i) => ({ agent, checkpoint: !!cp, status: running === -1 ? 'done' : i === running ? 'running' : 'pending', sendBacks: 0 })),
+    review: null,      // { reason, text }
+    pr: null,          // null | 'open' | 'conflicts' | 'merged'
+    overLimit: false, stuck: false,
+    pending: null,     // Auto's reply waiting out its Undo: { label, at, total }
+    held: null,        // why this stop waits for you instead of Auto
+  };
+}
+
+// ---------- The rule ----------
+const autoOn = (c) => (c.own === null ? S.globalAuto : c.own);
+const runningTask = (c) => c.tasks.find((t) => t.status === 'running' || t.status === 'failed');
+
+/** What Auto does with this card right now: a reply to send, or why it leaves the card to you, or nothing. */
+function decide(c) {
+  if (!autoOn(c)) return c.review || c.pr === 'conflicts' ? { hold: 'Auto is off for this card' } : null;
+  const P = S.policy;
+  if (c.review) {
+    const t = runningTask(c);
+    switch (c.review.reason) {
+      case 'questions':
+        return c.overLimit ? { hold: 'Over its cost limit: answering is refused' } : { label: 'Answer: all the recommended answers', run: answer };
+      case 'plan_edit':
+        return { label: 'Approve plan edits', run: applyEdits };
+      case 'checkpoint':
+        return P.checkpoints === 'auto' ? { label: 'Pass: Looks right, go on', run: pass } : { hold: 'Checkpoints still stop under Auto' };
+      case 'task_failed':
+        if (c.overLimit) return { hold: 'Over its cost limit: sending back is refused' };
+        if (t.sendBacks >= P.retries) return { hold: `Auto sent ${t.agent} back ${t.sendBacks}× already; your turn` };
+        return { label: `Send back (try ${t.sendBacks + 1}/${P.retries}): the send-back draft`, run: sendBack };
+      case 'chain_finished':
+        if (P.approveFinal !== 'auto') return { hold: 'Final approval still waits for you' };
+        return { label: c.pr ? 'Approve & update PR' : 'Approve & open PR', run: approve };
+    }
+  }
+  if (c.column === 'Done' && c.pr === 'conflicts') return { label: 'Update from main', run: updateFromMain };
+  if (c.column === 'Done' && c.pr === 'open' && P.mergePR === 'auto') return { label: 'Merge PR', run: merge };
+  return null;
+}
+
+/** Re-evaluate one card after anything changes: schedule Auto's reply, or hold it for you. */
+function settle(c) {
+  if (c.pending || c.held) return;
+  const d = decide(c);
+  if (!d) return;
+  if (d.hold) { c.held = d.hold; if (c.review || c.pr === 'conflicts') log('auto', c, `leaves it to you: ${d.hold}`); return; }
+  const ms = S.policy.undoSec * 1000;
+  if (ms === 0) { log('auto', c, d.label); d.run(c); settle(c); return; }
+  c.pending = { label: d.label, at: Date.now() + ms, total: ms };
+  log('auto', c, `will send “${d.label}” in ${S.policy.undoSec}s (Undo)`);
+}
+
+// ---------- Effects (what the server does) ----------
+function startNext(c) {
+  const next = c.tasks.find((t) => t.status === 'pending');
+  if (next) { next.status = 'running'; c.column = 'Running'; log('server', c, `${next.agent} starts`); }
+}
+function stopFor(c, reason, text) { c.review = { reason, text }; c.column = 'Needs review'; c.held = null; c.pending = null; }
+function resume(c, why) { c.review = null; c.held = null; c.column = 'Running'; const t = runningTask(c); t.status = 'running'; log('server', c, `${t.agent} continues (${why})`); }
+function answer(c) { resume(c, 'answers sent'); }
+function applyEdits(c) { c.tasks.splice(c.tasks.indexOf(runningTask(c)) + 1, 0, { agent: 'checker', checkpoint: false, status: 'pending', sendBacks: 0 }); resume(c, 'plan edits applied: + checker'); }
+function sendBack(c) { runningTask(c).sendBacks++; resume(c, 'sent back'); }
+function pass(c) { c.review = null; c.held = null; startNext(c); }
+function approve(c) {
+  c.review = null; c.held = null; c.column = 'Done';
+  log('server', c, c.pr ? 'pushes to the same pull request' : 'opens a draft pull request');
+  c.pr = 'open';
+}
+function merge(c) { c.pr = 'merged'; log('server', c, 'squash-merges the pull request'); }
+function updateFromMain(c) {
+  c.tasks.push({ agent: 'builder (resolve conflicts)', checkpoint: false, status: 'running', sendBacks: 0 });
+  c.column = 'Running'; c.pr = 'open'; c.held = null;
+  log('server', c, 'merge has conflicts: card back to Running with a builder task that resolves them');
+}
+
+// ---------- Events you can push ----------
+const EVENTS = [
+  ['Task asks questions', (c) => !!runningTask(c) && !c.review, (c) => stopFor(c, 'questions', `${runningTask(c).agent} asks 2 questions`)],
+  ['Task proposes plan edits', (c) => !!runningTask(c) && !c.review, (c) => stopFor(c, 'plan_edit', `${runningTask(c).agent} proposes: add checker`)],
+  ['Task fails', (c) => !!runningTask(c) && !c.review, (c) => { const t = runningTask(c); t.status = 'failed'; stopFor(c, 'task_failed', `${t.agent} failed (turn limit)`); }],
+  ['Task finishes', (c) => !!runningTask(c) && !c.review, finish],
+  ['Goes over cost limit', (c) => !c.overLimit && c.column !== 'Done', (c) => { c.overLimit = true; c.held = null; }],
+  ['Looks stuck', (c) => !!runningTask(c) && !c.review && !c.stuck, (c) => { c.stuck = true; }],
+  ['Main moves → PR conflicts', (c) => c.column === 'Done' && c.pr === 'open', (c) => { c.pr = 'conflicts'; }],
+];
+function finish(c) {
+  const t = runningTask(c); t.status = 'done'; c.stuck = false;
+  log('agent', c, `${t.agent} hands off`);
+  const rest = c.tasks.some((x) => x.status === 'pending');
+  if (t.checkpoint && rest) stopFor(c, 'checkpoint', `checkpoint after ${t.agent}: try the prototype`);
+  else if (rest) startNext(c);
+  else stopFor(c, 'chain_finished', 'chain finished');
+}
+
+// ---------- What you can do yourself ----------
+function undo(c) { log('user', c, `Undo: “${c.pending.label}” not sent`); c.pending = null; c.held = 'You pressed Undo'; }
+function now(c) { c.pending.at = 0; }
+function replyMyself(c) {
+  const d = decide({ ...c, own: true, held: null, pending: null, overLimit: false }) || {};
+  const t = runningTask(c);
+  const P = S.policy; S.policy = { ...P, checkpoints: 'auto', approveFinal: 'auto', retries: 99 };
+  const dd = decide({ ...c, own: true });
+  S.policy = P;
+  if (c.overLimit && c.review && c.review.reason !== 'chain_finished') { log('user', c, 'raises the card budget'); c.overLimit = false; c.held = null; return; }
+  if (dd) { log('user', c, dd.label); c.pending = null; dd.run(c); }
+  void d; void t;
+}
+function setOwn(c, v) { c.own = v; c.held = null; c.pending = null; log('user', c, v === null ? 'card follows the global switch' : `card Auto ${v ? 'on' : 'off'}`); }
+
+// ---------- Log ----------
+function log(who, c, text) { S.log.unshift({ t: new Date().toLocaleTimeString(), who, card: c ? c.id : null, text }); }
+
+// ---------- Render ----------
+function needsYou(c) { return (c.review && !c.pending) || (c.pr === 'conflicts' && !c.pending) || c.stuck; }
+function render() {
+  S.cards.forEach(settle);
+  const needs = S.cards.filter(needsYou).length;
+  const auto = S.cards.filter((c) => c.pending).length;
+  document.getElementById('chips').innerHTML =
+    `<span class="chip ${needs ? 'dot' : ''}">Needs you (${needs})</span><span class="chip">Auto is answering (${auto})</span>`;
+  document.getElementById('globalToggle').innerHTML =
+    `<span class="switch ${S.globalAuto ? 'on' : ''}"></span> <b>Auto</b> (Settings, all cards)`;
+
+  const P = S.policy;
+  const radio = (key, val, text) => `<label><input type="radio" name="${key}" ${P[key] === val ? 'checked' : ''} onchange="setPolicy('${key}','${val}')"> ${text}</label>`;
+  document.getElementById('policy').innerHTML = `
+    <div class="hint">These are the questions only you can settle. The defaults are my recommendation.</div>
+    <div class="opt"><div class="q">1. How does a card's own switch relate to Settings?</div>
+      ${radio('cardSwitch', 'follow', 'Card follows Settings until you flip it (then “Follow Settings” undoes it)')}
+      ${radio('cardSwitch', 'copy', 'Card copies Settings when made; later Settings changes don\'t touch it')}
+      <div class="hint">Changing this resets the cards.</div></div>
+    <div class="opt"><div class="q">2. A finished chain: does Auto approve it?</div>
+      ${radio('approveFinal', 'auto', 'Yes: opens the PR (or pushes to it) without you')}
+      ${radio('approveFinal', 'stop', 'No: Auto runs the card to the end, you approve')}</div>
+    <div class="opt"><div class="q">3. A checkpoint: does Auto pass it?</div>
+      ${radio('checkpoints', 'stop', 'No: a checkpoint is there to stop for you (prototype → try it)')}
+      ${radio('checkpoints', 'auto', 'Yes: “Looks right, go on”')}</div>
+    <div class="opt"><div class="q">4. A Done card's PR: does Auto merge it?</div>
+      ${radio('mergePR', 'stop', 'No: Merge PR stays yours (To merge)')}
+      ${radio('mergePR', 'auto', 'Yes: merge as soon as GitHub can')}</div>
+    <div class="opt"><div class="q">5. A failed task: how many automatic send-backs?</div>
+      <div class="row">${[1, 2, 3, 99].map((n) => `<label><input type="radio" name="retries" ${P.retries === n ? 'checked' : ''} onchange="setPolicy('retries',${n})"> ${n === 99 ? 'no cap' : n}</label>`).join('')}</div></div>
+    <div class="opt"><div class="q">6. Wait with Undo before Auto's reply is sent</div>
+      <div class="row">${[0, 3, 5, 10].map((n) => `<label><input type="radio" name="undoSec" ${P.undoSec === n ? 'checked' : ''} onchange="setPolicy('undoSec',${n})"> ${n}s</label>`).join('')}</div></div>`;
+
+  document.getElementById('cards').innerHTML = S.cards.map((c) => {
+    const on = autoOn(c);
+    const ownLabel = c.own === null ? `follows Settings (${on ? 'on' : 'off'})` : `card's own: ${on ? 'on' : 'off'}`;
+    const p = c.pending;
+    const left = p ? Math.max(0, p.at - Date.now()) : 0;
+    const stopBox = p
+      ? `<div class="stop pending">⚡ Auto: <b>${p.label}</b> in ${Math.ceil(left / 1000)}s
+           <button onclick="act(${c.id},'undo')">Undo</button> <button onclick="act(${c.id},'now')">Send now</button>
+           <div class="bar" style="width:${(100 * left) / p.total}%"></div></div>`
+      : needsYou(c)
+        ? `<div class="stop needsbox">👤 Needs you${c.review ? `: <b>${c.review.text}</b>` : c.pr === 'conflicts' ? ': <b>PR conflicts with main</b>' : ''}
+             ${c.held ? `<div class="hint">${c.held}</div>` : ''}${c.stuck ? '<div class="hint">Looks stuck (a warning; Auto never kills)</div>' : ''}
+             ${c.review || c.pr === 'conflicts' ? `<button class="primary" onclick="act(${c.id},'mine')">Reply myself (recommended reply)</button>` : ''}
+             ${c.stuck ? `<button onclick="act(${c.id},'unstick')">It moved again</button>` : ''}</div>`
+        : '';
+    return `<div class="card ${needsYou(c) ? 'needs' : p ? 'auto' : ''}">
+      <div class="row"><h3>#${c.id} ${c.title}</h3>
+        <span class="badge col">${c.column}</span>
+        ${c.pr ? `<span class="badge ${c.pr === 'conflicts' ? 'bad' : c.pr === 'merged' ? 'on' : ''}">PR ${c.pr}</span>` : ''}
+        ${c.overLimit ? '<span class="badge bad">over cost limit</span>' : ''}</div>
+      <div class="row">
+        <span class="toggle" onclick="act(${c.id},'flip')"><span class="switch ${on ? 'on' : ''}"></span> Auto</span>
+        <span class="hint">${ownLabel}</span>
+        ${S.policy.cardSwitch === 'follow' && c.own !== null ? `<button onclick="act(${c.id},'follow')">Follow Settings</button>` : ''}
+      </div>
+      <div class="chain">${c.tasks.map((t) => `<span class="task ${t.status} ${t.checkpoint ? 'cp' : ''}">${t.agent}${t.sendBacks ? ` ↺${t.sendBacks}` : ''}</span>`).join('→')}</div>
+      ${stopBox}
+      <div class="row events">${EVENTS.map(([name, ok], i) => `<button ${ok(c) ? '' : 'disabled'} onclick="ev(${c.id},${i})">${name}</button>`).join('')}</div>
+    </div>`;
+  }).join('');
+
+  document.getElementById('log').innerHTML = S.log.map((l) =>
+    `<div><span class="who ${l.who}">${l.who}</span>${l.card ? `#${l.card} ` : ''}${l.text} <span class="hint">${l.t}</span></div>`).join('');
+  document.getElementById('state').textContent = JSON.stringify(
+    { globalAuto: S.globalAuto, policy: S.policy,
+      cards: S.cards.map((c) => ({ ...c, autoOn: autoOn(c), needsYou: !!needsYou(c), pending: c.pending && { label: c.pending.label, inMs: Math.max(0, c.pending.at - Date.now()) } })) },
+    null, 1);
+}
+
+// ---------- Wiring ----------
+const byId = (id) => S.cards.find((c) => c.id === id);
+window.ev = (id, i) => { const c = byId(id); log('agent', c, EVENTS[i][0]); EVENTS[i][2](c); render(); };
+window.act = (id, what) => {
+  const c = byId(id);
+  ({ undo, now, mine: replyMyself, flip: (x) => setOwn(x, !autoOn(x)), follow: (x) => setOwn(x, null), unstick: (x) => { x.stuck = false; } })[what](c);
+  render();
+};
+window.setPolicy = (k, v) => {
+  S.policy[k] = v;
+  if (k === 'cardSwitch') { const p = S.policy; fresh(); S.policy = p; S.cards.forEach((c) => { if (c.id !== 4) c.own = p.cardSwitch === 'copy' ? S.globalAuto : null; }); }
+  S.cards.forEach((c) => { c.held = null; });
+  log('user', null, `decision ${k} = ${v}`); render();
+};
+document.getElementById('globalToggle').onclick = () => {
+  S.globalAuto = !S.globalAuto; S.cards.forEach((c) => { c.held = null; if (!autoOn(c)) c.pending = null; });
+  log('user', null, `Settings: Auto ${S.globalAuto ? 'on' : 'off'}`); render();
+};
+document.getElementById('reset').onclick = () => { const p = S.policy; fresh(); S.policy = p; if (p.cardSwitch === 'copy') S.cards.forEach((c) => { if (c.id !== 4) c.own = S.globalAuto; }); render(); };
+setInterval(() => {
+  let fired = false;
+  S.cards.forEach((c) => {
+    if (c.pending && c.pending.at <= Date.now()) {
+      const d = decide(c); const label = c.pending.label; c.pending = null;
+      if (d && d.run) { log('auto', c, `sent “${label}”`); d.run(c); } else log('auto', c, `dropped “${label}”: no longer applies`);
+      fired = true;
+    }
+  });
+  if (fired || S.cards.some((c) => c.pending)) render();
+}, 200);
+fresh(); render();
+</script>
+</body>
+</html>
