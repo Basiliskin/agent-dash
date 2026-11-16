@@ -36,6 +36,10 @@ _Avoid_: Repo (the folder itself), workspace
 One piece of work the user asked for, shown as a single item on the board.
 _Avoid_: Ticket, issue, job, parent task
 
+**To merge**:
+The Board's filter and group, just above Done, for Done cards whose pull request has not been merged from the Board yet. Its chip has a dot while any card waits there. It is how the Board shows them, not a card column: on the server the card is Done, and Merge PR moves it into the Done group.
+_Avoid_: Waiting for merge, pending merge, approved
+
 **Archive**:
 Where the user puts a Done card away so it leaves the Board: a page that lists archived cards, with search, filters by project and pull request, and Restore. Archiving changes nothing on GitHub.
 _Avoid_: Hide, close, done-done

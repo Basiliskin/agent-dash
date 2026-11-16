@@ -7,12 +7,13 @@ export function needsYou(card: CardTileView): boolean {
   return card.column === 'needs_review' || card.flag === 'looks_stuck';
 }
 
-/** The list's filters, left to right, and which cards each keeps. */
+/** The list's filters, left to right, and which cards each keeps. To merge holds Done cards whose pull request is still open. */
 export const BOARD_FILTERS = [
   { id: 'needs_you', label: 'Needs you', keeps: needsYou },
   { id: 'running', label: 'Running', keeps: (c: CardTileView) => c.column === 'running' },
   { id: 'queued', label: 'Queued', keeps: (c: CardTileView) => c.column === 'ready' || c.column === 'backlog' },
-  { id: 'done', label: 'Done', keeps: (c: CardTileView) => c.column === 'done' },
+  { id: 'to_merge', label: 'To merge', keeps: canMerge },
+  { id: 'done', label: 'Done', keeps: (c: CardTileView) => c.column === 'done' && !canMerge(c) },
   { id: 'all', label: 'All', keeps: () => true },
 ] as const;
 
@@ -31,23 +32,36 @@ export function filterCounts(cards: readonly CardTileView[]): Record<BoardFilter
   >;
 }
 
+/** A heading in the list: a card column, or To merge, the Done cards whose pull request is still open. */
+export type GroupId = CardColumn | 'to_merge';
+
 /** The list is read top-down, so what waits on the user leads and what is finished comes last. */
-const LIST_ORDER: readonly CardColumn[] = ['needs_review', 'running', 'ready', 'backlog', 'done'];
+const LIST_ORDER: readonly GroupId[] = ['needs_review', 'running', 'ready', 'backlog', 'to_merge', 'done'];
+
+/** The group a card is listed under. */
+export function groupOf(card: CardTileView): GroupId {
+  return canMerge(card) ? 'to_merge' : card.column;
+}
+
+/** Whether the filter's chip gets a dot: To merge has one while any card waits there. */
+export function filterDot(filter: BoardFilter, counts: Record<BoardFilter, number>): boolean {
+  return filter === 'to_merge' && counts.to_merge > 0;
+}
 
 export interface CardGroup {
-  readonly column: CardColumn;
+  readonly id: GroupId;
   readonly label: string;
   readonly cards: readonly CardTileView[];
 }
 
-/** The cards the filter keeps, grouped under their column in list order; empty groups are left out. */
+/** The cards the filter keeps, grouped under their heading in list order; empty groups are left out. */
 export function listGroups(cards: readonly CardTileView[], filter: BoardFilter): CardGroup[] {
   const keeps = BOARD_FILTERS.find((f) => f.id === filter)?.keeps ?? (() => true);
   const shown = cards.filter(keeps);
-  return LIST_ORDER.map((column) => ({
-    column,
-    label: columnLabel(column),
-    cards: shown.filter((c) => c.column === column),
+  return LIST_ORDER.map((id) => ({
+    id,
+    label: id === 'to_merge' ? 'To merge' : columnLabel(id),
+    cards: shown.filter((c) => groupOf(c) === id),
   })).filter((group) => group.cards.length > 0);
 }
 

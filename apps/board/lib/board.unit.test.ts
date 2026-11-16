@@ -9,6 +9,8 @@ import {
   cardFacts,
   cardTone,
   filterCounts,
+  filterDot,
+  groupOf,
   initialFilter,
   listGroups,
   money,
@@ -42,15 +44,31 @@ const cards = [
   tile('s', 'running', { flag: 'looks_stuck' }),
   tile('n', 'needs_review', { review: review('chain_finished') }),
   tile('q', 'ready'),
+  tile('m', 'done', { pullRequestUrl: 'https://github.com/o/r/pull/1' }),
+  tile('g', 'done', { pullRequestUrl: 'https://github.com/o/r/pull/2', pullRequestMerged: true }),
 ];
 
 describe('needsYou and the filters', () => {
   it('counts what waits on the user, and opens on it when there is any', () => {
     expect(cards.filter(needsYou).map((c) => c.id)).toEqual(['s', 'n']);
-    expect(filterCounts(cards)).toEqual({ needs_you: 2, running: 2, queued: 2, done: 1, all: 6 });
+    expect(filterCounts(cards)).toEqual({ needs_you: 2, running: 2, queued: 2, to_merge: 1, done: 2, all: 8 });
     expect(initialFilter(cards)).toBe('needs_you');
     expect(initialFilter([tile('b', 'backlog')])).toBe('all');
-    expect(BOARD_FILTERS.map((f) => f.label)).toEqual(['Needs you', 'Running', 'Queued', 'Done', 'All']);
+    expect(BOARD_FILTERS.map((f) => f.label)).toEqual(['Needs you', 'Running', 'Queued', 'To merge', 'Done', 'All']);
+  });
+
+  it('puts a Done card whose pull request is still open in To merge, and only there', () => {
+    expect(listGroups(cards, 'to_merge').flatMap((g) => g.cards.map((c) => c.id))).toEqual(['m']);
+    expect(listGroups(cards, 'done').flatMap((g) => g.cards.map((c) => c.id))).toEqual(['d', 'g']);
+    expect(groupOf(tile('m', 'done', { pullRequestUrl: 'u' }))).toBe('to_merge');
+    expect(groupOf(tile('r', 'running', { pullRequestUrl: 'u' }))).toBe('running');
+  });
+
+  it('dots the To merge chip only while something waits there', () => {
+    const counts = filterCounts(cards);
+    expect(filterDot('to_merge', counts)).toBe(true);
+    expect(filterDot('to_merge', { ...counts, to_merge: 0 })).toBe(false);
+    expect(filterDot('done', counts)).toBe(false);
   });
 });
 
@@ -61,9 +79,10 @@ describe('listGroups', () => {
       ['Running', ['r', 's']],
       ['Ready', ['q']],
       ['Backlog', ['b']],
-      ['Done', ['d']],
+      ['To merge', ['m']],
+      ['Done', ['d', 'g']],
     ]);
-    expect(listGroups(cards, 'needs_you').map((g) => g.column)).toEqual(['needs_review', 'running']);
+    expect(listGroups(cards, 'needs_you').map((g) => g.id)).toEqual(['needs_review', 'running']);
   });
 
   it('keeps every card for a filter it does not know', () => {
