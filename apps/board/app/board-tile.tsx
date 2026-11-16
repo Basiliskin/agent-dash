@@ -4,9 +4,11 @@ import type { ReactElement } from 'react';
 import type { CardTileView, ChainStepView } from '@agent-board/events';
 import { canPutAway, deleteQuestion } from '../lib/archive';
 import { cardAction, cardBadges, cardFacts, cardTone } from '../lib/board';
+import { suggestedReplies } from '../lib/suggested-replies';
 import { ActButton } from './act-button';
 import { ConfirmButton } from './confirm-button';
 import { serverApi } from './server-api';
+import { SuggestedReplies } from './suggested-replies';
 import type { ServerAction } from './use-server-action';
 
 /** The server call behind each tile's quick action. */
@@ -28,7 +30,10 @@ interface TileProps {
   readonly server: ServerAction;
 }
 
-/** One card in the list: why it waits, what it is doing, its chain, and its one quick action. */
+/**
+ * One card in the list: why it waits, what it is doing, its chain, and its one quick action. A card waiting on the
+ * user shows its first suggested replies in place of that action, so it can be answered from the list.
+ */
 export function BoardTile({ card, project, selected, now, onSelect, server }: TileProps): ReactElement {
   const tone = cardTone(card);
   return (
@@ -54,14 +59,18 @@ export function BoardTile({ card, project, selected, now, onSelect, server }: Ti
         <ChainPips chain={card.chain} />
         <span className="tile-facts">{cardFacts(card, now)}</span>
       </div>
+      <SuggestedReplies card={card} compact />
       <TileActions card={card} server={server} />
     </article>
   );
 }
 
-/** The tile's quick action, and Archive and Delete once the card is Done. */
+/**
+ * The tile's quick action, and Archive and Delete once the card is Done. A card with suggested replies shows those
+ * in place of the quick action.
+ */
 function TileActions({ card, server }: { readonly card: CardTileView; readonly server: ServerAction }) {
-  const action = cardAction(card);
+  const action = suggestedReplies(card).length > 0 ? ({ kind: 'none' } as const) : cardAction(card);
   if (action.kind === 'none' && !canPutAway(card)) return null;
   return (
     <div className="tile-actions">

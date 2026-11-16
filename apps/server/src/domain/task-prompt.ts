@@ -40,6 +40,8 @@ export function buildTaskPrompt(input: {
     ...QUESTION_INSTRUCTIONS,
     '',
     ...HANDOFF_INSTRUCTIONS,
+    '',
+    ...REPLY_INSTRUCTIONS,
     ...(card.tasks.length > 1 ? ['', ...PLAN_EDIT_INSTRUCTIONS] : []),
   ].join('\n');
 }
@@ -177,6 +179,16 @@ const HANDOFF_INSTRUCTIONS = [
   '## Found',
   '## Left',
   '## Risks',
+];
+
+/**
+ * How an agent suggests replies for the user's review, for its first prompt only: a session sent back or resumed
+ * still has it. Kept to one optional section so a note without it reads as before.
+ */
+const REPLY_INSTRUCTIONS = [
+  'After the note you may add a "## Replies" section: up to 3 whole replies the user might give when the card',
+  'stops for them after you, one per line, each starting with "approve:" or "send back:" (at a checkpoint also',
+  '"stop:"), e.g. "- send back: Cap the retries at 5 and test the fifth". The user can send any of them in one click.',
 ];
 
 /** The input a rejected task's session continues with; `attached` lists the comment's files, from `attachmentLines`. */

@@ -58,6 +58,34 @@ describe('readQuestions', () => {
     });
   });
 
+  it('reads up to two other answers under the recommended one, each starting at an "Or:" line', () => {
+    const text = [
+      '## Questions',
+      '1. Which columns go in the CSV?',
+      '   Recommended: Title, column and cost',
+      '   Or: Every field',
+      '   on the card',
+      '   - **Or:** Title only',
+      '   Or: Title, column and cost',
+      '   Or:',
+      '   Or: Nothing',
+      '2. Done cards too?',
+      '   Recommended: Yes',
+    ].join('\n');
+    expect(readQuestions(text)).toEqual({
+      ok: true,
+      questions: [
+        {
+          text: 'Which columns go in the CSV?',
+          recommended: 'Title, column and cost',
+          alternatives: ['Every field\non the card', 'Title only'],
+        },
+        { text: 'Done cards too?', recommended: 'Yes' },
+      ],
+    });
+    expect(QUESTION_INSTRUCTIONS.join(' ')).toContain('"Or: <another answer>"');
+  });
+
   it('asks nothing without the section, or with None in it', () => {
     expect(readQuestions(HANDOFF)).toEqual({ ok: true, questions: [] });
     expect(readQuestions('## Questions\nNone.\n\n## Done\nx')).toEqual({ ok: true, questions: [] });
