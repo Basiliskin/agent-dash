@@ -1,0 +1,658 @@
+<!doctype html>
+<!-- PROTOTYPE — throwaway. Answers: how should picking a skill folder turn into a new agent, and where in the board does it happen? -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>PROTOTYPE · Skill → Agent</title>
+    <style>
+      :root {
+        --bg: #f6f6f8;
+        --panel: #fff;
+        --ink: #18181b;
+        --dim: #6b6b76;
+        --line: #e4e4e7;
+        --accent: #4f46e5;
+        --ok: #15803d;
+        --ok-bg: #dcfce7;
+        --bad: #dc2626;
+        --bad-bg: #fee2e2;
+        --warn: #b45309;
+        --warn-bg: #fef3c7;
+        --plan: #7c3aed;
+        --plan-bg: #ede9fe;
+        --quiet: #f0f0f3;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0f0f12;
+          --panel: #18181d;
+          --ink: #ececf1;
+          --dim: #9a9aa6;
+          --line: #2a2a31;
+          --quiet: #202027;
+          --ok-bg: #12301d;
+          --bad-bg: #3a1414;
+          --warn-bg: #3a2a0c;
+          --plan-bg: #2a1f45;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          14px/1.45 ui-sans-serif,
+          system-ui,
+          -apple-system,
+          sans-serif;
+      }
+      .proto-bar {
+        background: repeating-linear-gradient(45deg, #fde68a, #fde68a 10px, #fcd34d 10px, #fcd34d 20px);
+        color: #000;
+        padding: 8px 16px;
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      .proto-bar b {
+        margin-right: 8px;
+      }
+      .proto-bar button.on {
+        background: #000;
+        color: #fff;
+      }
+      button {
+        font: inherit;
+        border: 1px solid var(--line);
+        background: var(--panel);
+        color: var(--ink);
+        border-radius: 6px;
+        padding: 5px 10px;
+        cursor: pointer;
+      }
+      button.primary {
+        background: var(--accent);
+        color: #fff;
+        border-color: var(--accent);
+      }
+      button:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+      input[type='text'],
+      input[type='number'],
+      select,
+      textarea {
+        font: inherit;
+        background: var(--panel);
+        color: var(--ink);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 4px 8px;
+      }
+      textarea {
+        width: 100%;
+        font-family: ui-monospace, monospace;
+        font-size: 12px;
+      }
+      pre {
+        background: var(--quiet);
+        padding: 10px;
+        border-radius: 6px;
+        font-size: 12px;
+        white-space: pre-wrap;
+        margin: 4px 0 12px;
+        max-height: 320px;
+        overflow: auto;
+      }
+      .dim {
+        color: var(--dim);
+      }
+      .chip {
+        display: inline-block;
+        border-radius: 999px;
+        padding: 0 8px;
+        font-size: 12px;
+        background: var(--quiet);
+      }
+      .ok {
+        background: var(--ok-bg);
+        color: var(--ok);
+      }
+      .bad {
+        background: var(--bad-bg);
+        color: var(--bad);
+      }
+      .warn {
+        background: var(--warn-bg);
+        color: var(--warn);
+      }
+      .plan {
+        background: var(--plan-bg);
+        color: var(--plan);
+      }
+      main {
+        display: grid;
+        grid-template-columns: 1fr 380px;
+        gap: 16px;
+        padding: 16px;
+      }
+      .page {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        min-height: 560px;
+        position: relative;
+        overflow: hidden;
+      }
+      .state {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 12px;
+        font-size: 12px;
+      }
+      .state h3 {
+        margin: 0 0 6px;
+        font-size: 13px;
+      }
+      .agents {
+        display: grid;
+        grid-template-columns: 220px 1fr;
+        min-height: 560px;
+      }
+      .rail {
+        border-right: 1px solid var(--line);
+        padding: 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      .rail .item {
+        text-align: left;
+        border: none;
+        background: none;
+        padding: 6px 8px;
+        border-radius: 6px;
+      }
+      .rail .item.on {
+        background: var(--quiet);
+      }
+      .rail h4 {
+        margin: 12px 8px 4px;
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--dim);
+      }
+      .pane {
+        padding: 16px 20px;
+      }
+      .modal-back {
+        position: absolute;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.35);
+        display: flex;
+        align-items: flex-start;
+        justify-content: center;
+        padding-top: 30px;
+      }
+      .modal {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        width: min(760px, 94%);
+        padding: 16px 20px;
+        max-height: 92%;
+        overflow: auto;
+      }
+      .row {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        margin: 6px 0;
+        flex-wrap: wrap;
+      }
+      .row label {
+        min-width: 130px;
+        color: var(--dim);
+      }
+      .cols {
+        display: grid;
+        grid-template-columns: 1fr 40px 1fr;
+        gap: 8px;
+        align-items: start;
+      }
+      .arrow {
+        text-align: center;
+        font-size: 22px;
+        color: var(--dim);
+        padding-top: 40px;
+      }
+      .file {
+        font-family: ui-monospace, monospace;
+        font-size: 12px;
+      }
+      .skill-pick {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .skill-pick button.on {
+        border-color: var(--accent);
+        outline: 2px solid var(--accent);
+      }
+      .tree {
+        font-family: ui-monospace, monospace;
+        font-size: 12px;
+        margin: 4px 0 10px;
+      }
+      .tree div {
+        padding-left: 12px;
+      }
+      .seg button.on {
+        background: var(--accent);
+        color: #fff;
+        border-color: var(--accent);
+      }
+      .log li {
+        margin-bottom: 3px;
+      }
+      .toast {
+        position: absolute;
+        right: 16px;
+        bottom: 16px;
+        background: var(--ink);
+        color: var(--bg);
+        padding: 8px 12px;
+        border-radius: 8px;
+      }
+      h2 {
+        margin: 0 0 8px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="proto-bar">
+      <b>PROTOTYPE · Skill → Agent</b>
+      <span>Version:</span>
+      <button data-v="A">A · Button + dialog</button>
+      <button data-v="B">B · Skills listed in the rail</button>
+      <button data-v="C">C · Side-by-side page</button>
+      <span style="margin-left: auto">Load a real skill folder: <input type="file" id="real" webkitdirectory /></span>
+      <button id="reset">Reset</button>
+    </div>
+    <main>
+      <div class="page" id="page"></div>
+      <aside class="state" id="state"></aside>
+    </main>
+
+    <script>
+      // ---------- In-memory "disk" ----------
+      const SAMPLE_SKILLS = [
+        {
+          path: '.claude/skills/task-model',
+          files: {
+            'SKILL.md': `---\nname: task-model\ndescription: The rules for cards, tasks and chains in the Agent Board — board columns, task statuses, which transitions are allowed and who may trigger them. Use when writing or changing a command, an event type, a status, a column, or anything that moves a card or task.\n---\n\n# Task model\n\nTerms are defined in GLOSSARY.md; this skill holds the rules between them.\n\n## Shape\n\n- A card is repo work, on one repo, or general work.\n- A chain is the card's tasks in order; each runs after the one before it is done.\n`,
+          },
+        },
+        {
+          path: '~/.claude/skills/pdf-forms',
+          files: {
+            'SKILL.md': `---\nname: pdf-forms\ndescription: Fill in PDF forms from structured data. Use when a task needs a PDF form filled or its fields read.\nallowed-tools: Bash, Read, Write\n---\n\n# PDF forms\n\n1. Run scripts/fields.py <pdf> to list the fields.\n2. Write a JSON of field → value.\n3. Run scripts/fill.py <pdf> <json> <out>.\nSee reference.md for odd field types.\n`,
+            'scripts/fields.py': '# lists form fields\n...',
+            'scripts/fill.py': '# fills a form\n...',
+            'reference.md': '# Odd field types\nCheckboxes take "/Yes"...',
+          },
+        },
+        {
+          path: '~/.claude/skills/Release Notes',
+          files: {
+            'SKILL.md': `---\nname: Release Notes\ndescription: Write release notes from merged pull requests since the last tag.\n---\n\nRead git log since the last tag, group by feat/fix, write RELEASE_NOTES.md.\n`,
+          },
+        },
+        {
+          path: '~/.claude/skills/reviewer',
+          files: {
+            'SKILL.md': `---\nname: reviewer\ndescription: A stricter code review checklist.\n---\n\n- Check every changed file has a test.\n- Check names match the glossary.\n`,
+          },
+        },
+        { path: '~/Downloads/notes', files: { 'README.md': 'Just some notes, no SKILL.md here.' } },
+      ];
+      const EXISTING_AGENTS = ['builder', 'checker', 'griller', 'investigator', 'planner', 'prototyper', 'reviewer'];
+      const ALL_TOOLS = ['Bash', 'Read', 'Edit', 'Write', 'Glob', 'Grep', 'TodoWrite', 'WebFetch'];
+      const DEFAULT_TOOLS = ['Bash', 'Read', 'Edit', 'Write', 'Glob', 'Grep', 'TodoWrite'];
+
+      let S; // full state
+      function reset() {
+        S = {
+          version: S?.version ?? 'A',
+          skills: structuredClone(SAMPLE_SKILLS),
+          agents: [...EXISTING_AGENTS],
+          written: {}, // agentName -> {files}
+          events: [],
+          open: false, // dialog open (A) / page (C)
+          picked: null, // skill path
+          draft: null, // the agent being made
+          selectedAgent: 'builder',
+          toast: null,
+        };
+      }
+      reset();
+
+      // ---------- Logic: skill → agent ----------
+      function parseSkill(skill) {
+        const md = skill.files['SKILL.md'];
+        if (!md) return { error: 'No SKILL.md in this folder, so it is not a skill.' };
+        const m = md.match(/^---\n([\s\S]*?)\n---\n?([\s\S]*)$/);
+        if (!m) return { error: 'SKILL.md has no frontmatter (name, description).' };
+        const fm = {};
+        m[1].split('\n').forEach((l) => {
+          const i = l.indexOf(':');
+          if (i > 0) fm[l.slice(0, i).trim()] = l.slice(i + 1).trim();
+        });
+        if (!fm.name || !fm.description) return { error: 'SKILL.md frontmatter needs name and description.' };
+        const extras = Object.keys(skill.files).filter((f) => f !== 'SKILL.md');
+        const tools = fm['allowed-tools'] ? fm['allowed-tools'].split(/[,\s]+/).filter(Boolean) : null;
+        return { name: fm.name, description: fm.description, body: m[2].trim(), extras, tools };
+      }
+      const slug = (s) =>
+        s
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '')
+          .replace(/^[^a-z]+/, '');
+      function freeName(n) {
+        if (!S.agents.includes(n)) return n;
+        let i = 2;
+        while (S.agents.includes(`${n}-${i}`)) i++;
+        return `${n}-${i}`;
+      }
+
+      function newDraft(skillPath) {
+        const skill = S.skills.find((s) => s.path === skillPath);
+        const p = parseSkill(skill);
+        if (p.error) return { skillPath, error: p.error };
+        return {
+          skillPath,
+          parsed: p,
+          name: freeName(slug(p.name)),
+          mode: 'copy',
+          tools: p.tools ?? [...DEFAULT_TOOLS],
+          toolsFrom: p.tools ? 'allowed-tools in SKILL.md' : 'default set',
+          maxTurns: 60,
+          timeLimitMinutes: 30,
+          model: '',
+        };
+      }
+      function nameProblem(d) {
+        if (!/^[a-z][a-z0-9-]*$/.test(d.name))
+          return 'Name must be lowercase letters, digits and dashes, starting with a letter.';
+        if (S.agents.includes(d.name)) return `An agent called "${d.name}" already exists.`;
+        return null;
+      }
+      function agentFiles(d) {
+        const p = d.parsed;
+        const json = { tools: d.tools, maxTurns: Number(d.maxTurns), timeLimitMinutes: Number(d.timeLimitMinutes) };
+        if (d.model) json.model = d.model;
+        const files = {};
+        if (d.mode === 'copy') {
+          files['role.md'] = `You are the ${d.name}: ${lowerFirst(p.description)}\n\n${p.body}\n`;
+          p.extras.forEach((f) => (files[f] = '(copied from skill)'));
+        } else {
+          json.skills = [slug(p.name)];
+          files['role.md'] =
+            `You are the ${d.name}: ${lowerFirst(p.description)}\n\nUse the ${slug(p.name)} skill for how to do the work.\n`;
+          files[`skills/${slug(p.name)}/SKILL.md`] = '(copied from skill)';
+          p.extras.forEach((f) => (files[`skills/${slug(p.name)}/${f}`] = '(copied from skill)'));
+        }
+        files['agent.json'] = JSON.stringify(json, null, 2);
+        return files;
+      }
+      const lowerFirst = (s) => s.charAt(0).toLowerCase() + s.slice(1);
+
+      // ---------- Actions ----------
+      const A = {
+        version(v) {
+          S.version = v;
+          S.open = false;
+          S.draft = null;
+          S.picked = null;
+        },
+        open() {
+          S.open = true;
+          S.draft = null;
+          S.picked = null;
+        },
+        close() {
+          S.open = false;
+          S.draft = null;
+          S.picked = null;
+        },
+        pick(path) {
+          S.picked = path;
+          S.draft = newDraft(path);
+          if (S.version === 'B') S.selectedAgent = null;
+        },
+        set(k, v) {
+          S.draft[k] = v;
+        },
+        toggleTool(t) {
+          const ts = S.draft.tools;
+          S.draft.tools = ts.includes(t) ? ts.filter((x) => x !== t) : [...ts, t];
+        },
+        create() {
+          const d = S.draft;
+          if (nameProblem(d)) return;
+          const files = agentFiles(d);
+          S.written[d.name] = files;
+          S.agents.push(d.name);
+          S.agents.sort();
+          S.events.push({
+            type: 'agent.created',
+            agent: d.name,
+            fromSkill: d.skillPath,
+            mode: d.mode,
+            files: Object.keys(files),
+          });
+          S.toast = `Agent ${d.name} created`;
+          S.open = false;
+          S.draft = null;
+          S.picked = null;
+          S.selectedAgent = d.name;
+          setTimeout(() => {
+            S.toast = null;
+            render();
+          }, 1800);
+        },
+        selectAgent(n) {
+          S.selectedAgent = n;
+          S.picked = null;
+          S.draft = null;
+        },
+      };
+      function act(name, ...args) {
+        A[name](...args);
+        render();
+      }
+      window.act = act;
+
+      // ---------- Views ----------
+      const esc = (s) =>
+        String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+      function skillPicker() {
+        return `<div class="skill-pick">${S.skills.map((s) => `<button class="${S.picked === s.path ? 'on' : ''}" onclick="act('pick','${esc(s.path)}')">📁 ${esc(s.path)}</button>`).join('')}</div>
+  <p class="dim" style="font-size:12px">In the real thing this is a folder picker on the server's machine (or the bar's "Load a real skill folder").</p>`;
+      }
+      function tree(files) {
+        return `<div class="tree">${Object.keys(files)
+          .sort()
+          .map((f) => `<div>${esc(f)}</div>`)
+          .join('')}</div>`;
+      }
+
+      function draftForm(compact) {
+        const d = S.draft;
+        if (!d) return '';
+        if (d.error) return `<p><span class="chip bad">Not a skill</span> ${esc(d.error)}</p>`;
+        const prob = nameProblem(d);
+        return `
+  <div class="row"><label>Agent name</label><input type="text" value="${esc(d.name)}" oninput="act('set','name',this.value)" onchange="render()" />
+    ${prob ? `<span class="chip bad">${esc(prob)}</span>` : `<span class="chip ok">agents/${esc(d.name)}/</span>`}</div>
+  <div class="row"><label>Skill goes into</label><span class="seg">
+    <button class="${d.mode === 'copy' ? 'on' : ''}" onclick="act('set','mode','copy')">role.md (copy text)</button>
+    <button class="${d.mode === 'link' ? 'on' : ''}" onclick="act('set','mode','link')">skills/ beside role.md</button></span></div>
+  <div class="row"><label>Tools <small>(${esc(d.toolsFrom)})</small></label>${ALL_TOOLS.map((t) => `<label style="min-width:0;color:var(--ink)"><input type="checkbox" ${d.tools.includes(t) ? 'checked' : ''} onchange="act('toggleTool','${t}')"/> ${t}</label>`).join('')}</div>
+  ${
+    compact
+      ? ''
+      : `<div class="row"><label>Limits</label>max turns <input type="number" style="width:70px" value="${d.maxTurns}" onchange="act('set','maxTurns',this.value)"/> minutes <input type="number" style="width:70px" value="${d.timeLimitMinutes}" onchange="act('set','timeLimitMinutes',this.value)"/>
+     model <select onchange="act('set','model',this.value)">${['', 'opus', 'sonnet', 'haiku'].map((m) => `<option ${d.model === m ? 'selected' : ''} value="${m}">${m || '(default)'}</option>`).join('')}</select></div>`
+  }
+  `;
+      }
+      function preview() {
+        const d = S.draft;
+        if (!d || d.error) return '';
+        const files = agentFiles(d);
+        return `<h4 style="margin:12px 0 4px">Will write agents/${esc(d.name)}/</h4>${tree(files)}
+    <div class="file">role.md</div><pre>${esc(files['role.md'])}</pre>
+    <div class="file">agent.json</div><pre>${esc(files['agent.json'])}</pre>`;
+      }
+      function createBtn() {
+        const d = S.draft;
+        const ok = d && !d.error && !nameProblem(d);
+        return `<button class="primary" ${ok ? '' : 'disabled'} onclick="act('create')">Create agent</button>`;
+      }
+      function agentPane(name) {
+        const w = S.written[name];
+        if (!w)
+          return `<h2>${name}</h2><p class="dim">An existing agent. (Its files are not shown in this prototype.)</p>`;
+        return `<h2>${name} <span class="chip plan">new</span></h2>${tree(w)}<div class="file">role.md</div><pre>${esc(w['role.md'])}</pre><div class="file">agent.json</div><pre>${esc(w['agent.json'])}</pre>`;
+      }
+      function rail(extra) {
+        return `<nav class="rail">${extra.top ?? ''}<h4>Agents</h4>${S.agents.map((a) => `<button class="item ${S.selectedAgent === a ? 'on' : ''}" onclick="act('selectAgent','${a}')"><b>${a}</b>${S.written[a] ? ' <span class="chip plan">new</span>' : ''}</button>`).join('')}${extra.bottom ?? ''}</nav>`;
+      }
+
+      // A: button in the Agents page header opens a dialog: pick → form → preview → create
+      function viewA() {
+        return `<div class="agents">${rail({ top: `<button class="primary" onclick="act('open')">+ Agent from skill</button>` })}
+    <div class="pane">${agentPane(S.selectedAgent)}</div></div>
+    ${
+      S.open
+        ? `<div class="modal-back"><div class="modal">
+      <div class="row" style="justify-content:space-between"><h2>New agent from a skill</h2><button onclick="act('close')">✕</button></div>
+      <b>1. Pick a skill folder</b>${skillPicker()}
+      ${S.draft ? `<b>2. Check what it becomes</b>${draftForm(false)}${preview()}` : ''}
+      <div class="row" style="justify-content:flex-end"><button onclick="act('close')">Cancel</button>${createBtn()}</div>
+    </div></div>`
+        : ''
+    }`;
+      }
+
+      // B: the rail lists skills it found; clicking one shows "Make an agent" in the pane, few fields
+      function viewB() {
+        const skillItems = S.skills
+          .map((s) => {
+            const p = parseSkill(s);
+            return `<button class="item ${S.picked === s.path ? 'on' : ''}" onclick="act('pick','${esc(s.path)}')">${p.error ? `<span class="dim">${esc(s.path.split('/').pop())}</span> <span class="chip bad">no SKILL.md</span>` : `<b>${esc(p.name)}</b><br><small class="dim">${esc(s.path)}</small>`}</button>`;
+          })
+          .join('');
+        const pane = S.picked
+          ? `<h2>Skill: ${esc(S.draft.parsed?.name ?? S.picked)}</h2>
+       ${S.draft.parsed ? `<p>${esc(S.draft.parsed.description)}</p>${tree(S.skills.find((s) => s.path === S.picked).files)}` : ''}
+       <h3>Make an agent from it</h3>${draftForm(true)}<div class="row">${createBtn()}</div>${preview()}`
+          : agentPane(S.selectedAgent);
+        return `<div class="agents">${rail({ bottom: `<h4>Skills found</h4>${skillItems}<p class="dim" style="font-size:11px;padding:0 8px">From .claude/skills and ~/.claude/skills</p>` })}<div class="pane">${pane}</div></div>`;
+      }
+
+      // C: a full page; skill files on the left, agent files on the right, edit in place
+      function viewC() {
+        if (!S.open)
+          return `<div class="agents">${rail({ top: `<button class="primary" onclick="act('open')">+ Agent from skill</button>` })}<div class="pane">${agentPane(S.selectedAgent)}</div></div>`;
+        const d = S.draft;
+        const skill = d && S.skills.find((s) => s.path === d.skillPath);
+        return `<div class="pane">
+    <div class="row" style="justify-content:space-between"><h2>Agents › New from skill</h2><button onclick="act('close')">Back to agents</button></div>
+    ${skillPicker()}
+    ${
+      d
+        ? d.error
+          ? draftForm()
+          : `${draftForm(false)}
+    <div class="cols">
+      <div><h4>Skill · ${esc(skill.path)}</h4>${tree(skill.files)}<div class="file">SKILL.md</div><pre>${esc(skill.files['SKILL.md'])}</pre></div>
+      <div class="arrow">→</div>
+      <div><h4>Agent · agents/${esc(d.name)}/</h4>${preview().replace(/<h4[^>]*>.*?<\/h4>/, '')}</div>
+    </div><div class="row" style="justify-content:flex-end">${createBtn()}</div>`
+        : ''
+    }
+  </div>`;
+      }
+
+      function stateView() {
+        const d = S.draft;
+        return `<h3>State</h3>
+  <div><b>version</b> ${S.version} · <b>dialog/page open</b> ${S.open} · <b>picked</b> ${esc(S.picked ?? '—')}</div>
+  <h3 style="margin-top:10px">Draft</h3>
+  <pre>${esc(d ? JSON.stringify({ ...d, parsed: d.parsed && { ...d.parsed, body: d.parsed.body.slice(0, 60) + '…' }, nameProblem: d.error ? undefined : nameProblem(d) }, null, 2) : '—')}</pre>
+  <h3>agents/</h3><div>${S.agents.map((a) => (S.written[a] ? `<b>${a}</b>` : a)).join(', ')}</div>
+  <h3 style="margin-top:10px">Events</h3>
+  ${S.events.length ? `<ol class="log">${S.events.map((e) => `<li><code>${e.type}</code> ${esc(e.agent)} ← ${esc(e.fromSkill)} (${e.mode})</li>`).join('')}</ol>` : '<p class="dim">none yet</p>'}
+  <h3>Cases to try</h3>
+  <ul class="dim">
+    <li><b>task-model</b>: plain skill, default tools</li>
+    <li><b>pdf-forms</b>: allowed-tools + extra files (scripts/, reference.md)</li>
+    <li><b>Release Notes</b>: name needs a slug</li>
+    <li><b>reviewer</b>: clashes with an existing agent → reviewer-2</li>
+    <li><b>notes</b>: no SKILL.md, refused</li>
+    <li>Rename to <code>builder</code> or <code>Bad Name</code></li>
+    <li>Switch "Skill goes into" and compare the files</li>
+  </ul>`;
+      }
+
+      function render() {
+        document
+          .querySelectorAll('.proto-bar [data-v]')
+          .forEach((b) => b.classList.toggle('on', b.dataset.v === S.version));
+        const focus = document.activeElement?.type === 'text' ? document.activeElement : null;
+        const pos = focus?.selectionStart;
+        document.getElementById('page').innerHTML =
+          { A: viewA, B: viewB, C: viewC }[S.version]() + (S.toast ? `<div class="toast">${esc(S.toast)}</div>` : '');
+        document.getElementById('state').innerHTML = stateView();
+        if (focus) {
+          const el = document.querySelector('input[type=text]');
+          el?.focus();
+          el?.setSelectionRange(pos, pos);
+        }
+      }
+      window.render = render;
+
+      document.querySelectorAll('.proto-bar [data-v]').forEach((b) => (b.onclick = () => act('version', b.dataset.v)));
+      document.getElementById('reset').onclick = () => {
+        reset();
+        render();
+      };
+      document.getElementById('real').onchange = async (e) => {
+        const list = [...e.target.files];
+        if (!list.length) return;
+        const root = list[0].webkitRelativePath.split('/')[0];
+        const files = {};
+        for (const f of list) {
+          const rel = f.webkitRelativePath.split('/').slice(1).join('/');
+          files[rel] = rel === 'SKILL.md' ? await f.text() : '(file)';
+        }
+        const path = `(picked) ${root}`;
+        S.skills = S.skills.filter((s) => s.path !== path).concat({ path, files });
+        if (S.version !== 'B') S.open = true;
+        act('pick', path);
+      };
+      render();
+    </script>
+  </body>
+</html>
