@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BoardEvent, TaskFailureReason } from '@agent-board/events';
 import { createCard, moveCardToReady, startCard, type Card, type FailureAnalysis } from '../domain/card.js';
+import { DEFAULT_ISSUE_SETTINGS, type Project } from '../domain/project.js';
 import { FakeAnalyser, FakeCheckout, fakeApp, settle } from './fakes.test.js';
 import { AnalysisSession, FailureEvidence, Prevention } from './prevention.js';
 
@@ -48,7 +49,7 @@ function preventionApp() {
     { name: 'broken', problem: 'unreadable' },
   ];
   const evidence = new FailureEvidence(app.log, app.agents, app.toolServers, app.chains);
-  const make = () => new Prevention(app.cards, evidence, new AnalysisSession(checkout, analyser));
+  const make = () => new Prevention(app.cards, evidence, new AnalysisSession(checkout, analyser), app.projectStore);
   return { ...app, checkout, analyser, prevention: make(), make };
 }
 
@@ -189,6 +190,57 @@ describe(Prevention.name, () => {
     unsaved.store.failSaveAll = true;
     await failOnTurns(unsaved, running(unsaved));
     expect(ofType(unsaved, 'prevention.failed')[0]?.message).toBe('disk full');
+  });
+
+  it('fails the analysis and makes no card in an archived project', async () => {
+    const app = preventionApp();
+    const project: Project = {
+      id: 'p1',
+      name: 'shop',
+      description: '',
+      folder: '/repo',
+      archived: false,
+      issues: DEFAULT_ISSUE_SETTINGS,
+    };
+    app.projectStore.projects.set('p1', { ...project, archived: true });
+    await failOnTurns(app, running(app, { projectId: 'p1' }));
+    expect(ofType(app, 'prevention.failed')[0]).toMatchObject({
+      message: 'Project shop is archived, so no prevention card is made',
+      costUsd: 0.6,
+    });
+    expect(app.store.list().filter((c) => c.prevention)).toEqual([]);
+
+    const active = preventionApp();
+    active.projectStore.projects.set('p1', project);
+    await failOnTurns(active, running(active, { projectId: 'p1' }));
+    expect(active.store.list().filter((c) => c.prevention)).toHaveLength(3);
+    expect(active.store.list().find((c) => c.prevention)?.projectId).toBe('p1');
+  });
+
+  it('keeps running later analyses when one could not even record its failure', async () => {
+    const app = preventionApp();
+    app.store.failSaveAll = true;
+    const save = app.store.save.bind(app.store);
+    let refused = 0;
+    app.store.save = (change) => {
+      if (change.events.some((e) => e.type === 'prevention.failed') && refused === 0) {
+        refused += 1;
+        throw new Error('database locked');
+      }
+      save(change);
+    };
+    await failOnTurns(app, running(app));
+    expect(refused).toBe(1);
+    expect(app.store.analyses()[0]?.status).toBe('analysing');
+
+    app.store.failSaveAll = false;
+    app.analyser.answer = (prompt) => {
+      const line = /\[(\d+\.0)\] tool_result/.exec(prompt)?.[1] ?? '';
+      return { text: answer(WORKED_EXAMPLE, line), costUsd: 0.6 };
+    };
+    await failOnTurns(app, running(app));
+    expect(app.analyser.prompts).toHaveLength(2);
+    expect(app.store.list().filter((c) => c.prevention)).toHaveLength(3);
   });
 
   it('runs analyses one at a time, and the second makes no card for a key the first made', async () => {

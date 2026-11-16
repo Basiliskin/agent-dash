@@ -235,6 +235,17 @@ describe('planPrevention', () => {
     ).toThrow(DomainError);
     expect(() => analysisFailed(card, settled, { message: 'x' }, context())).toThrow(DomainError);
   });
+
+  it('refuses a failed card in an archived project, and plans as usual in an active one', () => {
+    const { card, analysis } = requested();
+    const input = { failed: card, analysis, answer: { proposals: [proposal('one-origin')], dropped: [] } };
+    const rest = { cards: [], tasks: BUILD, costUsd: 0, base: 'm', commit: 'c' };
+    expect(() =>
+      planPrevention({ ...input, ...rest, project: { name: 'agent-dash', archived: true } }, context()),
+    ).toThrow('Project agent-dash is archived, so no prevention card is made');
+    const active = planPrevention({ ...input, ...rest, project: { name: 'agent-dash', archived: false } }, context());
+    expect(active).toHaveLength(2);
+  });
 });
 
 describe('analysisFailed', () => {

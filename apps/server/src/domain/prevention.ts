@@ -16,6 +16,7 @@ import {
   type Task,
 } from './card.js';
 import type { AnalysisAnswer, PreventionProposal } from './prevention-answer.js';
+import type { Project } from './project.js';
 import { PREVENTION_CAP } from './prevention-prompt.js';
 
 /** The failures a failure analysis runs for: limits and crashes. Kills, cost limits and fixable answers never. */
@@ -128,9 +129,13 @@ export function preventionGoal(proposal: PreventionProposal, failed: Card, analy
   ].join('\n');
 }
 
-/** What planning starts from: the failed card as it is now, every card, the build chain and the session's answer. */
+/**
+ * What planning starts from: the failed card as it is now, its project when it has one, every card, the build chain
+ * and the session's answer.
+ */
 export interface PreventionPlan {
   readonly failed: Card;
+  readonly project?: Pick<Project, 'name' | 'archived'>;
   readonly analysis: FailureAnalysis;
   readonly answer: AnalysisAnswer;
   readonly cards: readonly Card[];
@@ -143,11 +148,13 @@ export interface PreventionPlan {
 /**
  * Makes a Backlog card with the build chain for each proposal, at most three, linked to the failed card and task.
  * A key repeated in the answer, or held by a prevention card not yet Done, makes no card. The failed card's own change
- * comes last and records what was made and dropped; save them all in one transaction.
+ * comes last and records what was made and dropped; save them all in one transaction. Refused when the failed card's
+ * project is archived, since no card is made in an archived project.
  */
 export function planPrevention(plan: PreventionPlan, ctx: EventContext): Change[] {
-  const { failed, analysis, answer } = plan;
+  const { failed, analysis, answer, project } = plan;
   requireAnalysing(analysis);
+  if (project?.archived) throw new DomainError(`Project ${project.name} is archived, so no prevention card is made`);
   const dropped: DroppedIdea[] = [...answer.dropped];
   const kept: PreventionProposal[] = [];
   for (const proposal of answer.proposals) {

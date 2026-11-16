@@ -13,7 +13,7 @@ import {
 import { CardAccess } from './card-access.js';
 import { ChainPicker } from './new-cards.js';
 import { FailureAnalyser, MainCheckout, type Checkout } from './sessions/ports.js';
-import { AgentCatalog, SessionLog, ToolServerCatalog } from './ports.js';
+import { AgentCatalog, ProjectStore, SessionLog, ToolServerCatalog } from './ports.js';
 
 /** The checkout of main and the read-only session that analyses a failure in it. */
 @Injectable()
@@ -96,6 +96,7 @@ export class Prevention implements OnApplicationBootstrap {
     private readonly cards: CardAccess,
     private readonly evidence: FailureEvidence,
     private readonly session: AnalysisSession,
+    private readonly projects: ProjectStore,
   ) {
     // Every failure goes through a save: a session's end, a setup failure, or a second interruption at start.
     cards.onSaved((change) => {
@@ -122,7 +123,8 @@ export class Prevention implements OnApplicationBootstrap {
   private enqueue(analysis: FailureAnalysis): Promise<void> {
     if (this.queued.has(analysis.id)) return this.queue;
     this.queued.add(analysis.id);
-    this.queue = this.queue.then(() => this.analyse(analysis));
+    // A failure that could not even be recorded must not stop every analysis after it, nor reject a `void` caller.
+    this.queue = this.queue.then(() => this.analyse(analysis)).catch(() => undefined);
     return this.queue;
   }
 
@@ -145,7 +147,9 @@ export class Prevention implements OnApplicationBootstrap {
       const tasks = await this.evidence.tasks(card.title);
       // From here to the save nothing waits, so no other change can slip in between the key check and the cards.
       const { base, commit } = checkout;
-      const plan = { failed: this.cards.load(card.id), analysis, answer, cards: this.cards.all(), tasks };
+      const failed = this.cards.load(card.id);
+      const project = failed.projectId === undefined ? undefined : this.projects.get(failed.projectId);
+      const plan = { failed, ...(project ? { project } : {}), analysis, answer, cards: this.cards.all(), tasks };
       this.cards.saveAll(planPrevention({ ...plan, costUsd, base, commit }, this.cards.context()));
     } catch (error) {
       const failure = { message: messageOf(error), ...(costUsd === undefined ? {} : { costUsd }) };
