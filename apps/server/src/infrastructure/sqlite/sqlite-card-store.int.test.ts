@@ -79,6 +79,27 @@ describe(SqliteCardStore.name, () => {
     expect(store.get(card.id)?.tasks[0]).toMatchObject({ status: 'asking', questions });
   });
 
+  it('keeps a failed task’s send-back draft, and drops it when the task runs again', () => {
+    const store = new SqliteCardStore(openDatabase(':memory:'));
+    const change = newChange();
+    store.save(change);
+    const { card } = change;
+    const [task] = card.tasks;
+    if (!task) throw new Error('no task');
+    expect(store.get(card.id)?.tasks[0]).not.toHaveProperty('sendBackDraft');
+    const sendBackDraft = {
+      id: 'd1',
+      status: 'written',
+      requestedAt: 'now',
+      comment: 'Free port 3000.',
+      costUsd: 0.03,
+    } as const;
+    store.save({ card: { ...card, tasks: [{ ...task, status: 'failed', sendBackDraft }] }, events: [] });
+    expect(store.get(card.id)?.tasks[0]).toMatchObject({ status: 'failed', sendBackDraft });
+    store.save({ card: { ...card, tasks: [{ ...task, status: 'running' }] }, events: [] });
+    expect(store.get(card.id)?.tasks[0]).not.toHaveProperty('sendBackDraft');
+  });
+
   it('keeps whether a card is repo work or general work', () => {
     const store = new SqliteCardStore(openDatabase(':memory:'));
     const repo = newChange();

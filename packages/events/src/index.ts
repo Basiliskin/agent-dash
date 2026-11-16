@@ -27,6 +27,7 @@ import type { CardTransition, EventBase, ServerActor, UserActor, AgentActor } fr
 import type { TaskEvent } from './task-events.js';
 import type { PreventionEvent, PreventionLink } from './prevention.js';
 import type { RulesCheckLink, RulesCheckMerge, RulesCheckOutcome } from './rules-check.js';
+import type { SendBackDraftEvent } from './send-back-draft.js';
 
 // ---------------------------------------------------------------------------
 // Card events
@@ -426,7 +427,7 @@ export type LessonEvent =
 // ---------------------------------------------------------------------------
 
 /** Every event in the log. Narrow on `type`. */
-export type BoardEvent = CardEvent | TaskEvent | ChainEvent | LessonEvent | PreventionEvent;
+export type BoardEvent = CardEvent | TaskEvent | ChainEvent | LessonEvent | PreventionEvent | SendBackDraftEvent;
 
 export type BoardEventType = BoardEvent['type'];
 
@@ -441,3 +442,4 @@ export type * from './session.js';
 export type * from './views.js';
 export type * from './prevention.js';
 export type * from './rules-check.js';
+export type * from './send-back-draft.js';

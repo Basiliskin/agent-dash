@@ -23,6 +23,7 @@ import type {
 import type { ProjectId } from './projects.js';
 import type { SessionLineSummary } from './session.js';
 import type { PreventionOriginView, PreventionView } from './prevention.js';
+import type { SendBackDraft } from './send-back-draft.js';
 
 /** One task of a card's chain, in the order the chain runs them. */
 export interface ChainStepView {
@@ -115,6 +116,8 @@ export interface CardReviewView {
   questions?: Question[];
   /** The replies the agent whose work is reviewed suggested in its handoff note, when it gave any. */
   replies?: SuggestedReply[];
+  /** When the card waits on a failed task: the send-back comment the server is writing or wrote for it. */
+  sendBackDraft?: SendBackDraft;
 }
 
 /** A checkpoint the card waits at: whose work to try and where it is. */

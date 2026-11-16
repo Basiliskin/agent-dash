@@ -114,6 +114,22 @@ describe('reviewOf', () => {
     expect(reviewOf(card, requested({ kind: 'chain_finished', lastTaskId: 't2' }))).not.toHaveProperty('replies');
   });
 
+  it('carries the send-back draft of the failed task the card waits on', () => {
+    const draft = {
+      id: 'd1',
+      status: 'written',
+      requestedAt: 'now',
+      comment: 'Free port 3000.',
+      costUsd: 0.03,
+    } as const;
+    const drafted = { ...card, tasks: [pending, { ...done, sendBackDraft: draft }] };
+    expect(reviewOf(drafted, requested({ kind: 'task_failed', taskId: 't2' }))?.sendBackDraft).toEqual(draft);
+    expect(reviewOf(drafted, requested({ kind: 'resume_failed', taskId: 't2' }))?.sendBackDraft).toEqual(draft);
+    expect(reviewOf(card, requested({ kind: 'task_failed', taskId: 't2' }))).not.toHaveProperty('sendBackDraft');
+    const reviewed = reviewOf(drafted, requested({ kind: 'chain_finished', lastTaskId: 't2' }));
+    expect(reviewed).not.toHaveProperty('sendBackDraft');
+  });
+
   it('describes the first proposed plan edit with its reason', () => {
     const edit = { kind: 'cancel_task', taskId: 't1' } as const;
     const proposal = { taskId: 't2', agent: 'planner', edits: [{ eventId: 'e1', edit, reason: 'not needed' }] };

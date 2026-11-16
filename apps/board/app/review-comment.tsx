@@ -1,8 +1,10 @@
 'use client';
 
 import type { ReactElement } from 'react';
+import type { SendBackDraft } from '@agent-board/events';
 import { removePlaceholder } from '../lib/attachments';
 import { AttachableTextarea, AttachmentTray, type AttachmentDraft } from './attachments';
+import { SendBackDraftNote } from './send-back-draft';
 
 interface ReviewCommentProps {
   readonly placeholder: string;
@@ -14,6 +16,8 @@ interface ReviewCommentProps {
   readonly onLesson: (lesson: boolean) => void;
   /** Files pasted, dropped or picked for the comment. */
   readonly draft: AttachmentDraft;
+  /** The comment the server is writing or wrote for the failed task the card waits on. */
+  readonly sendBackDraft: SendBackDraft | undefined;
 }
 
 /**
@@ -31,6 +35,7 @@ export function ReviewComment(props: ReviewCommentProps): ReactElement {
         onChange={props.onComment}
         draft={props.draft}
       />
+      <SendBackDraftNote draft={props.sendBackDraft} comment={props.comment} onComment={props.onComment} />
       <AttachmentTray
         draft={props.draft}
         onRemoved={(attachment) => {

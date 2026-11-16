@@ -51,7 +51,9 @@ export function BoardDetail({ tile, now, server }: DetailProps): ReactElement {
         {tile.pullRequestUrl !== undefined && (
           <>
             {' · '}
-            <a href={tile.pullRequestUrl}>Pull request</a>
+            <a href={tile.pullRequestUrl} target="_blank" rel="noreferrer">
+              Pull request
+            </a>
           </>
         )}
       </p>
@@ -161,6 +163,7 @@ function ReviewActions({
         lesson={lesson}
         onLesson={setLesson}
         draft={draft}
+        sendBackDraft={card.review?.sendBackDraft}
       />
       <div className="row">
         <FixButton card={card} />

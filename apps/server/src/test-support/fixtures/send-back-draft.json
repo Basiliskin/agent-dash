@@ -1,0 +1,8 @@
+{
+  "type": "result",
+  "subtype": "success",
+  "is_error": false,
+  "result": "<comment>You were stopped by a server restart. Build what was decided: variant A, drafted when the task fails.</comment>",
+  "total_cost_usd": 0.031,
+  "num_turns": 1
+}

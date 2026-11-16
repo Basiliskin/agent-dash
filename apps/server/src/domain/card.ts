@@ -24,6 +24,7 @@ import type {
   CardAttachment,
   PreventionLink,
   RulesCheckLink,
+  SendBackDraft,
 } from '@agent-board/events';
 import { DomainError } from './domain-error.js';
 import type { FailureAnalysis, Lesson } from './types.js';
@@ -56,6 +57,8 @@ export interface Task {
   readonly checkpointPassed?: CheckpointPassed;
   /** The branch this task merges into the card's approved work, resolving its conflicts, such as "main". */
   readonly updatesFrom?: string;
+  /** The send-back comment the server writes when the task fails; sending the task back drops it. */
+  readonly sendBackDraft?: SendBackDraft;
 }
 
 /** A checkpoint the user decided on: what they said, any files they added to it, and where its work is kept. */

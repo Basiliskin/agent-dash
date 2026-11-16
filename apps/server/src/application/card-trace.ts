@@ -4,6 +4,7 @@ import type {
   LessonEvent,
   PreventionEvent,
   ReviewRequestReason,
+  SendBackDraftEvent,
   SessionLineView,
   TaskEvent,
   TaskFailureReason,
@@ -54,6 +55,7 @@ function agentOf(card: Card, taskId: string): string {
 function describeEvent(card: Card, event: BoardEvent): string {
   if (isLessonEvent(event)) return describeLessonEvent(event);
   if (isPreventionEvent(event)) return describePreventionEvent(event);
+  if (isSendBackDraftEvent(event)) return describeSendBackDraftEvent(event);
   if (isCheckpointEvent(event)) return describeCheckpointEvent(event);
   if (event.type === 'card.questions_answered') return `You answered: ${answers(event.answers)}`;
   if ('taskId' in event) return describeTaskEvent(event);
@@ -102,6 +104,22 @@ function describeLessonEvent(event: LessonEvent): string {
 
 function isPreventionEvent(event: BoardEvent): event is PreventionEvent {
   return event.type.startsWith('prevention.');
+}
+
+function isSendBackDraftEvent(event: BoardEvent): event is SendBackDraftEvent {
+  return event.type.startsWith('send_back.');
+}
+
+/** What the server did about the comment to send a failed task back with. */
+function describeSendBackDraftEvent(event: SendBackDraftEvent): string {
+  switch (event.type) {
+    case 'send_back.draft_requested':
+      return `Asked for a send-back comment for ${describeFailure(event.failure)}`;
+    case 'send_back.drafted':
+      return `Suggested a send-back comment (${usd(event.costUsd)}): ${event.comment}`;
+    case 'send_back.draft_failed':
+      return `Could not suggest a send-back comment: ${event.message}`;
+  }
 }
 
 /** What the failure analysis of one of the card's failed tasks did. */

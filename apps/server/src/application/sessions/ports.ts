@@ -1,4 +1,5 @@
-// Ports for the short sessions the server runs outside the slots: lesson drafts and failure analyses.
+// Ports for the short sessions the server runs outside the slots: lesson drafts, send-back drafts and failure
+// analyses.
 // Infrastructure implements them.
 
 /** What a one-turn drafting session answered, and what it cost. */
@@ -9,6 +10,11 @@ export interface DraftAnswer {
 
 /** Runs the short session that drafts a lesson. Rejects when the session fails. */
 export abstract class LessonDrafter {
+  abstract draft(prompt: string): Promise<DraftAnswer>;
+}
+
+/** Runs the short session that writes a failed task's send-back comment. Rejects when the session fails. */
+export abstract class SendBackDrafter {
   abstract draft(prompt: string): Promise<DraftAnswer>;
 }
 

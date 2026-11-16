@@ -79,7 +79,14 @@ import {
   Workspaces,
   type NewAttachment,
 } from './ports.js';
-import { FailureAnalyser, LessonDrafter, MainCheckout, type Checkout, type DraftAnswer } from './sessions/ports.js';
+import {
+  FailureAnalyser,
+  LessonDrafter,
+  MainCheckout,
+  SendBackDrafter,
+  type Checkout,
+  type DraftAnswer,
+} from './sessions/ports.js';
 import { LessonDrafting } from './lesson-drafting.js';
 import { CardBackground, TaskBriefs, TaskLauncher } from './task-launcher.js';
 import { ChainPicker, NewCards } from './new-cards.js';
@@ -435,6 +442,16 @@ export class FakeInstructions extends AgentInstructions {
 }
 
 /** Answers every drafting prompt with `answer`, or fails when `fail` is set. */
+export class FakeSendBackDrafter extends SendBackDrafter {
+  readonly prompts: string[] = [];
+  answer: DraftAnswer = { text: '<comment>Free port 3000, then run the tests once.</comment>', costUsd: 0.03 };
+  fail = false;
+  draft(prompt: string): Promise<DraftAnswer> {
+    this.prompts.push(prompt);
+    return this.fail ? Promise.reject(new Error('claude exited with 1')) : Promise.resolve(this.answer);
+  }
+}
+
 export class FakeDrafter extends LessonDrafter {
   readonly prompts: string[] = [];
   answer: DraftAnswer = {
