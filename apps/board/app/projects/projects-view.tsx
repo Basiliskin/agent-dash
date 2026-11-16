@@ -37,7 +37,7 @@ export function ProjectsView(): ReactElement {
               setPicked(saved.id);
             }}
           />
-          {project && !project.archived && <ProjectBranches key={project.id} project={project} />}
+          {project && !project.archived && <ProjectBranches key={`branches-${project.id}`} project={project} />}
         </section>
       </div>
     </main>
