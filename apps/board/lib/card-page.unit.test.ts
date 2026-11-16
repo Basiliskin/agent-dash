@@ -131,6 +131,9 @@ describe('originText', () => {
     expect(originText({ issue: { number: 42, url: 'u' } })).toBe('Issue #42');
     expect(originText({ schedule: 'nightly' })).toBe('Schedule nightly');
     expect(originText({ webhook: 'build-failed' })).toBe('Webhook build-failed');
+    expect(originText({ prevention: { cardId: 'c1', cardTitle: 'Check the board', taskId: 't1', key: 'k' } })).toBe(
+      'Prevention for Check the board',
+    );
     expect(originText({})).toBeUndefined();
   });
 });

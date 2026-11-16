@@ -8,6 +8,7 @@ import { canMerge, cardTone, money, reviewLabel } from '../lib/board';
 import { columnLabel } from '../lib/board-columns';
 import { controlActions, costRoom, lessonLabel, reviewActions } from '../lib/card-detail';
 import { originText } from '../lib/card-page';
+import { preventionOrigin } from '../lib/prevention';
 import { ActButton } from './act-button';
 import { ApproveButton } from './approve-button';
 import { DeleteButton } from './board-tile';
@@ -81,12 +82,14 @@ function ColumnAction({ card }: { card: CardDetailView }): ReactElement | null {
   );
 }
 
-/** Where the card came from: its issue, the schedule that made it, or the webhook that called it in. */
+/** Where the card came from: its issue, the schedule or webhook that made it, or the failed card it prevents. */
 function Origin({ card }: { card: CardDetailView }): ReactElement | null {
   const text = originText(card);
   if (text === undefined) return null;
   if (card.issue) return <a href={card.issue.url}>{text}</a>;
   if (card.schedule !== undefined) return <Link href="/schedules">{text}</Link>;
+  const prevention = preventionOrigin(card);
+  if (prevention && 'href' in prevention) return <Link href={prevention.href}>{text}</Link>;
   return <span>{text}</span>;
 }
 

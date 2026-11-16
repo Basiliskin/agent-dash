@@ -9,6 +9,7 @@ import { CheckpointDecision } from './checkpoint-decision';
 import { QuestionRound } from './question-round';
 import { SuggestedReplies } from './suggested-replies';
 import { TraceTable } from './trace-view';
+import { PreventionSection } from './prevention-section';
 import { WorkFiles } from './work-files';
 
 /** The card as a whole: why it waits, any plan edits, its goal, where it works, and how it got here. */
@@ -44,6 +45,7 @@ export function CardOverview({
         </>
       )}
       {card.work === 'general' && <WorkFiles id={card.id} version={cardVersion(card)} />}
+      <PreventionSection card={card} />
       <h2>Trace</h2>
       <TraceTable cardId={card.id} trace={trace} />
     </div>
