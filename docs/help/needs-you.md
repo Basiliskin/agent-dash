@@ -1,0 +1,34 @@
+---
+title: When a card needs you
+group: Use
+order: 70
+pages: board
+---
+
+A card stops in **Needs review** when an agent cannot go on without you. Open it: the **Overview** says why it stopped and shows what you can do.
+
+| It stopped for | What you do |
+| --- | --- |
+| **Questions** | Answer them and click **Send answers**. Each question has a recommended answer; take it or write your own. The task goes on with your answers |
+| **A plan edit** | An agent wants to change the card's chain, such as adding a task. **Approve plan edits** applies them; **Send back** drops them |
+| **A checkpoint** | A step in the chain where you try the work before the rest runs. **Pass checkpoint** with a note for the next task, or **Stop here** |
+| **Finished work** | Read the handoff notes and the change. **Approve** it, or **Send back** with a comment |
+| **A failed task** | See why it failed ([A task failed](task-failed.md)), then send it back with a comment, or stop |
+
+## Suggested replies
+
+Most stops offer whole replies you can send with one click, such as "All the recommended answers" or "Approve as is". Some come from the agent, some from the board. A sent reply waits a few seconds with **Undo** before it reaches the server.
+
+With [Auto](auto.md) on, the board sends the obvious reply for you.
+
+## Send back
+
+**Send back** returns the work to the agent with your comment, and the task runs again. You can attach files to the comment, such as a screenshot of what is wrong.
+
+When a task failed, the board writes a comment for you in a few seconds and puts it in the empty send-back box. Edit it or send it as it is. It never replaces text you typed; click **Replace my text with the suggested comment** if you want it.
+
+Tick **Also suggest a change to <agent>'s instructions** to have the board draft a [lesson](lessons.md) from your comment, so the agent does better next time.
+
+## Approve
+
+Approving a repo card pushes its branch and opens a pull request ([Pull requests and merging](pull-requests.md)). Approving a card with no repo moves it to Done.

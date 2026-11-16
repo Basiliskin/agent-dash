@@ -110,7 +110,8 @@ describe(GhIssueTracker.name, () => {
     expect(await byWriter(answers('stranger', 'read'))).toBe(false);
     expect(await byWriter(answers('stranger', null))).toBe(false);
     expect(await byWriter({ [REPO_VIEW]: 'owner/repo', [EVENTS]: '' })).toBe(false);
-  });
+    // Four test repos and up to three fake-gh runs each: past 5 s when the full run keeps every core busy.
+  }, 20_000);
 
   it('says why issues cannot be read: no GitHub origin, or gh cannot reach the repo', async () => {
     await expect(new GhIssueTracker(FAKE_GH).repo(makeTestRepo())).rejects.toBeInstanceOf(NotOnGitHubError);

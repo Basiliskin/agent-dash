@@ -8,6 +8,8 @@ import type {
   CardSummaryView,
   CardTileView,
   FleetView,
+  HelpArticleView,
+  HelpStepView,
   IssueSyncView,
   LessonView,
   LimitsView,
@@ -105,6 +107,10 @@ interface ServerApi {
   saveTrigger(kind: 'schedule' | 'webhook', name: string | undefined, body: TriggerBody): Promise<unknown>;
   deleteTrigger(kind: 'schedule' | 'webhook', name: string): Promise<unknown>;
   renewWebhookSecret(name: string): Promise<WebhookView[]>;
+  /** Every help article, in contents order. */
+  help(): Promise<HelpArticleView[]>;
+  /** The Getting started checklist, each step ticked by what the server sees. Takes a few seconds. */
+  gettingStarted(): Promise<HelpStepView[]>;
   /** The default limits and each agent's: the Settings page. */
   limits(): Promise<LimitsView>;
   /** Saves the default limits (no agent) or one agent's; answers with the whole page. */
@@ -194,6 +200,8 @@ export const serverApi: ServerApi = {
     }),
   deleteTrigger: (kind, name) => call(`/${kind}s/${encodeURIComponent(name)}`, { method: 'DELETE' }),
   renewWebhookSecret: (name) => call(`/webhooks/${encodeURIComponent(name)}/secret`, { method: 'POST' }),
+  help: () => call('/help'),
+  gettingStarted: () => call('/help/getting-started'),
   limits: () => call('/limits'),
   saveLimits: (agent, body) =>
     call(agent === undefined ? '/limits' : `/limits/agents/${encodeURIComponent(agent)}`, {

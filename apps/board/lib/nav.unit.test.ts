@@ -11,6 +11,7 @@ describe('NAV_PAGES', () => {
       'agents',
       'schedules',
       'settings',
+      'help',
     ]);
   });
 });
@@ -20,6 +21,7 @@ describe('activePage', () => {
     expect(activePage('/fleet')).toBe('fleet');
     expect(activePage('/agents/builder')).toBe('agents');
     expect(activePage('/archive')).toBe('archive');
+    expect(activePage('/help')).toBe('help');
   });
 
   it('counts the Board, a card page and unknown paths as the Board', () => {

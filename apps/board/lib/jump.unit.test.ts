@@ -132,6 +132,7 @@ describe('jumpItems', () => {
       'Agents',
       'Schedules',
       'Settings',
+      'Help',
     ]);
     expect(items.filter((i) => i.kind === 'action').map((i) => [i.label, i.detail, i.target])).toEqual([
       ['New card', 'Opens the new card form', { to: 'new_card' }],
@@ -175,6 +176,7 @@ describe('jumpGroups', () => {
           'page:agents',
           'page:schedules',
           'page:settings',
+          'page:help',
           'new_card',
         ],
       ],

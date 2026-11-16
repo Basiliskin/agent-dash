@@ -1,0 +1,39 @@
+---
+title: The board
+group: Use
+order: 40
+pages: board, archive
+---
+
+The **Board** lists your cards, grouped by where each one is. Chips at the top filter the list: **Needs you**, **Running**, **Queued**, **To merge**, **Done** and **All**. When any card needs you, the board opens on **Needs you**.
+
+## Where a card can be
+
+| Where | What it means |
+| --- | --- |
+| **Backlog** | Written but not asked to run. Nothing happens here |
+| **Ready** | Asked to run. It starts when a slot is free and plan usage allows ([A card does not start](card-does-not-start.md)) |
+| **Running** | An agent is working on one of its tasks |
+| **Needs review** | It stopped for you: a question, a plan edit, a checkpoint, finished work or a failed task |
+| **Done** | You approved it |
+
+**Needs you** gathers the cards in Needs review and any running card whose task [looks stuck](watch-a-card.md). **Queued** is Backlog and Ready together.
+
+**To merge** holds the Done cards whose pull request is still open, so you can merge them from the board. Its chip has a dot while any card waits there. See [Pull requests and merging](pull-requests.md).
+
+## Put cards away
+
+- **Archive** a Done card to take it off the Board. **Archive all merged** does it for every Done card whose pull request you merged from the board. The **Archive** page lists archived cards with search, filters and **Restore**. Archiving changes nothing on GitHub.
+- **Delete** a card in Backlog or Done to remove it for good, after one confirm. It cannot be restored. Its history, attachments, branches and pull request are kept. A card in Ready, Running or Needs review cannot be deleted.
+
+## Find anything
+
+Press **⌘K** on any page to jump to a card, project, agent, schedule or page by name, or to run a card's quick action, such as **Move to Ready**, **Approve** or **Merge PR**. With nothing typed, it shows the cards that need you.
+
+## Notifications
+
+The switch at the foot of the sidebar turns on browser notifications for cards that need you.
+
+## Help
+
+**Help** in the sidebar opens these articles, with a search box over all of them. Until every step is done, the [Getting started](getting-started.md) checklist sits at the top. **? Help on this page**, at the foot of the sidebar, opens the articles about the page you are on without leaving it.

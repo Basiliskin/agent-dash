@@ -10,6 +10,8 @@ import { limitProviders } from './limits.module.js';
 import { autoProviders } from './auto.module.js';
 import { AutoController } from './interface/http/auto.controller.js';
 import { agentProviders } from './agents.module.js';
+import { helpProviders } from './help.module.js';
+import { HelpController } from './interface/http/help.controller.js';
 import { LimitsController } from './interface/http/limits.controller.js';
 import { WorkPlaces } from './application/work-places.js';
 import { archiveProviders } from './archive.module.js';
@@ -133,6 +135,7 @@ const DATABASE = Symbol('DATABASE');
     AgentsController,
     LimitsController,
     AutoController,
+    HelpController,
   ],
   providers: [
     { provide: CONFIG, useFactory: (): ServerConfig => loadConfig(process.env) },
@@ -171,6 +174,7 @@ const DATABASE = Symbol('DATABASE');
     ...limitProviders(CONFIG, DATABASE),
     ...autoProviders(DATABASE),
     ...agentProviders(CONFIG),
+    ...helpProviders(CONFIG),
     ...archiveProviders(),
     ...reviewProviders(),
     ...sessionProviders(CONFIG),

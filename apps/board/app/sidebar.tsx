@@ -8,12 +8,13 @@ import { capacityLine } from '../lib/capacity';
 import { lessonsToReview, waitsForUser } from '../lib/lessons';
 import { NAV_PAGES, activePage, capacityShort, type NavPage } from '../lib/nav';
 import { projectFilterChoices } from '../lib/projects';
+import { HelpDrawer } from './help-drawer';
 import { useShell } from './shell-data';
 import { useAlerts } from './use-alerts';
 
 /**
- * The pages, with a badge on Agents for the agent changes to review, the project the Board shows, how full the board
- * is, and the notifications switch. It shrinks to icons with «.
+ * The pages, with a badge on Agents for the agent changes to review, the project the Board shows, help on the page,
+ * how full the board is, and the notifications switch. It shrinks to icons with «.
  */
 export function Sidebar(): ReactElement {
   const shell = useShell();
@@ -38,6 +39,7 @@ export function Sidebar(): ReactElement {
       )}
       <PageLinks current={activePage(pathname)} slim={slim} lessons={shell.lessons ?? []} />
       <div className="sidebar-foot">
+        <HelpDrawer slim={slim} />
         {shell.capacity && <Capacity capacity={shell.capacity} slim={slim} />}
         {alertsButton}
       </div>

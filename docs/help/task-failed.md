@@ -1,0 +1,37 @@
+---
+title: A task failed
+group: Fix
+order: 180
+pages: board, fleet
+---
+
+When a task fails, its card stops in **Needs review** and says why. Most failures are fixed by sending the task back with a comment; the board writes one for you ([When a card needs you](needs-you.md)).
+
+## What the failure means
+
+| Failure | What happened | What to try |
+| --- | --- | --- |
+| `session_error` | The session could not start or ended badly. "Could not start the task" means setting up its copy of the repo failed, often `npm ci` | Read the message and the session's last turns |
+| `turn_limit` | It used all its turns | Split the goal into smaller cards, or raise the agent's turn limit on Settings |
+| `time_limit` | It ran out of time. The clock starts when its session starts, after setup | Read its last turns: what was it doing? |
+| `cost_limit` | The card's sessions cost more than its card budget | **Raise limit** on the card, or the default card budget on Settings |
+| `task_cost_limit` | This run of the task cost more than its agent's task cost limit | Raise that limit if it is too low. A send-back starts a new run with the whole limit |
+| `handoff_note_incomplete` | Its last message lacked one of Done, Found, Left or Risks | **Ask <agent> to fix it** |
+| `no_report` | A no-repo card ended without a `REPORT.md`, or with an empty one | **Ask <agent> to fix it**; see [General work](general-work.md) |
+| `plan_edit_invalid` | Its plan edits could not be read, or named a task that already started or an agent that does not exist | **Ask <agent> to fix it** |
+| `questions_invalid` | Its questions could not be read, such as more than three at once | **Ask <agent> to fix it** |
+| `merge_unfinished` | A task resolving a pull request's conflicts ended without finishing the merge | **Ask <agent> to fix it** |
+| `resume_failed` | It was interrupted twice by the board restarting | Send it back |
+| `stopped_by_user` | You killed it | Send it back, or leave it |
+
+**Ask <agent> to fix it** sends the task back with a comment the board writes, saying what it left out.
+
+A tool the sandbox refused shows as an error in the task's session, right after the tool use.
+
+## Prevention cards
+
+A task that failed on its turns or time, a crash, a restart or a missing handoff note also gets a **failure analysis**. In the background, a short session reads the failed session against the project's latest main and proposes up to 3 **prevention cards**, so the same failure does not happen again. They land in Backlog with the build chain; the failed card lists them, with any ideas it dropped and why.
+
+Nothing starts by itself. Read each prevention card's goal and move the ones you want to Ready, or delete them.
+
+An analysis that failed says why on the failed card. Nothing reruns it.
