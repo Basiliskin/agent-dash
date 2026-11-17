@@ -245,6 +245,8 @@ export interface AgentFile {
   /** The skills its sessions get, kept in `<folder>/skills/<name>/`; absent for an agent without any. */
   readonly skills?: { readonly folder: string; readonly names: readonly string[] };
   readonly limits: FileLimits;
+  /** True when its tasks are told how to propose cards, which approving their card makes; absent for most agents. */
+  readonly makesCards?: boolean;
 }
 
 /** One agent with the limits its tasks run with now: its own settings, its file, or the defaults. */

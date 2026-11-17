@@ -124,6 +124,14 @@ _Avoid_: Fingerprint, dedupe id
 A card the server keeps in Backlog per project, with the build chain, listing the cards whose pull requests were merged from the Board since it was made. It asks whether a deterministic rule (lint or import rule, type, test) should now enforce what each one settled. The next merge joins it while it is in Backlog; once it moves on, the next merge starts a new one. Its own merge, a prevention card's, and a Markdown-only change add nothing.
 _Avoid_: Rules card, lint card, follow-up
 
+**Ticket card**:
+A card the server makes when the user approves a card whose last task proposed cards, such as one ticket of a spec. It names the card it was made from, carries that card's handoff notes as its spec, and may be blocked by other ticket cards made with it.
+_Avoid_: Ticket, sub-card, child card
+
+**Blocked by**:
+The ticket cards whose work a ticket card needs first. It waits in Backlog until each one's pull request is merged from the Board, or it was approved with nothing to publish, then the server moves it to Ready.
+_Avoid_: Depends on, prerequisite
+
 **Handoff note**:
 What every task ends with, in four parts: Done, Found, Left and Risks. The next task in a chain cannot start until all four are present.
 _Avoid_: Summary, final message

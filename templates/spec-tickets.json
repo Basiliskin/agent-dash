@@ -1,0 +1,8 @@
+{
+  "summary": "Question the goal, write the spec, then cut it into tickets that become cards: for a feature too big for one card",
+  "tasks": [
+    { "agent": "griller", "title": "Question the goal" },
+    { "agent": "spec-writer", "title": "Write the spec" },
+    { "agent": "ticket-writer", "title": "Cut the spec into tickets" }
+  ]
+}

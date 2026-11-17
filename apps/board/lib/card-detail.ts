@@ -221,6 +221,7 @@ function isCostFailure(
 export function failureText(failure: TaskFailureReason): string {
   if (isPlainFailure(failure)) return PLAIN_FAILURES[failure.kind];
   if (isCostFailure(failure)) return `${COST_FAILURES[failure.kind]} (${failure.limitUsd.toFixed(2)} USD)`;
+  if ('message' in failure) return failure.message;
   switch (failure.kind) {
     case 'turn_limit':
       return `it reached its turn limit (${String(failure.limit)})`;
@@ -228,11 +229,6 @@ export function failureText(failure: TaskFailureReason): string {
       return `its handoff note lacks ${failure.missing.join(', ')}`;
     case 'merge_unfinished':
       return `it did not finish merging ${failure.base}: the merge is not committed on its branch`;
-    case 'resume_failed':
-    case 'plan_edit_invalid':
-    case 'questions_invalid':
-    case 'session_error':
-      return failure.message;
   }
 }
 

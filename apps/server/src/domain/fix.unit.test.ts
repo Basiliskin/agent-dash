@@ -16,6 +16,9 @@ describe('agentCanFix and whatToFix', () => {
     expect(whatToFix({ kind: 'handoff_note_incomplete', missing: ['left', 'risks'] })).toBe(
       'Your handoff note lacks left, risks.',
     );
+    expect(whatToFix({ kind: 'cards_invalid', message: 'Card 1 has no goal' })).toBe(
+      'The board could not take your cards: Card 1 has no goal.',
+    );
     expect(whatToFix({ kind: 'no_report' })).toContain('REPORT.md is missing or empty');
     expect(agentCanFix({ kind: 'merge_unfinished', base: 'main' })).toBe(true);
     expect(whatToFix({ kind: 'merge_unfinished', base: 'main' })).toBe(

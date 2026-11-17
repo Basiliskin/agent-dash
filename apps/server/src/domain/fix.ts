@@ -8,12 +8,21 @@ import { rejectCard, waitsOnAnswers } from './review.js';
  */
 export type FixableFailure = Extract<
   TaskFailureReason,
-  { kind: 'plan_edit_invalid' | 'questions_invalid' | 'handoff_note_incomplete' | 'no_report' | 'merge_unfinished' }
+  {
+    kind:
+      | 'plan_edit_invalid'
+      | 'questions_invalid'
+      | 'cards_invalid'
+      | 'handoff_note_incomplete'
+      | 'no_report'
+      | 'merge_unfinished';
+  }
 >;
 
 const FIXABLE: ReadonlySet<TaskFailureReason['kind']> = new Set([
   'plan_edit_invalid',
   'questions_invalid',
+  'cards_invalid',
   'handoff_note_incomplete',
   'no_report',
   'merge_unfinished',
@@ -30,6 +39,8 @@ export function whatToFix(reason: FixableFailure): string {
       return `The board could not read your plan edits: ${reason.message}.`;
     case 'questions_invalid':
       return `The board could not read your questions: ${reason.message}.`;
+    case 'cards_invalid':
+      return `The board could not take your cards: ${reason.message}.`;
     case 'handoff_note_incomplete':
       return `Your handoff note lacks ${reason.missing.join(', ')}.`;
     case 'no_report':

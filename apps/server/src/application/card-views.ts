@@ -30,6 +30,8 @@ export interface TileFacts {
   readonly glance: { readonly flag?: CardFlag; readonly runMs?: number; readonly now?: string };
   /** The card's place in the Ready queue, from 1, while it waits there. */
   readonly queuePlace?: number;
+  /** For a ticket card in Backlog: the titles of the cards it still waits on. */
+  readonly waitsOn?: readonly string[];
 }
 
 export function toTileView(card: Card, facts: TileFacts): CardTileView {
@@ -43,6 +45,7 @@ export function toTileView(card: Card, facts: TileFacts): CardTileView {
     updatedAt,
     ...facts.glance,
     ...(facts.queuePlace === undefined ? {} : { queuePlace: facts.queuePlace }),
+    ...(facts.waitsOn === undefined ? {} : { waitsOn: [...facts.waitsOn] }),
     ...(review ? { review } : {}),
     ...(origin ? { origin } : {}),
     ...pullRequestOf(card),
@@ -64,6 +67,7 @@ function originOf(card: Card): CardOriginView | undefined {
   if (card.webhook) return { kind: 'webhook', label: card.webhook.name };
   if (card.prevention) return { kind: 'prevention', label: card.prevention.key };
   if (card.rulesCheck) return { kind: 'rules_check', label: `${String(card.rulesCheck.merged.length)} merged` };
+  if (card.ticket) return { kind: 'ticket', label: String(card.ticket.number) };
   return undefined;
 }
 
@@ -138,6 +142,10 @@ function checkpointWait(card: Card): CheckpointWaitView | undefined {
 }
 
 function finishedSummary(card: Card): string {
+  const proposal = card.cardsProposal;
+  if (proposal) {
+    return `${proposal.agent} proposes ${String(proposal.cards.length)} card(s), made when you approve`;
+  }
   const done = lastDone(card)?.handoffNote?.done ?? '';
   return firstLine(done) || 'The chain finished.';
 }

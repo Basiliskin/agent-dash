@@ -9,6 +9,7 @@ import { ChainPolicy } from './chain-policy.js';
 import { cardTrace } from './card-trace.js';
 import { reviewOf, toDetailView, toTileView } from './card-views.js';
 import { preventionOf } from './prevention-views.js';
+import { ticketsOf, waitsOn } from './ticket-views.js';
 import { CardStore, SessionLog, WorkFolders } from './ports.js';
 import { TaskWatch } from './task-watch.js';
 
@@ -27,19 +28,27 @@ export class GetBoardHandler implements IQueryHandler<GetBoardQuery, CardTileVie
   /** The cards on the Board: every card but those archived or deleted. */
   async execute(): Promise<CardTileView[]> {
     const canChangeFiles = await this.chain.canChangeFiles();
-    const cards = this.store.list().filter((card) => card.away === undefined);
+    const all = this.store.list();
+    const cards = all.filter((card) => card.away === undefined);
     const queue = readyQueue(cards).map((c) => c.id);
-    return cards.map((card) => this.tile(card, canChangeFiles, queue.indexOf(card.id) + 1));
+    const byId = new Map(all.map((c) => [c.id, c]));
+    return cards.map((card) => this.tile(card, canChangeFiles, queue.indexOf(card.id) + 1, waitsOn(card, byId)));
   }
 
   protected async tiles(cards: readonly Card[]): Promise<CardTileView[]> {
     const canChangeFiles = await this.chain.canChangeFiles();
-    return cards.map((card) => this.tile(card, canChangeFiles, 0));
+    return cards.map((card) => this.tile(card, canChangeFiles, 0, []));
   }
 
-  private tile(card: Card, canChangeFiles: (agent: string) => boolean, queuePlace: number): CardTileView {
+  private tile(
+    card: Card,
+    canChangeFiles: (agent: string) => boolean,
+    queuePlace: number,
+    waits: readonly string[],
+  ): CardTileView {
     return toTileView(card, {
       ...(queuePlace > 0 ? { queuePlace } : {}),
+      ...(waits.length > 0 ? { waitsOn: [...waits] } : {}),
       history: this.store.history(card.id),
       costUsd: cardSpendUsd(this.log.resultsForCard(card.id)),
       costLimitUsd: this.chain.costLimitUsd(card),
@@ -90,7 +99,7 @@ export class GetCardHandler implements IQueryHandler<GetCardQuery, CardDetailVie
       ...(card.work.kind === 'general' ? { folder: this.folders.pathFor(card.id) } : {}),
     });
     const cards = new Map(this.cards.all().map((c) => [c.id, c]));
-    return { ...detail, ...preventionOf(card, this.cards.analyses(), cards) };
+    return { ...detail, ...preventionOf(card, this.cards.analyses(), cards), ...ticketsOf(card, cards) };
   }
 }
 

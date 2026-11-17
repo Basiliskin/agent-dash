@@ -232,6 +232,36 @@ describe(SqliteCardStore.name, () => {
     });
   });
 
+  it('keeps the cards a task proposed, and where a ticket card came from and what blocks it', () => {
+    const store = new SqliteCardStore(openDatabase(':memory:'));
+    const created = newChange();
+    store.save(created);
+    const cardsProposal = {
+      taskId: created.card.tasks[0]?.id ?? '',
+      agent: 'ticket-writer',
+      eventId: 'e1',
+      cards: [{ title: 'A', goal: 'G', template: 'build', blockedBy: [] }],
+    };
+    store.save({ card: { ...created.card, cardsProposal }, events: [] });
+    expect(store.get(created.card.id)?.cardsProposal).toEqual(cardsProposal);
+    store.save({ card: created.card, events: [] });
+    expect(store.get(created.card.id)).not.toHaveProperty('cardsProposal');
+    const ticket = { cardId: created.card.id, taskId: cardsProposal.taskId, number: 2 };
+    const made = createCard(
+      {
+        title: 'B',
+        goal: 'G',
+        work: { kind: 'general' },
+        tasks: [{ agent: 'builder', title: 'Build' }],
+        ticket,
+        blockedBy: ['c1'],
+      },
+      context(),
+    );
+    store.save(made);
+    expect(store.get(made.card.id)).toMatchObject({ ticket, blockedBy: ['c1'] });
+  });
+
   it('keeps a card’s proposal until it is dropped, and returns a card’s events in order', () => {
     const store = new SqliteCardStore(openDatabase(':memory:'));
     const created = newChange();

@@ -1,4 +1,4 @@
-import type { TaskStatus } from '@agent-board/events';
+import type { CardId, TaskStatus } from '@agent-board/events';
 import type { BoardEvent } from '@agent-board/events';
 import {
   DomainError,
@@ -92,10 +92,16 @@ export function continueChain(card: Card, workspace: Workspace, ctx: EventContex
 }
 
 /**
- * Needs review → Done. `pullRequestUrl` is the draft pull request the server opened, if any.
- * Plan edits that leave nothing to run, such as cancelling the last pending task, apply first.
+ * Needs review → Done. `pullRequestUrl` is the draft pull request the server opened, if any, and `madeCards` the
+ * ticket cards made from the cards the last task proposed. Plan edits that leave nothing to run, such as cancelling
+ * the last pending task, apply first.
  */
-export function approveCard(card: Card, published: { pullRequestUrl?: string }, ctx: EventContext): Change {
+export function approveCard(
+  card: Card,
+  published: { pullRequestUrl?: string },
+  ctx: EventContext,
+  madeCards: readonly CardId[] = [],
+): Change {
   taskToApprove(card);
   if (atCheckpoint(card)) throw new DomainError(`Card ${card.id} waits at a checkpoint: pass it or stop there`);
   if (taskToContinueWith(card)) throw new DomainError(`Approving card ${card.id} continues its chain`);
@@ -115,6 +121,7 @@ export function approveCard(card: Card, published: { pullRequestUrl?: string }, 
         from: 'needs_review',
         to: 'done',
         ...url,
+        ...(madeCards.length === 0 ? {} : { madeCards: [...madeCards] }),
       },
     ],
   };

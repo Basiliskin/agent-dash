@@ -26,6 +26,8 @@ describe(BoardController.name, () => {
       'planner',
       'prototyper',
       'reviewer',
+      'spec-writer',
+      'ticket-writer',
     ]);
     expect(agents[3]).toMatchObject({ web: true, maxTurns: 80, timeLimitMinutes: 45 });
     expect(agents[1]).toMatchObject({ name: 'checker', servers: [{ name: 'playwright' }] });
@@ -39,6 +41,7 @@ describe(BoardController.name, () => {
       ['full', ['investigator', 'planner', 'builder', 'reviewer']],
       ['grill-build', ['griller', 'planner', 'builder', 'reviewer']],
       ['prototype', ['prototyper', 'builder', 'reviewer']],
+      ['spec-tickets', ['griller', 'spec-writer', 'ticket-writer']],
     ]);
   });
 

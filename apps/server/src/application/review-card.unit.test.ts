@@ -60,7 +60,12 @@ function columnsAtRemoval(app: FakeApp, card: Card): string[] {
 }
 
 function approve(app: FakeApp): ApproveCardHandler {
-  return new ApproveCardHandler(app.cards, new WorkKeeping(app.publisher, app.attachments), app.launcher, app.policy);
+  return new ApproveCardHandler(
+    app.cards,
+    new WorkKeeping(app.publisher, app.attachments, app.tickets),
+    app.launcher,
+    app.policy,
+  );
 }
 
 function reject(app: FakeApp): RejectCardHandler {
@@ -342,7 +347,11 @@ describe('approving at a checkpoint', () => {
 
 describe(StopAtCheckpointHandler.name, () => {
   function stop(app: FakeApp): StopAtCheckpointHandler {
-    return new StopAtCheckpointHandler(app.cards, new WorkKeeping(app.publisher, app.attachments), app.policy);
+    return new StopAtCheckpointHandler(
+      app.cards,
+      new WorkKeeping(app.publisher, app.attachments, app.tickets),
+      app.policy,
+    );
   }
 
   it('keeps the branch, cancels the rest of the chain, moves the card to Done and removes the worktree', async () => {

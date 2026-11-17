@@ -2,7 +2,6 @@ import type {
   AgentName,
   BoardEvent,
   CardCreated,
-  ChainStep,
   CheckpointDecided,
   CheckpointThen,
   CardColumn,
@@ -15,9 +14,7 @@ import type {
   PlanEdit,
   Question,
   ReviewRequestReason,
-  ScheduledRun,
   IssueLink,
-  WebhookCall,
   TaskFailureReason,
   TaskId,
   TaskStatus,
@@ -25,11 +22,12 @@ import type {
   PreventionLink,
   RulesCheckLink,
   SendBackDraft,
+  TicketLink,
 } from '@agent-board/events';
 import { DomainError } from './domain-error.js';
-import type { FailureAnalysis, Lesson, TaskToolServers } from './types.js';
+import type { CardsProposal, FailureAnalysis, Lesson, NewCard, TaskToolServers } from './types.js';
 
-export type { FailureAnalysis, Lesson, TaskToolServers } from './types.js';
+export type { FailureAnalysis, Lesson, NewCard, TaskToolServers } from './types.js';
 
 export interface Task {
   readonly id: TaskId;
@@ -100,6 +98,12 @@ export interface Card {
   readonly rulesCheck?: RulesCheckLink;
   /** The card's own Auto switch, once the user set it; the card follows Settings without it. */
   readonly auto?: boolean;
+  /** Cards the last task proposed, made when the user approves the card. */
+  readonly cardsProposal?: CardsProposal;
+  /** The card whose approved list made this ticket card. */
+  readonly ticket?: TicketLink;
+  /** The ticket cards that must be cleared before the server moves this one to Ready. */
+  readonly blockedBy?: readonly CardId[];
 }
 
 /** The issue behind an issue card: whether it has left (closed or unlabelled), and the comment made on approve. */
@@ -160,27 +164,6 @@ export interface Workspace {
 export const SERVER = { kind: 'server' } as const;
 export const USER = { kind: 'user' } as const;
 
-export interface NewCard {
-  readonly title: string;
-  readonly goal: string;
-  readonly work: CardWork;
-  readonly projectId?: ProjectId;
-  /** The chain, in the order its tasks run. */
-  readonly tasks: readonly ChainStep[];
-  /** The template the tasks came from, if any. */
-  readonly template?: string;
-  /** The schedule run creating the card; the server, not the user, creates it then. */
-  readonly scheduledRun?: ScheduledRun;
-  /** The GitHub issue creating the card; the server creates it then too. */
-  readonly issue?: IssueLink;
-  /** The webhook call creating the card; the server creates it then too. */
-  readonly webhookCall?: WebhookCall;
-  /** The failed task a failure analysis is making this card for; the server creates it then too. */
-  readonly prevention?: PreventionLink;
-  /** The merged cards a rule check card is being made for; the server creates it then too. */
-  readonly rulesCheck?: RulesCheckLink;
-}
-
 export function createCard(input: NewCard, ctx: EventContext): Change {
   if (input.tasks.length === 0) throw new DomainError('A card needs at least one task');
   const card: Card = {
@@ -227,11 +210,16 @@ export function createCard(input: NewCard, ctx: EventContext): Change {
  * card the user creates has none of them.
  */
 function origin(input: NewCard): {
-  card: Pick<Card, 'schedule' | 'issue' | 'webhook' | 'prevention' | 'rulesCheck'>;
-  event: Pick<CardCreated, 'scheduledRun' | 'issue' | 'webhookCall' | 'prevention' | 'rulesCheck'>;
+  card: Pick<Card, 'schedule' | 'issue' | 'webhook' | 'prevention' | 'rulesCheck' | 'ticket' | 'blockedBy'>;
+  event: Pick<
+    CardCreated,
+    'scheduledRun' | 'issue' | 'webhookCall' | 'prevention' | 'rulesCheck' | 'ticket' | 'blockedBy'
+  >;
   actor: typeof SERVER | typeof USER;
 } {
-  const { scheduledRun, issue, webhookCall, prevention, rulesCheck } = input;
+  const { scheduledRun, issue, webhookCall, prevention, rulesCheck, ticket, blockedBy } = input;
+  const blocked = blockedBy?.length ? { blockedBy: [...blockedBy] } : {};
+  if (ticket) return { card: { ticket, ...blocked }, event: { ticket, ...blocked }, actor: SERVER };
   if (prevention) return { card: { prevention }, event: { prevention }, actor: SERVER };
   if (rulesCheck) return { card: { rulesCheck }, event: { rulesCheck }, actor: SERVER };
   if (scheduledRun) {
@@ -363,10 +351,11 @@ export function failed(task: Task, reason: TaskFailureReason): Settled {
   };
 }
 
-/** The card without a proposal, once its plan edits were approved or dropped. */
+/** The card without a proposal, once its plan edits or proposed cards were approved or dropped. */
 export function withoutProposal(card: Card): Card {
   const rest: { -readonly [K in keyof Card]: Card[K] } = { ...card };
   delete rest.proposal;
+  delete rest.cardsProposal;
   return rest;
 }
 

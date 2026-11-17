@@ -25,6 +25,7 @@ import type { SessionLineSummary } from './session.js';
 import type { PreventionOriginView, PreventionView } from './prevention.js';
 import type { SendBackDraft } from './send-back-draft.js';
 import type { AutoView } from './auto.js';
+import type { ProposedCard, TicketCardView } from './ticket-cards.js';
 import type { SkippedToolServer } from './task-events.js';
 
 /** One task of a card's chain, in the order the chain runs them. */
@@ -85,6 +86,8 @@ export interface CardTileView extends CardSummaryView {
   origin?: CardOriginView;
   /** The card's place in the Ready queue, from 1, while it waits there. */
   queuePlace?: number;
+  /** For a ticket card in Backlog: the titles of the cards it still waits on, in its list's order. */
+  waitsOn?: string[];
   /** While the card waits in Needs review: why, in words, and who a rejection goes back to. */
   review?: CardReviewView;
   /** The draft pull request opened when the card was approved. */
@@ -102,7 +105,7 @@ export interface CardTileView extends CardSummaryView {
  * cards a rule check card asks about ("2 merged").
  */
 export interface CardOriginView {
-  kind: 'schedule' | 'issue' | 'webhook' | 'prevention' | 'rules_check';
+  kind: 'schedule' | 'issue' | 'webhook' | 'prevention' | 'rules_check' | 'ticket';
   label: string;
 }
 
@@ -252,6 +255,14 @@ export interface CardDetailView extends CardSummaryView {
   prevention?: PreventionOriginView;
   /** For a card whose task failed: each failure analysis, with the cards it made and the ideas it dropped. */
   preventions?: PreventionView[];
+  /** The cards the last task proposed, made when the user approves the card. */
+  proposedCards?: ProposedCard[];
+  /** For a ticket card: the card it was made from, and its number in that card's list. */
+  ticket?: { cardId: CardId; title: string; number: number };
+  /** For a ticket card: the cards that block it, and whether each is cleared yet. */
+  blockedBy?: TicketCardView[];
+  /** The ticket cards approving this card made, where they are now. */
+  madeCards?: TicketCardView[];
 }
 
 /** Plan edits a task proposed, each described in words with the agent's reason. */

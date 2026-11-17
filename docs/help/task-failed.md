@@ -20,6 +20,7 @@ When a task fails, its card stops in **Needs review** and says why. Most failure
 | `no_report` | A no-repo card ended without a `REPORT.md`, or with an empty one | **Ask <agent> to fix it**; see [General work](general-work.md) |
 | `plan_edit_invalid` | Its plan edits could not be read, or named a task that already started or an agent that does not exist | **Ask <agent> to fix it** |
 | `questions_invalid` | Its questions could not be read, such as more than three at once | **Ask <agent> to fix it** |
+| `cards_invalid` | The cards it proposed could not be read, such as a template that does not exist, or it proposed cards before the last task of the chain | **Ask <agent> to fix it** |
 | `merge_unfinished` | A task resolving a pull request's conflicts ended without finishing the merge | **Ask <agent> to fix it** |
 | `resume_failed` | It was interrupted twice by the board restarting | Send it back |
 | `stopped_by_user` | You killed it | Send it back, or leave it |

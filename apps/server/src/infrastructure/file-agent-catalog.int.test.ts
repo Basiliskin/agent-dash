@@ -45,6 +45,22 @@ describe(FileAgentCatalog.name, () => {
     expect(await catalog.file('b')).not.toHaveProperty('skills');
   });
 
+  it('reads whether an agent proposes cards, and refuses a value that is not true or false', async () => {
+    const catalog = new FileAgentCatalog(
+      agentsDir({
+        'cutter/role.md': 'You cut.',
+        'cutter/agent.json': settings({ makesCards: true }),
+        'plain/role.md': 'You build.',
+        'plain/agent.json': settings({ makesCards: false }),
+        'odd/role.md': 'r',
+        'odd/agent.json': settings({ makesCards: 'yes' }),
+      }),
+    );
+    expect(await catalog.file('cutter')).toMatchObject({ makesCards: true });
+    expect(await catalog.file('plain')).not.toHaveProperty('makesCards');
+    await expect(catalog.file('odd')).rejects.toThrow('needs "makesCards" to be true or false, when given');
+  });
+
   it('leaves the limits an agent.json does not set to the defaults', async () => {
     const catalog = new FileAgentCatalog(agentsDir({ 'a/role.md': 'r', 'a/agent.json': '{"tools":[]}' }));
     expect((await catalog.file('a')).limits).toEqual({});
@@ -115,6 +131,8 @@ describe(FileAgentCatalog.name, () => {
       'planner',
       'prototyper',
       'reviewer',
+      'spec-writer',
+      'ticket-writer',
     ]);
     expect(agents.map((a) => a.limits)).toEqual(agents.map(() => ({})));
     const web = agents.filter((a) => a.tools.includes('WebFetch')).map((a) => a.name);

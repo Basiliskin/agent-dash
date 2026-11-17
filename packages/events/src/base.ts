@@ -97,6 +97,8 @@ export type TaskFailureReason =
   | { kind: 'no_report' }
   /** The task's final message asked questions the board cannot read, such as more than three at once. */
   | { kind: 'questions_invalid'; message: string }
+  /** The task's final message proposed cards the board cannot read, or from a task that is not the chain's last. */
+  | { kind: 'cards_invalid'; message: string }
   /** A task resolving a pull request's conflicts ended without the base merged and committed on its branch. */
   | { kind: 'merge_unfinished'; base: string }
   /** The session exited with an error. */
