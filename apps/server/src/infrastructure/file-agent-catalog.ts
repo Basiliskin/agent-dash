@@ -7,7 +7,8 @@ import { AGENT_NAME, SKILL_FILE } from '../domain/new-agent.js';
  * Reads agents from `agents/<name>/role.md` and `agents/<name>/agent.json`. Never writes them.
  * agent.json holds `tools` (a list) and, optionally, `model`, `mcp` (the names of the tool servers under `tools/` its
  * sessions get), `maxTurns` and `timeLimitMinutes` (positive numbers; the default limits apply when left out), and
- * `skills`: the names of the skill folders under `agents/<name>/skills/`, each with its SKILL.md, that its sessions get.
+ * `skills`: the names of the skill folders under `agents/<name>/skills/`, each with its SKILL.md, that its sessions get,
+ * and `makesCards`: true when its tasks are told how to propose cards.
  */
 export class FileAgentCatalog extends AgentFiles {
   constructor(private readonly agentsDir: string) {
@@ -65,7 +66,7 @@ function readSettings(
 ): Omit<AgentFile, 'name' | 'role' | 'skills'> & { skills: string[] } {
   const fields = (typeof config === 'object' && config !== null ? config : {}) as Record<string, unknown>;
   const problem = (what: string) => new Error(`agents/${agent}/agent.json needs ${what}`);
-  const { tools, model, maxTurns, timeLimitMinutes, mcp = [], skills = [] } = fields;
+  const { tools, model, maxTurns, timeLimitMinutes, mcp = [], skills = [], makesCards } = fields;
   if (!isTextList(tools)) throw problem('"tools": a list of tool names');
   const limits = {
     ...optionalLimit('maxTurns', maxTurns, problem),
@@ -73,7 +74,20 @@ function readSettings(
   };
   const named = isTextList(skills) && skills.every((name) => AGENT_NAME.test(name));
   if (!named) throw problem('"skills" to be a list of skill folder names, when given');
-  return { tools, limits, skills, ...optionalSettings(model, mcp, problem) };
+  return {
+    tools,
+    limits,
+    skills,
+    ...optionalMakesCards(makesCards, problem),
+    ...optionalSettings(model, mcp, problem),
+  };
+}
+
+/** Whether the agent's tasks are told how to propose cards; left out, they are not. */
+function optionalMakesCards(makesCards: unknown, problem: (what: string) => Error): Pick<AgentFile, 'makesCards'> {
+  if (makesCards === undefined || makesCards === false) return {};
+  if (makesCards !== true) throw problem('"makesCards" to be true or false, when given');
+  return { makesCards };
 }
 
 /** A limit the file may set; left out, the default limits apply. */

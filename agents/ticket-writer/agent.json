@@ -1,0 +1,4 @@
+{
+  "tools": ["Read", "Glob", "Grep", "TodoWrite"],
+  "makesCards": true
+}

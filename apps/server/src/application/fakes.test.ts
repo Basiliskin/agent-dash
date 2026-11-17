@@ -23,7 +23,7 @@ import type { Project, ProjectChange } from '../domain/project.js';
 import type { PlanUsage } from '../domain/scheduling.js';
 import { Projects, StartRepo } from './projects.js';
 import { CardAccess } from './card-access.js';
-import { CardCost, ChainPolicy } from './chain-policy.js';
+import { CardCost, Catalogs, ChainPolicy } from './chain-policy.js';
 import { WorkPlaces } from './work-places.js';
 import type {
   AgentProfile,
@@ -93,6 +93,7 @@ import { ScheduleRunner } from './schedule-runner.js';
 import { IssueSync, IssueSyncSettings } from './issue-sync.js';
 import { IssueSources } from './project-issues.js';
 import { SchedulingSettings, TaskScheduler } from './task-scheduler.js';
+import { TicketCards } from './ticket-cards.js';
 import { TaskSession } from './task-session.js';
 import { StuckSettings, TaskWatch } from './task-watch.js';
 
@@ -303,6 +304,8 @@ export class FakeAgents extends AgentCatalog {
   readonly servers = new Map<string, string[]>();
   /** Each agent's task cost limit; none unless a test sets one. */
   readonly taskCost = new Map<string, number>();
+  /** The agents told how to propose cards; none unless a test adds one. */
+  readonly makesCards = new Set<string>();
   failList = false;
   list(): Promise<AgentProfile[]> {
     if (this.failList) return Promise.reject(new Error('agents folder unreadable'));
@@ -317,6 +320,7 @@ export class FakeAgents extends AgentCatalog {
       maxTurns: 40,
       timeLimitMinutes: 20,
       mcp: this.servers.get(agent) ?? [],
+      ...(this.makesCards.has(agent) ? { makesCards: true } : {}),
       ...Object.fromEntries(
         [...this.taskCost].filter(([name]) => name === agent).map(([, usd]) => ['taskCostUsd', usd]),
       ),
@@ -676,6 +680,7 @@ export interface FakeApp {
   readonly chains: ChainPicker;
   readonly attachmentFiles: FakeAttachmentFiles;
   readonly attachments: Attachments;
+  readonly tickets: TicketCards;
 }
 
 export function fakeApp(): FakeApp {
@@ -692,7 +697,7 @@ export function fakeApp(): FakeApp {
   const folders = new FakeWorkFolders();
   const places = new WorkPlaces(workspaces, folders);
   const cost = new CardCost({ cardCostUsd: () => 5 }, log);
-  const policy = new ChainPolicy(agents, places, cards, cost);
+  const policy = new ChainPolicy(new Catalogs(agents, templates), places, cards, cost);
   const session = new TaskSession(cards, log, feed, policy);
   const projectStore = new InMemoryProjectStore();
   const repos = new FakeRepoCheck();
@@ -701,7 +706,8 @@ export function fakeApp(): FakeApp {
   const ports = new FakeTaskPorts();
   const attachmentFiles = new FakeAttachmentFiles();
   const attachments = new Attachments(attachmentFiles);
-  const briefs = new TaskBriefs(agents, new CardBackground(projectStore, attachmentFiles), toolServers, ports);
+  const catalogs = new Catalogs(agents, templates);
+  const briefs = new TaskBriefs(catalogs, new CardBackground(projectStore, attachmentFiles), toolServers, ports);
   const launcher = new TaskLauncher(policy, briefs, runner, session);
   const scheduler = new TaskScheduler(cards, log, launcher, new SchedulingSettings(2, 0.8));
   const watch = new TaskWatch(cards, log, new StuckSettings(5, 3), cost);
@@ -711,6 +717,7 @@ export function fakeApp(): FakeApp {
   const schedules = new FakeSchedules();
   const chains = new ChainPicker(agents, templates);
   const newCards = new NewCards(cards, chains, folders, projects);
+  const tickets = new TicketCards(cards, chains, attachments, scheduler);
   const scheduleRunner = new ScheduleRunner(schedules, newCards, cards, scheduler);
   const issues = new FakeIssues();
   const issueSync = new IssueSync(new IssueSources(issues, newCards, cards), projectStore, new IssueSyncSettings(5));
@@ -731,6 +738,7 @@ export function fakeApp(): FakeApp {
       chains,
       attachmentFiles,
       attachments,
+      tickets,
     },
   };
 }

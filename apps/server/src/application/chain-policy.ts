@@ -4,7 +4,7 @@ import type { ChainRules } from '../domain/chain.js';
 import { cardSpendUsd, costLimitOf, requireCostRoom } from '../domain/cost.js';
 import type { WorkedTask } from '../domain/review.js';
 import { CardAccess } from './card-access.js';
-import { AgentCatalog, SessionLog, type AgentProfile } from './ports.js';
+import { AgentCatalog, SessionLog, TemplateCatalog, type AgentProfile } from './ports.js';
 import { WorkPlaces } from './work-places.js';
 
 /** The tools that write to the worktree. An agent with none of them only reads and reports. */
@@ -38,10 +38,19 @@ export class CardCost {
  * What the chain's rules need from outside the domain: the agents that exist, where tasks work, and how much
  * a card may spend.
  */
+/** The agents' folders and the chain templates, which the rules for a chain read together. */
+@Injectable()
+export class Catalogs {
+  constructor(
+    readonly agents: AgentCatalog,
+    readonly templates: TemplateCatalog,
+  ) {}
+}
+
 @Injectable()
 export class ChainPolicy {
   constructor(
-    private readonly agents: AgentCatalog,
+    private readonly catalogs: Catalogs,
     private readonly places: WorkPlaces,
     private readonly cards: CardAccess,
     private readonly cost: CardCost,
@@ -69,7 +78,7 @@ export class ChainPolicy {
 
   /** The most one run of the agent's tasks may cost now; no limit when none is set, or the agent cannot be read. */
   async taskCostLimitUsd(agent: string): Promise<number | undefined> {
-    const profile = await this.agents.profile(agent).catch(() => undefined);
+    const profile = await this.catalogs.agents.profile(agent).catch(() => undefined);
     return profile?.taskCostUsd;
   }
 
@@ -91,10 +100,12 @@ export class ChainPolicy {
   /** The rules for ending one of the card's tasks. Agents that cannot be read count as missing. */
   async rules(card: Card): Promise<ChainRules> {
     const names = new Set((await this.profiles()).map((p) => p.name));
+    const templates = new Set((await this.catalogs.templates.list().catch(() => [])).map((t) => t.name));
     const reportWritten = await this.places.reportWritten(card);
     const baseMerged = await this.places.baseMerged(card);
     return {
       isAgent: (name) => names.has(name),
+      isTemplate: (name) => templates.has(name),
       workspaceFor: (task) => this.workspace(card, task),
       reportWritten,
       ...(baseMerged === undefined ? {} : { baseMerged }),
@@ -108,6 +119,6 @@ export class ChainPolicy {
   }
 
   private profiles(): Promise<AgentProfile[]> {
-    return this.agents.list().catch(() => []);
+    return this.catalogs.agents.list().catch(() => []);
   }
 }

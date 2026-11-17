@@ -44,7 +44,12 @@ async function approvedCard(app: FakeApp): Promise<Card> {
 }
 
 const approve = (app: FakeApp) =>
-  new ApproveCardHandler(app.cards, new WorkKeeping(app.publisher, app.attachments), app.launcher, app.policy);
+  new ApproveCardHandler(
+    app.cards,
+    new WorkKeeping(app.publisher, app.attachments, app.tickets),
+    app.launcher,
+    app.policy,
+  );
 const update = (app: FakeApp) => new UpdatePullRequestHandler(app.cards, app.publisher, app.launcher, app.policy);
 
 describe(GetPullRequestHandler.name, () => {

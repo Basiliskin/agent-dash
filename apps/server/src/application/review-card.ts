@@ -31,6 +31,7 @@ import { toSummaryView } from './card-views.js';
 import { LessonDrafting } from './lesson-drafting.js';
 import { Publisher, type NewAttachment } from './ports.js';
 import { TaskLauncher } from './task-launcher.js';
+import { TicketCards } from './ticket-cards.js';
 
 /** Where a card's work goes when the user decides: published for review, or kept at a checkpoint with its note. */
 @Injectable()
@@ -38,7 +39,18 @@ export class WorkKeeping {
   constructor(
     private readonly publisher: Publisher,
     private readonly attachments: Attachments,
+    private readonly tickets: TicketCards,
   ) {}
+
+  /**
+   * Publishes the card's work and makes the cards its last task proposed, not yet saved. Their templates are read
+   * first, so one that cannot be read refuses the approval before anything is pushed.
+   */
+  async approve(card: Card, ctx: EventContext): Promise<{ published: { pullRequestUrl?: string }; made: Change[] }> {
+    const chains = await this.tickets.chains(card);
+    const published = await this.publish(card);
+    return { published, made: await this.tickets.make(card, chains, ctx) };
+  }
 
   /** Pushes repo work and opens or updates its draft pull request; general work has nothing to publish. */
   async publish(card: Card): Promise<{ pullRequestUrl?: string }> {
@@ -120,12 +132,21 @@ export class ApproveCardHandler implements ICommandHandler<ApproveCardCommand, C
   /**
    * Publishes repo work first: if the push fails, the card stays in Needs review and nothing is recorded.
    * General work has nothing to publish; its folder stays as it is. The worktrees go before the card is saved as
-   * Done, so no page shows Merge PR while this decision still holds the card.
+   * Done, so no page shows Merge PR while this decision still holds the card. The cards its last task proposed are
+   * saved with it.
    */
   private async publish(card: Card): Promise<CardSummaryView> {
-    const published = await this.keeping.publish(card);
+    const ctx = this.cards.context();
+    const { published, made } = await this.keeping.approve(card, ctx);
     await this.chain.removeWorktrees(card);
-    return toSummaryView(this.cards.save(approveCard(card, published, this.cards.context())));
+    const approved = approveCard(
+      card,
+      published,
+      ctx,
+      made.map((m) => m.card.id),
+    );
+    this.cards.saveAll([approved, ...made]);
+    return toSummaryView(approved.card);
   }
 }
 

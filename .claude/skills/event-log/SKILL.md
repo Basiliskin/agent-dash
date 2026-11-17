@@ -18,6 +18,8 @@ Lesson events (`lesson.requested`, `lesson.drafted`, `lesson.draft_failed`, `les
 
 Project events (`project.created`, `project.edited`, `project.archived`, `project.restored`, `project.issues_set`) are domain events too, each filed under its project's id instead of a card's. Schedule and webhook events (`schedule.saved`, `schedule.deleted`, `webhook.saved`, `webhook.deleted`, `webhook.secret_made`) are filed under `schedule:<name>` or `webhook:<name>`; their state is the file, which the server writes before the event, and no event holds a secret. A card joins a project when it is made (`projectId` on `card.created`); an older card is placed by the server at start (`card.project_assigned`).
 
+Ticket cards leave a trail across cards. The chain's last task proposing cards records `chain.cards_proposed` (with the cards, under the proposing card). Approving that card records `card.approved` with `madeCards`, and each made card's `card.created` carries `ticket` (the card, task and list number it came from) and `blockedBy` (card ids), with the server as actor. When the server moves a waiting ticket card to Ready, its `card.moved_to_ready` carries `unblockedBy`, the blocker that cleared last.
+
 Domain events change state, and are written in the same transaction as that state change. Session events never change state directly. When one matters (a `result` line ends the task, a `permission_denied` repeats), the runner reports it and the server issues a command that writes a domain event.
 
 ## Storing session events

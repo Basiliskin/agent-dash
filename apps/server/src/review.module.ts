@@ -7,15 +7,17 @@ import {
   StopAtCheckpointHandler,
   WorkKeeping,
 } from './application/review-card.js';
+import { TicketCards } from './application/ticket-cards.js';
 
 /**
  * Reviewing a card in Needs review, for BoardModule: approving, stopping at a checkpoint, sending back and asking an
- * agent to fix, with what they share.
+ * agent to fix, with what they share, and the ticket cards an approval makes.
  */
 export function reviewProviders(): Provider[] {
   return [
     SendBackExtras,
     WorkKeeping,
+    TicketCards,
     ApproveCardHandler,
     StopAtCheckpointHandler,
     RejectCardHandler,

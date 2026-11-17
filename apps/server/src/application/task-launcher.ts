@@ -3,8 +3,8 @@ import type { ProjectFields, SkippedToolServer } from '@agent-board/events';
 import type { Card, Task, Workspace } from '../domain/card.js';
 import type { WorkedTask } from '../domain/review.js';
 import { buildTaskPrompt } from '../domain/task-prompt.js';
-import { ChainPolicy } from './chain-policy.js';
-import { AgentCatalog, AttachmentFiles, ProjectStore, TaskPorts, TaskRunner, type AgentProfile } from './ports.js';
+import { Catalogs, ChainPolicy } from './chain-policy.js';
+import { AttachmentFiles, ProjectStore, TaskPorts, TaskRunner, type AgentProfile, type Template } from './ports.js';
 import { ToolServerCatalog, usesPort, type ToolServer } from './tool-server-ports.js';
 import { TaskSession } from './task-session.js';
 import { agentServers } from './tool-servers.js';
@@ -18,6 +18,8 @@ export interface SessionKit {
   readonly servers: readonly ToolServer[];
   readonly skipped: readonly SkippedToolServer[];
   readonly port?: number;
+  /** The templates a card may take, for an agent that proposes cards. */
+  readonly templates?: readonly Pick<Template, 'name' | 'summary'>[];
 }
 
 /** What every task of a card is told about it beyond the card itself: its project, and where its files are kept. */
@@ -46,7 +48,7 @@ export class CardBackground {
 @Injectable()
 export class TaskBriefs {
   constructor(
-    private readonly agents: AgentCatalog,
+    private readonly catalogs: Catalogs,
     private readonly background: CardBackground,
     private readonly toolServers: ToolServerCatalog,
     private readonly ports: TaskPorts,
@@ -57,16 +59,18 @@ export class TaskBriefs {
    * server the card's project has not ticked on is skipped instead; the ticks are read each time a session starts.
    */
   async kit(card: Card, task: Task): Promise<SessionKit> {
-    const profile = await this.agents.profile(task.agent);
-    if (profile.mcp.length === 0) return { profile, servers: [], skipped: [] };
+    const profile = await this.catalogs.agents.profile(task.agent);
+    const templates = profile.makesCards === true ? { templates: await this.catalogs.templates.list() } : {};
+    if (profile.mcp.length === 0) return { profile, servers: [], skipped: [], ...templates };
     const picked = agentServers(profile, await this.toolServers.list(), this.background.toolServers(card));
-    if (!picked.servers.some(usesPort)) return { profile, ...picked };
-    return { profile, ...picked, port: await this.ports.portFor(task.id) };
+    if (!picked.servers.some(usesPort)) return { profile, ...picked, ...templates };
+    return { profile, ...picked, port: await this.ports.portFor(task.id), ...templates };
   }
 
   prompt(card: Card, task: Task, kit: SessionKit): string {
     const port = kit.port === undefined ? {} : { port: kit.port };
-    return buildTaskPrompt({ card, task, role: kit.profile.role, ...port, ...this.background.of(card) });
+    const templates = kit.templates === undefined ? {} : { cardTemplates: kit.templates };
+    return buildTaskPrompt({ card, task, role: kit.profile.role, ...port, ...templates, ...this.background.of(card) });
   }
 }
 

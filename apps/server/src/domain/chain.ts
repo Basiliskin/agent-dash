@@ -1,4 +1,4 @@
-import type { BoardEvent, PlanEdit, TaskFailureReason } from '@agent-board/events';
+import type { BoardEvent, PlanEdit, ProposedCard, TaskFailureReason } from '@agent-board/events';
 import {
   SERVER,
   failed,
@@ -22,11 +22,14 @@ import { parseHandoffNote } from './handoff-note.js';
 import { readPlanEdits } from './plan-edits.js';
 import { resolvePlanEdits } from './plan.js';
 import { askQuestions, readQuestions } from './questions.js';
+import { proposeCards, readCards } from './ticket-cards.js';
 
 /** What the chain asks of the world outside the domain when a task ends. */
 export interface ChainRules {
   /** Whether an agent with this name exists, for plan edits that add tasks. */
   readonly isAgent: (name: string) => boolean;
+  /** Whether a chain template with this name exists, for the cards a task proposes; none does when absent. */
+  readonly isTemplate?: (name: string) => boolean;
   /** Where the next task will work. Asked only when the chain moves on to it. */
   readonly workspaceFor: (task: Task) => Workspace;
   /** For general work: whether the card's folder holds a non-empty REPORT.md. */
@@ -44,7 +47,8 @@ export interface ChainRules {
  * Ends the card's running task. A task whose agent asked questions waits on the user's answers, and the card stops
  * for them. A failed task stops the card for review, unless its agent can fix the failure and
  * has not been asked to yet in this run: then the task keeps running and the server asks it to. A finished task with plan edits
- * stops it too, with the edits as a proposal, and so does a finished checkpoint. Otherwise the next pending task
+ * stops it too, with the edits as a proposal, and so does a finished checkpoint. A last task that proposed cards ends
+ * the chain with them waiting on the card. Otherwise the next pending task
  * starts, or, at the end of the chain, the card goes to Needs review.
  */
 export function finishTask(card: Card, outcome: TaskOutcome, ctx: EventContext, rules: ChainRules): Change {
@@ -64,7 +68,7 @@ export function finishTask(card: Card, outcome: TaskOutcome, ctx: EventContext, 
   }
   if (ending.edits.length > 0) return propose({ card: { ...card, tasks }, events }, settled.task, ending.edits, ctx);
   const next = tasks.find((t) => t.status === 'pending');
-  if (!next) return stop({ ...card, tasks }, events, { kind: 'chain_finished', lastTaskId: task.id }, ctx);
+  if (!next) return endChain({ card: { ...card, tasks }, events }, task, ending.cards, ctx);
   if (task.checkpoint !== undefined)
     return stop({ ...card, tasks }, events, { kind: 'checkpoint', taskId: task.id }, ctx);
   const workspace = rules.workspaceFor(next);
@@ -77,17 +81,23 @@ export function finishTask(card: Card, outcome: TaskOutcome, ctx: EventContext, 
 interface Ending {
   readonly settled: Settled;
   readonly edits: readonly { edit: PlanEdit; reason: string }[];
+  /** The cards a last task proposed; none for every other task. */
+  readonly cards: readonly ProposedCard[];
 }
 
 function settle(card: Card, outcome: TaskOutcome, rules: ChainRules & { ctx: EventContext }): Ending {
   const task = runningTask(card);
   const ctx = rules.ctx;
-  const fail = (reason: TaskFailureReason): Ending => ({ settled: failed(task, reason), edits: [] });
+  const fail = (reason: TaskFailureReason): Ending => ({ settled: failed(task, reason), edits: [], cards: [] });
   if (outcome.kind === 'failed') return fail(outcome.reason);
   const asking = asked(task, outcome.resultText, rules.runMs);
   if (asking) return asking;
-  const read = readPlanEdits(outcome.resultText);
+  const proposed = readCards(outcome.resultText, rules.isTemplate ?? (() => false));
+  if (!proposed.ok) return fail({ kind: 'cards_invalid', message: proposed.message });
+  const read = readPlanEdits(proposed.rest);
   if (!read.ok) return fail({ kind: 'plan_edit_invalid', message: read.message });
+  const misplaced = misplacedCards(card, task, proposed.cards.length, read.edits.length);
+  if (misplaced) return fail({ kind: 'cards_invalid', message: misplaced });
   const note = parseHandoffNote(read.rest);
   if (!note.ok) return fail({ kind: 'handoff_note_incomplete', missing: note.missing });
   const resolved = resolvePlanEdits(card, read.edits, {
@@ -115,7 +125,15 @@ function settle(card: Card, outcome: TaskOutcome, rules: ChainRules & { ctx: Eve
       }),
     },
     edits: resolved.edits.map((edit, i) => ({ edit, reason: String(read.edits[i]?.reason) })),
+    cards: proposed.cards,
   };
+}
+
+/** Why a task may not propose its cards: only the chain's last task may, and not with plan edits. */
+function misplacedCards(card: Card, task: Task, cards: number, edits: number): string | undefined {
+  if (cards === 0) return undefined;
+  if (edits > 0) return 'Cards and plan edits cannot go in one message; propose the cards from the last task';
+  return endsChain(card, task, 0) ? undefined : 'Only the last task of the chain can propose cards';
 }
 
 /**
@@ -124,8 +142,11 @@ function settle(card: Card, outcome: TaskOutcome, rules: ChainRules & { ctx: Eve
  */
 function asked(task: Task, resultText: string, runMs = 0): Ending | undefined {
   const read = readQuestions(resultText);
-  if (!read.ok) return { settled: failed(task, { kind: 'questions_invalid', message: read.message }), edits: [] };
-  return read.questions.length > 0 ? { settled: askQuestions(task, read.questions, runMs), edits: [] } : undefined;
+  if (!read.ok) {
+    return { settled: failed(task, { kind: 'questions_invalid', message: read.message }), edits: [], cards: [] };
+  }
+  if (read.questions.length === 0) return undefined;
+  return { settled: askQuestions(task, read.questions, runMs), edits: [], cards: [] };
 }
 
 /**
@@ -144,6 +165,13 @@ function missingWork(card: Card, task: Task, edits: number, rules: ChainRules): 
 /** Whether finishing `task` with no plan edits ends the chain: no other task is waiting to run. */
 function endsChain(card: Card, task: Task, edits: number): boolean {
   return edits === 0 && !card.tasks.some((t) => t.id !== task.id && t.status === 'pending');
+}
+
+/** The chain's last task finished: the card stops for review, with any cards the task proposed waiting on it. */
+function endChain(change: Change, task: Task, cards: Ending['cards'], ctx: EventContext): Change {
+  const proposed = cards.length > 0 ? proposeCards(change.card, task, cards, ctx) : undefined;
+  const events = [...change.events, ...(proposed?.events ?? [])];
+  return stop(proposed?.card ?? change.card, events, { kind: 'chain_finished', lastTaskId: task.id }, ctx);
 }
 
 function stop(

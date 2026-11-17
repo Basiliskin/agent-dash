@@ -10,6 +10,7 @@ import { QuestionRound } from './question-round';
 import { SuggestedReplies } from './suggested-replies';
 import { TraceTable } from './trace-view';
 import { PreventionSection } from './prevention-section';
+import { TicketSection } from './ticket-section';
 import { WorkFiles } from './work-files';
 
 /** The card as a whole: why it waits, any plan edits, its goal, where it works, and how it got here. */
@@ -28,6 +29,7 @@ export function CardOverview({
         </p>
       )}
       {card.proposal && <Proposal proposal={card.proposal} />}
+      <TicketSection card={card} />
       <SuggestedReplies card={card} />
       <CheckpointDecision card={card} />
       <QuestionRound card={card} />

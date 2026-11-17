@@ -2,19 +2,23 @@ import type {
   AutoEvent,
   BoardEvent,
   CardEvent,
+  ChainEvent,
   LessonEvent,
   PreventionEvent,
   ReviewRequestReason,
   SendBackDraftEvent,
   SessionLineView,
   TaskEvent,
-  TaskFailureReason,
   TraceEntryView,
 } from '@agent-board/events';
 import { usd } from '../domain/cost.js';
 import { describeAutoEvent, isAutoEvent } from './auto/auto-trace.js';
 import type { Card } from '../domain/card.js';
 import { describePlanEdit } from '../domain/plan.js';
+import { approvedLine, proposedCardsLine, ticketMadeBy } from './ticket-views.js';
+import { describeFailure } from './failure-text.js';
+
+export { describeFailure } from './failure-text.js';
 
 /**
  * A card's trace: every event, and every session's result with its turns, time and cost, in the order
@@ -68,11 +72,21 @@ function describeAnyEvent(card: Card, event: BoardEvent): string {
   if (isCheckpointEvent(event)) return describeCheckpointEvent(event);
   if (event.type === 'card.questions_answered') return answered(event);
   if (event.type === 'task.tool_servers_picked') return toolServersPicked(event);
+  if (isChainEvent(event)) return describeChainEvent(card, event);
   if ('taskId' in event) return describeTaskEvent(event);
+  return describeCardEvent(event);
+}
+
+function isChainEvent(event: BoardEvent): event is ChainEvent {
+  return event.type.startsWith('chain.');
+}
+
+/** What a task proposed: plan edits, one per event, or the cards approving the card makes. */
+function describeChainEvent(card: Card, event: ChainEvent): string {
   if (event.type === 'chain.plan_edit_proposed') {
     return `Proposed: ${describePlanEdit(card, event.edit)}. Reason: ${event.reason}`;
   }
-  return describeCardEvent(event);
+  return proposedCardsLine(event);
 }
 
 function answered(event: Extract<BoardEvent, { type: 'card.questions_answered' }>): string {
@@ -214,12 +228,15 @@ function describeCardEvent(
     case 'card.created':
       return created(event);
     case 'card.moved_to_ready':
+      return event.unblockedBy === undefined
+        ? PLAIN[event.type]
+        : `Moved to Ready: card ${event.unblockedBy} cleared the way`;
     case 'card.started':
       return PLAIN[event.type];
     case 'card.review_requested':
       return `Stopped for review: ${reviewReason(event.reason)}`;
     case 'card.approved':
-      return event.pullRequestUrl === undefined ? 'Approved' : `Approved; pull request ${event.pullRequestUrl}`;
+      return approvedLine(event);
     case 'card.chain_continued':
       return `Approved ${String(event.appliedPlanEditEventIds.length)} plan edit(s); the chain continues`;
     case 'card.rejected':
@@ -247,6 +264,7 @@ function madeBy(event: Extract<BoardEvent, { type: 'card.created' }>): string {
   if (event.issue) return ` from issue #${String(event.issue.number)}`;
   if (event.webhookCall) return ` by webhook ${event.webhookCall.webhook}`;
   if (event.prevention) return ` by a failure analysis of card ${event.prevention.cardId} (${event.prevention.key})`;
+  if (event.ticket) return ticketMadeBy({ ...event, ticket: event.ticket });
   if (event.rulesCheck) return ` by a merge of card ${event.rulesCheck.merged.map((m) => m.cardId).join(', ')}`;
   return '';
 }
@@ -310,49 +328,6 @@ function reviewReason(reason: ReviewRequestReason): string {
     case 'questions':
       return 'questions for you to answer';
   }
-}
-
-/** Why a task failed, in words: "turn limit (40)". */
-export function describeFailure(reason: TaskFailureReason): string {
-  if (isPlainFailure(reason)) return PLAIN_FAILURES[reason.kind];
-  if (isCostFailure(reason)) {
-    return `${COST_FAILURES[reason.kind]} (${usd(reason.costUsd)} of ${usd(reason.limitUsd)})`;
-  }
-  switch (reason.kind) {
-    case 'handoff_note_incomplete':
-      return `the handoff note lacks ${reason.missing.join(', ')}`;
-    case 'turn_limit':
-      return `turn limit (${String(reason.limit)})`;
-    case 'merge_unfinished':
-      return `origin/${reason.base} is not merged and committed`;
-    case 'resume_failed':
-    case 'session_error':
-    case 'plan_edit_invalid':
-    case 'questions_invalid':
-      return reason.message;
-  }
-}
-
-/** Failures whose words carry no details. */
-const PLAIN_FAILURES = {
-  time_limit: 'time limit',
-  stopped_by_user: 'stopped by you',
-  no_report: 'no report: REPORT.md is missing or empty',
-} as const;
-
-/** Failures over a cost limit: the card's, or one run of the task's. */
-const COST_FAILURES = { cost_limit: 'card cost limit', task_cost_limit: 'task cost limit' } as const;
-
-function isCostFailure(
-  reason: TaskFailureReason,
-): reason is Extract<TaskFailureReason, { kind: keyof typeof COST_FAILURES }> {
-  return reason.kind in COST_FAILURES;
-}
-
-function isPlainFailure(
-  reason: TaskFailureReason,
-): reason is Extract<TaskFailureReason, { kind: keyof typeof PLAIN_FAILURES }> {
-  return reason.kind in PLAIN_FAILURES;
 }
 
 /** Where a card was deleted from, when it was not the Board's Done list. */

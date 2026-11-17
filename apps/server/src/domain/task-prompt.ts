@@ -1,10 +1,11 @@
-import type { CardWork, ProjectFields } from '@agent-board/events';
+import type { CardWork, ProjectFields, TemplateView } from '@agent-board/events';
 import { attachmentLines, attachmentPaths, goalAttachments } from './attachments.js';
 import type { Card, CheckpointPassed, Task } from './card.js';
 import { checkpointThen } from './checkpoint.js';
 import { whatToFix, type FixableFailure } from './fix.js';
 import { PLAN_EDIT_INSTRUCTIONS } from './plan-edits.js';
 import { QUESTION_INSTRUCTIONS } from './questions.js';
+import { cardInstructions } from './ticket-cards.js';
 
 /**
  * The prompt a task's session starts with: the agent's role, the card's goal, the chain with this task's
@@ -19,8 +20,10 @@ export function buildTaskPrompt(input: {
   port?: number;
   /** The card's attachment folder, where the files of the goal and of checkpoint notes are kept. */
   attachmentsFolder?: string;
+  /** The templates a proposed card may take, for an agent that proposes cards; absent for every other agent. */
+  cardTemplates?: readonly Pick<TemplateView, 'name' | 'summary'>[];
 }): string {
-  const { card, task, role, project, port, attachmentsFolder } = input;
+  const { card, task, role, project, port, attachmentsFolder, cardTemplates } = input;
   const chain = card.tasks.length > 1 ? chainSection(card, task, attachmentsFolder) : [];
   return [
     role.trim(),
@@ -43,6 +46,7 @@ export function buildTaskPrompt(input: {
     '',
     ...REPLY_INSTRUCTIONS,
     ...(card.tasks.length > 1 ? ['', ...PLAN_EDIT_INSTRUCTIONS] : []),
+    ...(cardTemplates === undefined ? [] : ['', ...cardInstructions(cardTemplates)]),
   ].join('\n');
 }
 
@@ -237,6 +241,9 @@ export function buildFixPrompt(reason: FixableFailure): string {
 
 /** What to do again for a failure that needs more than the final message written again. */
 const FIX_REDO: Partial<Record<FixableFailure['kind'], string>> = {
+  cards_invalid:
+    'Your work stands; do not redo it. Write your whole final message again: your handoff note, then the "## Cards" ' +
+    'section as your first instructions describe it.',
   no_report: 'Write REPORT.md in this folder from the work you already did, then end with your handoff note again.',
   merge_unfinished:
     'Check `git status`: resolve every conflicted file, `git add` it, and `git commit --no-edit` to finish the ' +

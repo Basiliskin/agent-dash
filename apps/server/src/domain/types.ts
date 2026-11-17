@@ -1,4 +1,5 @@
-// Records the board keeps beside a card (types only), saved with its changes: lessons and failure analyses.
+// Records the board keeps beside a card (types only), saved with its changes: lessons and failure analyses; and the
+// shapes a new card and a proposal of cards take.
 import type {
   AgentName,
   CardId,
@@ -12,6 +13,17 @@ import type {
   SkippedToolServer,
   TaskFailureReason,
   TaskId,
+  CardWork,
+  ChainStep,
+  EventId,
+  IssueLink,
+  PreventionLink,
+  ProjectId,
+  ProposedCard,
+  RulesCheckLink,
+  ScheduledRun,
+  TicketLink,
+  WebhookCall,
 } from '@agent-board/events';
 
 /** A proposed change to one agent's instructions, drafted from a rejection comment. */
@@ -46,4 +58,39 @@ export interface FailureAnalysis {
 export interface TaskToolServers {
   readonly got: readonly string[];
   readonly skipped: readonly SkippedToolServer[];
+}
+
+/** The cards one task proposed, waiting on its card for the user's approval. */
+export interface CardsProposal {
+  readonly taskId: TaskId;
+  readonly agent: AgentName;
+  /** The `chain.cards_proposed` event that recorded them. */
+  readonly eventId: EventId;
+  readonly cards: readonly ProposedCard[];
+}
+
+/** What a new card is made from: its chain, and what made it when the server rather than the user did. */
+export interface NewCard {
+  readonly title: string;
+  readonly goal: string;
+  readonly work: CardWork;
+  readonly projectId?: ProjectId;
+  /** The chain, in the order its tasks run. */
+  readonly tasks: readonly ChainStep[];
+  /** The template the tasks came from, if any. */
+  readonly template?: string;
+  /** The schedule run creating the card; the server, not the user, creates it then. */
+  readonly scheduledRun?: ScheduledRun;
+  /** The GitHub issue creating the card; the server creates it then too. */
+  readonly issue?: IssueLink;
+  /** The webhook call creating the card; the server creates it then too. */
+  readonly webhookCall?: WebhookCall;
+  /** The failed task a failure analysis is making this card for; the server creates it then too. */
+  readonly prevention?: PreventionLink;
+  /** The merged cards a rule check card is being made for; the server creates it then too. */
+  readonly rulesCheck?: RulesCheckLink;
+  /** The card whose approved list is making this ticket card; the server creates it then too. */
+  readonly ticket?: TicketLink;
+  /** The ticket cards made before it that block it. */
+  readonly blockedBy?: readonly CardId[];
 }

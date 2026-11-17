@@ -19,6 +19,7 @@ import type {
   TaskId,
   AnsweredQuestion,
   Attachment,
+  CardId,
 } from './base.js';
 
 export type * from './base.js';
@@ -27,6 +28,7 @@ import type { CardTransition, EventBase, ServerActor, UserActor, AgentActor } fr
 import type { TaskEvent } from './task-events.js';
 import type { PreventionEvent, PreventionLink } from './prevention.js';
 import type { RulesCheckLink, RulesCheckMerge, RulesCheckOutcome } from './rules-check.js';
+import type { ProposedCard, TicketLink } from './ticket-cards.js';
 import type { SendBackDraftEvent } from './send-back-draft.js';
 import type { AutoEvent, ByAuto } from './auto.js';
 
@@ -81,15 +83,25 @@ export interface CardCreated extends EventBase<'card.created', UserActor | Serve
   prevention?: PreventionLink;
   /** The merged cards a rule check card was made for. */
   rulesCheck?: RulesCheckLink;
+  /** The card whose approved list made this ticket card. */
+  ticket?: TicketLink;
+  /** The ticket cards made with this one that must be cleared before it moves to Ready. */
+  blockedBy?: CardId[];
 }
 
-/** Backlog → Ready. The user is ready for the chain to start, or a schedule's or webhook's card is. */
+/**
+ * Backlog → Ready. The user is ready for the chain to start, or a schedule's or webhook's card is, or a ticket card's
+ * last blocker was cleared.
+ */
 export interface CardMovedToReady extends CardTransition<
   'card.moved_to_ready',
   'backlog',
   'ready',
   UserActor | ServerActor
-> {}
+> {
+  /** The blocker whose merge or approval cleared the way, for a ticket card the server moved. */
+  unblockedBy?: CardId;
+}
 
 /** A schedule's run was due while this card, its previous one, was not Done, so no new card was made. */
 export interface CardScheduleSkipped extends EventBase<'card.schedule_skipped', ServerActor>, ScheduledRun {}
@@ -154,6 +166,8 @@ export interface CardApproved extends CardTransition<'card.approved', 'needs_rev
   /** Present when the server opened a draft pull request. */
   pullRequestUrl?: string;
   comment?: string;
+  /** The ticket cards the approval made from the cards the last task proposed, in its order. */
+  madeCards?: CardId[];
 }
 
 /**
@@ -355,7 +369,13 @@ export interface PlanEditProposed extends EventBase<'chain.plan_edit_proposed', 
   reason: string;
 }
 
-export type ChainEvent = PlanEditProposed;
+/** The chain's last task proposed cards; approving the card makes them. */
+export interface CardsProposed extends EventBase<'chain.cards_proposed', AgentActor> {
+  taskId: TaskId;
+  cards: ProposedCard[];
+}
+
+export type ChainEvent = PlanEditProposed | CardsProposed;
 
 // ---------------------------------------------------------------------------
 // Lesson events, filed under the card the lesson came from
@@ -432,6 +452,7 @@ export type * from './session.js';
 export type * from './views.js';
 export type * from './prevention.js';
 export type * from './rules-check.js';
+export type * from './ticket-cards.js';
 export type * from './send-back-draft.js';
 export type * from './auto.js';
 export type * from './help.js';

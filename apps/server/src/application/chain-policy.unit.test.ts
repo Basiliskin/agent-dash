@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createCard, type Card, type Task } from '../domain/card.js';
 import { workedTask } from '../domain/review.js';
-import { CardCost, ChainPolicy, changesFiles } from './chain-policy.js';
+import { CardCost, Catalogs, ChainPolicy, changesFiles } from './chain-policy.js';
 import { fakeApp, type FakeApp } from './fakes.test.js';
 import { WorkPlaces } from './work-places.js';
 
@@ -87,7 +87,7 @@ describe('ChainPolicy cost limit', () => {
     expect(app.policy.costLimitUsd({})).toBe(5);
     expect(app.policy.costLimitUsd({ costLimitUsd: 9 })).toBe(9);
     const policy = new ChainPolicy(
-      app.agents,
+      new Catalogs(app.agents, app.templates),
       new WorkPlaces(app.workspaces, app.folders),
       app.cards,
       new CardCost({ cardCostUsd: () => 12 }, app.log),

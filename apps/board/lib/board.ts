@@ -124,11 +124,19 @@ export function cardBadges(card: CardTileView): Badge[] {
   if (flag !== undefined) badges.push({ text: flag, tone: 'warn' });
   if (card.queuePlace !== undefined) badges.push({ text: `#${String(card.queuePlace)} in line`, tone: 'info' });
   if (card.origin) badges.push({ text: `${originNames[card.origin.kind]} ${card.origin.label}`, tone: 'quiet' });
+  badges.push(...waitsBadge(card.waitsOn ?? []));
   if (card.work === 'general') badges.push({ text: 'No repo', tone: 'quiet' });
   if (card.pullRequestUrl !== undefined) {
     badges.push({ text: card.pullRequestMerged === true ? 'Merged' : 'Pull request', tone: 'quiet' });
   }
   return badges;
+}
+
+/** A ticket card's wait for the cards that block it: the first one's title, and how many more. */
+function waitsBadge(waits: readonly string[]): Badge[] {
+  if (waits.length === 0) return [];
+  const more = waits.length > 1 ? ` +${String(waits.length - 1)}` : '';
+  return [{ text: `Waits for ${String(waits[0])}${more}`, tone: 'quiet' }];
 }
 
 const originNames = {
@@ -137,6 +145,7 @@ const originNames = {
   webhook: 'Webhook',
   prevention: 'Prevention',
   rules_check: 'Rule check',
+  ticket: 'Ticket',
 } as const;
 
 /** How long ago something happened, in a few characters: "now", "4m ago", "3h ago", "2d ago". */

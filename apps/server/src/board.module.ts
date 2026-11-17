@@ -4,7 +4,7 @@ import { CqrsModule } from '@nestjs/cqrs';
 import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { CardAccess } from './application/card-access.js';
-import { CardCost, ChainPolicy } from './application/chain-policy.js';
+import { CardCost, Catalogs, ChainPolicy } from './application/chain-policy.js';
 import { Limits } from './application/limits.js';
 import { limitProviders } from './limits.module.js';
 import { autoProviders } from './auto.module.js';
@@ -262,6 +262,7 @@ const DATABASE = Symbol('DATABASE');
     GetSchedulesHandler,
     CardAccess,
     ChainPolicy,
+    Catalogs,
     WorkPlaces,
     TaskWatch,
     TaskSession,
