@@ -14,7 +14,7 @@ import { useAlerts } from './use-alerts';
 
 /**
  * The pages, with a badge on Agents for the agent changes to review, the project the Board shows, help on the page,
- * how full the board is, and the notifications switch. It shrinks to icons with «.
+ * how full the board is, and the notifications and sound switches. It shrinks to icons with «.
  */
 export function Sidebar(): ReactElement {
   const shell = useShell();

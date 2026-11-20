@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CardSummaryView, ChainStepView, LessonView } from '@agent-board/events';
-import { newAlerts, newLessonAlerts, notificationsOn } from './alerts';
+import { newAlerts, newLessonAlerts, notificationsOn, playsSound } from './alerts';
 
 const card = (column: CardSummaryView['column'], chain: ChainStepView[] = [], extra = {}): CardSummaryView => ({
   id: 'c',
@@ -53,6 +53,15 @@ describe('notificationsOn', () => {
     expect(notificationsOn('granted', true)).toBe(false);
     expect(notificationsOn('default', false)).toBe(false);
     expect(notificationsOn(undefined, false)).toBe(false);
+  });
+});
+
+describe('playsSound', () => {
+  it('plays when a card came to need the user, unless the sound is switched off', () => {
+    const alerts = newAlerts([card('running')], [card('needs_review')]);
+    expect(playsSound(alerts, false)).toBe(true);
+    expect(playsSound(alerts, true)).toBe(false);
+    expect(playsSound([], false)).toBe(false);
   });
 });
 

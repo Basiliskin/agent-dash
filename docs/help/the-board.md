@@ -34,6 +34,8 @@ Press **⌘K** on any page to jump to a card, project, agent, schedule or page b
 
 The switch at the foot of the sidebar turns on browser notifications for cards that need you.
 
+A card that comes to need you, because it waits in Needs review or looks stuck, also plays a short chime. **Sound on** below the notifications switch turns it off, and back on; the board remembers your choice. The browser stays silent until you have clicked the board once since opening it.
+
 ## Help
 
 **Help** in the sidebar opens these articles, with a search box over all of them. Until every step is done, the [Getting started](getting-started.md) checklist sits at the top. **? Help on this page**, at the foot of the sidebar, opens the articles about the page you are on without leaving it.
