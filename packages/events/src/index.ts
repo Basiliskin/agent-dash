@@ -119,8 +119,8 @@ export interface CardIssueChanged extends EventBase<'card.issue_changed', Server
 export type CardEditedField = 'title' | 'goal';
 
 /**
- * The user changed a Backlog or Ready card's title or goal before it started. Its project and files stay as they
- * are, and so does its chain, except a first task named after the card, which takes the new title. An issue card's
+ * The user changed a Backlog or Ready card's title or goal before it started, and may have added files to the goal.
+ * Its project and earlier files stay as they are, and so does its chain, except a first task named after the card, which takes the new title. An issue card's
  * title and goal follow its issue instead.
  */
 export interface CardEdited extends EventBase<'card.edited', UserActor> {
@@ -130,6 +130,8 @@ export interface CardEdited extends EventBase<'card.edited', UserActor> {
   changed: CardEditedField[];
   /** The first task, which had the card's old title and now has the new one. */
   renamedTaskId?: TaskId;
+  /** Files the user added to the goal with this edit; every task gets them, as it does the card's first ones. */
+  attachments?: Attachment[];
 }
 
 /** The issue behind the card was closed or lost the `agent-board` label. Recorded once; the card stays where it is. */

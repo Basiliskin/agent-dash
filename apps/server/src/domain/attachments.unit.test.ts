@@ -13,6 +13,7 @@ import {
 } from './attachments.js';
 import { createCard, moveCardToReady } from './card.js';
 import { finishTask } from './chain.js';
+import { editCard } from './edit-card.js';
 import { passCheckpoint, stopAtCheckpoint } from './checkpoint.js';
 import { RULES, backlogCard, checkpointCard, context, laterContext, reviewCard, runningCard } from './fixtures.test.js';
 import { answerQuestions } from './questions.js';
@@ -37,6 +38,17 @@ describe('attach', () => {
     const change = created([SHOT, LOG]);
     expect(change.card.attachments).toEqual([SHOT, LOG]);
     expect(change.events[0]).toMatchObject({ type: 'card.created', attachments: [SHOT, LOG] });
+  });
+
+  it('puts an edit’s files on the goal, with no task, numbered after the card’s, and on its card.edited event', () => {
+    const card = { ...created([SHOT]).card };
+    const next = { ...LOG, number: 2 };
+    const { card: after, events } = attach(editCard(card, { title: 'Fix', goal: 'G [file 2]' }, laterContext()), [
+      next,
+    ]);
+    expect(after.attachments).toEqual([SHOT, next]);
+    expect(goalAttachments(after)).toEqual([SHOT, next]);
+    expect(events[0]).toMatchObject({ type: 'card.edited', attachments: [next] });
   });
 
   it('gives a send-back’s files to the task the comment goes back to, numbered after the goal’s', () => {

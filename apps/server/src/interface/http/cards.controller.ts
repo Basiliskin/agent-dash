@@ -162,10 +162,13 @@ export class CardsController {
     return this.commands.execute(new RestoreCardCommand(id));
   }
 
-  /** Changes a Backlog or Ready card's title and goal before it starts. An issue card follows its issue instead. */
+  /**
+   * Changes a Backlog or Ready card's title and goal before it starts, with any files added to the goal in the body's
+   * `attachments`. An issue card follows its issue instead.
+   */
   @Put(':id')
   edit(@Param('id') id: string, @Body() body: unknown): Promise<CardSummaryView> {
-    return this.commands.execute(new EditCardCommand(id, parseEditCardBody(body)));
+    return this.commands.execute(new EditCardCommand(id, parseEditCardBody(body), parseAttachments(body)));
   }
 
   /**
