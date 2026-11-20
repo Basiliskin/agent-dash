@@ -115,6 +115,15 @@ export interface CardIssueChanged extends EventBase<'card.issue_changed', Server
   goal: string;
 }
 
+/**
+ * The user changed a Backlog or Ready card's title or goal before it started. Its chain, project and files stay as
+ * they are. An issue card's title and goal follow its issue instead.
+ */
+export interface CardEdited extends EventBase<'card.edited', UserActor> {
+  title: string;
+  goal: string;
+}
+
 /** The issue behind the card was closed or lost the `agent-board` label. Recorded once; the card stays where it is. */
 export interface CardIssueLeft extends EventBase<'card.issue_left', ServerActor> {
   reason: 'closed' | 'unlabelled';
@@ -323,6 +332,7 @@ export type CardEvent =
   | CardScheduleSkipped
   | CardWebhookSkipped
   | CardIssueChanged
+  | CardEdited
   | CardIssueLeft
   | CardIssueCommented
   | CardStarted

@@ -7,6 +7,7 @@ import {
   parseCostLimitBody,
   parseCreateCardBody,
   parseDeleteBranchesBody,
+  parseEditCardBody,
   parseLimitsBody,
   parseNewAgentBody,
   parseNoteBody,
@@ -141,6 +142,14 @@ describe('parseCostLimitBody', () => {
     for (const body of [{}, { limitUsd: '9' }, { limitUsd: 0 }, { limitUsd: -1 }, undefined]) {
       expect(() => parseCostLimitBody(body)).toThrow('limitUsd must be a number of dollars above zero');
     }
+  });
+});
+
+describe('parseEditCardBody', () => {
+  it('keeps a trimmed title and goal and refuses either one missing or empty', () => {
+    expect(parseEditCardBody({ title: ' T ', goal: 'G\n' })).toEqual({ title: 'T', goal: 'G' });
+    expect(() => parseEditCardBody({ title: 'T' })).toThrow('goal is required');
+    expect(() => parseEditCardBody({ title: '', goal: 'G' })).toThrow('title is required');
   });
 });
 

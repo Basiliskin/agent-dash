@@ -16,6 +16,7 @@ import { ApproveButton } from './approve-button';
 import { DeleteButton } from './board-tile';
 import { PullRequestActions } from './pull-request-actions';
 import { CostLimit } from './cost-limit';
+import { EditCard } from './edit-card';
 import { useAttachmentDraft } from './attachments';
 import { ReviewComment } from './review-comment';
 import { FixButton } from './fix-button';
@@ -64,20 +65,21 @@ function CardAuto({ id }: { id: string }): ReactElement | null {
 }
 
 /**
- * The actions Backlog and Done have: Move to Ready, which starts the card once a slot is free and plan usage allows,
- * and Delete, which removes a Backlog card for good and goes back to the Board; and Merge PR, which lands the pull
- * request an approved card opened. None while a one-click reply to the card is being sent.
+ * The actions Backlog, Ready and Done have: Edit, which changes a queued card's title and goal before it starts;
+ * Move to Ready, which starts the card once a slot is free and plan usage allows, and Delete, which removes a
+ * Backlog card for good and goes back to the Board; and Merge PR, which lands the pull request an approved card
+ * opened. None while a one-click reply to the card is being sent.
  */
 function ColumnAction({ card }: { card: CardDetailView }): ReactElement | null {
   const server = useServerAction();
   const router = useRouter();
   const sending = useReplySending(card.id);
-  if (sending || (card.column !== 'backlog' && !canMerge(card))) return null;
+  if (sending || (card.column !== 'backlog' && card.column !== 'ready' && !canMerge(card))) return null;
   return (
     <div className="card-actions">
-      {card.column === 'done' ? (
-        <PullRequestActions key={card.id} card={card} server={server} />
-      ) : (
+      <EditCard key={card.id} card={card} server={server} formClassName="send-back" />
+      {card.column === 'done' && <PullRequestActions key={card.id} card={card} server={server} />}
+      {card.column === 'backlog' && (
         <>
           <DeleteButton
             card={card}

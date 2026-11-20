@@ -550,6 +550,10 @@ const EVENTS: [BoardEvent, string][] = [
     { ...base, at: '28', type: 'card.issue_changed', actor: server, title: 'Fix sign-in', goal: 'G2' },
     "Took the issue's new title and text: Fix sign-in",
   ],
+  [
+    { ...base, at: '28', type: 'card.edited', actor: user, title: 'Fix log-in', goal: 'G3' },
+    'Edited the title and goal: Fix log-in',
+  ],
   [{ ...base, at: '29', type: 'card.issue_left', actor: server, reason: 'closed' }, 'The issue was closed'],
   [
     { ...base, at: '30', type: 'card.issue_left', actor: server, reason: 'unlabelled' },

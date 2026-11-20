@@ -196,6 +196,7 @@ const NOTES = {
     event.reason === 'closed' ? 'The issue was closed' : `The issue lost the agent-board label`,
   'card.issue_commented': (event: Extract<CardEvent, { type: 'card.issue_commented' }>) =>
     `Commented on the issue with the pull request: ${event.commentUrl}`,
+  'card.edited': (event: Extract<CardEvent, { type: 'card.edited' }>) => `Edited the title and goal: ${event.title}`,
   'card.project_assigned': () => "Joined its repo's project",
   'card.cost_limit_raised': (event: Extract<CardEvent, { type: 'card.cost_limit_raised' }>) =>
     `Raised the card's cost limit from ${usd(event.fromUsd)} to ${usd(event.toUsd)}`,
