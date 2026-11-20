@@ -117,6 +117,24 @@ describe('attachments', () => {
     expect((await getCard(card.id)).attachments[2]).toMatchObject({ number: 3, taskId: expect.any(String) as string });
   });
 
+  it('adds an edit’s files to the goal, numbered after the card’s, for every task to read', async () => {
+    const lastArgs = recordClaudeArgs();
+    const card = await cardWithFiles();
+    const added = { ...shot, number: 3, name: 'more.png' };
+    const goal = 'The button in [image 1] is off; the log is [file 2]; also [image 3]';
+    const response = await send('PUT', `/cards/${card.id}`, { title: 'Fix button', goal, attachments: [added] });
+    expect(response.status).toBe(200);
+    expect((await getCard(card.id)).attachments[2]).toEqual({
+      number: 3,
+      name: 'more.png',
+      mediaType: 'image/png',
+      size: PNG.length,
+    });
+    await send('POST', `/cards/${card.id}/ready`);
+    await waitForReview(card.id);
+    expect(flagValue(lastArgs(), '-p')).toContain('[image 3] more.png:');
+  });
+
   it('refuses a body whose files cannot be read, or one over the limits, and makes no card', async () => {
     const before = ((await (await fetch(`${booted.url}/cards`)).json()) as unknown[]).length;
     const card = { title: 'T', goal: 'G' };

@@ -2,7 +2,7 @@ import type { Attachment, BoardEvent, CardAttachment, TaskId } from '@agent-boar
 import type { Card, Change } from './card.js';
 import { DomainError } from './domain-error.js';
 
-// Attachments: files the user adds to a card's goal, a send-back comment, answers or a checkpoint note, for the agents
+// Attachments: files the user adds to a card's goal (when creating or editing it), a send-back comment, answers or a checkpoint note, for the agents
 // to read.
 
 /** At most this many files go with one message. */
@@ -16,6 +16,7 @@ type AttachingEvent = Extract<
   {
     type:
       | 'card.created'
+      | 'card.edited'
       | 'card.rejected'
       | 'card.questions_answered'
       | 'card.checkpoint_passed'
@@ -25,6 +26,7 @@ type AttachingEvent = Extract<
 
 const ATTACHING: ReadonlySet<BoardEvent['type']> = new Set([
   'card.created',
+  'card.edited',
   'card.rejected',
   'card.questions_answered',
   'card.checkpoint_passed',
@@ -56,7 +58,7 @@ function isAttaching(event: BoardEvent): event is AttachingEvent {
 
 function attachedTo(event: AttachingEvent): TaskId | undefined {
   if (event.type === 'card.rejected') return event.returnedToTaskId;
-  if (event.type === 'card.created') return undefined;
+  if (event.type === 'card.created' || event.type === 'card.edited') return undefined;
   return event.taskId;
 }
 

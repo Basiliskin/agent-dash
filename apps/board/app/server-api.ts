@@ -46,8 +46,8 @@ interface ServerApi {
   archive(id: string, archived: boolean): Promise<CardSummaryView>;
   /** Deletes a Done card for good. */
   deleteCard(id: string): Promise<CardSummaryView>;
-  /** Changes a Backlog or Ready card's title and goal before it starts. */
-  editCard(id: string, title: string, goal: string): Promise<CardSummaryView>;
+  /** Changes a Backlog or Ready card's title and goal before it starts; files go with the goal. */
+  editCard(id: string, title: string, goal: string, attachments?: readonly AttachmentBody[]): Promise<CardSummaryView>;
   /** Archives or restores several cards, one after another; stops at the first the server refuses. */
   archiveMany(ids: readonly string[], archived: boolean): Promise<void>;
   /** Deletes several Done cards for good, one after another; stops at the first the server refuses. */
@@ -145,7 +145,8 @@ export const serverApi: ServerApi = {
   archived: () => call('/cards/archived'),
   archive: (id, archived) => call(`/cards/${id}/${archived ? 'archive' : 'restore'}`, { method: 'POST' }),
   deleteCard: (id) => call(`/cards/${id}`, { method: 'DELETE' }),
-  editCard: (id, title, goal) => call(`/cards/${id}`, { method: 'PUT', body: JSON.stringify({ title, goal }) }),
+  editCard: (id, title, goal, attachments = []) =>
+    call(`/cards/${id}`, { method: 'PUT', body: JSON.stringify({ title, goal, attachments }) }),
   archiveMany: (ids, archived) => inTurn(ids, (id) => serverApi.archive(id, archived)),
   deleteMany: (ids) => inTurn(ids, (id) => serverApi.deleteCard(id)),
   card: (id) => call(`/cards/${id}`),

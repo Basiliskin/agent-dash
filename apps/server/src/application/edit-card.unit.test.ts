@@ -9,7 +9,7 @@ function newCard(app = fakeApp()) {
   const card = app.cards.save(
     createCard({ title: 'T', goal: 'G', work: { kind: 'repo', repoPath: '/repo' }, tasks }, app.cards.context()),
   );
-  return { app, card, handler: new EditCardHandler(app.cards) };
+  return { app, card, handler: new EditCardHandler(app.cards, app.attachments) };
 }
 
 describe(EditCardHandler.name, () => {
@@ -21,6 +21,18 @@ describe(EditCardHandler.name, () => {
     expect(view).toMatchObject({ id: card.id, title: 'T2' });
     expect(app.store.get(card.id)).toMatchObject({ title: 'T2', goal: 'G2' });
     expect(app.store.history(card.id).at(-1)).toMatchObject({ type: 'card.edited', title: 'T2', goal: 'G2' });
+  });
+
+  it("adds files to the goal, numbered after the card's, and writes them", async () => {
+    const { app, card, handler } = newCard();
+    const file = { number: 1, name: 'menu.png', mediaType: 'image/png', bytes: new Uint8Array([7]) };
+
+    await handler.execute(new EditCardCommand(card.id, { title: 'T', goal: 'G [image 1]' }, [file]));
+
+    const attachment = { number: 1, name: 'menu.png', mediaType: 'image/png', size: 1 };
+    expect(app.store.get(card.id)?.attachments).toEqual([attachment]);
+    expect(app.store.history(card.id).at(-1)).toMatchObject({ type: 'card.edited', attachments: [attachment] });
+    expect(app.attachmentFiles.saved.has(`/attachments/${card.id}/1-menu.png`)).toBe(true);
   });
 
   it('saves nothing when the domain refuses', async () => {
