@@ -13,6 +13,7 @@ import { ApproveButton } from './approve-button';
 import { PullRequestActions } from './pull-request-actions';
 import { CheckpointDecision } from './checkpoint-decision';
 import { CostLimit } from './cost-limit';
+import { EditCard } from './edit-card';
 import { FixButton } from './fix-button';
 import { QuestionRound } from './question-round';
 import { AttachmentList, useAttachmentDraft } from './attachments';
@@ -126,9 +127,22 @@ function DetailActions({
       </div>
     );
   }
-  if (card.column === 'backlog') {
-    return (
-      <div className="detail-actions">
+  if (card.column === 'backlog' || card.column === 'ready') return <QueuedActions card={card} server={server} />;
+  return <ControlActions card={card} server={server} />;
+}
+
+/** Edit for a queued card, and Move to Ready in Backlog. */
+function QueuedActions({
+  card,
+  server,
+}: {
+  readonly card: CardDetailView;
+  readonly server: ServerAction;
+}): ReactElement {
+  return (
+    <div className="detail-actions">
+      <EditCard card={card} server={server} formClassName="detail-edit" />
+      {card.column === 'backlog' && (
         <ActButton
           server={server}
           id={`ready:${card.id}`}
@@ -138,10 +152,9 @@ function DetailActions({
           className="primary"
           call={() => serverApi.moveToReady(card.id)}
         />
-      </div>
-    );
-  }
-  return <ControlActions card={card} server={server} />;
+      )}
+    </div>
+  );
 }
 
 /** Approve, or send the card back with a comment, and a lesson if the user asks for one. */

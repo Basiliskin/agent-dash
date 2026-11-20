@@ -47,6 +47,12 @@ export function parseCreateCardBody(body: unknown): CreateCardBody {
   };
 }
 
+/** Checks the body of `PUT /cards/:id`: the card's new title and goal, neither empty. */
+export function parseEditCardBody(body: unknown): { title: string; goal: string } {
+  const value = asObject(body);
+  return { title: requiredText(value, 'title'), goal: requiredText(value, 'goal') };
+}
+
 function workOf(value: Record<string, unknown>): 'repo' | 'general' | undefined {
   const work = value['work'];
   if (work === undefined || work === 'repo' || work === 'general') return work;

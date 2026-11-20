@@ -550,6 +550,35 @@ const EVENTS: [BoardEvent, string][] = [
     { ...base, at: '28', type: 'card.issue_changed', actor: server, title: 'Fix sign-in', goal: 'G2' },
     "Took the issue's new title and text: Fix sign-in",
   ],
+  [
+    {
+      ...base,
+      at: '28',
+      type: 'card.edited',
+      actor: user,
+      title: 'Fix log-in',
+      goal: 'G3',
+      changed: ['title', 'goal'],
+    },
+    'Edited the title and goal: Fix log-in',
+  ],
+  [
+    {
+      ...base,
+      at: '28',
+      type: 'card.edited',
+      actor: user,
+      title: 'Fix log-in',
+      goal: 'G3',
+      changed: ['title'],
+      renamedTaskId: 'b',
+    },
+    'Edited the title: Fix log-in, and the first task took it too',
+  ],
+  [
+    { ...base, at: '28', type: 'card.edited', actor: user, title: 'Fix log-in', goal: 'G4', changed: ['goal'] },
+    'Edited the goal',
+  ],
   [{ ...base, at: '29', type: 'card.issue_left', actor: server, reason: 'closed' }, 'The issue was closed'],
   [
     { ...base, at: '30', type: 'card.issue_left', actor: server, reason: 'unlabelled' },

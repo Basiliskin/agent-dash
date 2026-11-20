@@ -184,6 +184,15 @@ function describeCheckpointEvent(event: CheckpointEvent): string {
  */
 type NoteEvent = Extract<CardEvent, { type: keyof typeof NOTES }>;
 
+/** "Edited the title: …", "Edited the goal", or both: what the user changed, and whether the first task followed. */
+function editedLine(event: Extract<CardEvent, { type: 'card.edited' }>): string {
+  const title = event.changed.includes('title');
+  const what = title && event.changed.includes('goal') ? 'title and goal' : title ? 'title' : 'goal';
+  if (!title) return `Edited the ${what}`;
+  const task = event.renamedTaskId === undefined ? '' : ', and the first task took it too';
+  return `Edited the ${what}: ${event.title}${task}`;
+}
+
 /** Each note event's line. */
 const NOTES = {
   'card.schedule_skipped': (event: Extract<CardEvent, { type: 'card.schedule_skipped' }>) =>
@@ -196,6 +205,7 @@ const NOTES = {
     event.reason === 'closed' ? 'The issue was closed' : `The issue lost the agent-board label`,
   'card.issue_commented': (event: Extract<CardEvent, { type: 'card.issue_commented' }>) =>
     `Commented on the issue with the pull request: ${event.commentUrl}`,
+  'card.edited': (event: Extract<CardEvent, { type: 'card.edited' }>) => editedLine(event),
   'card.project_assigned': () => "Joined its repo's project",
   'card.cost_limit_raised': (event: Extract<CardEvent, { type: 'card.cost_limit_raised' }>) =>
     `Raised the card's cost limit from ${usd(event.fromUsd)} to ${usd(event.toUsd)}`,

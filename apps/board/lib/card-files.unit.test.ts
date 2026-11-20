@@ -34,7 +34,7 @@ describe('fileBody', () => {
 });
 
 describe('cardVersion', () => {
-  it('changes with the column and with each task’s status', () => {
+  it('changes with the column, each task’s status, and an edited title or goal', () => {
     const card: CardDetailView = {
       id: 'c',
       costUsd: 0,
@@ -51,6 +51,11 @@ describe('cardVersion', () => {
       tasks: [],
       sessionLines: [],
     };
-    expect(cardVersion(card)).toBe('running:done,running');
+    const version = cardVersion(card);
+    expect(cardVersion({ ...card })).toBe(version);
+    expect(cardVersion({ ...card, column: 'needs_review' })).not.toBe(version);
+    expect(cardVersion({ ...card, chain: [{ taskId: 'a', agent: 'planner', status: 'done' }] })).not.toBe(version);
+    expect(cardVersion({ ...card, title: 'T2' })).not.toBe(version);
+    expect(cardVersion({ ...card, goal: 'G2' })).not.toBe(version);
   });
 });

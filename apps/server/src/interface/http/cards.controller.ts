@@ -8,6 +8,7 @@ import {
   Inject,
   Param,
   Post,
+  Put,
   Query,
   Sse,
   StreamableFile,
@@ -34,6 +35,7 @@ import { ArchiveCardCommand, DeleteCardCommand, RestoreCardCommand } from '../..
 import { GetArchiveQuery, GetBoardQuery, GetCardQuery, GetCardTraceQuery } from '../../application/card-queries.js';
 import { KillTaskCommand, PauseTaskCommand, ResumeTaskCommand } from '../../application/control-task.js';
 import { CreateCardCommand } from '../../application/create-card.js';
+import { EditCardCommand } from '../../application/edit-card.js';
 import { MoveCardToReadyCommand } from '../../application/move-card-to-ready.js';
 import { MergePullRequestCommand } from '../../application/merge-pull-request.js';
 import { GetPullRequestQuery, UpdatePullRequestCommand } from '../../application/update-pull-request.js';
@@ -51,6 +53,7 @@ import {
   parseAnswersBody,
   parseCostLimitBody,
   parseCreateCardBody,
+  parseEditCardBody,
   parseNoteBody,
   parseRejectCardBody,
   requiredQuery,
@@ -157,6 +160,12 @@ export class CardsController {
   @HttpCode(200)
   restore(@Param('id') id: string): Promise<CardSummaryView> {
     return this.commands.execute(new RestoreCardCommand(id));
+  }
+
+  /** Changes a Backlog or Ready card's title and goal before it starts. An issue card follows its issue instead. */
+  @Put(':id')
+  edit(@Param('id') id: string, @Body() body: unknown): Promise<CardSummaryView> {
+    return this.commands.execute(new EditCardCommand(id, parseEditCardBody(body)));
   }
 
   /**

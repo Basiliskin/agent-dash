@@ -19,6 +19,10 @@ The **Board** lists your cards, grouped by where each one is. Chips at the top f
 
 **Needs you** gathers the cards in Needs review and any running card whose task [looks stuck](watch-a-card.md). **Queued** is Backlog and Ready together.
 
+## Edit a queued card
+
+Until a card starts, you can change its title and goal: click **Edit** on the card's page or in the panel beside the Board, change them, and click **Save**. A Ready card keeps its place in the queue. Its project and files stay as they are, and so does its chain, except that a first task named after the card takes the new title too. The card's history says what you changed. If the card starts before you save, Save is refused and says so under the form. A card made from a GitHub issue has no Edit, since its title and goal follow the issue: edit the issue instead. Once a card is Running, its goal is what its agents were given; send it back with a comment to change course.
+
 **To merge** holds the Done cards whose pull request is still open, so you can merge them from the board. Its chip has a dot while any card waits there. See [Pull requests and merging](pull-requests.md).
 
 ## Put cards away
