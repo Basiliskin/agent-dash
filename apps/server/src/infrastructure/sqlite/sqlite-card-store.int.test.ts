@@ -67,6 +67,17 @@ describe(SqliteCardStore.name, () => {
     expect(store.get(card.id)?.tasks[0]?.fixAsked).toBe(true);
   });
 
+  it('keeps a task’s new title once an edit to the card renamed it', () => {
+    const store = new SqliteCardStore(openDatabase(':memory:'));
+    const change = newChange();
+    store.save(change);
+    const { card } = change;
+    const [task] = card.tasks;
+    if (!task) throw new Error('no task');
+    store.save({ card: { ...card, title: 'T2', tasks: [{ ...task, title: 'T2' }] }, events: [] });
+    expect(store.get(card.id)).toMatchObject({ title: 'T2', tasks: [{ id: task.id, title: 'T2' }] });
+  });
+
   it('keeps the questions a task waits on answers to', () => {
     const store = new SqliteCardStore(openDatabase(':memory:'));
     const change = newChange();

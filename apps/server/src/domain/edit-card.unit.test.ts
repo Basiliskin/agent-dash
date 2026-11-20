@@ -11,10 +11,38 @@ describe('editCard', () => {
     const card = backlogCard();
     const ctx = context();
     const change = editCard(card, NEXT, ctx);
-    expect(change.card).toEqual({ ...card, ...NEXT });
+    const [task] = card.tasks;
+    expect(change.card).toEqual({ ...card, ...NEXT, tasks: [{ ...task, title: NEXT.title }] });
     expect(change.events).toEqual([
-      { id: 'id-1', type: 'card.edited', at: ctx.at, cardId: card.id, actor: { kind: 'user' }, ...NEXT },
+      {
+        id: 'id-1',
+        type: 'card.edited',
+        at: ctx.at,
+        cardId: card.id,
+        actor: { kind: 'user' },
+        ...NEXT,
+        changed: ['title', 'goal'],
+        renamedTaskId: task?.id,
+      },
     ]);
+  });
+
+  it('leaves a first task with its own title, and every later task, as they are', () => {
+    const card = backlogCard([
+      { agent: 'builder', title: 'Build the change' },
+      { agent: 'checker', title: 'Add route' },
+    ]);
+    const change = editCard(card, NEXT, context());
+    expect(change.card.tasks).toEqual(card.tasks);
+    expect(change.events[0]).not.toHaveProperty('renamedTaskId');
+  });
+
+  it('keeps the first task named after the card when only the goal changes', () => {
+    const card = backlogCard();
+    const change = editCard(card, { title: card.title, goal: 'New goal' }, context());
+    expect(change.card.tasks).toEqual(card.tasks);
+    expect(change.events[0]).toMatchObject({ changed: ['goal'] });
+    expect(change.events[0]).not.toHaveProperty('renamedTaskId');
   });
 
   it('changes a Ready card, which keeps its place in the queue', () => {
@@ -27,23 +55,26 @@ describe('editCard', () => {
     const card = backlogCard();
     const change = editCard(card, { title: '  New title ', goal: `${card.goal}\n` }, context());
     expect(change.card).toMatchObject({ title: 'New title', goal: card.goal });
+    expect(change.events[0]).toMatchObject({ changed: ['title'] });
   });
 
   it('refuses a card that has started', () => {
     expect(() => editCard(runningCard(), NEXT, context())).toThrow(
-      'only Backlog and Ready cards can be, and it is in running',
+      'This card has started, so it can no longer be edited',
     );
-    expect(() => editCard(reviewCard(), NEXT, context())).toThrow('it is in needs_review');
+    expect(() => editCard(reviewCard(), NEXT, context())).toThrow('This card has started');
   });
 
   it('refuses a deleted card', () => {
     const card = deleteCard(backlogCard(), context()).card;
-    expect(() => editCard(card, NEXT, context())).toThrow('it is deleted');
+    expect(() => editCard(card, NEXT, context())).toThrow('This card cannot be edited: it is deleted');
   });
 
   it('refuses an issue card, whose title and goal follow its issue', () => {
     const card: Card = { ...backlogCard(), issue: { number: 7, url: 'https://github.com/o/r/issues/7' } };
-    expect(() => editCard(card, NEXT, context())).toThrow('edit the issue instead');
+    expect(() => editCard(card, NEXT, context())).toThrow(
+      'This card follows its GitHub issue, so edit the issue instead',
+    );
   });
 
   it('refuses an empty title or goal, and a change that changes nothing', () => {
@@ -51,7 +82,7 @@ describe('editCard', () => {
     expect(() => editCard(card, { title: ' ', goal: 'G' }, context())).toThrow('needs a title and a goal');
     expect(() => editCard(card, { title: 'T', goal: '' }, context())).toThrow('needs a title and a goal');
     expect(() => editCard(card, { title: card.title, goal: card.goal }, context())).toThrow(
-      'already has this title and goal',
+      'The card already has this title and goal',
     );
   });
 });

@@ -5,7 +5,8 @@ import type { CardDetailView } from '@agent-board/events';
 import { canEdit, canSaveEdit } from '../lib/edit-card';
 import { ActButton } from './act-button';
 import { serverApi } from './server-api';
-import type { ServerAction } from './use-server-action';
+import { useShell } from './shell-data';
+import { useServerAction, type ServerAction } from './use-server-action';
 
 interface EditCardProps {
   readonly card: CardDetailView;
@@ -51,10 +52,15 @@ export function EditCard({ card, server, formClassName }: EditCardProps): ReactE
   );
 }
 
-/** The card's title and goal to change, with Save once they differ from what it has. */
+/**
+ * The card's title and goal to change, with Save once they differ from what it has. Save makes its own call, so a
+ * refusal shows under the form, not at the top of the page, and goes when the form closes. It waits while another
+ * of the card's calls runs.
+ */
 function EditForm({ card, server, className, onClose }: FormProps): ReactElement {
   const [title, setTitle] = useState(card.title);
   const [goal, setGoal] = useState(card.goal);
+  const save = useServerAction(useShell().refresh);
   return (
     <div className={`edit-card ${className}`} role="dialog" aria-label="Edit card">
       <label>
@@ -76,22 +82,23 @@ function EditForm({ card, server, className, onClose }: FormProps): ReactElement
           }}
         />
       </label>
-      <div className="send-back-buttons">
+      <div className="edit-card-buttons">
         <button type="button" onClick={onClose}>
           Cancel
         </button>
         <ActButton
-          server={server}
+          server={save}
           id={`edit:${card.id}`}
           label="Save"
           busyLabel="Saving…"
           toast="Card saved"
           className="primary"
-          disabled={!canSaveEdit(card, title, goal)}
+          disabled={server.busy || !canSaveEdit(card, title, goal)}
           call={() => serverApi.editCard(card.id, title, goal)}
           done={onClose}
         />
       </div>
+      {save.error !== undefined && <p className="error">{save.error}</p>}
     </div>
   );
 }

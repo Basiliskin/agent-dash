@@ -318,15 +318,19 @@ describe(CardsController.name, () => {
 
     const edited = await send('PUT', `/cards/${card.id}`, { title: 'Add hello route', goal: 'Add GET /hello!' });
     expect(edited.status).toBe(200);
-    expect(await getCard(card.id)).toMatchObject({ title: 'Add hello route', goal: 'Add GET /hello!' });
+    const shown = await getCard(card.id);
+    expect(shown).toMatchObject({ title: 'Add hello route', goal: 'Add GET /hello!' });
+    expect(shown.tasks[0]?.title).toBe('Add hello route');
     const trace = (await (await send('GET', `/cards/${card.id}/trace`)).json()) as { text: string }[];
-    expect(trace.map((e) => e.text)).toContain('Edited the title and goal: Add hello route');
+    expect(trace.map((e) => e.text)).toContain(
+      'Edited the title and goal: Add hello route, and the first task took it too',
+    );
 
     expect((await send('PUT', `/cards/${card.id}`, { title: 'T', goal: ' ' })).status).toBe(400);
     const inReview = await cardInReview();
     const refused = await send('PUT', `/cards/${inReview.id}`, { title: 'T', goal: 'G' });
     expect(refused.status).toBe(409);
-    expect(await refused.text()).toContain('only Backlog and Ready cards can be');
+    expect(await refused.text()).toContain('This card has started, so it can no longer be edited');
   });
 
   it('answers 400 for a card without a goal', async () => {

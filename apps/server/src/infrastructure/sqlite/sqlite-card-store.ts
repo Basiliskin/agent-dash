@@ -175,7 +175,7 @@ export class SqliteCardStore extends CardStore {
            failure, resumed, ran_ms, resume_requested_at, checkpoint, checkpoint_passed, fix_asked, updates_from,
            questions, send_back_draft, tool_servers)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT(id) DO UPDATE SET position = excluded.position, status = excluded.status,
+         ON CONFLICT(id) DO UPDATE SET position = excluded.position, title = excluded.title, status = excluded.status,
            session_id = excluded.session_id, worktree_path = excluded.worktree_path, branch = excluded.branch,
            handoff_note = excluded.handoff_note, failure = excluded.failure, resumed = excluded.resumed,
            ran_ms = excluded.ran_ms, resume_requested_at = excluded.resume_requested_at,

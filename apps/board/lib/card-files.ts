@@ -27,7 +27,10 @@ export function fileBody(content: WorkFileContentView): { text: string } | { not
   return { text: content.text ?? '' };
 }
 
-/** Changes whenever the card's tasks move on, so views of the card's folder and history know to load again. */
+/**
+ * Changes whenever the card's tasks move on or its title or goal is edited, so views of the card's folder and
+ * history know to load again.
+ */
 export function cardVersion(card: CardDetailView): string {
-  return `${card.column}:${card.chain.map((s) => s.status).join(',')}`;
+  return JSON.stringify([card.column, card.chain.map((s) => s.status), card.title, card.goal]);
 }

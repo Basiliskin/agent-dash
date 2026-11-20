@@ -495,3 +495,14 @@ body {
   width: 100%;
   resize: vertical;
 }
+
+.ui .edit-card-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.ui .edit-card .error {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
