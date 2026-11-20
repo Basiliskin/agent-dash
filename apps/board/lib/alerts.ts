@@ -76,3 +76,11 @@ const READY_TITLES: Partial<Record<LessonView['status'], string>> = {
 export function notificationsOn(permission: string | undefined, switchedOff: boolean): boolean {
   return permission === 'granted' && !switchedOff;
 }
+
+/**
+ * Whether a refresh plays the sound: some card came to need the user (it looks stuck, or it waits in Needs review),
+ * and the user has not switched the sound off. Unlike a notification, a sound needs no browser permission.
+ */
+export function playsSound(alerts: readonly Alert[], soundOff: boolean): boolean {
+  return alerts.length > 0 && !soundOff;
+}
