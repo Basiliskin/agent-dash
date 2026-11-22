@@ -1,0 +1,220 @@
+/* The Stats page: a header with the period, the compare table, then the picked project's flow and spend. */
+.stats-page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.stats-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  padding: 12px 20px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+
+.stats-head h1 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.stats-periods {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.stats-periods button[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+.stats-page > .error {
+  padding: 0 20px;
+}
+
+.stats-body {
+  overflow-y: auto;
+  padding: 16px 20px 24px;
+}
+
+.stats-body h2 {
+  margin: 20px 0 10px;
+  font-size: 15px;
+}
+
+.stats-panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  overflow-x: auto;
+}
+
+.stats-panel h3 {
+  margin: 0 0 10px;
+  font-size: 12.5px;
+  color: var(--dim);
+  font-weight: 600;
+}
+
+.stats-panel p {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: 0 12px;
+}
+
+.stats-page table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.stats-page th,
+.stats-page td {
+  text-align: left;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+.stats-page th {
+  color: var(--dim);
+  font-weight: 600;
+  font-size: 12px;
+}
+
+.stats-page .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.ui .stats-sort,
+.ui .stats-pick {
+  border: none;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.ui .stats-pick {
+  font-weight: 600;
+  text-align: left;
+}
+
+.stats-compare tbody tr:first-child td {
+  background: var(--quiet-bg);
+}
+
+.stats-compare tr.picked td {
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+.stats-bar {
+  display: block;
+  margin-left: auto;
+  margin-top: 3px;
+  max-width: 60px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--accent);
+  opacity: 0.5;
+}
+
+.stats-bars-row {
+  display: grid;
+  grid-template-columns: 110px 1fr 36px 40px;
+  align-items: center;
+  gap: 8px;
+  margin: 5px 0;
+  font-size: 12.5px;
+}
+
+.stats-bars-track {
+  height: 14px;
+  background: var(--quiet-bg);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.stats-bars-fill {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+.stats-bars-fill.warn {
+  background: var(--warn);
+}
+
+.stats-chart {
+  display: flex;
+  gap: 4px;
+  height: 160px;
+  align-items: stretch;
+}
+
+.stats-chart-step {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.stats-chart-stack {
+  flex: 1;
+  display: flex;
+  flex-direction: column-reverse;
+  background: var(--quiet-bg);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.stats-chart-label {
+  margin-top: 4px;
+  font-size: 10.5px;
+  color: var(--dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: clip;
+}
+
+.stats-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 10px;
+  font-size: 12px;
+}
+
+.stats-legend i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  margin-right: 5px;
+  vertical-align: -1px;
+}
+
+.stats-priciest {
+  margin: 0;
+  padding-left: 20px;
+  font-size: 13px;
+}
+
+.stats-priciest li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 3px 0;
+}

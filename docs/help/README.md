@@ -22,7 +22,7 @@ pages: board, settings
 | `title` | The article's name in the contents list and the drawer |
 | `group` | Where it sits in the contents: `Get started`, `Set up`, `Use`, `Automate`, `Fix` or `Reference`, in that order |
 | `order` | Its place in the whole list, lowest first, across groups; leave gaps of 10 |
-| `pages` | The sidebar pages whose `?` drawer shows it, from `board`, `archive`, `projects`, `fleet`, `agents`, `schedules`, `settings`, comma-separated. The first is where its "Go to" link leads. Leave it out for an article no page shows |
+| `pages` | The sidebar pages whose `?` drawer shows it, from `board`, `archive`, `projects`, `fleet`, `stats`, `agents`, `schedules`, `settings`, comma-separated. The first is where its "Go to" link leads. Leave it out for an article no page shows |
 
 The body is plain Markdown: headings from `##`, lists, tables, code and links. Link to another article by its file, `[Auto](auto.md)`.
 

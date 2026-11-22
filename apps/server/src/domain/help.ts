@@ -3,7 +3,16 @@ import type { HelpArticleView, HelpGroup, HelpPageId, HelpStepView } from '@agen
 /** The groups of the Help page's contents, in order. */
 const HELP_GROUPS: readonly HelpGroup[] = ['Get started', 'Set up', 'Use', 'Automate', 'Fix', 'Reference'];
 
-const HELP_PAGES: readonly HelpPageId[] = ['board', 'archive', 'projects', 'fleet', 'agents', 'schedules', 'settings'];
+const HELP_PAGES: readonly HelpPageId[] = [
+  'board',
+  'archive',
+  'projects',
+  'fleet',
+  'stats',
+  'agents',
+  'schedules',
+  'settings',
+];
 
 /** The article that is the Getting started checklist. */
 export const GETTING_STARTED = 'getting-started';

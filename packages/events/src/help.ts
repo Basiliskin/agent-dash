@@ -4,7 +4,7 @@
 export type HelpGroup = 'Get started' | 'Set up' | 'Use' | 'Automate' | 'Fix' | 'Reference';
 
 /** A sidebar page whose `?` drawer can show an article. */
-export type HelpPageId = 'board' | 'archive' | 'projects' | 'fleet' | 'agents' | 'schedules' | 'settings';
+export type HelpPageId = 'board' | 'archive' | 'projects' | 'fleet' | 'stats' | 'agents' | 'schedules' | 'settings';
 
 /** One help article: its id is its file's name without `.md`. Its body is Markdown, header left out. */
 export interface HelpArticleView {

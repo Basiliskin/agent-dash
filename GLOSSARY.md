@@ -180,6 +180,14 @@ _Avoid_: Per-task budget
 Every task that is running or paused right now, on one page, with what each has cost and whether it looks stuck.
 _Avoid_: Dashboard, monitor
 
+**Stats**:
+Each project's numbers over the last 7, 30 or 90 days, on one page: cards done, spend, cost per done card, time from Move to Ready to Done, approved first try, task failures, how far new cards got, and spend by agent. Worked out from the event log each time; nothing is stored for it.
+_Avoid_: Analytics, metrics, report
+
+**Rework**:
+What the sessions cost that ran again after a send-back, or that belonged to a run that failed. Stats shows it.
+_Avoid_: Waste, retry cost
+
 **Looks stuck**:
 A running task that has been quiet for a while or keeps making the same tool call. It is only a warning; the task keeps running.
 _Avoid_: Hung, frozen, stalled
