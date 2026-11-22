@@ -12,6 +12,7 @@ import { AutoController } from './interface/http/auto.controller.js';
 import { agentProviders } from './agents.module.js';
 import { helpProviders } from './help.module.js';
 import { HelpController } from './interface/http/help.controller.js';
+import { StatsController } from './interface/http/stats.controller.js';
 import { LimitsController } from './interface/http/limits.controller.js';
 import { WorkPlaces } from './application/work-places.js';
 import { archiveProviders } from './archive.module.js';
@@ -87,12 +88,7 @@ import { CardBackground, TaskBriefs, TaskLauncher } from './application/task-lau
 import { TaskRecovery } from './application/task-recovery.js';
 import { TaskSession } from './application/task-session.js';
 import { SchedulingSettings, TaskScheduler } from './application/task-scheduler.js';
-import {
-  GetAgentsHandler,
-  GetCapacityHandler,
-  GetFleetHandler,
-  GetTemplatesHandler,
-} from './application/board-queries.js';
+import { boardQueryProviders } from './board-queries.module.js';
 import { StuckSettings, TaskWatch } from './application/task-watch.js';
 import { MergePullRequestHandler } from './application/merge-pull-request.js';
 import { GetPullRequestHandler, UpdatePullRequestHandler } from './application/update-pull-request.js';
@@ -136,6 +132,7 @@ const DATABASE = Symbol('DATABASE');
     LimitsController,
     AutoController,
     HelpController,
+    StatsController,
   ],
   providers: [
     { provide: CONFIG, useFactory: (): ServerConfig => loadConfig(process.env) },
@@ -288,10 +285,7 @@ const DATABASE = Symbol('DATABASE');
     ListCardFilesHandler,
     ReadCardFileHandler,
     ReadAttachmentHandler,
-    GetTemplatesHandler,
-    GetAgentsHandler,
-    GetCapacityHandler,
-    GetFleetHandler,
+    ...boardQueryProviders(),
     GetLessonsHandler,
     AcceptLessonHandler,
     DiscardLessonHandler,

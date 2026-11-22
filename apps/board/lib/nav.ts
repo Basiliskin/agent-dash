@@ -2,7 +2,7 @@ import type { CapacityView } from '@agent-board/events';
 
 /** A page in the sidebar: where it lives, its name, and the icon shown when the sidebar is slim. */
 export interface NavPage {
-  readonly id: 'board' | 'archive' | 'projects' | 'fleet' | 'agents' | 'schedules' | 'settings' | 'help';
+  readonly id: 'board' | 'archive' | 'projects' | 'fleet' | 'stats' | 'agents' | 'schedules' | 'settings' | 'help';
   readonly href: string;
   readonly label: string;
   readonly icon: string;
@@ -13,6 +13,7 @@ export const NAV_PAGES: readonly NavPage[] = [
   { id: 'archive', href: '/archive', label: 'Archive', icon: '▭' },
   { id: 'projects', href: '/projects', label: 'Projects', icon: '▤' },
   { id: 'fleet', href: '/fleet', label: 'Fleet', icon: '⚙' },
+  { id: 'stats', href: '/stats', label: 'Stats', icon: '▥' },
   { id: 'agents', href: '/agents', label: 'Agents', icon: '◉' },
   { id: 'schedules', href: '/schedules', label: 'Schedules', icon: '⏱' },
   { id: 'settings', href: '/settings', label: 'Settings', icon: '⚒' },

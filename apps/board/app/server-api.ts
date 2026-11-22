@@ -8,6 +8,8 @@ import type {
   CardSummaryView,
   CardTileView,
   FleetView,
+  StatsDays,
+  StatsView,
   HelpArticleView,
   HelpStepView,
   IssueSyncView,
@@ -87,6 +89,8 @@ interface ServerApi {
   file(id: string, path: string): Promise<WorkFileContentView>;
   capacity(): Promise<CapacityView>;
   fleet(): Promise<FleetView>;
+  /** Every project's numbers over the last 7, 30 or 90 days. */
+  stats(days: StatsDays): Promise<StatsView>;
   schedules(): Promise<ScheduleView[]>;
   issues(): Promise<IssueSyncView[]>;
   webhooks(): Promise<WebhookView[]>;
@@ -181,6 +185,7 @@ export const serverApi: ServerApi = {
   file: (id, path) => call(`/cards/${id}/file?path=${encodeURIComponent(path)}`),
   capacity: () => call('/capacity'),
   fleet: () => call('/fleet'),
+  stats: (days) => call(`/stats?days=${String(days)}`),
   schedules: () => call('/schedules'),
   issues: () => call('/issues'),
   webhooks: () => call('/webhooks'),
