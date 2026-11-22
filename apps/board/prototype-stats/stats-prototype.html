@@ -1,0 +1,381 @@
+<!doctype html>
+<!--
+  PROTOTYPE, throwaway. Answers: "What should a per-project Stats view show, and in what shape?"
+  Four different layouts over the same made-up data. Nothing here talks to the server.
+  Open: open apps/board/prototype-stats/stats-prototype.html
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>PROTOTYPE · Stats views</title>
+<style>
+  :root {
+    --bg: #f6f6f8; --panel: #fff; --ink: #18181b; --dim: #6b6b76; --line: #e4e4e7;
+    --accent: #4f46e5; --ok: #15803d; --ok-bg: #dcfce7; --bad: #dc2626; --bad-bg: #fee2e2;
+    --warn: #b45309; --warn-bg: #fef3c7; --plan: #7c3aed; --plan-bg: #ede9fe; --info: #2563eb; --info-bg: #dbeafe;
+    --quiet-bg: #f0f0f3; --sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0f0f12; --panel:#18181d; --ink:#ececf1; --dim:#9a9aa6; --line:#2a2a32; --accent:#818cf8;
+      --ok:#4ade80; --ok-bg:#12301f; --bad:#f87171; --bad-bg:#3a1616; --warn:#fbbf24; --warn-bg:#3a2a0c;
+      --plan:#a78bfa; --plan-bg:#2a1f45; --info:#60a5fa; --info-bg:#14254a; --quiet-bg:#23232a; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 var(--sans); }
+  .banner { background: var(--warn-bg); color: var(--warn); padding: 6px 16px; font-size: 12px; }
+  header { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; padding: 14px 20px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  header h1 { font-size: 18px; margin: 0 12px 0 0; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg button { border: 0; background: var(--panel); color: var(--ink); padding: 5px 11px; cursor: pointer; font: inherit; border-right: 1px solid var(--line); }
+  .seg button:last-child { border-right: 0; }
+  .seg button.on { background: var(--accent); color: #fff; }
+  select { font: inherit; padding: 4px 8px; border-radius: 7px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
+  .lbl { color: var(--dim); font-size: 12px; margin-right: 4px; }
+  main { padding: 20px; max-width: 1200px; }
+  .note { color: var(--dim); font-size: 12px; margin: -6px 0 16px; }
+  .grid { display: grid; gap: 12px; }
+  .tiles { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+  .two { grid-template-columns: 1fr 1fr; }
+  @media (max-width: 800px) { .two { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+  .panel h3 { margin: 0 0 10px; font-size: 13px; color: var(--dim); font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
+  .big { font-size: 28px; font-weight: 650; }
+  .sub { color: var(--dim); font-size: 12px; }
+  .up { color: var(--ok); } .down { color: var(--bad); }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  th { font-size: 12px; color: var(--dim); font-weight: 600; cursor: default; }
+  th.sort { cursor: pointer; } th.sort:hover { color: var(--ink); }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.pick { cursor: pointer; } tr.pick:hover td { background: var(--quiet-bg); }
+  tr.sel td { background: var(--info-bg); }
+  .bar { height: 8px; border-radius: 4px; background: var(--accent); display: inline-block; vertical-align: middle; }
+  .chip { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; }
+  .chip.ok { background: var(--ok-bg); color: var(--ok); } .chip.bad { background: var(--bad-bg); color: var(--bad); }
+  .chip.warn { background: var(--warn-bg); color: var(--warn); } .chip.plan { background: var(--plan-bg); color: var(--plan); }
+  .chip.info { background: var(--info-bg); color: var(--info); }
+  svg text { fill: var(--dim); font: 11px var(--sans); }
+  .week { border-left: 3px solid var(--line); padding: 4px 0 14px 14px; margin-left: 4px; position: relative; }
+  .week::before { content: ''; position: absolute; left: -7px; top: 8px; width: 11px; height: 11px; border-radius: 50%; background: var(--accent); }
+  .week h4 { margin: 0 0 4px; font-size: 14px; }
+  .week ul { margin: 6px 0 0; padding-left: 18px; }
+  .week li { margin: 2px 0; }
+  .funnel-row { display: grid; grid-template-columns: 140px 1fr 60px; gap: 8px; align-items: center; margin: 6px 0; }
+  .funnel-bar { height: 26px; border-radius: 6px; background: var(--accent); opacity: .85; display: flex; align-items: center; padding-left: 8px; color: #fff; font-size: 12px; }
+  .stack { display: flex; height: 22px; border-radius: 5px; overflow: hidden; }
+  .stack span { display: block; height: 100%; }
+  .legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--dim); margin-top: 8px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+  details.state { margin-top: 24px; } details.state pre { font-size: 11px; max-height: 300px; overflow: auto; background: var(--quiet-bg); padding: 8px; border-radius: 6px; }
+</style>
+</head>
+<body>
+<div class="banner">PROTOTYPE: made-up data, nothing is saved or sent. Pick a layout, a project and a period.</div>
+<header>
+  <h1>Stats</h1>
+  <span><span class="lbl">Layout</span><span class="seg" id="layouts"></span></span>
+  <span><span class="lbl">Project</span><select id="project"></select></span>
+  <span><span class="lbl">Period</span><span class="seg" id="periods"></span></span>
+</header>
+<main id="main"></main>
+
+<script>
+// ---------- made-up data (seeded so it is the same every load) ----------
+let seed = 7;
+const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const pick = (a) => a[Math.floor(rnd() * a.length)];
+const DAY = 86400000;
+const NOW = new Date('2026-11-22T12:00:00').getTime();
+
+const PROJECTS = [
+  { id: 'agent-dash', name: 'agent-dash', weight: 1.0, costMul: 1.3, flaky: 0.10 },
+  { id: 'recipe-site', name: 'recipe-site', weight: 0.6, costMul: 0.7, flaky: 0.05 },
+  { id: 'cli-tools', name: 'cli-tools', weight: 0.35, costMul: 0.5, flaky: 0.22 },
+];
+const TEMPLATES = {
+  build: ['planner', 'builder', 'reviewer'],
+  investigate: ['investigator', 'planner', 'builder', 'reviewer'],
+  prototype: ['prototyper', 'builder', 'reviewer'],
+  quick: ['builder'],
+};
+const AGENT_COST = { investigator: 0.9, planner: 0.6, builder: 2.4, reviewer: 0.7, prototyper: 1.1, checker: 0.5 };
+const TITLES = ['Edit queued cards', 'Chime on needs-you', 'Archive search', 'Fix flaky worktree setup', 'Cost limit per task',
+  'Replay speed control', 'Branches table', 'Help drawer', 'Dark mode chips', 'Retry on rate limit', 'Spec to cards',
+  'Tool servers per project', 'Recipe import', 'Shopping list export', 'Unit converter', 'Search by ingredient',
+  'Arg parser', 'Colour output', 'Config file loader', 'Shell completions', 'Progress bars', 'Sort fleet lanes'];
+
+const CARDS = [];
+let n = 1;
+for (const p of PROJECTS) {
+  const count = Math.round(70 * p.weight);
+  for (let i = 0; i < count; i++) {
+    const created = NOW - rnd() * 90 * DAY;
+    const tplName = pick(['build', 'build', 'build', 'investigate', 'prototype', 'quick']);
+    const age = (NOW - created) / DAY;
+    let column = 'done';
+    const r = rnd();
+    if (age < 3 && r < 0.5) column = pick(['backlog', 'ready', 'running', 'needs review']);
+    else if (r < 0.08) column = 'backlog';
+    const tasks = [];
+    let t = created + rnd() * DAY;
+    let sendBacks = 0, failures = 0;
+    for (const agent of TEMPLATES[tplName]) {
+      if (column === 'backlog') break;
+      const failed = rnd() < p.flaky;
+      if (failed) failures++;
+      const runs = failed ? 2 : 1;
+      for (let k = 0; k < runs; k++) {
+        const mins = 4 + rnd() * (agent === 'builder' ? 40 : 15);
+        tasks.push({ agent, costUsd: +(AGENT_COST[agent] * p.costMul * (0.4 + rnd() * 1.4)).toFixed(2), turns: Math.round(mins * 1.5),
+          minutes: +mins.toFixed(1), outcome: failed && k === 0 ? pick(['failed: max turns', 'failed: cost limit', 'failed: crash']) : 'finished', at: t });
+        t += mins * 60000 + rnd() * 3 * 3600000;
+      }
+    }
+    if (column === 'done' || column === 'needs review') {
+      while (rnd() < 0.3 && sendBacks < 3) {
+        sendBacks++;
+        const mins = 3 + rnd() * 20;
+        tasks.push({ agent: 'builder', costUsd: +(AGENT_COST.builder * p.costMul * 0.5 * rnd()).toFixed(2), turns: Math.round(mins * 1.5), minutes: +mins.toFixed(1), outcome: 'finished (send-back)', at: t });
+        t += mins * 60000 + rnd() * 6 * 3600000;
+      }
+    }
+    const doneAt = column === 'done' ? Math.min(t + rnd() * 10 * 3600000, NOW) : null;
+    CARDS.push({ id: 'c' + n++, project: p.id, title: pick(TITLES), template: tplName, column, createdAt: created, doneAt,
+      merged: column === 'done' && rnd() < 0.85, sendBacks, failures, tasks });
+  }
+}
+
+// ---------- state ----------
+const state = { layout: 'A', project: 'all', period: 30 };
+const LAYOUTS = { A: 'A · Scoreboard', B: 'B · Compare projects', C: 'C · Weekly report', D: 'D · Flow & spend' };
+const PERIODS = { 7: '7 days', 30: '30 days', 90: '90 days' };
+
+// ---------- metrics (pure) ----------
+const inProject = (c, pid) => pid === 'all' || c.project === pid;
+function window_(period, offset = 0) { return [NOW - (offset + 1) * period * DAY, NOW - offset * period * DAY]; }
+function metrics(pid, period, offset = 0) {
+  const [from, to] = window_(period, offset);
+  const cards = CARDS.filter((c) => inProject(c, pid));
+  const tasks = cards.flatMap((c) => c.tasks.map((t) => ({ ...t, card: c }))).filter((t) => t.at >= from && t.at < to);
+  const done = cards.filter((c) => c.doneAt && c.doneAt >= from && c.doneAt < to);
+  const created = cards.filter((c) => c.createdAt >= from && c.createdAt < to);
+  const spend = tasks.reduce((s, t) => s + t.costUsd, 0);
+  const leads = done.map((c) => (c.doneAt - c.createdAt) / 3600000).sort((a, b) => a - b);
+  const median = leads.length ? leads[Math.floor(leads.length / 2)] : 0;
+  const firstTry = done.length ? done.filter((c) => c.sendBacks === 0).length / done.length : 0;
+  const failedTasks = tasks.filter((t) => t.outcome.startsWith('failed')).length;
+  const merged = done.filter((c) => c.merged).length;
+  return { cards, tasks, done, created, spend, median, firstTry, failRate: tasks.length ? failedTasks / tasks.length : 0,
+    failedTasks, merged, costPerCard: done.length ? spend / done.length : 0,
+    sendBacks: done.reduce((s, c) => s + c.sendBacks, 0),
+    open: { backlog: 0, ready: 0, running: 0, 'needs review': 0, ...count(cards.filter((c) => c.column !== 'done'), (c) => c.column) } };
+}
+function count(xs, key) { const o = {}; for (const x of xs) o[key(x)] = (o[key(x)] || 0) + 1; return o; }
+function byAgent(tasks) {
+  const o = {};
+  for (const t of tasks) {
+    const a = (o[t.agent] ||= { agent: t.agent, runs: 0, cost: 0, failed: 0, minutes: 0, turns: 0 });
+    a.runs++; a.cost += t.costUsd; a.minutes += t.minutes; a.turns += t.turns; if (t.outcome.startsWith('failed')) a.failed++;
+  }
+  return Object.values(o).sort((a, b) => b.cost - a.cost);
+}
+function series(pid, buckets, bucketDays, fn) {
+  const out = [];
+  for (let i = buckets - 1; i >= 0; i--) {
+    const from = NOW - (i + 1) * bucketDays * DAY, to = NOW - i * bucketDays * DAY;
+    out.push({ from, to, v: fn(CARDS.filter((c) => inProject(c, pid)), from, to) });
+  }
+  return out;
+}
+const doneIn = (cs, f, t) => cs.filter((c) => c.doneAt && c.doneAt >= f && c.doneAt < t).length;
+const spendIn = (cs, f, t) => cs.flatMap((c) => c.tasks).filter((x) => x.at >= f && x.at < t).reduce((s, x) => s + x.costUsd, 0);
+
+// ---------- formatting ----------
+const usd = (v) => '$' + v.toFixed(v >= 100 ? 0 : 2);
+const pct = (v) => Math.round(v * 100) + '%';
+const hrs = (h) => (h < 48 ? h.toFixed(1) + ' h' : (h / 24).toFixed(1) + ' d');
+const date = (ms) => new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+function delta(now, before, goodWhenUp = true, fmt = (x) => x) {
+  if (!before) return '<span class="sub">no earlier data</span>';
+  const d = (now - before) / before;
+  if (Math.abs(d) < 0.02) return '<span class="sub">same as before</span>';
+  const good = (d > 0) === goodWhenUp;
+  return `<span class="${good ? 'up' : 'down'}">${d > 0 ? '▲' : '▼'} ${pct(Math.abs(d))}</span> <span class="sub">vs previous (${fmt(before)})</span>`;
+}
+function spark(vals, w = 160, h = 34, color = 'var(--accent)') {
+  const max = Math.max(...vals, 1);
+  const pts = vals.map((v, i) => `${(i / (vals.length - 1)) * w},${h - (v / max) * (h - 4) - 2}`).join(' ');
+  return `<svg width="${w}" height="${h}"><polyline fill="none" stroke="${color}" stroke-width="2" points="${pts}"/></svg>`;
+}
+function bars(data, label, w = 520, h = 140, color = 'var(--accent)', fmt = (v) => v) {
+  const max = Math.max(...data.map((d) => d.v), 1), bw = w / data.length;
+  return `<svg width="100%" viewBox="0 0 ${w} ${h + 18}">${data.map((d, i) => {
+    const bh = (d.v / max) * (h - 14);
+    return `<rect x="${i * bw + 2}" y="${h - bh}" width="${bw - 4}" height="${bh}" rx="3" fill="${color}"><title>${label(d)}: ${fmt(d.v)}</title></rect>` +
+      (i % Math.ceil(data.length / 6) === 0 ? `<text x="${i * bw + 2}" y="${h + 14}">${date(d.from)}</text>` : '');
+  }).join('')}</svg>`;
+}
+const projectName = (pid) => (pid === 'all' ? 'All projects' : pid);
+
+// ---------- Layout A: Scoreboard ----------
+function layoutA() {
+  const m = metrics(state.project, state.period), prev = metrics(state.project, state.period, 1);
+  const buckets = state.period === 7 ? 7 : state.period === 30 ? 10 : 13, bd = state.period / buckets;
+  const sDone = series(state.project, buckets, bd, doneIn).map((d) => d.v);
+  const sSpend = series(state.project, buckets, bd, spendIn).map((d) => d.v);
+  const tile = (title, big, d, sp) => `<div class="panel"><h3>${title}</h3><div class="big">${big}</div><div>${d}</div>${sp || ''}</div>`;
+  const agents = byAgent(m.tasks);
+  return `<p class="note">Answers "how is ${projectName(state.project)} doing?" at a glance: a few numbers, each against the previous ${PERIODS[state.period]}.</p>
+  <div class="grid tiles">
+    ${tile('Cards done', m.done.length, delta(m.done.length, prev.done.length), spark(sDone))}
+    ${tile('Spend', usd(m.spend), delta(m.spend, prev.spend, false, usd), spark(sSpend, 160, 34, 'var(--warn)'))}
+    ${tile('Cost per done card', usd(m.costPerCard), delta(m.costPerCard, prev.costPerCard, false, usd))}
+    ${tile('Median created → done', hrs(m.median), delta(m.median, prev.median, false, hrs))}
+    ${tile('Approved first try', pct(m.firstTry), delta(m.firstTry, prev.firstTry, true, pct))}
+    ${tile('Task failure rate', pct(m.failRate), delta(m.failRate, prev.failRate, false, pct))}
+  </div>
+  <div class="grid two" style="margin-top:12px">
+    <div class="panel"><h3>Open now</h3>
+      ${Object.entries(m.open).map(([k, v]) => `<span class="chip ${k === 'needs review' ? 'warn' : k === 'running' ? 'info' : 'plan'}" style="margin-right:6px">${k} ${v}</span>`).join('')}
+      <p class="sub">${m.merged} of ${m.done.length} done cards merged in this period.</p>
+    </div>
+    <div class="panel"><h3>By agent</h3>
+      <table><tr><th>Agent</th><th class="num">Runs</th><th class="num">Spend</th><th class="num">Failed</th></tr>
+      ${agents.map((a) => `<tr><td>${a.agent}</td><td class="num">${a.runs}</td><td class="num">${usd(a.cost)}</td><td class="num">${a.failed ? `<span class="chip bad">${a.failed}</span>` : '0'}</td></tr>`).join('')}
+      </table></div>
+  </div>`;
+}
+
+// ---------- Layout B: Compare projects ----------
+let sortKey = 'spend';
+function layoutB() {
+  const rows = PROJECTS.map((p) => ({ p, m: metrics(p.id, state.period) }));
+  const cols = [
+    ['done', 'Done', (m) => m.done.length, (v) => v],
+    ['spend', 'Spend', (m) => m.spend, usd],
+    ['cpc', 'Per card', (m) => m.costPerCard, usd],
+    ['median', 'Median to done', (m) => m.median, hrs],
+    ['first', 'First try', (m) => m.firstTry, pct],
+    ['fail', 'Task failures', (m) => m.failRate, pct],
+    ['open', 'Open', (m) => Object.values(m.open).reduce((a, b) => a + b, 0), (v) => v],
+  ];
+  const col = cols.find((c) => c[0] === sortKey);
+  rows.sort((a, b) => col[2](b.m) - col[2](a.m));
+  const max = Object.fromEntries(cols.map((c) => [c[0], Math.max(...rows.map((r) => c[2](r.m)), 0.0001)]));
+  const sel = state.project === 'all' ? rows[0].p.id : state.project;
+  const sm = metrics(sel, state.period);
+  const agents = byAgent(sm.tasks);
+  const amax = Math.max(...agents.map((a) => a.cost), 1);
+  return `<p class="note">Answers "which project costs what and works how well?" side by side. Click a column to sort, a row to open that project below.</p>
+  <div class="panel"><table>
+    <tr><th>Project</th>${cols.map((c) => `<th class="num sort" data-sort="${c[0]}">${c[1]}${c[0] === sortKey ? ' ▾' : ''}</th>`).join('')}</tr>
+    ${rows.map(({ p, m }) => `<tr class="pick ${p.id === sel ? 'sel' : ''}" data-project="${p.id}"><td><b>${p.name}</b></td>${cols.map((c) => {
+      const v = c[2](m);
+      return `<td class="num">${c[3](v)}<br><span class="bar" style="width:${(v / max[c[0]]) * 60}px;opacity:.5"></span></td>`;
+    }).join('')}</tr>`).join('')}
+  </table></div>
+  <div class="grid two" style="margin-top:12px">
+    <div class="panel"><h3>${sel} · spend by agent</h3>
+      ${agents.map((a) => `<div style="display:grid;grid-template-columns:90px 1fr 60px;gap:8px;align-items:center;margin:4px 0"><span>${a.agent}</span><span class="bar" style="width:${(a.cost / amax) * 100}%"></span><span class="num">${usd(a.cost)}</span></div>`).join('')}
+    </div>
+    <div class="panel"><h3>${sel} · most expensive cards</h3>
+      <table>${sm.done.map((c) => ({ c, s: c.tasks.reduce((s, t) => s + t.costUsd, 0) })).sort((a, b) => b.s - a.s).slice(0, 6)
+        .map(({ c, s }) => `<tr><td>${c.title}</td><td><span class="chip plan">${c.template}</span></td><td class="num">${usd(s)}</td></tr>`).join('') || '<tr><td class="sub">No done cards in this period</td></tr>'}</table>
+    </div>
+  </div>`;
+}
+
+// ---------- Layout C: Weekly report ----------
+function layoutC() {
+  const weeks = Math.max(1, Math.round(state.period / 7));
+  const cards = CARDS.filter((c) => inProject(c, state.project));
+  let html = `<p class="note">Answers "what happened in ${projectName(state.project)} lately?" as a story, newest week first, with the numbers in the sentence.</p><div class="panel">`;
+  for (let w = 0; w < weeks; w++) {
+    const to = NOW - w * 7 * DAY, from = to - 7 * DAY;
+    const done = cards.filter((c) => c.doneAt && c.doneAt >= from && c.doneAt < to);
+    const tasks = cards.flatMap((c) => c.tasks.map((t) => ({ ...t, card: c }))).filter((t) => t.at >= from && t.at < to);
+    const spend = tasks.reduce((s, t) => s + t.costUsd, 0);
+    const fails = tasks.filter((t) => t.outcome.startsWith('failed'));
+    const sb = done.filter((c) => c.sendBacks > 0);
+    const priciest = done.map((c) => ({ c, s: c.tasks.reduce((s, t) => s + t.costUsd, 0) })).sort((a, b) => b.s - a.s)[0];
+    html += `<div class="week"><h4>${date(from)} – ${date(to)}${w === 0 ? ' <span class="chip info">this week</span>' : ''}</h4>
+      <div>${done.length ? `<b>${done.length}</b> card${done.length > 1 ? 's' : ''} done` : 'Nothing done'} for <b>${usd(spend)}</b>
+      across ${tasks.length} task runs.${sb.length ? ` ${sb.length} needed a send-back.` : done.length ? ' All approved first try.' : ''}
+      ${fails.length ? ` <span class="chip bad">${fails.length} task${fails.length > 1 ? 's' : ''} failed</span>` : ''}</div>
+      <ul>
+        ${done.slice(0, 5).map((c) => `<li>${c.title} <span class="sub">· ${state.project === 'all' ? c.project + ' · ' : ''}${usd(c.tasks.reduce((s, t) => s + t.costUsd, 0))}${c.sendBacks ? ' · ' + c.sendBacks + ' send-back' + (c.sendBacks > 1 ? 's' : '') : ''}${c.merged ? '' : ' · not merged'}</span></li>`).join('')}
+        ${done.length > 5 ? `<li class="sub">and ${done.length - 5} more</li>` : ''}
+        ${fails.slice(0, 3).map((t) => `<li><span class="chip bad">${t.outcome}</span> ${t.agent} on “${t.card.title}”</li>`).join('')}
+        ${priciest && done.length > 1 ? `<li class="sub">Most expensive: ${priciest.c.title} (${usd(priciest.s)})</li>` : ''}
+      </ul></div>`;
+  }
+  return html + '</div>';
+}
+
+// ---------- Layout D: Flow & spend ----------
+function layoutD() {
+  const m = metrics(state.project, state.period);
+  const reached = m.created.filter((c) => c.tasks.length);
+  const reviewed = m.created.filter((c) => c.column === 'needs review' || c.column === 'done');
+  const done = m.created.filter((c) => c.column === 'done');
+  const merged = done.filter((c) => c.merged);
+  const steps = [['Created', m.created.length], ['Started', reached.length], ['Reached review', reviewed.length], ['Done', done.length], ['Merged', merged.length]];
+  const max = Math.max(steps[0][1], 1);
+  const colors = { investigator: '#0ea5e9', planner: '#7c3aed', builder: '#4f46e5', reviewer: '#15803d', prototyper: '#db2777', checker: '#b45309' };
+  const buckets = state.period === 7 ? 7 : state.period === 30 ? 15 : 13, bd = state.period / buckets;
+  const agentsInUse = Object.keys(colors).filter((a) => m.tasks.some((t) => t.agent === a));
+  const stacks = series(state.project, buckets, bd, (cs, f, t) => {
+    const o = {}; for (const x of cs.flatMap((c) => c.tasks).filter((x) => x.at >= f && x.at < t)) o[x.agent] = (o[x.agent] || 0) + x.costUsd; return o;
+  });
+  const smax = Math.max(...stacks.map((s) => Object.values(s.v).reduce((a, b) => a + b, 0)), 1);
+  const rework = m.tasks.filter((t) => t.outcome.includes('send-back') || t.outcome.startsWith('failed')).reduce((s, t) => s + t.costUsd, 0);
+  const sbDist = [0, 1, 2, 3].map((k) => m.done.filter((c) => c.sendBacks === k).length);
+  return `<p class="note">Answers "where do cards get stuck, and where does the money go?" for ${projectName(state.project)}: a funnel of cards made in this period, and spend split by agent over time.</p>
+  <div class="grid two">
+    <div class="panel"><h3>Cards made in the last ${PERIODS[state.period]}: how far they got</h3>
+      ${steps.map(([k, v]) => `<div class="funnel-row"><span>${k}</span><div class="funnel-bar" style="width:${Math.max((v / max) * 100, 4)}%">${v}</div><span class="sub">${pct(v / max)}</span></div>`).join('')}
+    </div>
+    <div class="panel"><h3>Send-backs per done card</h3>
+      ${sbDist.map((v, k) => `<div class="funnel-row"><span>${k === 3 ? '3+' : k} send-back${k === 1 ? '' : 's'}</span><div class="funnel-bar" style="width:${Math.max((v / Math.max(...sbDist, 1)) * 100, 4)}%;background:${k ? 'var(--warn)' : 'var(--ok)'}">${v}</div><span></span></div>`).join('')}
+      <p class="sub">Rework (send-backs and failed runs) cost <b>${usd(rework)}</b>, ${pct(m.spend ? rework / m.spend : 0)} of spend.</p>
+    </div>
+  </div>
+  <div class="panel" style="margin-top:12px"><h3>Spend by agent over time · ${usd(m.spend)} total</h3>
+    <svg width="100%" viewBox="0 0 600 170">${stacks.map((s, i) => {
+      const bw = 600 / stacks.length; let y = 150;
+      return agentsInUse.map((a) => { const h = ((s.v[a] || 0) / smax) * 140; y -= h; return `<rect x="${i * bw + 2}" y="${y}" width="${bw - 4}" height="${h}" fill="${colors[a]}"><title>${a} ${date(s.from)}: ${usd(s.v[a] || 0)}</title></rect>`; }).join('') +
+        (i % Math.ceil(stacks.length / 6) === 0 ? `<text x="${i * bw + 2}" y="165">${date(s.from)}</text>` : '');
+    }).join('')}</svg>
+    <div class="legend">${agentsInUse.map((a) => `<span><i style="background:${colors[a]}"></i>${a}</span>`).join('')}</div>
+  </div>
+  <div class="panel" style="margin-top:12px"><h3>Time per agent run (median minutes)</h3>
+    ${byAgent(m.tasks).map((a) => `<span class="chip info" style="margin:0 6px 6px 0">${a.agent} ${(a.minutes / a.runs).toFixed(0)} min · ${(a.turns / a.runs).toFixed(0)} turns</span>`).join('')}
+  </div>`;
+}
+
+// ---------- render ----------
+function render() {
+  document.getElementById('layouts').innerHTML = Object.entries(LAYOUTS).map(([k, v]) => `<button class="${state.layout === k ? 'on' : ''}" data-layout="${k}">${v}</button>`).join('');
+  document.getElementById('periods').innerHTML = Object.entries(PERIODS).map(([k, v]) => `<button class="${state.period == k ? 'on' : ''}" data-period="${k}">${v}</button>`).join('');
+  const sel = document.getElementById('project');
+  sel.innerHTML = [['all', 'All projects'], ...PROJECTS.map((p) => [p.id, p.name])].map(([v, l]) => `<option value="${v}" ${state.project === v ? 'selected' : ''}>${l}</option>`).join('');
+  const body = { A: layoutA, B: layoutB, C: layoutC, D: layoutD }[state.layout]();
+  const m = metrics(state.project, state.period);
+  document.getElementById('main').innerHTML = body + `<details class="state"><summary class="sub">State and numbers behind this view</summary><pre>${JSON.stringify({ state, sortKey,
+    numbers: { done: m.done.length, created: m.created.length, spend: +m.spend.toFixed(2), costPerCard: +m.costPerCard.toFixed(2), medianHours: +m.median.toFixed(1), firstTry: m.firstTry, failRate: m.failRate, merged: m.merged, open: m.open },
+    totalFakeCards: CARDS.length }, null, 2)}</pre></details>`;
+}
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-layout],[data-period],[data-sort],[data-project]');
+  if (!el) return;
+  if (el.dataset.layout) state.layout = el.dataset.layout;
+  if (el.dataset.period) state.period = +el.dataset.period;
+  if (el.dataset.sort) sortKey = el.dataset.sort;
+  if (el.dataset.project) state.project = el.dataset.project;
+  render();
+});
+document.getElementById('project').addEventListener('change', (e) => { state.project = e.target.value; render(); });
+render();
+</script>
+</body>
+</html>
