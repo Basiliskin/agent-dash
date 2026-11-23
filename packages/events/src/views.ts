@@ -37,16 +37,6 @@ export interface ChainStepView {
   failure?: TaskFailureReason['kind'];
 }
 
-/** A Done card's pull request as GitHub sees it now. */
-export interface PullRequestView {
-  readonly url: string;
-  readonly state: 'open' | 'merged' | 'closed';
-  /** Whether GitHub can merge it into its base: unknown while GitHub is still working that out. */
-  readonly mergeable: 'clean' | 'conflicts' | 'unknown';
-  /** The branch it merges into, such as "main". */
-  readonly base: string;
-}
-
 /** What updating a Done card's pull request from its base did, and the card after it. */
 export interface BranchUpdateView {
   /** Merged in and pushed; nothing new on the base; or conflicts, which a new task on the card now resolves. */

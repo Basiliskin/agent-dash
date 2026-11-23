@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactElement } from 'react';
 import type { CardTileView } from '@agent-board/events';
-import { autoMergeSwitchText, autoNote, autoSwitchText } from '../lib/auto';
+import { autoMergeSwitchText, autoNote, autoSwitchText, showsAutoMergeSwitch } from '../lib/auto';
 import { ActButton } from './act-button';
 import { serverApi } from './server-api';
 import type { ServerAction } from './use-server-action';
@@ -11,7 +11,12 @@ import './auto.css';
 type AutoCard = Pick<CardTileView, 'id' | 'auto'>;
 
 /** Words before each kind of note Auto leaves on a card. */
-const NOTE_LEAD = { waiting: 'Auto: ', held: 'Needs you: ', merge: 'Auto merge waits: ' } as const;
+const NOTE_LEAD = {
+  waiting: 'Auto: ',
+  held: 'Needs you: ',
+  merge: 'Auto merge waits: ',
+  merge_stopped: 'Auto merge turned off: ',
+} as const;
 
 /**
  * The time now, ticking every second while `running`, for a countdown. It is read afresh the moment the countdown
@@ -87,7 +92,7 @@ export function AutoSwitch({
   card,
   server,
 }: {
-  readonly card: AutoCard & Pick<CardTileView, 'work'>;
+  readonly card: AutoCard & Pick<CardTileView, 'work' | 'pullRequestMerged'>;
   readonly server: ServerAction;
 }): ReactElement | null {
   const { auto } = card;
@@ -113,7 +118,7 @@ export function AutoSwitch({
           call={() => serverApi.setCardAuto(card.id, null)}
         />
       )}
-      {card.work === 'repo' && (
+      {showsAutoMergeSwitch(card) && (
         <ActButton
           server={server}
           id={`auto-merge:${card.id}`}

@@ -17,11 +17,15 @@ import { Timers } from './ports.js';
 /** How often Auto asks GitHub whether the pull requests it watches conflict with their base. */
 export const PULL_REQUEST_CHECK_MS = 60_000;
 
-/** Events after which what GitHub last said of a card's pull request is out of date: it was pushed or is being fixed. */
+/**
+ * Events after which what GitHub last said of a card's pull request is out of date: it was pushed or is being fixed,
+ * or Auto merge was just set, so it must not count down on an answer up to a minute old.
+ */
 const PULL_REQUEST_CHANGED: ReadonlySet<BoardEvent['type']> = new Set([
   'card.approved',
   'card.branch_updated',
   'card.reopened_for_conflicts',
+  'card.auto_merge_set',
 ]);
 
 /** A reply Auto will send when its wait ends, unless the user presses Undo. */
@@ -56,6 +60,7 @@ export class AutoReplies implements OnApplicationBootstrap, OnApplicationShutdow
     cards.onSaved((change) => {
       if (change.events.some((e) => PULL_REQUEST_CHANGED.has(e.type))) state.forgetPullRequest(change.card.id);
       this.consider(change.card.id);
+      if (change.events.some((e) => e.type === 'card.auto_merge_set')) void this.askGitHub(change.card.id);
     });
   }
 
@@ -116,6 +121,7 @@ export class AutoReplies implements OnApplicationBootstrap, OnApplicationShutdow
       ...(card.auto === undefined ? {} : { own: card.auto }),
       ...(card.autoMerge === true ? { autoMerge: true as const } : {}),
       ...(decision.kind === 'merge_waits' ? { mergeWaits: decision.why } : {}),
+      ...optionalStopped(this.state.mergeStopped(card)),
       ...(waiting ? { pending: { reply: waiting.words, dueAt: waiting.dueAt } } : {}),
       ...(decision.kind === 'wait' ? { waiting: decision.why } : {}),
       ...(decision.kind === 'hold' ? { held: decision.why } : {}),
@@ -174,6 +180,12 @@ export class AutoReplies implements OnApplicationBootstrap, OnApplicationShutdow
     this.cards.save(autoReplyFailed(this.cards.load(cardId), stopOf(waiting), message, this.cards.context()));
   }
 
+  /** Auto merge was just set: asks GitHub about the card's pull request now, rather than at the next check. */
+  private async askGitHub(cardId: CardId): Promise<void> {
+    await this.state.refreshPullRequest(cardId);
+    if (!this.stopped) this.consider(cardId);
+  }
+
   /** Asks GitHub about the pull requests Auto watches, works those cards out again, and asks again in a minute. */
   private async checkPullRequests(): Promise<void> {
     const watched = await this.state.checkPullRequests();
@@ -182,6 +194,10 @@ export class AutoReplies implements OnApplicationBootstrap, OnApplicationShutdow
     for (const card of watched) this.consider(card.id);
     this.stopChecks = this.timers.after(PULL_REQUEST_CHECK_MS, () => void this.checkPullRequests());
   }
+}
+
+function optionalStopped(why: string | undefined): { mergeStopped?: string } {
+  return why === undefined ? {} : { mergeStopped: why };
 }
 
 /** The stop a waiting reply answers, for the event that says it was undone or failed. */

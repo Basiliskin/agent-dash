@@ -32,6 +32,14 @@ describe('describeAutoEvent', () => {
         reply: 'Approve',
         message: 'push rejected',
       },
+      {
+        ...base,
+        type: 'card.auto_failed',
+        actor: { kind: 'server' },
+        stopEventId: 's',
+        reply: 'Approve',
+        message: 'Branch is protected.',
+      },
       { ...base, type: 'card.auto_merge_set', actor: user, on: true },
       { ...base, type: 'card.auto_merge_set', actor: user, on: false },
       { ...base, type: 'card.auto_undone', actor: user, stopEventId: 's', reply: 'Merge', merge: true },
@@ -41,7 +49,7 @@ describe('describeAutoEvent', () => {
         actor: { kind: 'server' },
         stopEventId: 's',
         reply: 'Merge',
-        message: 'Review required.',
+        message: 'Review required (mergePullRequest)',
         merge: true,
       },
     ];
@@ -50,11 +58,12 @@ describe('describeAutoEvent', () => {
       'Turned Auto off for this card',
       'Auto follows Settings again',
       'Undid Auto’s reply: Approve',
-      'Auto’s reply failed: Approve. push rejected',
+      'Auto’s reply failed: Approve. push rejected.',
+      'Auto’s reply failed: Approve. Branch is protected.',
       'Turned Auto merge on',
       'Turned Auto merge off',
       'Undid Auto’s reply: Merge. Auto merge is off',
-      'Auto’s reply failed: Merge. Review required. Auto merge is off',
+      'Auto’s reply failed: Merge. Review required (mergePullRequest). Auto merge is off',
     ]);
   });
 });

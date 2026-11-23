@@ -66,8 +66,42 @@ describe('Auto merge', () => {
     await app.timers.pass(AUTO_WAIT_MS);
     expect(app.publisher.merged).toEqual([]);
 
+    app.publisher.pullRequest = { ...app.publisher.pullRequest, checks: 'pending' };
     await new SetCardAutoMergeHandler(app.cards, app.replies).execute(new SetCardAutoMergeCommand(id, true));
+    expect(app.replies.view().cards[id]?.mergeWaits).toBe('Waiting for GitHub to say whether it can merge');
+    await idle();
+    expect(app.replies.view().cards[id]).toMatchObject({ mergeWaits: 'Checks are still running' });
+    expect(app.replies.view().cards[id]?.pending).toBeUndefined();
+  });
+
+  it('merges a card turned back on only once GitHub answers anew, not on what it said before', async () => {
+    const { app, id } = await toMerge();
+    app.replies.undo(id);
+    await new SetCardAutoMergeHandler(app.cards, app.replies).execute(new SetCardAutoMergeCommand(id, true));
+    expect(app.replies.view().cards[id]?.pending).toBeUndefined();
+    await idle();
     expect(app.replies.view().cards[id]?.pending?.reply).toBe(MERGE);
+  });
+
+  it('plans nothing from GitHub’s answer to a switch set just before the server stopped', async () => {
+    const { app, id } = await toMerge();
+    app.replies.undo(id);
+    await new SetCardAutoMergeHandler(app.cards, app.replies).execute(new SetCardAutoMergeCommand(id, true));
+    app.replies.onApplicationShutdown();
+    await idle();
+    expect(app.replies.view().cards[id]?.pending).toBeUndefined();
+  });
+
+  it('does not merge when GitHub cannot answer just before the merge', async () => {
+    const { app, id } = await toMerge();
+    app.publisher.status = () => Promise.reject(new Error('gh is down'));
+    await app.timers.pass(AUTO_WAIT_MS);
+    expect(app.publisher.merged).toEqual([]);
+    expect(events(app, 'card.auto_failed')).toEqual([]);
+    expect(app.replies.view().cards[id]).toMatchObject({
+      autoMerge: true,
+      mergeWaits: 'Waiting for GitHub to say whether it can merge',
+    });
   });
 
   it('turns off and says why when GitHub refuses the merge', async () => {
@@ -78,6 +112,24 @@ describe('Auto merge', () => {
     expect(failed).toMatchObject({ merge: true });
     expect(failed?.type === 'card.auto_failed' && failed.message).toContain('review required');
     expect(app.store.get(id)?.autoMerge).toBeUndefined();
+    expect(app.replies.view().cards[id]?.mergeStopped).toContain('review required');
+  });
+
+  it('lets Auto resolve conflicts after the user undid its merge', async () => {
+    const { app, id } = await toMerge();
+    app.replies.undo(id);
+    app.publisher.pullRequest = { ...app.publisher.pullRequest, mergeable: 'conflicts' };
+    await app.timers.pass(PULL_REQUEST_CHECK_MS);
+    expect(app.replies.view().cards[id]?.pending?.reply).toBe('Update from main');
+    expect(app.replies.view().cards[id]?.held).toBeUndefined();
+  });
+
+  it('is refused once its pull request is merged', async () => {
+    const { app, id } = await toMerge();
+    await app.timers.pass(AUTO_WAIT_MS);
+    await expect(
+      new SetCardAutoMergeHandler(app.cards, app.replies).execute(new SetCardAutoMergeCommand(id, false)),
+    ).rejects.toThrow('Its pull request is merged already');
   });
 
   it('forgets what GitHub said once the card is approved again, and merges only after GitHub answers anew', async () => {

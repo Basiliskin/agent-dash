@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CardTileView } from '@agent-board/events';
-import { autoHandles, autoMergeSwitchText, autoNote, autoSwitchText, withAuto } from './auto';
+import { autoHandles, autoMergeSwitchText, autoNote, autoSwitchText, showsAutoMergeSwitch, withAuto } from './auto';
 
 const tile = { id: 'c1', title: 'T' } as CardTileView;
 const NOW = new Date('2026-11-16T10:00:00.000Z');
@@ -45,7 +45,19 @@ describe('autoNote', () => {
       kind: 'merge',
       text: 'A check failed',
     });
+    expect(autoNote({ on: false, mergeStopped: 'GitHub did not merge it' }, NOW)).toEqual({
+      kind: 'merge_stopped',
+      text: 'GitHub did not merge it',
+    });
     expect(autoNote(undefined, NOW)).toBeUndefined();
+  });
+});
+
+describe('showsAutoMergeSwitch', () => {
+  it('shows on repo work until its pull request is merged', () => {
+    expect(showsAutoMergeSwitch({ work: 'repo' })).toBe(true);
+    expect(showsAutoMergeSwitch({ work: 'repo', pullRequestMerged: true })).toBe(false);
+    expect(showsAutoMergeSwitch({ work: 'general' })).toBe(false);
   });
 });
 

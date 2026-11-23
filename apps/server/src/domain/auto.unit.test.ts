@@ -3,6 +3,7 @@ import type { BoardEvent, ReviewRequestReason } from '@agent-board/events';
 import {
   AUTO_SEND_BACKS,
   AUTO_WAIT_MS,
+  autoMergeStopped,
   autoOn,
   autoReplyFailed,
   byAuto,
@@ -318,6 +319,42 @@ describe('Auto merge', () => {
     expect(failed.card).not.toHaveProperty('autoMerge');
     expect(failed.events[0]).toMatchObject({ type: 'card.auto_failed', merge: true });
     expect(undoAutoReply(done, { id: 'approved-1', words: 'Update from main' }, context()).card.autoMerge).toBe(true);
+  });
+
+  it('still lets Auto resolve conflicts after its merge was undone or failed at the same approval', () => {
+    const at = { id: 'approved-1', words: 'Merge the pull request', merge: true };
+    const undone = undoAutoReply(done, at, context());
+    const failed = autoReplyFailed(done, at, 'Base branch was modified', context());
+    for (const { card: after, events } of [undone, failed]) {
+      expect(decideAuto(after, facts([approved, ...events], { pullRequest: CONFLICTS }))).toMatchObject({
+        kind: 'reply',
+        reply: { kind: 'update_from_main' },
+      });
+      const back = { ...after, autoMerge: true as const };
+      expect(decideAuto(back, facts([approved, ...events], { pullRequest: CONFLICTS }))).toMatchObject({
+        reply: { kind: 'update_from_main' },
+      });
+    }
+  });
+
+  it('says why it turned off when GitHub refused its merge, until the user sets the switch again', () => {
+    const at = { id: 'approved-1', words: 'Merge the pull request', merge: true };
+    const failed = autoReplyFailed(done, at, 'GitHub did not merge u: Base branch was modified', context());
+    const history = [approved, ...failed.events];
+    expect(autoMergeStopped(failed.card, history)).toBe('GitHub did not merge u: Base branch was modified');
+    const setAgain = setCardAutoMerge(failed.card, false, context()).events;
+    expect(autoMergeStopped(failed.card, [...history, ...setAgain])).toBeUndefined();
+    expect(autoMergeStopped(done, history)).toBeUndefined();
+    expect(autoMergeStopped({ ...failed.card, pullRequestMergedAt: 'now' }, history)).toBeUndefined();
+    const undone = undoAutoReply(done, at, context());
+    expect(autoMergeStopped(undone.card, [approved, ...undone.events])).toBeUndefined();
+    const otherFailure = autoReplyFailed(done, { id: 'approved-1', words: 'Update from main' }, 'x', context());
+    expect(autoMergeStopped(failed.card, [approved, ...otherFailure.events])).toBeUndefined();
+  });
+
+  it('is refused once the pull request is merged', () => {
+    const merged = { ...done, pullRequestMergedAt: 'now' };
+    expect(() => setCardAutoMerge(merged, false, context())).toThrow('Its pull request is merged already');
   });
 });
 

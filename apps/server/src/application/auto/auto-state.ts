@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { CardId } from '@agent-board/events';
 import {
+  autoMergeStopped,
   autoOn,
   decideAuto,
   hasOpenPullRequest,
@@ -32,14 +33,18 @@ export class PullRequestStatuses {
   }
 
   /**
-   * Asks GitHub about each card's pull request. One GitHub cannot answer for stays as it was, and so do conflicts
-   * while GitHub works out again whether it can merge. A pull request no longer open is forgotten.
+   * Asks GitHub about each card's pull request. One GitHub cannot answer for stays as it was, unless `forgetOnFailure`
+   * (just before a merge, when an old answer must not count); conflicts stay too while GitHub works out again whether
+   * it can merge. A pull request no longer open is forgotten.
    */
-  async refresh(cards: readonly Card[]): Promise<void> {
+  async refresh(cards: readonly Card[], forgetOnFailure = false): Promise<void> {
     await Promise.all(
       cards.map(async (card) => {
         const status = await this.publisher.status(pullRequestToMerge(card)).catch(() => undefined);
-        if (status === undefined) return;
+        if (status === undefined) {
+          if (forgetOnFailure) this.known.delete(card.id);
+          return;
+        }
         if (status.state !== 'open') {
           this.known.delete(card.id);
           return;
@@ -76,6 +81,11 @@ export class AutoState {
     return autoOn(card, this.store.on());
   }
 
+  /** Why Auto merge turned itself off for the card, when GitHub refused its merge: GitHub's message. */
+  mergeStopped(card: Card): string | undefined {
+    return autoMergeStopped(card, this.cards.history(card.id));
+  }
+
   decide(card: Card): AutoDecision {
     return decideAuto(card, {
       on: this.on(card),
@@ -93,10 +103,13 @@ export class AutoState {
     this.pullRequests.forget(id);
   }
 
-  /** Asks GitHub about the card's pull request now, such as just before Auto merge merges it. */
+  /**
+   * Asks GitHub about the card's pull request now, such as just before Auto merge merges it. If GitHub cannot answer,
+   * what it said before is forgotten, so Auto merge waits rather than merging on an old answer.
+   */
   async refreshPullRequest(id: CardId): Promise<void> {
     const card = this.cards.load(id);
-    if (hasOpenPullRequest(card)) await this.pullRequests.refresh([card]);
+    if (hasOpenPullRequest(card)) await this.pullRequests.refresh([card], true);
   }
 
   /** Asks GitHub about the pull requests of the Done cards Auto or Auto merge answers for: the cards it asked about. */

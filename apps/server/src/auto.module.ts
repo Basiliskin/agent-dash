@@ -28,7 +28,6 @@ export function autoProviders(database: symbol): Provider[] {
     SaveAutoSettingHandler,
     SetCardAutoHandler,
     SetCardAutoMergeHandler,
-    SetCardAutoMergeHandler,
     UndoAutoReplyHandler,
     SendAutoReplyNowHandler,
   ];

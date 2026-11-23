@@ -15,7 +15,8 @@
   color: inherit;
 }
 
-.auto-note.held {
+.auto-note.held,
+.auto-note.merge_stopped {
   color: var(--warn);
 }
 

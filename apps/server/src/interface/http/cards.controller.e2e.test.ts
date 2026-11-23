@@ -229,6 +229,7 @@ describe(CardsController.name, () => {
       state: 'open',
       mergeable: 'clean',
       base: 'main',
+      checks: 'passing',
     });
     const updated = await send('POST', `/cards/${card.id}/update-branch`);
     expect(updated.status).toBe(200);

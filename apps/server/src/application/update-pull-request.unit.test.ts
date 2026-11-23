@@ -64,7 +64,7 @@ describe(GetPullRequestHandler.name, () => {
       checks: 'passing',
     };
     const view = await new GetPullRequestHandler(app.cards, app.publisher).execute(new GetPullRequestQuery(card.id));
-    expect(view).toEqual({ url: URL, state: 'open', mergeable: 'conflicts', base: 'main' });
+    expect(view).toEqual({ url: URL, state: 'open', mergeable: 'conflicts', base: 'main', checks: 'passing' });
   });
 });
 

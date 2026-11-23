@@ -76,6 +76,8 @@ export interface AutoView {
   autoMerge?: true;
   /** While Auto merge is on and the pull request is not merged: what it waits for, such as a check still running. */
   mergeWaits?: string;
+  /** Auto merge turned itself off because GitHub refused its merge, and the pull request is still open: GitHub's words. */
+  mergeStopped?: string;
 }
 
 /** `GET /auto`: the switch in Settings, and what Auto does with each card that is not deleted, by card id. */

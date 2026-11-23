@@ -473,6 +473,7 @@ export type * from './templates.js';
 export type * from './limits.js';
 export type * from './session.js';
 export type * from './views.js';
+export type * from './pull-requests.js';
 export type * from './prevention.js';
 export type * from './rules-check.js';
 export type * from './ticket-cards.js';

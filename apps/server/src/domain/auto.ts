@@ -109,13 +109,32 @@ export function hasOpenPullRequest(card: Card): boolean {
   return card.column === 'done' && card.work.kind === 'repo' && card.away === undefined && open;
 }
 
-/** Why the user took this stop back from Auto: they pressed Undo, or Auto's reply failed. */
+/**
+ * Why the user took this stop back from Auto: they pressed Undo, or Auto's reply failed. Auto merge's merge answers
+ * the same approval as Auto's conflict step, but an Undo or failure of the merge turns off only Auto merge, so Auto
+ * still resolves the card's conflicts.
+ */
 function leftToUser(history: readonly BoardEvent[], stop: EventId): string | undefined {
   for (const event of history) {
-    if (event.type === 'card.auto_undone' && event.stopEventId === stop) return 'You pressed Undo';
-    if (event.type === 'card.auto_failed' && event.stopEventId === stop) return `Auto’s reply failed: ${event.message}`;
+    if (event.type !== 'card.auto_undone' && event.type !== 'card.auto_failed') continue;
+    if (event.stopEventId !== stop || event.merge === true) continue;
+    return event.type === 'card.auto_undone' ? 'You pressed Undo' : `Auto’s reply failed: ${event.message}`;
   }
   return undefined;
+}
+
+/**
+ * Why Auto merge is off for a card whose pull request is still open, when GitHub refused its merge and the user has
+ * not set the switch since: GitHub's message. Otherwise nothing.
+ */
+export function autoMergeStopped(card: Card, history: readonly BoardEvent[]): string | undefined {
+  if (card.autoMerge === true || !hasOpenPullRequest(card)) return undefined;
+  let message: string | undefined;
+  for (const event of history) {
+    if (event.type === 'card.auto_merge_set') message = undefined;
+    if (event.type === 'card.auto_failed' && event.merge === true) message = event.message;
+  }
+  return message;
 }
 
 function replyTo(card: Card, at: { stop: EventId; reason: ReviewRequestReason }, facts: AutoFacts): AutoDecision {
@@ -220,10 +239,14 @@ export function setCardAuto(card: Card, auto: boolean | null, ctx: EventContext)
   };
 }
 
-/** The user turns the card's Auto merge on or off. General work opens no pull request, so it has none. */
+/**
+ * The user turns the card's Auto merge on or off. General work opens no pull request, so it has none; a merged pull
+ * request has nothing left to merge.
+ */
 export function setCardAutoMerge(card: Card, on: boolean, ctx: EventContext): Change {
   if (card.away?.kind === 'deleted') throw new DomainError(`Card ${card.id} was deleted`);
   if (card.work.kind === 'general') throw new DomainError('General work opens no pull request to merge');
+  if (card.pullRequestMergedAt !== undefined) throw new DomainError('Its pull request is merged already');
   return {
     card: withAutoMerge(card, on),
     events: [{ id: ctx.nextId(), type: 'card.auto_merge_set', at: ctx.at, cardId: card.id, actor: USER, on }],

@@ -29,8 +29,8 @@ export class GetPullRequestHandler implements IQueryHandler<GetPullRequestQuery,
 
   async execute({ cardId }: GetPullRequestQuery): Promise<PullRequestView> {
     const ref = pullRequestToMerge(this.cards.load(cardId));
-    const { state, mergeable, base } = await this.publisher.status(ref);
-    return { url: ref.pullRequestUrl, state, mergeable, base };
+    const { state, mergeable, base, checks } = await this.publisher.status(ref);
+    return { url: ref.pullRequestUrl, state, mergeable, base, checks };
   }
 }
 
