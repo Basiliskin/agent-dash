@@ -28,7 +28,7 @@ export function editChain(card: Card, steps: readonly EditedChainStep[], ctx: Ev
   const started = card.tasks.filter((t) => t.status !== 'pending');
   const waiting = card.tasks.filter((t) => t.status === 'pending');
   const draft = steps.slice(started.length);
-  if (!started.every((task, i) => steps[i]?.taskId === task.id) || !namesOnly(draft, waiting)) {
+  if (!started.every((task, i) => sameStarted(steps[i], task)) || !namesOnly(draft, waiting)) {
     throw new DomainError('The card has moved on since you opened Edit: close it and edit again');
   }
   if (draft.length === 0) throw new DomainError('A card needs at least one task that has not started');
@@ -69,6 +69,14 @@ export function editChain(card: Card, steps: readonly EditedChainStep[], ctx: Ev
 /** The removed tasks that ran before, as cancelled tasks: they stay on the card with their history. */
 function ranBefore(removed: readonly Task[]): Task[] {
   return removed.filter((t) => t.branch !== undefined).map((t) => ({ ...t, status: 'cancelled' }));
+}
+
+/**
+ * The step shows the started task as it is. A step that changed its stop or title was a waiting task when the form
+ * opened and has started since: saving it would silently drop the user's change to it.
+ */
+function sameStarted(step: EditedChainStep | undefined, task: Task): boolean {
+  return step?.taskId === task.id && step.title.trim() === task.title && step.checkpoint === task.checkpoint;
 }
 
 /** Every id the draft names is a waiting task's, named once. */

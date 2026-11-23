@@ -31,7 +31,7 @@ The same form edits the card's chain: the tasks that have not started yet. You c
 - **Remove a task:** click **✕**. A task that ran before you sent the card back stays in the list as cancelled, so its earlier run still shows on the card.
 - **Stop after:** when it's on, the button is filled in, and the card stops for you after that task, as at a [checkpoint](needs-you.md), and the next task starts fresh. The last task never has one, since the card stops there anyway.
 
-Tasks that have started, finished or been cancelled are greyed out and stay where they are, and nothing can go before them. The card must keep at least one task that has not started. Below the chain, a line says which template it matches, if any. While an agent's plan edits wait for you, the chain can't be edited: approve them or send the card back first. If a task starts while the form is open, Save is refused: close the form and open it again. The card's history records each chain edit.
+Tasks that have started, finished or been cancelled are greyed out and stay where they are, and nothing can go before them. The card must keep at least one task that has not started. Below the chain, a line says which template it matches, if any. While an agent's plan edits wait for you, the chain can't be edited: approve them or send the card back first. If a task you moved, removed, swapped, retitled or gave a stop starts while the form is open, Save is refused, so your change to it is never lost without notice: close the form and open it again. The card's history records each chain edit.
 
 **To merge** holds the Done cards whose pull request is still open, so you can merge them from the board. Its chip has a dot while any card waits there. See [Pull requests and merging](pull-requests.md).
 

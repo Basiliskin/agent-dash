@@ -145,6 +145,20 @@ describe('editChain', () => {
     expect(() => editChain(card, [review], laterContext())).toThrow('moved on since you opened Edit');
   });
 
+  it('is refused when the next task started after its stop or title was changed in the form', () => {
+    const card = runningCard([...BUILD, { agent: 'checker', title: 'Check it' }]);
+    const form = steps(card);
+    const withStop = [step(card, 0), { ...step(card, 1), checkpoint: 'fresh' as const }, step(card, 2)];
+    const retitled = [step(card, 0), { ...step(card, 1), title: 'Review it closely' }, step(card, 2)];
+    const movedOn: Card = {
+      ...card,
+      tasks: [{ ...task(card, 0), status: 'done' }, { ...task(card, 1), status: 'running' }, task(card, 2)],
+    };
+    expect(() => editChain(movedOn, withStop, laterContext())).toThrow('The card has moved on since you opened Edit');
+    expect(() => editChain(movedOn, retitled, laterContext())).toThrow('The card has moved on since you opened Edit');
+    expect(editChain(movedOn, form, laterContext())).toBeUndefined();
+  });
+
   it('is refused when a step names a task that is not waiting, or a task twice', () => {
     const card = backlogCard(BUILD);
     const build = step(card, 0);
