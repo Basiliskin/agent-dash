@@ -42,6 +42,11 @@ export function ChainEditor({ agents, templates, steps, onSteps }: ChainEditorPr
       {picking !== undefined && (
         <AgentPicker
           agents={agents}
+          label={
+            'at' in picking
+              ? `Add at place ${String(picking.at + 1)}:`
+              : `Instead of ${steps[picking.swap]?.agent ?? ''}:`
+          }
           onPick={(agent) => {
             change(
               'at' in picking
@@ -95,6 +100,7 @@ function ChainRow({ steps, picking, onPicking, onSteps }: ChainRowProps): ReactE
             step={step}
             index={i}
             steps={steps}
+            picking={picking !== undefined && 'swap' in picking && picking.swap === i}
             onSteps={onSteps}
             onSwap={() => {
               onPicking({ swap: i });
@@ -150,18 +156,20 @@ interface StepBoxProps {
   readonly step: DraftStep;
   readonly index: number;
   readonly steps: readonly DraftStep[];
+  /** Whether the agent picker is open to give this task another agent. */
+  readonly picking: boolean;
   readonly onSteps: (steps: DraftStep[]) => void;
   readonly onSwap: () => void;
   readonly onDrag: (index: number | undefined) => void;
 }
 
 /** One task: its agent and title; a waiting one can be dragged, moved, removed, swapped and made a stop. */
-function StepBox({ step, index, steps, onSteps, onSwap, onDrag }: StepBoxProps): ReactElement {
+function StepBox({ step, index, steps, picking, onSteps, onSwap, onDrag }: StepBoxProps): ReactElement {
   const waiting = isWaiting(step);
   const last = index === steps.length - 1;
   return (
     <div
-      className={`chain-editor-step${waiting ? '' : ' started'}${step.taskId === undefined ? ' new' : ''}`}
+      className={stepClass(step, waiting, picking)}
       draggable={waiting}
       onDragStart={(e) => {
         e.dataTransfer.setData('text/plain', step.key);
@@ -172,15 +180,7 @@ function StepBox({ step, index, steps, onSteps, onSwap, onDrag }: StepBoxProps):
         onDrag(undefined);
       }}
     >
-      {waiting ? (
-        <button type="button" className="chain-editor-agent" title="Give this task another agent" onClick={onSwap}>
-          {step.agent}
-        </button>
-      ) : (
-        <span className="chain-editor-agent">
-          {step.agent} <span className="dim">{step.started}</span>
-        </span>
-      )}
+      <StepAgent step={step} waiting={waiting} picking={picking} onSwap={onSwap} />
       <span className="chain-editor-title">{step.title}</span>
       <div className="chain-editor-tools">
         {waiting && !last && (
@@ -200,6 +200,39 @@ function StepBox({ step, index, steps, onSteps, onSwap, onDrag }: StepBoxProps):
       </div>
     </div>
   );
+}
+
+interface StepAgentProps {
+  readonly step: DraftStep;
+  readonly waiting: boolean;
+  readonly picking: boolean;
+  readonly onSwap: () => void;
+}
+
+/** A task's agent: a button that opens the agent picker while the task waits, plain text with its state once started. */
+function StepAgent({ step, waiting, picking, onSwap }: StepAgentProps): ReactElement {
+  if (!waiting)
+    return (
+      <span className="chain-editor-agent">
+        {step.agent} <span className="dim">{step.started}</span>
+      </span>
+    );
+  return (
+    <button
+      type="button"
+      className="chain-editor-agent"
+      title="Give this task another agent"
+      aria-expanded={picking}
+      onClick={onSwap}
+    >
+      {step.agent}
+    </button>
+  );
+}
+
+/** A task box's class: greyed out once started, outlined when new or when the agent picker is open for it. */
+function stepClass(step: DraftStep, waiting: boolean, picking: boolean): string {
+  return `chain-editor-step${waiting ? '' : ' started'}${step.taskId === undefined ? ' new' : ''}${picking ? ' picking' : ''}`;
 }
 
 interface MoveButtonsProps {
@@ -248,14 +281,17 @@ function MoveButtons({ index, steps, onSteps, agent }: MoveButtonsProps): ReactE
 
 interface AgentPickerProps {
   readonly agents: readonly AgentView[];
+  /** What picking an agent does, shown before the agents. */
+  readonly label: string;
   readonly onPick: (agent: string) => void;
   readonly onCancel: () => void;
 }
 
 /** Every agent, to put in a gap or give a task. */
-function AgentPicker({ agents, onPick, onCancel }: AgentPickerProps): ReactElement {
+function AgentPicker({ agents, label, onPick, onCancel }: AgentPickerProps): ReactElement {
   return (
     <div className="chain-editor-picker" role="group" aria-label="Pick an agent">
+      <span className="dim">{label}</span>
       {agents.map((a) => (
         <button
           key={a.name}

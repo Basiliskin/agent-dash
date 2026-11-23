@@ -575,6 +575,20 @@ body {
   font-size: 12px;
 }
 
+/* "stop after" when on: filled, like the other pressed toggles, so it reads as on in light and dark. */
+.ui .chain-editor-tools button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--bg);
+  border-color: var(--ink);
+  font-weight: 600;
+}
+
+/* The task the agent picker is open for. */
+.ui .chain-editor-step.picking {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
 .ui .chain-editor-slot {
   align-self: center;
   padding: 2px 6px;
@@ -592,6 +606,7 @@ body {
 .ui .chain-editor-picker {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 4px;
 }
 

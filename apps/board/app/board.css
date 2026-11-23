@@ -598,6 +598,16 @@
   gap: 8px;
 }
 
+/* A running card's Edit form opens on its own line below the Edit, Pause and Kill buttons, at the panel's full width. */
+.detail-actions.row {
+  flex-wrap: wrap;
+}
+
+.detail-actions.row > .detail-edit {
+  order: 1;
+  flex-basis: 100%;
+}
+
 .board-page .lesson-box {
   display: flex;
   gap: 6px;
