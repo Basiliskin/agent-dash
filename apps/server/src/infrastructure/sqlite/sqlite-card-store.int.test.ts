@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { createCard, moveCardToReady, startCard, type Card, type EventContext } from '../../domain/card.js';
 import { skipRun } from '../../domain/schedule-runs.js';
 import { setCardAuto } from '../../domain/auto.js';
+import { editChain } from '../../domain/edit-chain.js';
 import { finishTask, type ChainRules } from '../../domain/chain.js';
 import { openDatabase } from './database.js';
 import { SqliteCardStore } from './sqlite-card-store.js';
@@ -65,6 +66,40 @@ describe(SqliteCardStore.name, () => {
     expect(store.get(card.id)?.tasks[0]).not.toHaveProperty('fixAsked');
     store.save({ card: { ...card, tasks: [{ ...task, fixAsked: true }] }, events: [] });
     expect(store.get(card.id)?.tasks[0]?.fixAsked).toBe(true);
+  });
+
+  it('deletes the tasks a chain edit removed, or gave another agent, with the edit in one save', () => {
+    const store = new SqliteCardStore(openDatabase(':memory:'));
+    const ctx = context();
+    const made = createCard(
+      {
+        title: 'T',
+        goal: 'G',
+        work: { kind: 'repo', repoPath: '/r' },
+        tasks: [
+          { agent: 'builder', title: 'Build' },
+          { agent: 'reviewer', title: 'Review' },
+          { agent: 'tester', title: 'Test' },
+        ],
+      },
+      ctx,
+    );
+    store.save(made);
+    const [build, review] = made.card.tasks;
+    if (!build || !review) fail();
+
+    const removed = editChain(made.card, [{ taskId: build.id, agent: 'builder', title: 'Build' }], ctx);
+    if (!removed) fail();
+    store.save(removed);
+    expect(store.get(made.card.id)?.tasks.map((t) => t.id)).toEqual([build.id]);
+
+    const swapped = editChain(removed.card, [{ taskId: build.id, agent: 'planner', title: 'Plan' }], ctx);
+    if (!swapped) fail();
+    store.save(swapped);
+    const tasks = store.get(made.card.id)?.tasks ?? [];
+    expect(tasks.map((t) => [t.agent, t.status])).toEqual([['planner', 'pending']]);
+    expect(tasks[0]?.id).not.toBe(build.id);
+    expect(store.history(made.card.id).filter((e) => e.type === 'card.chain_edited')).toHaveLength(2);
   });
 
   it('keeps a task’s new title once an edit to the card renamed it', () => {

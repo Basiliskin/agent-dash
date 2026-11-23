@@ -345,6 +345,10 @@ describe(CardsController.name, () => {
     const trace = (await (await send('GET', `/cards/${card.id}/trace`)).json()) as { text: string }[];
     expect(trace.map((e) => e.text)).toContain('Edited the tasks to come: reviewer → builder; added 1');
 
+    const removed = await send('PUT', `/cards/${card.id}`, { ...body, tasks: [kept] });
+    expect(removed.status).toBe(200);
+    expect((await getCard(card.id)).tasks.map((t) => t.agent)).toEqual(['builder']);
+
     const ghost = { ...body, tasks: [{ agent: 'ghost', title: 'Haunt' }] };
     expect((await send('PUT', `/cards/${card.id}`, ghost)).status).toBe(400);
     expect((await send('PUT', `/cards/${card.id}`, { ...body, tasks: [{ agent: 'builder' }] })).status).toBe(400);
