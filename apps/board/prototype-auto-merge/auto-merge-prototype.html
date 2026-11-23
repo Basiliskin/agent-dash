@@ -1,0 +1,592 @@
+<!doctype html>
+<!--
+  PROTOTYPE — throwaway, not production code.
+  Question: how should a card say "merge my pull request by itself", and when does the server do it?
+  (where the switch is set, how it relates to Auto, what it waits for on GitHub, and what stops it)
+  Everything is in memory. Open the file in a browser; nothing to install.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>PROTOTYPE · Auto merge</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #fff;
+        --fg: #1b1b1f;
+        --mute: #6b6b76;
+        --line: #d9d9e0;
+        --ok: #1a7f37;
+        --bad: #c62828;
+        --warn: #a15c00;
+        --acc: #3b5bdb;
+        --chip: #f1f2f6;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #16171b;
+          --fg: #e8e8ee;
+          --mute: #9a9aa6;
+          --line: #33343c;
+          --chip: #24252c;
+          --acc: #7b93ff;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font:
+          14px/1.45 system-ui,
+          sans-serif;
+        background: var(--bg);
+        color: var(--fg);
+      }
+      header {
+        padding: 10px 16px;
+        border-bottom: 1px solid var(--line);
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      header b.proto {
+        background: #ffd43b;
+        color: #000;
+        padding: 2px 8px;
+        border-radius: 4px;
+      }
+      main {
+        display: grid;
+        grid-template-columns: 340px 1fr 380px;
+        gap: 0;
+        min-height: calc(100vh - 50px);
+      }
+      section {
+        padding: 12px 16px;
+        border-right: 1px solid var(--line);
+        overflow: auto;
+      }
+      h2 {
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--mute);
+        margin: 16px 0 6px;
+      }
+      h2:first-child {
+        margin-top: 0;
+      }
+      button {
+        font: inherit;
+        padding: 4px 10px;
+        margin: 2px 4px 2px 0;
+        border: 1px solid var(--line);
+        background: var(--chip);
+        color: var(--fg);
+        border-radius: 6px;
+        cursor: pointer;
+      }
+      button:hover {
+        border-color: var(--acc);
+      }
+      button:disabled {
+        opacity: 0.4;
+        cursor: default;
+      }
+      button.on {
+        background: var(--acc);
+        color: #fff;
+        border-color: var(--acc);
+      }
+      .row {
+        margin: 4px 0;
+      }
+      .choice {
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 8px;
+        margin: 6px 0;
+      }
+      .choice label {
+        display: block;
+        margin: 2px 0;
+        cursor: pointer;
+      }
+      .choice .q {
+        font-weight: 600;
+        margin-bottom: 4px;
+      }
+      .hint {
+        color: var(--mute);
+        font-size: 12px;
+      }
+      .tile {
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 12px;
+        margin-bottom: 12px;
+      }
+      .tile h3 {
+        margin: 0 0 4px;
+        font-size: 15px;
+      }
+      .pill {
+        display: inline-block;
+        padding: 1px 8px;
+        border-radius: 99px;
+        background: var(--chip);
+        font-size: 12px;
+        margin-right: 4px;
+      }
+      .pill.ok {
+        color: var(--ok);
+      }
+      .pill.bad {
+        color: var(--bad);
+      }
+      .pill.warn {
+        color: var(--warn);
+      }
+      .note {
+        padding: 6px 8px;
+        border-radius: 6px;
+        background: var(--chip);
+        margin: 6px 0;
+      }
+      .note.bad {
+        color: var(--bad);
+      }
+      .note.ok {
+        color: var(--ok);
+      }
+      .switch {
+        display: inline-flex;
+        gap: 6px;
+        align-items: center;
+      }
+      .form {
+        border: 1px dashed var(--line);
+        border-radius: 10px;
+        padding: 10px;
+        margin-bottom: 12px;
+      }
+      pre {
+        font:
+          12px/1.4 ui-monospace,
+          monospace;
+        white-space: pre-wrap;
+        margin: 0;
+      }
+      ol.events {
+        padding-left: 18px;
+        font:
+          12px/1.5 ui-monospace,
+          monospace;
+      }
+      ol.events li.auto {
+        color: var(--acc);
+      }
+      .why {
+        font-size: 12px;
+        color: var(--mute);
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <b class="proto">PROTOTYPE</b>
+      <span><b>Auto merge</b> — should this card's pull request merge itself, and when?</span>
+      <span class="hint"
+        >State is in memory. Pick the open choices on the left, then push a card through with the buttons.</span
+      >
+      <button onclick="reset()">Reset card</button>
+    </header>
+    <main>
+      <!-- LEFT: open choices + scenario buttons -->
+      <section>
+        <h2>Open choices (the decision)</h2>
+        <div id="choices"></div>
+
+        <h2>Settings &amp; project (the user)</h2>
+        <div id="settingsCtl"></div>
+
+        <h2>Push the card through (agents, the user, GitHub)</h2>
+        <div id="actions"></div>
+        <h2>Time</h2>
+        <button onclick="tick(1)">+1 s</button>
+        <button onclick="tick(5)">+5 s</button>
+        <button onclick="tick(60)">+1 min (GitHub poll)</button>
+      </section>
+
+      <!-- MIDDLE: how it looks -->
+      <section>
+        <h2>New card form (only the part this changes)</h2>
+        <div id="form"></div>
+        <h2>Card tile / panel</h2>
+        <div id="tile"></div>
+        <h2>Rules in force with these choices</h2>
+        <div id="rules" class="hint"></div>
+      </section>
+
+      <!-- RIGHT: full state + events -->
+      <section style="border-right: 0">
+        <h2>Events (newest last)</h2>
+        <ol class="events" id="events"></ol>
+        <h2>Full state</h2>
+        <pre id="state"></pre>
+      </section>
+    </main>
+
+    <script>
+      // ---------- Open choices ----------
+      const CHOICES = {
+        where: {
+          q: 'Where is it set?',
+          opts: {
+            card: 'On the card only (New card form + card switch). Default off.',
+            project: 'Project default, card can override (like Auto follows Settings).',
+            settings: 'Settings default, card can override.',
+          },
+        },
+        needsAuto: {
+          q: 'How does it relate to Auto?',
+          opts: {
+            independent: "Its own switch. Merges after any approval, the user's or Auto's.",
+            underAuto: 'Part of Auto: only acts while Auto is on for the card.',
+          },
+        },
+        waitFor: {
+          q: 'What must GitHub say before it merges?',
+          opts: {
+            clean: 'Mergeable (no conflicts). Checks are left to GitHub: if it refuses, the card waits.',
+            checks: 'Mergeable AND every check passed (needs reading checks: new).',
+          },
+        },
+        countdown: {
+          q: 'How does it fire?',
+          opts: {
+            undo: "5 s countdown with Undo / Send now, like Auto's replies.",
+            immediate: 'Right away, no Undo (the switch was the decision).',
+          },
+        },
+        afterUpdate: {
+          q: 'After Update from main hit conflicts and the fix is approved again…',
+          opts: {
+            keep: 'Auto merge stays on: it merges once clean again.',
+            drop: 'Auto merge turns off: a conflict fix is merged by hand.',
+          },
+        },
+      };
+      const choice = {
+        where: 'card',
+        needsAuto: 'independent',
+        waitFor: 'clean',
+        countdown: 'undo',
+        afterUpdate: 'keep',
+      };
+
+      // ---------- State ----------
+      let settings, project, card, events, now;
+      function reset() {
+        settings = { auto: true, autoMerge: false };
+        project = { name: 'agent-dash', autoMerge: false };
+        card = {
+          title: 'Auto merge',
+          column: 'Running',
+          autoOwn: undefined,
+          autoMergeOwn: false /* set in form */,
+          created: false,
+          chainDone: false,
+          approvals: 0,
+          conflictFix: false,
+          pr: undefined, // {state, mergeable, checks}
+          pending: undefined, // {reply, dueAt}
+          held: undefined,
+          undone: false,
+        };
+        events = [];
+        now = 0;
+        form = { autoMerge: undefined };
+        render();
+      }
+      let form = { autoMerge: undefined };
+
+      function log(type, data = {}, auto = false) {
+        events.push({ t: now, type, ...data, ...(auto ? { auto: true } : {}) });
+      }
+
+      // ---------- Derived ----------
+      function autoOn() {
+        return card.autoOwn ?? settings.auto;
+      }
+      function autoMergeDefault() {
+        if (choice.where === 'project') return project.autoMerge;
+        if (choice.where === 'settings') return settings.autoMerge;
+        return false;
+      }
+      function autoMergeOn() {
+        const own = card.autoMergeOwn;
+        const on = own === undefined ? autoMergeDefault() : own;
+        if (choice.needsAuto === 'underAuto' && !autoOn()) return false;
+        return on;
+      }
+      function autoMergeSource() {
+        if (choice.where === 'card') return 'this card';
+        return card.autoMergeOwn === undefined
+          ? `follows ${choice.where === 'project' ? 'project' : 'Settings'}`
+          : 'this card only';
+      }
+
+      /** Why auto merge is not merging right now (undefined = it may merge). */
+      function mergeBlocker() {
+        const pr = card.pr;
+        if (!autoMergeOn())
+          return choice.needsAuto === 'underAuto' && !autoOn() ? 'Auto is off for this card' : 'Auto merge is off';
+        if (card.column !== 'Done' || !pr) return 'no pull request yet';
+        if (pr.state === 'merged') return 'already merged';
+        if (pr.state === 'closed') return 'closed on GitHub';
+        if (card.undone) return 'you pressed Undo: Merge PR is yours';
+        if (pr.mergeable === 'unknown') return 'GitHub is still checking it';
+        if (pr.mergeable === 'conflicts') return `conflicts with main${autoOn() ? ' (Auto updates it from main)' : ''}`;
+        if (choice.waitFor === 'checks') {
+          if (pr.checks === 'pending') return 'checks still running';
+          if (pr.checks === 'failing') return 'a check failed';
+        }
+        return undefined;
+      }
+
+      // Server's loop: called after every action and tick.
+      function serverStep() {
+        // Auto approving finished work (existing behaviour, simplified, no countdown shown here for brevity).
+        if (card.column === 'Needs review' && autoOn() && !card.pending) {
+          card.pending = { reply: card.pr ? 'Approve & update PR' : 'Approve & open PR', dueAt: now + 5 };
+        }
+        // Auto merge
+        if (card.column === 'Done' && !card.pending) {
+          const b = mergeBlocker();
+          card.held = b;
+          if (b === undefined) {
+            if (choice.countdown === 'undo') card.pending = { reply: 'Merge PR', dueAt: now + 5 };
+            else doMerge(true);
+          }
+        }
+        // Pending reply became invalid?
+        if (card.pending?.reply === 'Merge PR' && mergeBlocker() !== undefined) {
+          log('card.auto_merge_cancelled', { why: mergeBlocker() }, true);
+          card.pending = undefined;
+        }
+        // Fire due replies
+        if (card.pending && now >= card.pending.dueAt) {
+          const r = card.pending.reply;
+          card.pending = undefined;
+          if (r === 'Merge PR') doMerge(true);
+          else approve(true);
+        }
+      }
+
+      // ---------- Commands ----------
+      function createCard() {
+        card.created = true;
+        card.autoMergeOwn = choice.where === 'card' ? (form.autoMerge ?? false) : form.autoMerge;
+        log('card.created', { autoMerge: card.autoMergeOwn ?? `(follows ${choice.where})` });
+        card.column = 'Running';
+      }
+      function finishChain() {
+        card.chainDone = true;
+        card.column = 'Needs review';
+        log('task.completed', { handoff: 'Done/Found/Left/Risks' });
+      }
+      function approve(auto = false) {
+        card.approvals++;
+        card.column = 'Done';
+        if (!card.pr) {
+          card.pr = { state: 'open', mergeable: 'unknown', checks: 'pending' };
+          log('card.approved', { pr: 'opened draft #42' }, auto);
+        } else {
+          card.pr.mergeable = 'unknown';
+          card.pr.checks = 'pending';
+          log('card.approved', { pr: 'pushed to #42' }, auto);
+        }
+        if (card.conflictFix && choice.afterUpdate === 'drop' && card.autoMergeOwn !== false) {
+          card.autoMergeOwn = false;
+          log('card.auto_merge_set', { on: false, why: 'conflict fix is merged by hand' });
+        }
+        card.conflictFix = false;
+        card.undone = false;
+      }
+      function doMerge(auto) {
+        const b = auto ? undefined : card.pr?.mergeable === 'conflicts' ? 'conflicts' : undefined;
+        if (b) return;
+        // GitHub may still refuse (required checks / reviews) when we do not read checks ourselves.
+        if (choice.waitFor === 'clean' && card.pr.checks === 'failing') {
+          log(
+            auto ? 'card.auto_failed' : '(refused, nothing recorded)',
+            { why: 'GitHub: required check failed' },
+            auto,
+          );
+          if (auto) {
+            card.undone = true;
+          }
+          return;
+        }
+        card.pr.state = 'merged';
+        log('card.pull_request_merged', { rulesCheck: 'added to rule check card', unblocks: 'ticket cards' }, auto);
+      }
+      function undo() {
+        log('card.auto_undone', { stop: card.pending.reply });
+        card.pending = undefined;
+        card.undone = true;
+      }
+      function sendNow() {
+        card.pending.dueAt = now;
+      }
+      function github(patch) {
+        Object.assign(card.pr, patch);
+        log('(github)', patch);
+      }
+      function updateFromMain(conflicts) {
+        if (conflicts) {
+          card.column = 'Running';
+          card.conflictFix = true;
+          card.chainDone = false;
+          card.pr.mergeable = 'unknown';
+          log('card.reopened_for_conflicts', { task: 'builder merges main in' }, autoOn());
+        } else {
+          card.pr.mergeable = 'unknown';
+          card.pr.checks = 'pending';
+          log('card.branch_updated', {}, autoOn());
+        }
+      }
+      function setCardAutoMerge(v) {
+        card.autoMergeOwn = v;
+        card.undone = false;
+        log('card.auto_merge_set', { on: v ?? null });
+      }
+      function tick(s) {
+        now += s;
+        serverStep();
+        render();
+      }
+      function act(fn) {
+        return () => {
+          fn();
+          serverStep();
+          render();
+        };
+      }
+
+      // ---------- Render ----------
+      function render() {
+        // choices
+        document.getElementById('choices').innerHTML = Object.entries(CHOICES)
+          .map(
+            ([k, c]) =>
+              `<div class="choice"><div class="q">${c.q}</div>` +
+              Object.entries(c.opts)
+                .map(
+                  ([v, t]) =>
+                    `<label><input type="radio" name="${k}" value="${v}" ${choice[k] === v ? 'checked' : ''} onchange="choice['${k}']='${v}';serverStep();render()"> ${t}</label>`,
+                )
+                .join('') +
+              `</div>`,
+          )
+          .join('');
+
+        document.getElementById('settingsCtl').innerHTML =
+          `<div class="row">Settings · Auto: <button class="${settings.auto ? 'on' : ''}" onclick="settings.auto=!settings.auto;serverStep();render()">${settings.auto ? 'on' : 'off'}</button></div>` +
+          (choice.where === 'settings'
+            ? `<div class="row">Settings · Auto merge new cards: <button class="${settings.autoMerge ? 'on' : ''}" onclick="settings.autoMerge=!settings.autoMerge;serverStep();render()">${settings.autoMerge ? 'on' : 'off'}</button></div>`
+            : '') +
+          (choice.where === 'project'
+            ? `<div class="row">Project ${project.name} · Auto merge: <button class="${project.autoMerge ? 'on' : ''}" onclick="project.autoMerge=!project.autoMerge;serverStep();render()">${project.autoMerge ? 'on' : 'off'}</button></div>`
+            : '') +
+          `<div class="row">This card · Auto: <button onclick="card.autoOwn=!autoOn();log('card.auto_set',{on:card.autoOwn});serverStep();render()">${autoOn() ? 'on' : 'off'}</button></div>`;
+
+        const pr = card.pr;
+        const A = (label, fn, enabled = true) =>
+          `<button ${enabled ? '' : 'disabled'} onclick="(${fn})()">${label}</button>`;
+        document.getElementById('actions').innerHTML = [
+          `<div class="row">${A('Create card', 'act(createCard)', !card.created)} ${A('Chain finishes', 'act(finishChain)', card.created && card.column === 'Running')} ${A('User: Approve', 'act(()=>approve(false))', card.column === 'Needs review')}</div>`,
+          `<div class="row">GitHub: ${A('mergeable', "act(()=>github({mergeable:'clean'}))", !!pr && pr.state === 'open')} ${A('conflicts', "act(()=>github({mergeable:'conflicts'}))", !!pr && pr.state === 'open')} ${A('checks pass', "act(()=>github({checks:'passing'}))", !!pr && pr.state === 'open')} ${A('check fails', "act(()=>github({checks:'failing'}))", !!pr && pr.state === 'open')}</div>`,
+          `<div class="row">${A('User: Update from main (clean)', 'act(()=>updateFromMain(false))', !!pr && pr.state === 'open' && card.column === 'Done')} ${A('…(conflicts)', 'act(()=>updateFromMain(true))', !!pr && pr.state === 'open' && card.column === 'Done')}</div>`,
+          `<div class="row">${A('User: Merge PR', 'act(()=>doMerge(false))', !!pr && pr.state === 'open' && card.column === 'Done' && pr.mergeable !== 'conflicts')} ${A('Merged on GitHub', "act(()=>github({state:'merged'}))", !!pr && pr.state === 'open')}</div>`,
+        ].join('');
+
+        // form
+        const formDefault = choice.where === 'card' ? false : autoMergeDefault();
+        const formVal = form.autoMerge ?? formDefault;
+        document.getElementById('form').innerHTML = card.created
+          ? `<div class="form hint">Card created. The form showed: “Merge the pull request by itself when GitHub can”.</div>`
+          : `<div class="form"><label><input type="checkbox" ${formVal ? 'checked' : ''} onchange="form.autoMerge=this.checked;render()"> <b>Auto merge</b> — merge the pull request by itself once ${choice.waitFor === 'checks' ? 'GitHub can merge it and its checks pass' : 'GitHub can merge it'}</label>
+       <div class="hint">${choice.where === 'card' ? 'Off unless ticked.' : `Default from ${choice.where === 'project' ? 'project ' + project.name : 'Settings'}: ${formDefault ? 'on' : 'off'}${form.autoMerge !== undefined ? ' · changed for this card' : ''}`}
+       ${choice.needsAuto === 'underAuto' ? ' · only while Auto is on' : ''}</div></div>`;
+
+        // tile
+        const b = card.column === 'Done' ? mergeBlocker() : undefined;
+        const prLine = !pr
+          ? ''
+          : pr.state === 'merged'
+            ? '<span class="pill ok">Merged</span>'
+            : `<span class="pill ${pr.mergeable === 'clean' ? 'ok' : pr.mergeable === 'conflicts' ? 'bad' : ''}">#42 ${pr.mergeable}</span>` +
+              `<span class="pill ${pr.checks === 'passing' ? 'ok' : pr.checks === 'failing' ? 'bad' : 'warn'}">checks ${pr.checks}</span>`;
+        const group = card.column === 'Done' ? (pr && pr.state !== 'merged' ? 'To merge' : 'Done') : card.column;
+        const amOn = autoMergeOn();
+        let note = '';
+        if (card.pending)
+          note = `<div class="note">Auto: <b>${card.pending.reply}</b> in ${Math.max(0, card.pending.dueAt - now)}s <button onclick="act(undo)()">Undo</button><button onclick="act(sendNow)()">Send now</button></div>`;
+        else if (card.column === 'Done' && pr?.state === 'open' && amOn)
+          note = `<div class="note ${b && /fail|Undo|closed|refused/.test(b) ? 'bad' : ''}">Auto merge waits: ${b}</div>`;
+        else if (pr?.state === 'merged')
+          note = `<div class="note ok">Merged${events.some((e) => e.type === 'card.pull_request_merged' && e.auto) ? ' by Auto merge' : ''}.</div>`;
+        document.getElementById('tile').innerHTML = `<div class="tile">
+    <div class="hint">${group}</div>
+    <h3>${card.title}</h3>
+    <div>${prLine}</div>
+    ${note}
+    <div class="row switch">
+      <button class="${autoOn() ? 'on' : ''}">Auto ${autoOn() ? 'on' : 'off'}</button>
+      <button class="${amOn ? 'on' : ''}" onclick="act(()=>setCardAutoMerge(!autoMergeOn()))()">Auto merge ${amOn ? 'on' : 'off'} · ${autoMergeSource()}</button>
+      ${choice.where !== 'card' && card.autoMergeOwn !== undefined ? `<button onclick="act(()=>setCardAutoMerge(undefined))()">Follow ${choice.where === 'project' ? 'project' : 'Settings'}</button>` : ''}
+    </div>
+    ${choice.needsAuto === 'underAuto' && !autoOn() && (card.autoMergeOwn ?? autoMergeDefault()) ? '<div class="why">Auto merge is set but Auto is off, so it does nothing.</div>' : ''}
+  </div>`;
+
+        document.getElementById('rules').innerHTML = `<ul>
+    <li>Set: ${CHOICES.where.opts[choice.where]}</li>
+    <li>${CHOICES.needsAuto.opts[choice.needsAuto]}</li>
+    <li>Waits for: ${CHOICES.waitFor.opts[choice.waitFor]}</li>
+    <li>Fires: ${CHOICES.countdown.opts[choice.countdown]}</li>
+    <li>Conflict fix: ${CHOICES.afterUpdate.opts[choice.afterUpdate]}</li>
+    <li>Always: a merge records <code>card.pull_request_merged</code> with <code>auto: true</code>, so rule check cards and ticket-card unblocking follow as for Merge PR. Turning the switch on for a card already in To merge counts.</li>
+  </ul>`;
+
+        document.getElementById('events').innerHTML = events
+          .map((e) => {
+            const { t, type, auto, ...rest } = e;
+            return `<li class="${auto ? 'auto' : ''}">[${t}s] ${type}${auto ? ' (auto)' : ''} ${Object.keys(rest).length ? JSON.stringify(rest) : ''}</li>`;
+          })
+          .join('');
+        document.getElementById('state').textContent = JSON.stringify(
+          {
+            now,
+            choice,
+            settings,
+            project: choice.where === 'project' ? project : undefined,
+            derived: {
+              autoOn: autoOn(),
+              autoMergeOn: amOn,
+              blocker: card.column === 'Done' ? (mergeBlocker() ?? null) : null,
+              group,
+            },
+            card,
+          },
+          null,
+          2,
+        );
+      }
+      reset();
+    </script>
+  </body>
+</html>
