@@ -34,6 +34,22 @@ describe(NewCards.name, () => {
     expect(app.folders.created).toEqual([]);
   });
 
+  it('gives the card a chain composed for it alone, checked as a template’s would be', async () => {
+    const app = fakeApp();
+    const tasks = [
+      { agent: 'investigator', title: ' Look ', checkpoint: 'fresh' as const },
+      { agent: 'builder', title: 'Build' },
+    ];
+    const change = await app.newCards.change({ ...input, tasks });
+    expect(change.card.tasks.map((t) => [t.agent, t.title, t.checkpoint])).toEqual([
+      ['investigator', 'Look', 'fresh'],
+      ['builder', 'Build', undefined],
+    ]);
+    expect(change.events[0]).not.toHaveProperty('template');
+    await expect(app.newCards.change({ ...input, tasks: [{ agent: 'ghost', title: 'G' }] })).rejects.toThrow('ghost');
+    await expect(app.newCards.change({ ...input, tasks: [] })).rejects.toThrow('at least one task');
+  });
+
   it('reads a picked name as the template by that name, or else as an agent', async () => {
     const app = fakeApp();
     expect(await app.newCards.chainFor('build')).toEqual({ template: 'build' });

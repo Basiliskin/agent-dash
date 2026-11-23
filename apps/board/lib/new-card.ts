@@ -1,4 +1,5 @@
 import type { AgentView, TemplateView } from '@agent-board/events';
+import type { ChainPick, ComposedStep } from './chain-composer';
 
 /** A chain template as a tile in the create form: its name, its agents in order, and when to pick it. */
 export interface ChainTile {
@@ -43,6 +44,8 @@ export interface NewCardInput {
   readonly projectId?: string;
   readonly template?: string;
   readonly agent?: string;
+  /** A chain composed for this card alone. */
+  readonly tasks?: readonly ComposedStep[];
 }
 
 /** Where a new card works: general work or the project's repo, and its project, if one is picked. */
@@ -52,19 +55,17 @@ export interface CardPlace {
 }
 
 /**
- * The request for a new card from the form's fields: the choice names either a template or an agent, `general`
- * asks for general work, with no repo, and an empty project id means no project.
+ * The request for a new card from the form's fields: the chain is a template, an agent, a chain for this card only
+ * or nothing, `general` asks for general work, with no repo, and an empty project id means no project.
  */
-export function newCardInput(title: string, goal: string, choice: string, place: CardPlace = {}): NewCardInput {
-  const base = {
+export function newCardInput(title: string, goal: string, chain: ChainPick, place: CardPlace = {}): NewCardInput {
+  return {
     title,
     goal,
     ...(place.general ? { work: 'general' as const } : {}),
     ...(place.projectId ? { projectId: place.projectId } : {}),
+    ...chain,
   };
-  if (choice.startsWith('template:')) return { ...base, template: choice.slice('template:'.length) };
-  if (choice.startsWith('agent:')) return { ...base, agent: choice.slice('agent:'.length) };
-  return base;
 }
 
 /** The form's choice between the two kinds of work, with what each means. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { UnknownTemplateError } from '../application/ports.js';
@@ -77,5 +77,45 @@ describe(FileTemplateCatalog.name, () => {
     [JSON.stringify({ summary: 'x', tasks: [{ agent: 'a', title: 't', checkpoint: true, then: 'x' }] }), '"then" is'],
   ])('refuses a template file holding %s', async (content, message) => {
     await expect(new FileTemplateCatalog(templatesDir({ 't.json': content })).template('t')).rejects.toThrow(message);
+  });
+
+  it('writes a new template as a person would, and reads it back the same', async () => {
+    const dir = join(templatesDir({}), 'templates');
+    const catalog = new FileTemplateCatalog(dir);
+    const template = {
+      name: 'grill-plan',
+      summary: 'Question, then plan',
+      tasks: [
+        { agent: 'griller', title: 'Question the goal', checkpoint: 'fresh' as const },
+        { agent: 'planner', title: 'Plan it', checkpoint: 'continue' as const },
+        { agent: 'builder', title: 'Build it' },
+      ],
+    };
+    await catalog.create(template);
+    expect(await catalog.template('grill-plan')).toEqual(template);
+    expect(readFileSync(join(dir, 'grill-plan.json'), 'utf8')).toBe(
+      `${JSON.stringify(
+        {
+          summary: 'Question, then plan',
+          tasks: [
+            { agent: 'griller', title: 'Question the goal', checkpoint: true },
+            { agent: 'planner', title: 'Plan it', checkpoint: true, then: 'continue' },
+            { agent: 'builder', title: 'Build it' },
+          ],
+        },
+        null,
+        2,
+      )}\n`,
+    );
+  });
+
+  it('never writes over a template, a name that is not a file name, or a file the reader would refuse', async () => {
+    const dir = templatesDir({ 'build.json': BUILD });
+    const catalog = new FileTemplateCatalog(dir);
+    const tasks = [{ agent: 'builder', title: 'B' }];
+    await expect(catalog.create({ name: 'build', summary: 'new', tasks })).rejects.toThrow('EEXIST');
+    expect(readFileSync(join(dir, 'build.json'), 'utf8')).toBe(BUILD);
+    await expect(catalog.create({ name: '../x', summary: 's', tasks })).rejects.toBeInstanceOf(UnknownTemplateError);
+    await expect(catalog.create({ name: 'empty', summary: 's', tasks: [] })).rejects.toThrow('needs "tasks"');
   });
 });

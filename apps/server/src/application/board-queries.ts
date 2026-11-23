@@ -43,7 +43,7 @@ export class GetTemplatesHandler implements IQueryHandler<GetTemplatesQuery, Tem
     return (await this.templates.list()).map((t) => ({
       name: t.name,
       summary: t.summary,
-      tasks: t.tasks.map((task) => ({ agent: task.agent, title: task.title })),
+      tasks: t.tasks.map((task) => ({ ...task })),
     }));
   }
 }

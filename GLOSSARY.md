@@ -64,6 +64,10 @@ _Avoid_: Pipeline, workflow, plan graph
 A named chain a new card can start from, such as investigator, then planner, then builder, then reviewer.
 _Avoid_: Preset, recipe, workflow
 
+**Composed chain**:
+A chain the user builds for a new card by clicking agents in order, in the New card dialog. It filters the templates to those that start the same way; one that matches no template goes to that card only, or can be saved as a template.
+_Avoid_: Custom chain, ad-hoc chain, one-off chain
+
 **Checkpoint**:
 A step in a template after which the card stops for the user's review although tasks remain. The next task either continues from the checkpoint's work or starts fresh, carrying forward only what was said.
 _Avoid_: Gate, pause point, approval step

@@ -31,6 +31,7 @@ import type {
 import type { TriggerBody } from '../lib/trigger-form';
 import type { AttachmentBody } from '../lib/attachments';
 import type { NewCardInput } from '../lib/new-card';
+import type { NewTemplateBody } from '../lib/chain-composer';
 import type { NewAgentBody } from '../lib/new-agent';
 import type { LimitKey } from '../lib/settings';
 
@@ -84,6 +85,8 @@ interface ServerApi {
   /** Makes `agents/<name>/` from a skill folder; answers with every agent. */
   createAgent(body: NewAgentBody): Promise<AgentView[]>;
   templates(): Promise<TemplateView[]>;
+  /** Makes `templates/<name>.json` from a composed chain; answers with every template. */
+  createTemplate(body: NewTemplateBody): Promise<TemplateView[]>;
   trace(id: string): Promise<TraceEntryView[]>;
   files(id: string): Promise<WorkFileView[]>;
   file(id: string, path: string): Promise<WorkFileContentView>;
@@ -180,6 +183,7 @@ export const serverApi: ServerApi = {
   agents: () => call('/agents'),
   createAgent: (body) => call('/agents', { method: 'POST', body: JSON.stringify(body) }),
   templates: () => call('/templates'),
+  createTemplate: (body) => call('/templates', { method: 'POST', body: JSON.stringify(body) }),
   trace: (id) => call(`/cards/${id}/trace`),
   files: (id) => call(`/cards/${id}/files`),
   file: (id, path) => call(`/cards/${id}/file?path=${encodeURIComponent(path)}`),

@@ -11,6 +11,7 @@ import type {
   TaskId,
   TriggerEvent,
   AgentEvent,
+  TemplateEvent,
   TriggerFields,
   WorkFileContentView,
   WorkFileView,
@@ -563,8 +564,8 @@ export class FakeWebhooks extends WebhookCatalog {
 
 /** The record of schedule, webhook and agent changes, in memory. */
 export class FakeTriggerLog extends TriggerLog {
-  readonly events: (TriggerEvent | AgentEvent)[] = [];
-  append(event: TriggerEvent | AgentEvent): void {
+  readonly events: (TriggerEvent | AgentEvent | TemplateEvent)[] = [];
+  append(event: TriggerEvent | AgentEvent | TemplateEvent): void {
     this.events.push(event);
   }
 }
@@ -643,6 +644,10 @@ export class FakeTemplates extends TemplateCatalog {
   template(name: string): Promise<Template> {
     const found = this.templates.find((t) => t.name === name);
     return found ? Promise.resolve(found) : Promise.reject(new UnknownTemplateError(name));
+  }
+  create(template: Template): Promise<void> {
+    this.templates.push(template);
+    return Promise.resolve();
   }
 }
 

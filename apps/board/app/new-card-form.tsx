@@ -4,8 +4,10 @@ import Link from 'next/link';
 import { useState, type ReactElement } from 'react';
 import type { AgentView, ProjectView, TemplateView } from '@agent-board/events';
 import { removePlaceholder, type AttachmentBody } from '../lib/attachments';
-import { WORK_CHOICES, chainChoices, needsProject, newCardInput, type NewCardInput } from '../lib/new-card';
+import { chainPick, type ComposedStep, type NewTemplateBody } from '../lib/chain-composer';
+import { WORK_CHOICES, needsProject, newCardInput, type NewCardInput } from '../lib/new-card';
 import { pickedProject, projectChoices } from '../lib/projects';
+import { ChainComposer } from './chain-composer';
 import { useModal } from './use-modal';
 import { AttachableTextarea, AttachmentTray, useAttachmentDraft, type AttachmentDraft } from './attachments';
 
@@ -19,6 +21,8 @@ interface NewCardFormProps {
   readonly error: string | undefined;
   /** `files` reads the goal's attachments for the request. */
   readonly onCreate: (input: NewCardInput, files: () => Promise<AttachmentBody[]>) => void;
+  /** Saves the composed chain as a template; the templates come back with it. */
+  readonly onSaveTemplate: (body: NewTemplateBody) => void;
   readonly onClose: () => void;
   /** The card is being added: the form takes no second submit. */
   readonly busy: boolean;
@@ -32,7 +36,7 @@ export function NewCardForm(props: NewCardFormProps): ReactElement {
   const { onCreate, onClose } = props;
   const [title, setTitle] = useState('');
   const [goal, setGoal] = useState('');
-  const [choice, setChoice] = useState('agent:builder');
+  const [steps, setSteps] = useState<readonly ComposedStep[]>([]);
   const draft = useAttachmentDraft();
   const place = useCardPlace(props.projects, props.startProject);
   const modal = useModal(onClose);
@@ -43,7 +47,8 @@ export function NewCardForm(props: NewCardFormProps): ReactElement {
           event.preventDefault();
           // ⌘/Ctrl+Enter submits past the disabled Add button, so the same rule is checked here.
           if (place.noProject || props.busy) return;
-          onCreate(newCardInput(title, goal, choice, { general: place.general, projectId: place.project }), draft.body);
+          const chain = chainPick(steps, props.templates);
+          onCreate(newCardInput(title, goal, chain, { general: place.general, projectId: place.project }), draft.body);
         }}
         onKeyDown={(event) => {
           if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
@@ -56,7 +61,14 @@ export function NewCardForm(props: NewCardFormProps): ReactElement {
           <PlaceLine place={place} />
           <CardText title={title} goal={goal} setTitle={setTitle} setGoal={setGoal} draft={draft} />
         </div>
-        <ChainPicker agents={props.agents} templates={props.templates} choice={choice} onChoose={setChoice} />
+        <ChainComposer
+          agents={props.agents}
+          templates={props.templates}
+          steps={steps}
+          onSteps={setSteps}
+          onSaveTemplate={props.onSaveTemplate}
+          busy={props.busy}
+        />
         {props.error !== undefined && <p className="error new-card-error">{props.error}</p>}
         <FormFoot place={place} busy={props.busy} />
       </form>
@@ -179,55 +191,6 @@ function WorkToggle({ place }: { readonly place: CardPlace }): ReactElement {
           {w.label}
         </button>
       ))}
-    </div>
-  );
-}
-
-interface ChainPickerProps {
-  readonly agents: readonly AgentView[];
-  readonly templates: readonly TemplateView[];
-  readonly choice: string;
-  readonly onChoose: (choice: string) => void;
-}
-
-/** The chain templates as tiles showing their agents, then a row for picking one agent alone. */
-function ChainPicker({ agents, templates, choice, onChoose }: ChainPickerProps): ReactElement {
-  const choices = chainChoices(templates, agents);
-  return (
-    <div className="new-card-chain" role="group" aria-label="Chain">
-      <div className="new-card-tiles">
-        {choices.chains.map((c) => (
-          <button
-            key={c.value}
-            type="button"
-            title={c.summary}
-            aria-pressed={choice === c.value}
-            onClick={() => {
-              onChoose(c.value);
-            }}
-          >
-            <span className="new-card-tile-name">{c.name}</span>
-            <span className="new-card-tile-agents">{c.agents.join(' → ')}</span>
-            <span className="new-card-tile-when">{c.when}</span>
-          </button>
-        ))}
-      </div>
-      <div className="new-card-alone">
-        One agent alone:
-        {choices.agents.map((a) => (
-          <button
-            key={a.value}
-            type="button"
-            title={a.summary}
-            aria-pressed={choice === a.value}
-            onClick={() => {
-              onChoose(a.value);
-            }}
-          >
-            {a.name}
-          </button>
-        ))}
-      </div>
     </div>
   );
 }

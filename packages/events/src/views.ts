@@ -276,7 +276,8 @@ export interface ProposalView {
 export interface TemplateView {
   name: string;
   summary: string;
-  tasks: { agent: AgentName; title: string }[];
+  /** A task with `checkpoint` stops the card for the user when it is done; see `ChainStep`. */
+  tasks: { agent: AgentName; title: string; checkpoint?: CheckpointThen }[];
 }
 
 /** One line of a card's trace: how the card got where it is, read from its events. */

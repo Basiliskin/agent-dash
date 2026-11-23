@@ -1,4 +1,4 @@
-import { readdir, readFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ChainStep } from '@agent-board/events';
 import { TemplateCatalog, UnknownTemplateError, type Template } from '../application/ports.js';
@@ -6,7 +6,8 @@ import { TemplateCatalog, UnknownTemplateError, type Template } from '../applica
 const TEMPLATE_FILE = /^([a-z][a-z0-9-]*)\.json$/;
 
 /**
- * Reads chain templates from `templates/<name>.json`. Never writes them. Each file holds a one-line
+ * Reads chain templates from `templates/<name>.json`, and writes a new one the user composed; it never changes or
+ * deletes a file that is there. Each file holds a one-line
  * `summary` and `tasks`: a list of `{ "agent", "title" }` in the order the chain runs them. A task may be a
  * checkpoint (`"checkpoint": true`), after which the next task starts fresh unless `"then": "continue"`.
  */
@@ -28,6 +29,23 @@ export class FileTemplateCatalog extends TemplateCatalog {
     });
     return { name, ...readTemplate(JSON.parse(json) as unknown, name) };
   }
+
+  /** Writes the file as a person would, checked as the reader checks it; `wx` refuses a file already there. */
+  async create(template: Template): Promise<void> {
+    if (!TEMPLATE_FILE.test(`${template.name}.json`)) throw new UnknownTemplateError(template.name);
+    const json = { summary: template.summary, tasks: template.tasks.map(fileTask) };
+    readTemplate(json, template.name);
+    await mkdir(this.templatesDir, { recursive: true });
+    await writeFile(join(this.templatesDir, `${template.name}.json`), `${JSON.stringify(json, null, 2)}\n`, {
+      flag: 'wx',
+    });
+  }
+}
+
+/** A task as the file holds it: a checkpoint is `true`, with `"then": "continue"` only when it continues. */
+function fileTask({ agent, title, checkpoint }: ChainStep): Record<string, unknown> {
+  if (checkpoint === undefined) return { agent, title };
+  return { agent, title, checkpoint: true, ...(checkpoint === 'continue' ? { then: 'continue' } : {}) };
 }
 
 function readTemplate(config: unknown, name: string): Omit<Template, 'name'> {

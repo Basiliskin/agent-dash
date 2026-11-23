@@ -14,8 +14,19 @@ A **card** is one piece of work you ask for. Its **chain** is the agents that wo
 3. Pick where it works:
    - **Repo**: in a project's repo, on its own branch. The result is a change to the code.
    - **No repo**: in a folder of its own. The result is files and a report. See [General work](general-work.md).
-4. Pick its chain: a template, such as investigator → planner → builder → reviewer, or **One agent alone**. Hover a template to see what it is for.
+4. Pick its chain. Click a template to use it, or click agents under **Add** in the order they should work. As you add agents, only the templates that start the same way stay, so adding agents is also how you find a template. Hover a template to see what it is for, or an agent to see its role. See **Compose a chain** below.
 5. Click **Add to Backlog**.
+
+## Compose a chain
+
+The row above **Add** is the card's chain. Each agent in it has **stop after**, which makes it a checkpoint: the card stops for you when that task is done. The last agent has none, since the card stops there anyway. **✕** takes an agent out and **Clear** empties the chain. With no chain, builder works alone.
+
+Clicking a template copies its chain into the row, so you can change it from there. Below the templates the dialog says what the card gets:
+
+- **the *name* template**: the chain is exactly that template, checkpoints included.
+- ***agent* works alone** or **this chain, for this card only**: no template matches. The card gets the chain, and no template is made.
+
+To keep such a chain, click **Save as template…**, give it a name and a line saying what it is for, such as "for a bug that needs finding first", and click **Save template**. The board writes `templates/<name>.json`, and the template shows on the board at once. Nothing commits it: check `git status templates/`, then commit it or delete the file. A name that is taken is refused, and the board never changes or deletes a template file.
 
 ## Start it
 
@@ -34,4 +45,4 @@ A first card that changes no code, such as "List the npm scripts and what each d
 | prototype | prototyper (checkpoint) → builder → reviewer | Work whose shape is not clear yet |
 | spec-tickets | griller → spec-writer → ticket-writer | A feature too big for one card: it ends by making one card per ticket. See [Spec to cards](spec-to-cards.md) |
 
-You can add your own; see [Agents and templates](agents.md).
+You can save your own from the New card dialog or write one by hand; see [Agents and templates](agents.md).

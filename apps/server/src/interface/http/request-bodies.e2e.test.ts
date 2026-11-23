@@ -10,6 +10,7 @@ import {
   parseEditCardBody,
   parseLimitsBody,
   parseNewAgentBody,
+  parseNewTemplateBody,
   parseNoteBody,
   parseProjectBody,
   parseProjectIssuesBody,
@@ -20,6 +21,15 @@ import {
   parseTriggerName,
   requiredQuery,
 } from './request-bodies.js';
+
+describe('parseNewTemplateBody', () => {
+  it('takes a name, a summary and a chain', () => {
+    const tasks = [{ agent: 'builder', title: 'Build' }];
+    expect(parseNewTemplateBody({ name: ' b ', summary: ' S ', tasks })).toEqual({ name: 'b', summary: 'S', tasks });
+    expect(() => parseNewTemplateBody({ name: 'b', summary: 'S' })).toThrow('tasks must be a list');
+    expect(() => parseNewTemplateBody({ name: 'b', tasks })).toThrow('summary is required');
+  });
+});
 
 describe('parseCreateCardBody', () => {
   it('trims the title and goal and keeps a given repo', () => {
@@ -37,8 +47,29 @@ describe('parseCreateCardBody', () => {
       template: 'build',
     });
     expect(() => parseCreateCardBody({ title: 'T', goal: 'G', template: 'build', agent: 'builder' })).toThrow(
-      'not both',
+      'only one',
     );
+  });
+
+  it('keeps a chain composed for the card, refusing it beside an agent and refusing a task it cannot read', () => {
+    const tasks = [
+      { agent: 'griller', title: 'Ask', checkpoint: 'fresh' },
+      { agent: 'builder', title: 'Build', extra: 1 },
+    ];
+    expect(parseCreateCardBody({ title: 'T', goal: 'G', tasks })).toEqual({
+      title: 'T',
+      goal: 'G',
+      tasks: [
+        { agent: 'griller', title: 'Ask', checkpoint: 'fresh' },
+        { agent: 'builder', title: 'Build' },
+      ],
+    });
+    expect(() => parseCreateCardBody({ title: 'T', goal: 'G', tasks, agent: 'builder' })).toThrow('only one');
+    expect(() => parseCreateCardBody({ title: 'T', goal: 'G', tasks: 'builder' })).toThrow('tasks must be a list');
+    expect(() => parseCreateCardBody({ title: 'T', goal: 'G', tasks: [{ agent: 'a' }] })).toThrow('agent and a title');
+    expect(() =>
+      parseCreateCardBody({ title: 'T', goal: 'G', tasks: [{ agent: 'a', title: 't', checkpoint: true }] }),
+    ).toThrow('checkpoint must be');
   });
 
   it('keeps a chosen agent', () => {
