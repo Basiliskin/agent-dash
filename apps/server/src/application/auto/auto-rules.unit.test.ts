@@ -7,8 +7,8 @@ const ROOT = `${import.meta.dirname}/../../../../..`;
 const AS_AUTO = `${import.meta.dirname}/auto-sender.ts`;
 const eslint = new ESLint({ cwd: ROOT });
 
-async function autoBreaks(code: string): Promise<string[]> {
-  const [result] = await eslint.lintText(code, { filePath: AS_AUTO });
+async function autoBreaks(code: string, filePath = AS_AUTO): Promise<string[]> {
+  const [result] = await eslint.lintText(code, { filePath });
   return (result?.messages ?? [])
     .filter((m) => m.ruleId === 'no-restricted-imports' || m.ruleId === 'no-restricted-syntax')
     .map((m) => m.message);
@@ -47,14 +47,17 @@ export async function go(publisher: Publisher): Promise<void> {
     expect(await autoBreaks(bare)).toEqual([expect.stringContaining('Auto only asks GitHub')]);
   });
 
-  it('refuse sending the merge command, because Merge PR always waits for the user', async () => {
+  it('let only the sender send the merge command, for Auto merge, and refuse it anywhere else in Auto', async () => {
     const code = `import { CommandBus } from '@nestjs/cqrs';
 import { MergePullRequestCommand } from '../merge-pull-request.js';
 export async function go(bus: CommandBus): Promise<void> {
   await bus.execute(new MergePullRequestCommand('card'));
 }
 `;
-    expect(await autoBreaks(code)).toEqual([expect.stringContaining('Merge PR waits for the user')]);
+    expect(await autoBreaks(code)).toEqual([]);
+    expect(await autoBreaks(code, `${import.meta.dirname}/auto-replies.ts`)).toEqual([
+      expect.stringContaining('Only auto-sender.ts sends Merge PR'),
+    ]);
   });
 
   it('allow what Auto does today: its own events, reading cards, and asking GitHub about a pull request', async () => {

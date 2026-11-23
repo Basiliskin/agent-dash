@@ -1,6 +1,13 @@
 import { Injectable, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common';
 import type { AutoBoardView, AutoView, BoardEvent, CardId, EventId, IsoTimestamp } from '@agent-board/events';
-import { AUTO_WAIT_MS, autoReplyFailed, undoAutoReply, type AutoDecision, type AutoReply } from '../../domain/auto.js';
+import {
+  AUTO_WAIT_MS,
+  autoReplyFailed,
+  undoAutoReply,
+  type AutoDecision,
+  type AutoReply,
+  type AutoStop,
+} from '../../domain/auto.js';
 import { DomainError, type Card } from '../../domain/card.js';
 import { CardAccess } from '../card-access.js';
 import { AutoSender } from './auto-sender.js';
@@ -10,8 +17,9 @@ import { Timers } from './ports.js';
 /** How often Auto asks GitHub whether the pull requests it watches conflict with their base. */
 export const PULL_REQUEST_CHECK_MS = 60_000;
 
-/** Events after which a card's pull request no longer conflicts as GitHub last said, or a task is resolving it. */
-const UPDATES_FROM_BASE: ReadonlySet<BoardEvent['type']> = new Set([
+/** Events after which what GitHub last said of a card's pull request is out of date: it was pushed or is being fixed. */
+const PULL_REQUEST_CHANGED: ReadonlySet<BoardEvent['type']> = new Set([
+  'card.approved',
   'card.branch_updated',
   'card.reopened_for_conflicts',
 ]);
@@ -46,7 +54,7 @@ export class AutoReplies implements OnApplicationBootstrap, OnApplicationShutdow
     private readonly timers: Timers,
   ) {
     cards.onSaved((change) => {
-      if (change.events.some((e) => UPDATES_FROM_BASE.has(e.type))) state.forgetConflicts(change.card.id);
+      if (change.events.some((e) => PULL_REQUEST_CHANGED.has(e.type))) state.forgetPullRequest(change.card.id);
       this.consider(change.card.id);
     });
   }
@@ -82,9 +90,7 @@ export class AutoReplies implements OnApplicationBootstrap, OnApplicationShutdow
   undo(cardId: CardId): void {
     const waiting = this.waitingOn(cardId);
     this.drop(cardId, waiting);
-    this.cards.save(
-      undoAutoReply(this.cards.load(cardId), { id: waiting.stop, words: waiting.words }, this.cards.context()),
-    );
+    this.cards.save(undoAutoReply(this.cards.load(cardId), stopOf(waiting), this.cards.context()));
   }
 
   /** The user pressed Send now: the reply goes at once. Resolves once it is sent or its failure is recorded. */
@@ -108,6 +114,8 @@ export class AutoReplies implements OnApplicationBootstrap, OnApplicationShutdow
     return {
       on: this.state.on(card),
       ...(card.auto === undefined ? {} : { own: card.auto }),
+      ...(card.autoMerge === true ? { autoMerge: true as const } : {}),
+      ...(decision.kind === 'merge_waits' ? { mergeWaits: decision.why } : {}),
       ...(waiting ? { pending: { reply: waiting.words, dueAt: waiting.dueAt } } : {}),
       ...(decision.kind === 'wait' ? { waiting: decision.why } : {}),
       ...(decision.kind === 'hold' ? { held: decision.why } : {}),
@@ -132,34 +140,38 @@ export class AutoReplies implements OnApplicationBootstrap, OnApplicationShutdow
   }
 
   /**
-   * Sends the waiting reply if it still answers the stop it was planned for, else works the card out again. A refusal
-   * or failure is recorded, and the stop waits for the user. Never rejects.
+   * Sends the waiting reply if it still answers the stop it was planned for, then works the card out again. A merge
+   * asks GitHub afresh first, so a check that failed during the wait stops it. A refusal or failure is recorded, and
+   * the stop waits for the user. Never rejects.
    */
   private async send(cardId: CardId): Promise<void> {
     const waiting = this.pending.get(cardId);
     if (waiting) this.drop(cardId, waiting);
-    const decision = this.state.decide(this.cards.load(cardId));
-    if (waiting === undefined || decision.kind !== 'reply' || !stillFits(waiting, decision)) {
-      this.consider(cardId);
-      return;
-    }
     this.sending.add(cardId);
     try {
-      await this.sender.send(cardId, decision.reply);
-      // An Update from main that found the branch up to date saves no event, so the conflicts are forgotten here.
-      if (decision.reply.kind === 'update_from_main') this.state.forgetConflicts(cardId);
-    } catch (error) {
-      this.recordFailure(cardId, waiting, error);
+      if (waiting !== undefined) await this.sendStill(cardId, waiting);
     } finally {
       this.sending.delete(cardId);
     }
     this.consider(cardId);
   }
 
+  private async sendStill(cardId: CardId, waiting: Pending): Promise<void> {
+    try {
+      if (waiting.reply.kind === 'merge') await this.state.refreshPullRequest(cardId);
+      const decision = this.state.decide(this.cards.load(cardId));
+      if (decision.kind !== 'reply' || !stillFits(waiting, decision)) return;
+      await this.sender.send(cardId, decision.reply);
+      // An Update from main that found the branch up to date saves no event, so what GitHub said is forgotten here.
+      if (decision.reply.kind === 'update_from_main') this.state.forgetPullRequest(cardId);
+    } catch (error) {
+      this.recordFailure(cardId, waiting, error);
+    }
+  }
+
   private recordFailure(cardId: CardId, waiting: Pending, error: unknown): void {
     const message = error instanceof Error ? error.message : String(error);
-    const stop = { id: waiting.stop, words: waiting.words };
-    this.cards.save(autoReplyFailed(this.cards.load(cardId), stop, message, this.cards.context()));
+    this.cards.save(autoReplyFailed(this.cards.load(cardId), stopOf(waiting), message, this.cards.context()));
   }
 
   /** Asks GitHub about the pull requests Auto watches, works those cards out again, and asks again in a minute. */
@@ -170,6 +182,11 @@ export class AutoReplies implements OnApplicationBootstrap, OnApplicationShutdow
     for (const card of watched) this.consider(card.id);
     this.stopChecks = this.timers.after(PULL_REQUEST_CHECK_MS, () => void this.checkPullRequests());
   }
+}
+
+/** The stop a waiting reply answers, for the event that says it was undone or failed. */
+function stopOf(waiting: Pending): AutoStop {
+  return { id: waiting.stop, words: waiting.words, merge: waiting.reply.kind === 'merge' };
 }
 
 /** The waiting reply still answers the same stop with the same reply. */

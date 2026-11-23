@@ -23,6 +23,7 @@ import type {
   WorkFileContentView,
   WorkFileView,
 } from '@agent-board/events';
+import type { ChecksState } from '../domain/auto.js';
 import type { Card, Change, FailureAnalysis, Lesson } from '../domain/card.js';
 import type { NewAgent } from '../domain/new-agent.js';
 import type { FileLimits, LimitsChange, SavedLimits } from '../domain/limits.js';
@@ -146,10 +147,12 @@ export class GitHubError extends Error {
   override readonly name = 'GitHubError';
 }
 
-/** A pull request as GitHub sees it now, with the branch it comes from. */
+/** A pull request as GitHub sees it now, with the branch it comes from and its checks. */
 export interface PullRequestStatus extends Omit<PullRequestView, 'url'> {
   /** The branch on GitHub the pull request comes from. */
   readonly head: string;
+  /** Its checks on GitHub, added up: all passed (or none), one still running, or one failed. */
+  readonly checks: ChecksState;
 }
 
 /** What updating a pull request's branch from its base did. */

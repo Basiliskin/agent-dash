@@ -32,6 +32,13 @@ describe('parseNewTemplateBody', () => {
 });
 
 describe('parseCreateCardBody', () => {
+  it('keeps Auto merge when given, and refuses anything but true or false', () => {
+    expect(parseCreateCardBody({ title: 'T', goal: 'G', autoMerge: true })).toMatchObject({ autoMerge: true });
+    expect(() => parseCreateCardBody({ title: 'T', goal: 'G', autoMerge: 'yes' })).toThrow(
+      'autoMerge must be true or false',
+    );
+  });
+
   it('trims the title and goal and keeps a given repo', () => {
     expect(parseCreateCardBody({ title: ' T ', goal: ' G ', repoPath: '/r' })).toEqual({
       title: 'T',

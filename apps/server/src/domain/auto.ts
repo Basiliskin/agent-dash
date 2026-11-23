@@ -14,7 +14,8 @@ export type AutoReply =
   | { readonly kind: 'answer'; readonly answers: readonly string[] }
   | { readonly kind: 'approve' }
   | { readonly kind: 'send_back'; readonly comment: string }
-  | { readonly kind: 'update_from_main' };
+  | { readonly kind: 'update_from_main' }
+  | { readonly kind: 'merge' };
 
 /**
  * What Auto does at the card's stop: send a reply, wait for something it needs (the send-back draft), or leave the
@@ -24,7 +25,17 @@ export type AutoDecision =
   | { readonly kind: 'reply'; readonly stop: EventId; readonly reply: AutoReply; readonly words: string }
   | { readonly kind: 'wait'; readonly stop: EventId; readonly why: string }
   | { readonly kind: 'hold'; readonly stop: EventId; readonly why: string }
+  | { readonly kind: 'merge_waits'; readonly why: string }
   | { readonly kind: 'none' };
+
+/** What a pull request's checks on GitHub add up to: all passed (or there are none), one still running, or one failed. */
+export type ChecksState = 'passing' | 'pending' | 'failing';
+
+/** An open pull request as GitHub last said: whether it can merge into its base, and its checks. */
+export interface PullRequestFacts {
+  readonly mergeable: 'clean' | 'conflicts' | 'unknown';
+  readonly checks: ChecksState;
+}
 
 /** What Auto's decision is worked out from, besides the card. */
 export interface AutoFacts {
@@ -33,8 +44,8 @@ export interface AutoFacts {
   readonly history: readonly BoardEvent[];
   /** The card spent its budget, so the server refuses send-backs, answers and conflict tasks. */
   readonly overCostLimit: boolean;
-  /** The Done card's pull request conflicts with its base, as GitHub last said. */
-  readonly conflicts: boolean;
+  /** The Done card's open pull request as GitHub last said; absent until GitHub has answered. */
+  readonly pullRequest?: PullRequestFacts;
 }
 
 /** Whether Auto answers the card's stops: its own switch when the user set one, else the one in Settings. */
@@ -42,8 +53,10 @@ export function autoOn(card: Card, setting: boolean): boolean {
   return card.auto ?? setting;
 }
 
-/** What Auto does with the card now. Cards that do not wait on anyone get nothing. */
+/** What Auto does with the card now: Auto merge first, then Auto. Cards that do not wait on anyone get nothing. */
 export function decideAuto(card: Card, facts: AutoFacts): AutoDecision {
+  const merge = decideMerge(card, facts);
+  if (merge !== undefined) return merge;
   const stop = currentStop(card, facts);
   if (stop === undefined) return { kind: 'none' };
   const hold = (why: string): AutoDecision => ({ kind: 'hold', stop: stop.id, why });
@@ -64,9 +77,30 @@ function currentStop(card: Card, facts: AutoFacts): { id: EventId; reason?: Revi
     const requested = newest(facts.history, 'card.review_requested');
     return requested && { id: requested.id, reason: requested.reason };
   }
-  if (!hasOpenPullRequest(card) || !facts.conflicts) return undefined;
+  if (!hasOpenPullRequest(card) || facts.pullRequest?.mergeable !== 'conflicts') return undefined;
   const approved = newest(facts.history, 'card.approved');
   return approved && { id: approved.id };
+}
+
+/**
+ * Auto merge, which works whether Auto is on or not: a Done card with it on merges its open pull request once GitHub
+ * says it can merge and every check passed. A pull request that conflicts is left to Auto's Update from main when Auto
+ * is on. The merge answers the card's newest approval, so a conflict fix approved again merges too.
+ */
+function decideMerge(card: Card, facts: AutoFacts): AutoDecision | undefined {
+  if (card.autoMerge !== true || !hasOpenPullRequest(card)) return undefined;
+  const approved = newest(facts.history, 'card.approved');
+  if (approved === undefined) return undefined;
+  const waits = (why: string): AutoDecision => ({ kind: 'merge_waits', why });
+  const pr = facts.pullRequest;
+  if (pr === undefined) return waits('Waiting for GitHub to say whether it can merge');
+  if (pr.mergeable === 'conflicts') {
+    return facts.on ? undefined : waits('It conflicts with its base: Update from main first');
+  }
+  if (pr.mergeable === 'unknown') return waits('GitHub is still working out whether it can merge');
+  if (pr.checks === 'failing') return waits('A check failed');
+  if (pr.checks === 'pending') return waits('Checks are still running');
+  return { kind: 'reply', stop: approved.id, reply: { kind: 'merge' }, words: 'Merge the pull request' };
 }
 
 /** A Done card on the Board whose pull request was not merged from the Board: Auto watches it for conflicts. */
@@ -166,6 +200,7 @@ const DECISIONS: ReadonlySet<BoardEvent['type']> = new Set([
   'card.questions_answered',
   'card.reopened_for_conflicts',
   'card.branch_updated',
+  'card.pull_request_merged',
 ]);
 
 /** The change with every decision in it marked as Auto's, when `auto` is set; as it is otherwise. */
@@ -185,10 +220,42 @@ export function setCardAuto(card: Card, auto: boolean | null, ctx: EventContext)
   };
 }
 
-/** The user pressed Undo on Auto's reply: the stop waits for them. */
-export function undoAutoReply(card: Card, stop: { id: EventId; words: string }, ctx: EventContext): Change {
+/** The user turns the card's Auto merge on or off. General work opens no pull request, so it has none. */
+export function setCardAutoMerge(card: Card, on: boolean, ctx: EventContext): Change {
+  if (card.away?.kind === 'deleted') throw new DomainError(`Card ${card.id} was deleted`);
+  if (card.work.kind === 'general') throw new DomainError('General work opens no pull request to merge');
   return {
-    card,
+    card: withAutoMerge(card, on),
+    events: [{ id: ctx.nextId(), type: 'card.auto_merge_set', at: ctx.at, cardId: card.id, actor: USER, on }],
+  };
+}
+
+function withAutoMerge(card: Card, on: boolean): Card {
+  const rest: { -readonly [K in keyof Card]: Card[K] } = { ...card };
+  delete rest.autoMerge;
+  return on ? { ...rest, autoMerge: true } : rest;
+}
+
+/** The reply Auto was about to send, or sent: the stop it answers, in words, and whether it was Auto merge's. */
+export interface AutoStop {
+  readonly id: EventId;
+  readonly words: string;
+  readonly merge?: boolean;
+}
+
+/** The card after its reply was undone or failed: Auto merge turns off when the reply was its merge. */
+function afterStop(card: Card, stop: AutoStop): Pick<Change, 'card'> & { merge?: true } {
+  return stop.merge === true ? { card: withAutoMerge(card, false), merge: true } : { card };
+}
+
+/**
+ * The user pressed Undo on Auto's reply: the stop waits for them. Undo on Auto merge's merge turns Auto merge off for
+ * the card, so it stays the user's until they turn it on again.
+ */
+export function undoAutoReply(card: Card, stop: AutoStop, ctx: EventContext): Change {
+  const { card: after, ...merge } = afterStop(card, stop);
+  return {
+    card: after,
     events: [
       {
         id: ctx.nextId(),
@@ -198,20 +265,17 @@ export function undoAutoReply(card: Card, stop: { id: EventId; words: string }, 
         actor: USER,
         stopEventId: stop.id,
         reply: stop.words,
+        ...merge,
       },
     ],
   };
 }
 
-/** Auto's reply was refused or failed: the stop waits for the user, who sees why. */
-export function autoReplyFailed(
-  card: Card,
-  stop: { id: EventId; words: string },
-  message: string,
-  ctx: EventContext,
-): Change {
+/** Auto's reply was refused or failed: the stop waits for the user, who sees why. A failed merge turns Auto merge off. */
+export function autoReplyFailed(card: Card, stop: AutoStop, message: string, ctx: EventContext): Change {
+  const { card: after, ...merge } = afterStop(card, stop);
   return {
-    card,
+    card: after,
     events: [
       {
         id: ctx.nextId(),
@@ -222,6 +286,7 @@ export function autoReplyFailed(
         stopEventId: stop.id,
         reply: stop.words,
         message,
+        ...merge,
       },
     ],
   };

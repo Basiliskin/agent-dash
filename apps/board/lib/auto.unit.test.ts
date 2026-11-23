@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CardTileView } from '@agent-board/events';
-import { autoHandles, autoNote, autoSwitchText, withAuto } from './auto';
+import { autoHandles, autoMergeSwitchText, autoNote, autoSwitchText, withAuto } from './auto';
 
 const tile = { id: 'c1', title: 'T' } as CardTileView;
 const NOW = new Date('2026-11-16T10:00:00.000Z');
@@ -41,7 +41,18 @@ describe('autoNote', () => {
     expect(autoNote({ on: true, held: 'You pressed Undo' }, NOW)).toEqual({ kind: 'held', text: 'You pressed Undo' });
     expect(autoNote({ on: false, held: 'Auto is off for this card' }, NOW)).toBeUndefined();
     expect(autoNote({ on: true }, NOW)).toBeUndefined();
+    expect(autoNote({ on: false, autoMerge: true, mergeWaits: 'A check failed' }, NOW)).toEqual({
+      kind: 'merge',
+      text: 'A check failed',
+    });
     expect(autoNote(undefined, NOW)).toBeUndefined();
+  });
+});
+
+describe('autoMergeSwitchText', () => {
+  it('says whether Auto merge is on', () => {
+    expect(autoMergeSwitchText({ autoMerge: true })).toBe('Auto merge on');
+    expect(autoMergeSwitchText({})).toBe('Auto merge off');
   });
 });
 

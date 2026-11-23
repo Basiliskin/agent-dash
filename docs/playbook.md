@@ -44,7 +44,7 @@ These run outside the slots and the card's budget. What the user sees of them is
 
 [Auto](help/auto.md)'s wait is the server's, in memory.
 
-- `GET /auto` shows, per card, the reply waiting (`pending`), what Auto waits for (`waiting`, such as the send-back draft) or why it left the stop to the user (`held`). In the trace, Auto's decisions start with "Auto:", and `card.auto_undone` and `card.auto_failed` say which replies did not go.
+- `GET /auto` shows, per card, the reply waiting (`pending`), what Auto waits for (`waiting`, such as the send-back draft) or why it left the stop to the user (`held`), and for a card with Auto merge on, `autoMerge` and what the merge waits for (`mergeWaits`). In the trace, Auto's decisions start with "Auto:", and `card.auto_undone` and `card.auto_failed` say which replies did not go.
 - E2e tests boot with Auto off (`bootApp`); pass `{ auto: true }` to test it.
 
 ### Agents from skills

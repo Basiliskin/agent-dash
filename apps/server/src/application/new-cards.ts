@@ -21,6 +21,8 @@ export interface CreateCardInput {
   readonly agent?: string;
   /** A chain composed for this card alone, given without a template or an agent. */
   readonly tasks?: readonly ChainStep[];
+  /** Merge the card's pull request by itself once GitHub can and every check passed. */
+  readonly autoMerge?: boolean;
 }
 
 /** How a new card's chain is picked: a template, one agent, or a chain composed for it alone. */

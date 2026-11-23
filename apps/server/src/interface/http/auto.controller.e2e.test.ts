@@ -94,6 +94,17 @@ describe(AutoController.name, () => {
     expect((await auto()).on).toBe(false);
   });
 
+  it('turns a card’s Auto merge on and off, and refuses it for general work', async () => {
+    const made = await send('POST', '/cards', { title: 'Merge me', goal: 'M', autoMerge: true });
+    const id = ((await made.json()) as CardSummaryView).id;
+    expect((await auto()).cards[id]).toMatchObject({ autoMerge: true });
+    const off = (await (await send('PUT', `/cards/${id}/auto-merge`, { on: false })).json()) as AutoBoardView;
+    expect(off.cards[id]).not.toHaveProperty('autoMerge');
+    expect((await send('PUT', `/cards/${id}/auto-merge`, { on: 'yes' })).status).toBe(400);
+    const general = await send('POST', '/cards', { title: 'G', goal: 'G', work: 'general', autoMerge: true });
+    expect(general.status).toBe(409);
+  });
+
   it('refuses a bad switch and an unknown card', async () => {
     expect((await send('PUT', '/auto', { on: 1 })).status).toBe(400);
     expect((await send('PUT', '/cards/nope/auto', { auto: true })).status).toBe(404);

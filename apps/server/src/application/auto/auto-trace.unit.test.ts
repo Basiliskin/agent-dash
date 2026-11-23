@@ -32,6 +32,18 @@ describe('describeAutoEvent', () => {
         reply: 'Approve',
         message: 'push rejected',
       },
+      { ...base, type: 'card.auto_merge_set', actor: user, on: true },
+      { ...base, type: 'card.auto_merge_set', actor: user, on: false },
+      { ...base, type: 'card.auto_undone', actor: user, stopEventId: 's', reply: 'Merge', merge: true },
+      {
+        ...base,
+        type: 'card.auto_failed',
+        actor: { kind: 'server' },
+        stopEventId: 's',
+        reply: 'Merge',
+        message: 'Review required.',
+        merge: true,
+      },
     ];
     expect(lines.map((e) => describeAutoEvent(e))).toEqual([
       'Turned Auto on for this card',
@@ -39,6 +51,10 @@ describe('describeAutoEvent', () => {
       'Auto follows Settings again',
       'Undid Auto’s reply: Approve',
       'Auto’s reply failed: Approve. push rejected',
+      'Turned Auto merge on',
+      'Turned Auto merge off',
+      'Undid Auto’s reply: Merge. Auto merge is off',
+      'Auto’s reply failed: Merge. Review required. Auto merge is off',
     ]);
   });
 });

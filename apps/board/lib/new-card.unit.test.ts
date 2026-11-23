@@ -40,6 +40,15 @@ describe('newCardInput', () => {
     expect(newCardInput('T', 'G', {})).toEqual({ title: 'T', goal: 'G' });
   });
 
+  it('sends Auto merge when ticked, for repo work only', () => {
+    expect(newCardInput('T', 'G', {}, { autoMerge: true })).toEqual({ title: 'T', goal: 'G', autoMerge: true });
+    expect(newCardInput('T', 'G', {}, { general: true, autoMerge: true })).toEqual({
+      title: 'T',
+      goal: 'G',
+      work: 'general',
+    });
+  });
+
   it('sends the picked project, and none for an empty one', () => {
     expect(newCardInput('T', 'G', {}, { projectId: 'p1' })).toEqual({ title: 'T', goal: 'G', projectId: 'p1' });
     expect(newCardInput('T', 'G', {}, { general: true, projectId: '' })).toEqual({

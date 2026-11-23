@@ -10,6 +10,7 @@ import {
   hasOpenPullRequest,
   saveAutoSetting,
   setCardAuto,
+  setCardAutoMerge,
   undoAutoReply,
   type AutoFacts,
 } from './auto.js';
@@ -60,8 +61,10 @@ function stop(reason: ReviewRequestReason, id = 'stop-1'): BoardEvent {
 }
 
 function facts(history: BoardEvent[], more: Partial<AutoFacts> = {}): AutoFacts {
-  return { on: true, history, overCostLimit: false, conflicts: false, ...more };
+  return { on: true, history, overCostLimit: false, ...more };
 }
+
+const CONFLICTS = { mergeable: 'conflicts', checks: 'passing' } as const;
 
 function autoRejection(taskId: string, auto = true): BoardEvent {
   return {
@@ -213,18 +216,18 @@ describe('decideAuto', () => {
       to: 'done',
     };
     const done = card({ column: 'done', pullRequestUrl: 'https://github.com/o/r/pull/1' });
-    expect(decideAuto(done, facts([approved], { conflicts: true }))).toEqual({
+    expect(decideAuto(done, facts([approved], { pullRequest: CONFLICTS }))).toEqual({
       kind: 'reply',
       stop: 'approved-1',
       reply: { kind: 'update_from_main' },
       words: 'Update from main',
     });
-    expect(decideAuto(done, facts([approved], { conflicts: true, overCostLimit: true }))).toMatchObject({
+    expect(decideAuto(done, facts([approved], { pullRequest: CONFLICTS, overCostLimit: true }))).toMatchObject({
       kind: 'hold',
       stop: 'approved-1',
     });
     expect(decideAuto(done, facts([approved]))).toEqual({ kind: 'none' });
-    expect(decideAuto(done, facts([], { conflicts: true }))).toEqual({ kind: 'none' });
+    expect(decideAuto(done, facts([], { pullRequest: CONFLICTS }))).toEqual({ kind: 'none' });
   });
 
   it('does nothing for a card that waits on no one, or that left the Board', () => {
@@ -249,6 +252,72 @@ describe('decideAuto', () => {
     });
     const earlier = undoAutoReply(card(), { id: 'stop-0', words: 'Approve' }, context()).events;
     expect(decideAuto(card(), facts([...earlier, ...history]))).toMatchObject({ kind: 'reply' });
+  });
+});
+
+describe('Auto merge', () => {
+  const approved: BoardEvent = {
+    id: 'approved-1',
+    type: 'card.approved',
+    at: 'now',
+    cardId: 'c',
+    actor: { kind: 'user' },
+    from: 'needs_review',
+    to: 'done',
+  };
+  const done = card({ column: 'done', pullRequestUrl: 'https://github.com/o/r/pull/1', autoMerge: true });
+  const ready = { mergeable: 'clean', checks: 'passing' } as const;
+
+  it('merges once GitHub says it can merge and every check passed, with Auto on or off', () => {
+    const merge = { kind: 'reply', stop: 'approved-1', reply: { kind: 'merge' }, words: 'Merge the pull request' };
+    expect(decideAuto(done, facts([approved], { pullRequest: ready }))).toEqual(merge);
+    expect(decideAuto(done, facts([approved], { pullRequest: ready, on: false }))).toEqual(merge);
+  });
+
+  it('says what it waits for until then', () => {
+    const waits = (pullRequest?: AutoFacts['pullRequest'], on = true) =>
+      decideAuto(done, facts([approved], { on, ...(pullRequest ? { pullRequest } : {}) }));
+    expect(waits()).toEqual({ kind: 'merge_waits', why: 'Waiting for GitHub to say whether it can merge' });
+    expect(waits({ mergeable: 'unknown', checks: 'passing' })).toMatchObject({ why: /still working out/ });
+    expect(waits({ mergeable: 'clean', checks: 'pending' })).toMatchObject({ why: 'Checks are still running' });
+    expect(waits({ mergeable: 'clean', checks: 'failing' })).toMatchObject({ why: 'A check failed' });
+    expect(waits(CONFLICTS, false)).toMatchObject({ why: 'It conflicts with its base: Update from main first' });
+  });
+
+  it('leaves conflicts to Auto’s Update from main when Auto is on', () => {
+    expect(decideAuto(done, facts([approved], { pullRequest: CONFLICTS }))).toMatchObject({
+      reply: { kind: 'update_from_main' },
+    });
+  });
+
+  it('does nothing when off, merged, or never approved', () => {
+    const off = card({ column: 'done', pullRequestUrl: 'u' });
+    expect(decideAuto(off, facts([approved], { pullRequest: ready }))).toEqual({ kind: 'none' });
+    const merged = { ...done, pullRequestMergedAt: 'now' };
+    expect(decideAuto(merged, facts([approved], { pullRequest: ready }))).toEqual({ kind: 'none' });
+    expect(decideAuto(done, facts([], { pullRequest: ready }))).toEqual({ kind: 'none' });
+  });
+
+  it('is set on a repo card with its event, and refused for general work or a deleted card', () => {
+    const on = setCardAutoMerge(card(), true, context());
+    expect(on.card.autoMerge).toBe(true);
+    expect(on.events[0]).toMatchObject({ type: 'card.auto_merge_set', actor: { kind: 'user' }, on: true });
+    expect(setCardAutoMerge(on.card, false, context()).card).not.toHaveProperty('autoMerge');
+    expect(() => setCardAutoMerge(card({ work: { kind: 'general' } }), true, context())).toThrow(DomainError);
+    expect(() => setCardAutoMerge(card({ away: { kind: 'deleted', at: 'now' } }), true, context())).toThrow(
+      DomainError,
+    );
+  });
+
+  it('turns off when the user undoes its merge or the merge fails, and the events say so', () => {
+    const at = { id: 'approved-1', words: 'Merge the pull request', merge: true };
+    const undone = undoAutoReply(done, at, context());
+    expect(undone.card).not.toHaveProperty('autoMerge');
+    expect(undone.events[0]).toMatchObject({ type: 'card.auto_undone', merge: true });
+    const failed = autoReplyFailed(done, at, 'required reviews', context());
+    expect(failed.card).not.toHaveProperty('autoMerge');
+    expect(failed.events[0]).toMatchObject({ type: 'card.auto_failed', merge: true });
+    expect(undoAutoReply(done, { id: 'approved-1', words: 'Update from main' }, context()).card.autoMerge).toBe(true);
   });
 });
 

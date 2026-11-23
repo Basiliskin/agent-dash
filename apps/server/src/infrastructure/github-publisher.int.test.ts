@@ -29,12 +29,13 @@ afterEach(() => {
 const PR = 'https://github.com/owner/repo/pull/7';
 
 /** What `gh pr view --json` prints for the pull request, with its changed files when asked for. */
-function prJson(fields: { state?: string; mergeable?: string; files?: string[] } = {}): string {
+function prJson(fields: { state?: string; mergeable?: string; files?: string[]; checks?: object[] } = {}): string {
   return JSON.stringify({
     state: fields.state ?? 'OPEN',
     mergeable: fields.mergeable ?? 'MERGEABLE',
     baseRefName: 'main',
     headRefName: 'task/t1',
+    ...(fields.checks ? { statusCheckRollup: fields.checks } : {}),
     ...(fields.files ? { files: fields.files.map((path) => ({ path, additions: 1, deletions: 0 })) } : {}),
   });
 }
@@ -221,7 +222,7 @@ describe(GitHubPublisher.name, () => {
       const merged = await new GitHubPublisher(FAKE_GH).merge({ repoPath: makeTestRepo(), pullRequestUrl: PR });
       expect(merged).toEqual({ files });
       expect(calls()).toEqual([
-        ['pr', 'view', PR, '--json', 'state,mergeable,baseRefName,headRefName,files'],
+        ['pr', 'view', PR, '--json', 'state,mergeable,baseRefName,headRefName,statusCheckRollup,files'],
         ['pr', 'ready', PR],
         ['pr', 'merge', '--squash', '--delete-branch', PR],
       ]);
@@ -277,8 +278,11 @@ describe(GitHubPublisher.name, () => {
         mergeable: 'conflicts',
         base: 'main',
         head: 'task/t1',
+        checks: 'passing',
       });
-      expect(calls()).toEqual([['pr', 'view', PR, '--json', 'state,mergeable,baseRefName,headRefName']]);
+      expect(calls()).toEqual([
+        ['pr', 'view', PR, '--json', 'state,mergeable,baseRefName,headRefName,statusCheckRollup'],
+      ]);
       ghAnswers({ 'pr view': prJson({ state: 'DRAFT?', mergeable: 'UNKNOWN' }) });
       expect(await new GitHubPublisher(FAKE_GH).status({ repoPath: makeTestRepo(), pullRequestUrl: PR })).toMatchObject(
         {
@@ -286,6 +290,25 @@ describe(GitHubPublisher.name, () => {
           mergeable: 'unknown',
         },
       );
+    });
+
+    it('adds up its checks: one failed, else one still running, else all passed', async () => {
+      const checksOf = async (checks: object[]) => {
+        ghAnswers({ 'pr view': prJson({ checks }) });
+        return (await new GitHubPublisher(FAKE_GH).status({ repoPath: makeTestRepo(), pullRequestUrl: PR })).checks;
+      };
+      const passed = { __typename: 'CheckRun', status: 'COMPLETED', conclusion: 'SUCCESS' };
+      const skipped = { __typename: 'CheckRun', status: 'COMPLETED', conclusion: 'SKIPPED' };
+      const running = { __typename: 'CheckRun', status: 'IN_PROGRESS', conclusion: '' };
+      const failed = { __typename: 'CheckRun', status: 'COMPLETED', conclusion: 'FAILURE' };
+      const statusPending = { __typename: 'StatusContext', state: 'PENDING' };
+      const statusError = { __typename: 'StatusContext', state: 'ERROR' };
+      expect(await checksOf([])).toBe('passing');
+      expect(await checksOf([passed, skipped, { __typename: 'StatusContext', state: 'SUCCESS' }])).toBe('passing');
+      expect(await checksOf([passed, running])).toBe('pending');
+      expect(await checksOf([passed, statusPending])).toBe('pending');
+      expect(await checksOf([running, failed])).toBe('failing');
+      expect(await checksOf([statusError])).toBe('failing');
     });
 
     it('fails with a GitHubError when gh fails or answers something else', async () => {
