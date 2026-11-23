@@ -1,0 +1,692 @@
+<!doctype html>
+<!--
+  PROTOTYPE, throwaway. Question: in the new-card chain picker, how should filtering the templates
+  and adding a new template look? Four variants, switch with the tabs at the top. All state is in memory.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Prototype: filter and add templates</title>
+    <style>
+      :root {
+        --bg: #f6f6f8;
+        --panel: #fff;
+        --ink: #18181b;
+        --dim: #6b6b76;
+        --line: #e4e4e7;
+        --accent: #4f46e5;
+        --accent-ink: #fff;
+        --quiet-bg: #f0f0f3;
+        --warn: #b45309;
+        --warn-bg: #fef3c7;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0f0f12;
+          --panel: #18181d;
+          --ink: #ececf1;
+          --dim: #9a9aa6;
+          --line: #2a2a32;
+          --accent: #818cf8;
+          --accent-ink: #0f0f12;
+          --quiet-bg: #23232a;
+          --warn: #fbbf24;
+          --warn-bg: #3a2a0c;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          14px/1.45 ui-sans-serif,
+          system-ui,
+          -apple-system,
+          sans-serif;
+      }
+      button,
+      input,
+      textarea {
+        font: inherit;
+        color: inherit;
+      }
+      button {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 3px 11px;
+        cursor: pointer;
+      }
+      button:hover {
+        border-color: var(--dim);
+      }
+      button[aria-pressed='true'] {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 1px var(--accent);
+      }
+      button.primary {
+        background: var(--accent);
+        color: var(--accent-ink);
+        border-color: var(--accent);
+      }
+      input,
+      textarea {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 6px 10px;
+        width: 100%;
+      }
+      input:focus,
+      textarea:focus {
+        outline: 2px solid var(--accent);
+        outline-offset: -1px;
+      }
+      .variants {
+        display: flex;
+        gap: 6px;
+        padding: 12px 20px;
+        border-bottom: 1px solid var(--line);
+        flex-wrap: wrap;
+        align-items: center;
+      }
+      .variants .note {
+        color: var(--dim);
+        margin-left: 8px;
+        font-size: 13px;
+      }
+      .dialog {
+        max-width: 860px;
+        margin: 20px auto;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        overflow: hidden;
+      }
+      .dialog h2 {
+        margin: 0;
+        padding: 14px 20px 4px;
+        font-size: 16px;
+      }
+      .fake-field {
+        padding: 6px 20px 12px;
+        color: var(--dim);
+      }
+      .chain {
+        padding: 12px 20px;
+        background: var(--bg);
+        border-top: 1px solid var(--line);
+        border-bottom: 1px solid var(--line);
+      }
+      .bar {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        margin-bottom: 10px;
+        flex-wrap: wrap;
+      }
+      .bar input {
+        flex: 1;
+        min-width: 200px;
+      }
+      .tiles {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+        gap: 8px;
+      }
+      .tiles > button {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: 8px 10px;
+        text-align: left;
+        border-radius: 9px;
+      }
+      .tiles > button.new {
+        border-style: dashed;
+        color: var(--dim);
+        justify-content: center;
+        align-items: center;
+        min-height: 90px;
+      }
+      .name {
+        font-weight: 650;
+        text-transform: capitalize;
+      }
+      .agents {
+        font-size: 12px;
+        font-family: ui-monospace, monospace;
+      }
+      .when {
+        font-size: 12px;
+        line-height: 1.3;
+        color: var(--dim);
+      }
+      .alone {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        align-items: center;
+        margin-top: 10px;
+        color: var(--dim);
+      }
+      .alone button {
+        color: var(--ink);
+      }
+      .empty {
+        color: var(--dim);
+        padding: 14px 4px;
+      }
+      mark {
+        background: var(--warn-bg);
+        color: inherit;
+        border-radius: 3px;
+      }
+      .footer {
+        padding: 10px 20px;
+        font-size: 13px;
+        color: var(--dim);
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .editor {
+        margin-top: 10px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 12px;
+        background: var(--panel);
+        display: grid;
+        gap: 8px;
+      }
+      .editor label {
+        display: grid;
+        gap: 3px;
+        font-size: 12px;
+        color: var(--dim);
+      }
+      .steps {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        align-items: center;
+        min-height: 30px;
+        padding: 4px;
+        border: 1px dashed var(--line);
+        border-radius: 8px;
+      }
+      .step {
+        display: inline-flex;
+        gap: 4px;
+        align-items: center;
+        background: var(--quiet-bg);
+        border-radius: 999px;
+        padding: 2px 4px 2px 10px;
+        font-family: ui-monospace, monospace;
+        font-size: 12px;
+      }
+      .step button {
+        padding: 0 6px;
+        font-size: 11px;
+        border: none;
+        background: transparent;
+      }
+      .step.cp {
+        outline: 1px solid var(--warn);
+      }
+      .row {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+      .muted {
+        color: var(--dim);
+        font-size: 12px;
+      }
+      .list {
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        background: var(--panel);
+        max-height: 280px;
+        overflow: auto;
+      }
+      .list > div {
+        padding: 7px 12px;
+        display: grid;
+        grid-template-columns: 130px 1fr;
+        gap: 2px 12px;
+        cursor: pointer;
+        border-bottom: 1px solid var(--line);
+      }
+      .list > div:last-child {
+        border-bottom: none;
+      }
+      .list > div.active {
+        background: var(--quiet-bg);
+      }
+      .list > div.sel .name::before {
+        content: '✓ ';
+        color: var(--accent);
+      }
+      .list .kind {
+        font-size: 11px;
+        color: var(--dim);
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .list .create {
+        color: var(--accent);
+        grid-template-columns: 1fr;
+      }
+      .picked {
+        display: flex;
+        gap: 10px;
+        align-items: baseline;
+        padding: 8px 12px;
+        border: 1px solid var(--accent);
+        border-radius: 9px;
+        background: var(--panel);
+      }
+      .chipfilter button.on {
+        background: var(--accent);
+        color: var(--accent-ink);
+        border-color: var(--accent);
+      }
+      .saved {
+        color: var(--accent);
+        font-size: 12px;
+      }
+      pre {
+        margin: 0;
+        font-size: 11px;
+        white-space: pre-wrap;
+        color: var(--dim);
+      }
+      kbd {
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        padding: 0 4px;
+        font-size: 11px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="variants" id="variants"></div>
+    <div class="dialog">
+      <h2>New card</h2>
+      <div class="fake-field">Title · Goal · (unchanged, not part of this prototype)</div>
+      <div class="chain" id="chain"></div>
+      <div class="footer">
+        <span id="chosen"></span>
+        <span>Chain picker only · state is in memory, reload to reset</span>
+      </div>
+    </div>
+
+    <script>
+      const AGENTS = [
+        'builder',
+        'checker',
+        'griller',
+        'investigator',
+        'planner',
+        'prototyper',
+        'reviewer',
+        'spec-writer',
+        'ticket-writer',
+      ];
+      const state = {
+        variant: 'A',
+        choice: 'template:build',
+        query: '',
+        agentFilter: [],
+        editing: null, // { name, when, steps:[{agent,checkpoint}] }
+        listOpen: false,
+        active: 0,
+        justSaved: null,
+        templates: [
+          { id: 'build', when: 'for work that is already clear', steps: ['builder', 'reviewer'] },
+          {
+            id: 'build-check',
+            when: 'for changes to pages people look at',
+            steps: ['builder', 'checker', 'reviewer'],
+          },
+          {
+            id: 'full',
+            when: 'for work that needs understanding first',
+            steps: ['investigator', 'planner', 'builder', 'reviewer'],
+          },
+          {
+            id: 'grill-build',
+            when: 'for work whose goal is still vague',
+            steps: ['griller', 'planner', 'builder', 'reviewer'],
+          },
+          {
+            id: 'prototype',
+            when: 'for work whose shape is not clear yet',
+            steps: ['prototyper*', 'builder', 'reviewer'],
+          },
+          {
+            id: 'spec-tickets',
+            when: 'for a feature too big for one card',
+            steps: ['griller', 'spec-writer', 'ticket-writer'],
+          },
+        ].map((t) => ({
+          ...t,
+          steps: t.steps.map((s) => ({ agent: s.replace('*', ''), checkpoint: s.endsWith('*') })),
+        })),
+      };
+
+      const VARIANTS = {
+        A: 'Search box + "New template" tile',
+        B: 'Agent chips filter + New template panel',
+        C: 'One combobox (type to filter, Enter to pick or create)',
+        D: 'Compose a chain; matching templates filter as you go',
+      };
+
+      const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+      const hl = (text) => {
+        const q = state.query.trim();
+        if (!q) return esc(text);
+        const i = text.toLowerCase().indexOf(q.toLowerCase());
+        if (i < 0) return esc(text);
+        return (
+          esc(text.slice(0, i)) +
+          '<mark>' +
+          esc(text.slice(i, i + q.length)) +
+          '</mark>' +
+          esc(text.slice(i + q.length))
+        );
+      };
+      const chainText = (t) => t.steps.map((s) => s.agent + (s.checkpoint ? ' ⏸' : '')).join(' → ');
+      const matchesQuery = (t) => {
+        const q = state.query.trim().toLowerCase();
+        if (!q) return true;
+        return (t.id + ' ' + t.when + ' ' + chainText(t)).toLowerCase().includes(q);
+      };
+      const matchesAgents = (t) => state.agentFilter.every((a) => t.steps.some((s) => s.agent === a));
+
+      function tile(t) {
+        const v = 'template:' + t.id;
+        const saved = state.justSaved === t.id ? ' <span class="saved">new</span>' : '';
+        return `<button aria-pressed="${state.choice === v}" data-choose="${v}" title="${esc(t.when)}">
+          <span class="name">${hl(t.id)}${saved}</span>
+          <span class="agents">${hl(chainText(t))}</span>
+          <span class="when">${hl(t.when)}</span></button>`;
+      }
+      function alone(list) {
+        if (!list.length) return '';
+        return `<div class="alone">One agent alone: ${list
+          .map(
+            (a) => `<button aria-pressed="${state.choice === 'agent:' + a}" data-choose="agent:${a}">${hl(a)}</button>`,
+          )
+          .join('')}</div>`;
+      }
+
+      function editor(opts = {}) {
+        const e = state.editing;
+        if (!e) return '';
+        const steps = e.steps.length
+          ? e.steps
+              .map(
+                (
+                  s,
+                  i,
+                ) => `<span class="step ${s.checkpoint ? 'cp' : ''}">${i ? '→ ' : ''}${s.agent}${s.checkpoint ? ' ⏸' : ''}
+                <button data-cp="${i}" title="Stop for me after this step">${s.checkpoint ? 'no stop' : 'stop after'}</button>
+                <button data-rm="${i}" title="Remove">✕</button></span>`,
+              )
+              .join('')
+          : '<span class="muted">Click agents below to add steps, in order</span>';
+        const clash = state.templates.some((t) => t.id === slug(e.name));
+        const ok = e.name.trim() && e.steps.length && !clash;
+        return `<div class="editor">
+          ${opts.noName ? '' : `<label>Name<input id="ed-name" value="${esc(e.name)}" placeholder="e.g. investigate-only"></label>`}
+          ${opts.noName ? '' : `<label>For<input id="ed-when" value="${esc(e.when)}" placeholder="for …  (shown under the name)"></label>`}
+          ${
+            opts.noSteps
+              ? ''
+              : `<label>Steps</label><div class="steps">${steps}</div>
+          <div class="row">${AGENTS.map((a) => `<button data-add="${a}">+ ${a}</button>`).join('')}</div>`
+          }
+          ${clash ? `<div class="muted" style="color:var(--warn)">A template named “${esc(slug(e.name))}” already exists</div>` : ''}
+          <div class="row">
+            <button class="primary" data-save ${ok ? '' : 'disabled style="opacity:.5"'}>Save template and use it</button>
+            <button data-cancel>Cancel</button>
+            <span class="muted">Saves templates/${esc(slug(e.name) || '…')}.json</span>
+          </div></div>`;
+      }
+      const slug = (s) =>
+        s
+          .trim()
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-|-$/g, '');
+
+      // --- Variant A: search box above the tiles, a dashed "New template" tile at the end
+      function renderA() {
+        const ts = state.templates.filter(matchesQuery);
+        const as = AGENTS.filter((a) => a.includes(state.query.trim().toLowerCase()));
+        return `<div class="bar"><input id="q" placeholder="Filter templates and agents…  (name, agent, what it is for)" value="${esc(state.query)}">
+          ${state.query ? '<button data-clear>Clear</button>' : ''}</div>
+          ${
+            state.editing
+              ? editor()
+              : `<div class="tiles">${ts.map(tile).join('')}<button class="new" data-new>＋ New template</button></div>
+          ${!ts.length && !as.length ? `<div class="empty">Nothing matches “${esc(state.query)}”.</div>` : ''}
+          ${alone(as)}`
+          }`;
+      }
+
+      // --- Variant B: filter by the agents a template uses (chips), plus text; New template opens a panel
+      function renderB() {
+        const ts = state.templates.filter((t) => matchesQuery(t) && matchesAgents(t));
+        return `<div class="bar"><input id="q" placeholder="Filter by name or purpose…" value="${esc(state.query)}">
+            <button data-new ${state.editing ? 'aria-pressed="true"' : ''}>＋ New template</button></div>
+          <div class="row chipfilter" style="margin-bottom:10px"><span class="muted">Uses:</span>
+            ${AGENTS.map((a) => `<button class="${state.agentFilter.includes(a) ? 'on' : ''}" data-af="${a}">${a}</button>`).join('')}
+            ${state.agentFilter.length ? '<button data-afclear>Any</button>' : ''}</div>
+          ${editor()}
+          <div class="tiles" style="margin-top:10px">${ts.map(tile).join('')}</div>
+          ${!ts.length ? `<div class="empty">No template uses ${state.agentFilter.join(' and ') || 'that'}. <a href="#" data-new>Make one</a></div>` : ''}
+          ${alone(AGENTS)}`;
+      }
+
+      // --- Variant C: one combobox. Collapsed shows the pick; typing lists templates and agents; last row creates
+      function renderC() {
+        const all = [
+          ...state.templates.map((t) => ({
+            v: 'template:' + t.id,
+            kind: 'template',
+            name: t.id,
+            sub: chainText(t) + ' · ' + t.when,
+            t,
+          })),
+          ...AGENTS.map((a) => ({ v: 'agent:' + a, kind: 'agent alone', name: a, sub: 'one task, no review' })),
+        ];
+        const q = state.query.trim().toLowerCase();
+        const rows = all.filter((r) => !q || (r.name + ' ' + r.sub).toLowerCase().includes(q));
+        const createRow = { create: true };
+        const items = [...rows, createRow];
+        state.active = Math.min(state.active, items.length - 1);
+        const cur = all.find((r) => r.v === state.choice);
+        if (state.editing) return editor();
+        return `<div class="bar"><input id="q" placeholder="Chain: type to filter, ↑↓ then Enter" value="${esc(state.query)}"></div>
+          ${
+            state.listOpen
+              ? `<div class="list">${items
+                  .map((r, i) =>
+                    r.create
+                      ? `<div class="create ${i === state.active ? 'active' : ''}" data-new>＋ Create template${q ? ` “${esc(state.query)}”` : ''}…</div>`
+                      : `<div class="${i === state.active ? 'active' : ''} ${r.v === state.choice ? 'sel' : ''}" data-choose="${r.v}">
+                      <span class="name">${hl(r.name)}</span><span class="agents">${hl(r.sub)}</span><span class="kind">${r.kind}</span></div>`,
+                  )
+                  .join('')}</div>`
+              : `<div class="picked"><span class="name">${esc(cur.name)}</span><span class="agents">${esc(cur.sub)}</span>
+                 <span style="flex:1"></span><button data-open>Change</button></div>
+                 <div class="muted" style="margin-top:6px">Click the box or start typing to see every template and agent. <kbd>Esc</kbd> closes.</div>`
+          }`;
+      }
+
+      // --- Variant D: compose the chain by clicking agents; templates that start with that sequence stay; save if new
+      function renderD() {
+        const seq = state.editing ? state.editing.steps.map((s) => s.agent) : [];
+        const ts = state.templates.filter((t) => seq.every((a, i) => t.steps[i] && t.steps[i].agent === a));
+        const exact = state.templates.find(
+          (t) => chainText({ steps: t.steps.map((s) => ({ agent: s.agent })) }) === seq.join(' → '),
+        );
+        if (!state.editing) state.editing = { name: '', when: '', steps: [] };
+        const e = state.editing;
+        return `<div class="muted" style="margin-bottom:6px">Build the chain: click agents in order. Templates that start the same way stay visible.</div>
+          <div class="steps" style="background:var(--panel)">${
+            e.steps.length
+              ? e.steps
+                  .map(
+                    (
+                      s,
+                      i,
+                    ) => `<span class="step ${s.checkpoint ? 'cp' : ''}">${i ? '→ ' : ''}${s.agent}${s.checkpoint ? ' ⏸' : ''}
+                    <button data-cp="${i}">${s.checkpoint ? 'no stop' : 'stop after'}</button><button data-rm="${i}">✕</button></span>`,
+                  )
+                  .join('') + '<button data-dclear>Clear</button>'
+              : '<span class="muted">empty: pick a template below, or start with an agent</span>'
+          }</div>
+          <div class="row" style="margin:8px 0 10px">${AGENTS.map((a) => `<button data-add="${a}">+ ${a}</button>`).join('')}</div>
+          <div class="tiles">${ts.map(tile).join('')}</div>
+          ${!ts.length ? '<div class="empty">No template starts like this.</div>' : ''}
+          ${
+            seq.length && !exact
+              ? `<div class="editor"><div class="row"><b>Use this chain once</b> <button data-useonce>Use for this card only</button></div>
+                 <div class="row"><b>…or keep it as a template:</b></div>
+                 <label>Name<input id="ed-name" value="${esc(e.name)}" placeholder="e.g. investigate-plan"></label>
+                 <label>For<input id="ed-when" value="${esc(e.when)}" placeholder="for …"></label>
+                 <div class="row"><button class="primary" data-save ${e.name.trim() && !state.templates.some((t) => t.id === slug(e.name)) ? '' : 'disabled style="opacity:.5"'}>Save template and use it</button>
+                 <span class="muted">Saves templates/${esc(slug(e.name) || '…')}.json</span></div></div>`
+              : exact
+                ? `<div class="muted">That is exactly the <b>${exact.id}</b> template.</div>`
+                : ''
+          }`;
+      }
+
+      function render() {
+        document.getElementById('variants').innerHTML =
+          Object.entries(VARIANTS)
+            .map(([k, v]) => `<button aria-pressed="${state.variant === k}" data-variant="${k}">${k}. ${v}</button>`)
+            .join('') + '';
+        const fn = { A: renderA, B: renderB, C: renderC, D: renderD }[state.variant];
+        const hadFocus = document.activeElement && document.activeElement.id;
+        const caret = hadFocus && document.activeElement.selectionStart;
+        document.getElementById('chain').innerHTML = fn();
+        if (hadFocus && document.getElementById(hadFocus) && !(state.variant === 'C' && !state.listOpen)) {
+          const el = document.getElementById(hadFocus);
+          el.focus();
+          if (caret != null) el.setSelectionRange(caret, caret);
+        }
+        let chosen = state.choice;
+        if (chosen.startsWith('template:')) {
+          const t = state.templates.find((t) => 'template:' + t.id === chosen);
+          chosen = `Chain: <b>${t.id}</b> (${esc(chainText(t))})`;
+        } else if (chosen.startsWith('once:')) chosen = `Chain for this card only: <b>${esc(chosen.slice(5))}</b>`;
+        else chosen = `Chain: <b>${chosen.slice(6)}</b> alone`;
+        document.getElementById('chosen').innerHTML = chosen;
+      }
+
+      document.addEventListener('click', (ev) => {
+        const b = ev.target.closest(
+          '[data-variant],[data-choose],[data-new],[data-cancel],[data-save],[data-add],[data-rm],[data-cp],[data-clear],[data-af],[data-afclear],[data-open],[data-dclear],[data-useonce]',
+        );
+        if (!b) {
+          if (state.variant === 'C' && state.listOpen && !ev.target.closest('.chain')) {
+            state.listOpen = false;
+            render();
+          }
+          return;
+        }
+        ev.preventDefault();
+        const d = b.dataset;
+        if (d.variant)
+          Object.assign(state, { variant: d.variant, query: '', agentFilter: [], editing: null, listOpen: false });
+        if (d.choose) {
+          state.choice = d.choose;
+          state.listOpen = false;
+          state.query = state.variant === 'C' ? '' : state.query;
+          if (state.variant === 'D' && d.choose.startsWith('template:')) {
+            const t = state.templates.find((t) => 'template:' + t.id === d.choose);
+            state.editing = { name: '', when: '', steps: t.steps.map((s) => ({ ...s })) };
+          }
+        }
+        if ('new' in d) {
+          state.editing = { name: state.variant === 'C' ? state.query : '', when: '', steps: [] };
+          state.listOpen = false;
+        }
+        if ('cancel' in d) state.editing = null;
+        if ('dclear' in d) state.editing = { name: '', when: '', steps: [] };
+        if (d.add) state.editing.steps.push({ agent: d.add, checkpoint: false });
+        if (d.rm) state.editing.steps.splice(+d.rm, 1);
+        if (d.cp) state.editing.steps[+d.cp].checkpoint = !state.editing.steps[+d.cp].checkpoint;
+        if ('clear' in d) state.query = '';
+        if (d.af)
+          state.agentFilter = state.agentFilter.includes(d.af)
+            ? state.agentFilter.filter((a) => a !== d.af)
+            : [...state.agentFilter, d.af];
+        if ('afclear' in d) state.agentFilter = [];
+        if ('open' in d) {
+          state.listOpen = true;
+          state.active = 0;
+          render();
+          document.getElementById('q').focus();
+          return;
+        }
+        if ('useonce' in d) state.choice = 'once:' + state.editing.steps.map((s) => s.agent).join(' → ');
+        if ('save' in d) {
+          const e = state.editing;
+          const id = slug(e.name);
+          state.templates.push({ id, when: e.when.trim() || 'your own chain', steps: e.steps.map((s) => ({ ...s })) });
+          state.choice = 'template:' + id;
+          state.justSaved = id;
+          state.editing = state.variant === 'D' ? { name: '', when: '', steps: e.steps } : null;
+          state.query = '';
+          console.log('Would write templates/' + id + '.json', JSON.stringify(state.templates.at(-1), null, 2));
+        }
+        render();
+      });
+      document.addEventListener('input', (ev) => {
+        if (ev.target.id === 'q') {
+          state.query = ev.target.value;
+          state.listOpen = true;
+          state.active = 0;
+        }
+        if (ev.target.id === 'ed-name') state.editing.name = ev.target.value;
+        if (ev.target.id === 'ed-when') state.editing.when = ev.target.value;
+        if (ev.target.id === 'ed-name' || ev.target.id === 'q') render();
+      });
+      document.addEventListener('focusin', (ev) => {
+        if (state.variant === 'C' && ev.target.id === 'q' && !state.listOpen) {
+          state.listOpen = true;
+          render();
+        }
+      });
+      document.addEventListener('keydown', (ev) => {
+        if (state.variant !== 'C' || ev.target.id !== 'q') return;
+        const items = document.querySelectorAll('.list > div');
+        if (ev.key === 'ArrowDown') state.active = Math.min(state.active + 1, items.length - 1);
+        else if (ev.key === 'ArrowUp') state.active = Math.max(state.active - 1, 0);
+        else if (ev.key === 'Enter') {
+          ev.preventDefault();
+          items[state.active] && items[state.active].click();
+          return;
+        } else if (ev.key === 'Escape') {
+          state.listOpen = false;
+          state.query = '';
+          ev.target.blur();
+        } else return;
+        ev.preventDefault();
+        render();
+      });
+      render();
+    </script>
+  </body>
+</html>
