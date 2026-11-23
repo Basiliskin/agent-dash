@@ -100,8 +100,22 @@ describe('Auto merge', () => {
     expect(events(app, 'card.auto_failed')).toEqual([]);
     expect(app.replies.view().cards[id]).toMatchObject({
       autoMerge: true,
-      mergeWaits: 'Waiting for GitHub to say whether it can merge',
+      mergeWaits: 'GitHub could not be read: gh is down',
     });
+  });
+
+  it('says on the card while GitHub cannot be read, and plans the merge once it answers again', async () => {
+    const { app, id } = await toMerge();
+    app.replies.undo(id);
+    const status = app.publisher.status.bind(app.publisher);
+    app.publisher.status = () => Promise.reject(new Error('gh: HTTP 502'));
+    await new SetCardAutoMergeHandler(app.cards, app.replies).execute(new SetCardAutoMergeCommand(id, true));
+    await idle();
+    expect(app.replies.view().cards[id]?.mergeWaits).toBe('GitHub could not be read: gh: HTTP 502');
+    app.publisher.status = status;
+    await app.timers.pass(PULL_REQUEST_CHECK_MS);
+    expect(app.replies.view().cards[id]).toMatchObject({ pending: { reply: MERGE } });
+    expect(app.replies.view().cards[id]?.mergeWaits).toBeUndefined();
   });
 
   it('turns off and says why when GitHub refuses the merge', async () => {

@@ -46,6 +46,8 @@ export interface AutoFacts {
   readonly overCostLimit: boolean;
   /** The Done card's open pull request as GitHub last said; absent until GitHub has answered. */
   readonly pullRequest?: PullRequestFacts;
+  /** Why GitHub could not be read about the pull request the last time it was asked, until it answers again. */
+  readonly pullRequestUnread?: string;
 }
 
 /** Whether Auto answers the card's stops: its own switch when the user set one, else the one in Settings. */
@@ -85,22 +87,32 @@ function currentStop(card: Card, facts: AutoFacts): { id: EventId; reason?: Revi
 /**
  * Auto merge, which works whether Auto is on or not: a Done card with it on merges its open pull request once GitHub
  * says it can merge and every check passed. A pull request that conflicts is left to Auto's Update from main when Auto
- * is on. The merge answers the card's newest approval, so a conflict fix approved again merges too.
+ * is on. While GitHub cannot be read it waits, whatever GitHub said before. The merge answers the card's newest
+ * approval, so a conflict fix approved again merges too.
  */
 function decideMerge(card: Card, facts: AutoFacts): AutoDecision | undefined {
   if (card.autoMerge !== true || !hasOpenPullRequest(card)) return undefined;
   const approved = newest(facts.history, 'card.approved');
   if (approved === undefined) return undefined;
   const waits = (why: string): AutoDecision => ({ kind: 'merge_waits', why });
+  // An answer GitHub could not give again since does not count: the card says why and waits.
+  if (facts.pullRequestUnread !== undefined) return waits(`GitHub could not be read: ${facts.pullRequestUnread}`);
   const pr = facts.pullRequest;
   if (pr === undefined) return waits('Waiting for GitHub to say whether it can merge');
   if (pr.mergeable === 'conflicts') {
     return facts.on ? undefined : waits('It conflicts with its base: Update from main first');
   }
-  if (pr.mergeable === 'unknown') return waits('GitHub is still working out whether it can merge');
-  if (pr.checks === 'failing') return waits('A check failed');
-  if (pr.checks === 'pending') return waits('Checks are still running');
+  const why = notReadyYet(pr);
+  if (why !== undefined) return waits(why);
   return { kind: 'reply', stop: approved.id, reply: { kind: 'merge' }, words: 'Merge the pull request' };
+}
+
+/** Why a pull request that does not conflict cannot merge yet: GitHub is still working it out, or its checks. */
+function notReadyYet(pr: PullRequestFacts): string | undefined {
+  if (pr.mergeable === 'unknown') return 'GitHub is still working out whether it can merge';
+  if (pr.checks === 'failing') return 'A check failed';
+  if (pr.checks === 'pending') return 'Checks are still running';
+  return undefined;
 }
 
 /** A Done card on the Board whose pull request was not merged from the Board: Auto watches it for conflicts. */

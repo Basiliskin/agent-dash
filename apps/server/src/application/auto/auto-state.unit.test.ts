@@ -14,13 +14,22 @@ describe(PullRequestStatuses.name, () => {
     app.publisher.pullRequest = { ...app.publisher.pullRequest, mergeable: 'unknown', checks: 'pending' };
     await statuses.refresh([done]);
     expect(statuses.of(card.id)).toEqual({ mergeable: 'conflicts', checks: 'pending' });
-    app.publisher.status = () => Promise.reject(new Error('gh is down'));
+    app.publisher.status = () => Promise.reject(new Error('gh is down\nsecond line'));
     await statuses.refresh([done]);
     expect(statuses.of(card.id)?.mergeable).toBe('conflicts');
+    expect(statuses.unreadWhy(card.id)).toBe('gh is down');
+    // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- gh can fail with anything
+    app.publisher.status = () => Promise.reject('no error object');
+    await statuses.refresh([done]);
+    expect(statuses.unreadWhy(card.id)).toBe('no error object');
+    statuses.forget(card.id);
+    expect(statuses.unreadWhy(card.id)).toBeUndefined();
+    await statuses.refresh([done]);
     app.publisher.status = () =>
       Promise.resolve({ state: 'merged', mergeable: 'unknown', base: 'main', head: 'h', checks: 'passing' });
     await statuses.refresh([done]);
     expect(statuses.of(card.id)).toBeUndefined();
+    expect(statuses.unreadWhy(card.id)).toBeUndefined();
   });
 
   it('says unknown, not clean, while GitHub works out a pull request that did not conflict', async () => {

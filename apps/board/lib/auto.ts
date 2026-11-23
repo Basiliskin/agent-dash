@@ -44,6 +44,14 @@ function secondsUntil(at: IsoTimestamp, now: Date): number {
   return Math.min(AUTO_WAIT_SECONDS, Math.max(0, seconds));
 }
 
+/**
+ * What Auto says about merging the card's pull request now: what Auto merge waits for, why it turned off, or the reply
+ * about to go. When this changes, GitHub said something new, so the pull request line is read again to match it.
+ */
+export function autoMergeAnswer(auto: AutoView | undefined): string {
+  return JSON.stringify([auto?.mergeWaits, auto?.mergeStopped, auto?.pending?.reply]);
+}
+
 /** Only repo work opens a pull request, and once it is merged there is nothing left for Auto merge to do. */
 export function showsAutoMergeSwitch(card: Pick<CardTileView, 'work' | 'pullRequestMerged'>): boolean {
   return card.work === 'repo' && card.pullRequestMerged !== true;

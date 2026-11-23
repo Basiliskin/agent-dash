@@ -7,6 +7,7 @@ import {
   hasOpenPullRequest,
   saveAutoSetting,
   type AutoDecision,
+  type AutoFacts,
   type PullRequestFacts,
 } from '../../domain/auto.js';
 import type { Card } from '../../domain/card.js';
@@ -20,6 +21,8 @@ import { AutoSettingStore } from './ports.js';
 @Injectable()
 export class PullRequestStatuses {
   private readonly known = new Map<CardId, PullRequestFacts>();
+  /** Why GitHub could not be read about the card's pull request the last time it was asked, until it answers again. */
+  private readonly unread = new Map<CardId, string>();
 
   constructor(private readonly publisher: Publisher) {}
 
@@ -27,24 +30,35 @@ export class PullRequestStatuses {
     return this.known.get(id);
   }
 
+  /** Why GitHub could not be read about the card's pull request the last time it was asked: the first line of its error. */
+  unreadWhy(id: CardId): string | undefined {
+    return this.unread.get(id);
+  }
+
   /** The card's branch was just pushed or updated, or a task now resolves its conflicts: GitHub must say again. */
   forget(id: CardId): void {
     this.known.delete(id);
+    this.unread.delete(id);
   }
 
   /**
    * Asks GitHub about each card's pull request. One GitHub cannot answer for stays as it was, unless `forgetOnFailure`
    * (just before a merge, when an old answer must not count); conflicts stay too while GitHub works out again whether
-   * it can merge. A pull request no longer open is forgotten.
+   * it can merge. Why GitHub could not answer is kept until it answers again. A pull request no longer open is
+   * forgotten.
    */
   async refresh(cards: readonly Card[], forgetOnFailure = false): Promise<void> {
     await Promise.all(
       cards.map(async (card) => {
-        const status = await this.publisher.status(pullRequestToMerge(card)).catch(() => undefined);
+        const status = await this.publisher.status(pullRequestToMerge(card)).catch((error: unknown) => {
+          this.unread.set(card.id, firstLine(error));
+          return undefined;
+        });
         if (status === undefined) {
           if (forgetOnFailure) this.known.delete(card.id);
           return;
         }
+        this.unread.delete(card.id);
         if (status.state !== 'open') {
           this.known.delete(card.id);
           return;
@@ -91,7 +105,7 @@ export class AutoState {
       on: this.on(card),
       history: this.cards.history(card.id),
       overCostLimit: !this.chain.hasCostRoom(card),
-      ...optionalFacts(this.pullRequests.of(card.id)),
+      ...optionalFacts(this.pullRequests.of(card.id), this.pullRequests.unreadWhy(card.id)),
     });
   }
 
@@ -122,6 +136,18 @@ export class AutoState {
   }
 }
 
-function optionalFacts(pullRequest: PullRequestFacts | undefined): { pullRequest?: PullRequestFacts } {
-  return pullRequest === undefined ? {} : { pullRequest };
+function optionalFacts(
+  pullRequest: PullRequestFacts | undefined,
+  unread: string | undefined,
+): Pick<AutoFacts, 'pullRequest' | 'pullRequestUnread'> {
+  return {
+    ...(pullRequest === undefined ? {} : { pullRequest }),
+    ...(unread === undefined ? {} : { pullRequestUnread: unread }),
+  };
+}
+
+/** The first line of an error's message, which is what the card has room for. */
+function firstLine(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error);
+  return message.trim().split('\n', 1).join('');
 }

@@ -285,6 +285,16 @@ describe('Auto merge', () => {
     expect(waits(CONFLICTS, false)).toMatchObject({ why: 'It conflicts with its base: Update from main first' });
   });
 
+  it('waits and says why while GitHub cannot be read, even on an answer that could merge', () => {
+    const unread = (pullRequest?: AutoFacts['pullRequest']) =>
+      decideAuto(
+        done,
+        facts([approved], { pullRequestUnread: 'gh: HTTP 502', ...(pullRequest ? { pullRequest } : {}) }),
+      );
+    expect(unread()).toEqual({ kind: 'merge_waits', why: 'GitHub could not be read: gh: HTTP 502' });
+    expect(unread({ mergeable: 'clean', checks: 'passing' })).toMatchObject({ kind: 'merge_waits' });
+  });
+
   it('leaves conflicts to Auto’s Update from main when Auto is on', () => {
     expect(decideAuto(done, facts([approved], { pullRequest: CONFLICTS }))).toMatchObject({
       reply: { kind: 'update_from_main' },
