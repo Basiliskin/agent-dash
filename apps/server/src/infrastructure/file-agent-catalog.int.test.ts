@@ -140,4 +140,15 @@ describe(FileAgentCatalog.name, () => {
     expect(web).toEqual(['investigator', 'planner']);
     expect(agents.filter((a) => a.mcp.length > 0).map((a) => [a.name, a.mcp])).toEqual([['checker', ['playwright']]]);
   });
+
+  it('gives no file-editing tool to a starter agent whose role says it changes no files', async () => {
+    const catalog = new FileAgentCatalog(join(import.meta.dirname, '../../../../agents'));
+    const readOnly = (await catalog.list()).filter((a) => /you change no files/i.test(a.role));
+    expect(readOnly.length).toBeGreaterThan(0);
+    const editing = readOnly.filter((a) => a.tools.some((tool) => FILE_EDITING_TOOLS.includes(tool)));
+    expect(editing.map((a) => [a.name, a.tools])).toEqual([]);
+  });
 });
+
+/** Claude Code's tools that change files. A read-only agent may still have Bash, to run checks. */
+const FILE_EDITING_TOOLS = ['Edit', 'MultiEdit', 'Write', 'NotebookEdit'];
