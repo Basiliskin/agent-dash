@@ -19,6 +19,8 @@ pages: settings, board
 
 Checkpoints, **Merge PR**, a card over its card budget, a task you killed, and a task that looks stuck.
 
+Merging is not part of Auto. To have a card merge its own pull request, turn on its **Auto merge** switch: see [Pull requests and merging](pull-requests.md).
+
 ## Undo
 
 Each reply waits five seconds first. The card's tile shows the reply with a countdown, **Undo** and **Send now**. After Undo, or when Auto cannot answer, the card says why and waits in Needs you.

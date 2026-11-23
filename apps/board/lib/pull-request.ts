@@ -7,7 +7,7 @@ export interface PullRequestLine {
   readonly tone: Tone;
 }
 
-/** What the board says about the pull request; nothing read yet while GitHub answers. */
+/** What the board says about the pull request, checks included; nothing read yet while GitHub answers. */
 export function pullRequestLine(pr: PullRequestView | undefined): PullRequestLine {
   if (pr === undefined) return { text: 'Checking the pull request on GitHub…', tone: 'quiet' };
   if (pr.state === 'merged') return { text: 'Merged on GitHub already: Merge PR records it here', tone: 'ok' };
@@ -16,6 +16,9 @@ export function pullRequestLine(pr: PullRequestView | undefined): PullRequestLin
     return { text: `Conflicts with ${pr.base}: update it from ${pr.base} before merging`, tone: 'bad' };
   }
   if (pr.mergeable === 'unknown') return { text: `GitHub is still checking it against ${pr.base}…`, tone: 'quiet' };
+  if (pr.checks === 'failing') return { text: `Merges cleanly into ${pr.base}, but a check failed`, tone: 'bad' };
+  if (pr.checks === 'pending')
+    return { text: `Merges cleanly into ${pr.base}; checks are still running`, tone: 'quiet' };
   return { text: `Merges cleanly into ${pr.base}`, tone: 'ok' };
 }
 

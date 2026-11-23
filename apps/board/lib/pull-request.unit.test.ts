@@ -7,6 +7,7 @@ const pr = (fields: Partial<PullRequestView> = {}): PullRequestView => ({
   state: 'open',
   mergeable: 'clean',
   base: 'main',
+  checks: 'passing',
   ...fields,
 });
 
@@ -21,6 +22,17 @@ describe('pullRequestLine', () => {
     expect(pullRequestLine(pr({ mergeable: 'unknown' })).tone).toBe('quiet');
     expect(pullRequestLine(pr({ state: 'merged' })).text).toContain('Merged on GitHub');
     expect(pullRequestLine(pr({ state: 'closed' })).tone).toBe('bad');
+  });
+
+  it('says so when it merges cleanly but a check failed or is still running', () => {
+    expect(pullRequestLine(pr({ checks: 'failing' }))).toEqual({
+      text: 'Merges cleanly into main, but a check failed',
+      tone: 'bad',
+    });
+    expect(pullRequestLine(pr({ checks: 'pending' }))).toEqual({
+      text: 'Merges cleanly into main; checks are still running',
+      tone: 'quiet',
+    });
   });
 });
 

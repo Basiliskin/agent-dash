@@ -277,6 +277,13 @@
   border-color: var(--ink);
 }
 
+.new-card-auto-merge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12.5px;
+}
+
 .new-card-keys {
   margin-left: auto;
 }

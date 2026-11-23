@@ -16,7 +16,7 @@ export function autoHandles(card: Pick<CardTileView, 'auto'>): boolean {
 /** What the card shows about Auto: its reply and how long until it goes, what it waits for, or why the stop is yours. */
 export type AutoNote =
   | { readonly kind: 'pending'; readonly text: string; readonly seconds: number }
-  | { readonly kind: 'waiting' | 'held'; readonly text: string };
+  | { readonly kind: 'waiting' | 'held' | 'merge' | 'merge_stopped'; readonly text: string };
 
 export function autoNote(auto: AutoView | undefined, now: Date): AutoNote | undefined {
   if (auto?.pending) {
@@ -25,6 +25,13 @@ export function autoNote(auto: AutoView | undefined, now: Date): AutoNote | unde
   if (auto?.waiting !== undefined) return { kind: 'waiting', text: auto.waiting };
   // A card whose Auto is off says so on its switch; the stop's line would only repeat it.
   if (auto?.held !== undefined && auto.on) return { kind: 'held', text: auto.held };
+  return auto && mergeNote(auto);
+}
+
+/** What Auto merge waits for, or why it turned itself off. */
+function mergeNote(auto: AutoView): AutoNote | undefined {
+  if (auto.mergeWaits !== undefined) return { kind: 'merge', text: auto.mergeWaits };
+  if (auto.mergeStopped !== undefined) return { kind: 'merge_stopped', text: auto.mergeStopped };
   return undefined;
 }
 
@@ -35,6 +42,24 @@ const AUTO_WAIT_SECONDS = 5;
 function secondsUntil(at: IsoTimestamp, now: Date): number {
   const seconds = Math.ceil((Date.parse(at) - now.getTime()) / 1000);
   return Math.min(AUTO_WAIT_SECONDS, Math.max(0, seconds));
+}
+
+/**
+ * What Auto says about merging the card's pull request now: what Auto merge waits for, why it turned off, or the reply
+ * about to go. When this changes, GitHub said something new, so the pull request line is read again to match it.
+ */
+export function autoMergeAnswer(auto: AutoView | undefined): string {
+  return JSON.stringify([auto?.mergeWaits, auto?.mergeStopped, auto?.pending?.reply]);
+}
+
+/** Only repo work opens a pull request, and once it is merged there is nothing left for Auto merge to do. */
+export function showsAutoMergeSwitch(card: Pick<CardTileView, 'work' | 'pullRequestMerged'>): boolean {
+  return card.work === 'repo' && card.pullRequestMerged !== true;
+}
+
+/** What the card's Auto merge switch says. */
+export function autoMergeSwitchText(auto: Pick<AutoView, 'autoMerge'>): string {
+  return `Auto merge ${auto.autoMerge === true ? 'on' : 'off'}`;
 }
 
 /** What the card's Auto switch says: on or off, and whether that is the card's own setting or Settings'. */

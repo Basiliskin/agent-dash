@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactElement } from 'react';
 import type { CardDetailView, PullRequestView } from '@agent-board/events';
+import { autoMergeAnswer } from '../lib/auto';
 import { canMerge } from '../lib/board';
 import {
   canUpdate,
@@ -13,23 +14,30 @@ import {
 } from '../lib/pull-request';
 import { ActButton } from './act-button';
 import { serverApi } from './server-api';
+import { useShell } from './shell-data';
 import type { ServerAction } from './use-server-action';
 
 /** GitHub works out whether a pull request merges in the background; this is how long to wait before asking again. */
 const ASK_AGAIN_MS = 3000;
 
-/** The pull request as GitHub sees it, read again after each update and while GitHub is still working it out. */
+/**
+ * The pull request as GitHub sees it, read again after each update, while GitHub is still working it out, and whenever
+ * Auto's answer about merging it changes, so the line never contradicts what Auto says beside it.
+ */
 function usePullRequest(card: CardDetailView): { pr?: PullRequestView; error?: string; reread: () => void } {
   const [pr, setPr] = useState<PullRequestView>();
   const [error, setError] = useState<string>();
   const [reads, setReads] = useState(0);
   const open = canMerge(card);
+  const answer = autoMergeAnswer(useShell().cards?.find((tile) => tile.id === card.id)?.auto);
   useEffect(() => {
     if (!open) return undefined;
     let live = true;
     serverApi.pullRequest(card.id).then(
       (view) => {
-        if (live) setPr(view);
+        if (!live) return;
+        setPr(view);
+        setError(undefined);
       },
       (e: unknown) => {
         if (live) setError(e instanceof Error ? e.message : String(e));
@@ -38,7 +46,7 @@ function usePullRequest(card: CardDetailView): { pr?: PullRequestView; error?: s
     return () => {
       live = false;
     };
-  }, [card.id, open, reads]);
+  }, [card.id, open, reads, answer]);
   useEffect(() => {
     if (!shouldAskAgain(pr)) return undefined;
     const timer = setTimeout(() => {

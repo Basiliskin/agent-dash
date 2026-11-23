@@ -98,6 +98,8 @@ export interface Card {
   readonly rulesCheck?: RulesCheckLink;
   /** The card's own Auto switch, once the user set it; the card follows Settings without it. */
   readonly auto?: boolean;
+  /** Auto merge is on: the server merges the card's pull request once GitHub can merge it and every check passed. */
+  readonly autoMerge?: true;
   /** Cards the last task proposed, made when the user approves the card. */
   readonly cardsProposal?: CardsProposal;
   /** The card whose approved list made this ticket card. */
@@ -166,6 +168,9 @@ export const USER = { kind: 'user' } as const;
 
 export function createCard(input: NewCard, ctx: EventContext): Change {
   if (input.tasks.length === 0) throw new DomainError('A card needs at least one task');
+  if (input.autoMerge === true && input.work.kind === 'general') {
+    throw new DomainError('General work opens no pull request to merge');
+  }
   const card: Card = {
     id: ctx.nextId(),
     title: input.title,
@@ -181,6 +186,7 @@ export function createCard(input: NewCard, ctx: EventContext): Change {
       ...(t.checkpoint === undefined ? {} : { checkpoint: t.checkpoint }),
     })),
     ...origin(input).card,
+    ...(input.autoMerge === true ? { autoMerge: true } : {}),
   };
   const tasks = card.tasks.map((t) => ({
     taskId: t.id,
@@ -201,6 +207,7 @@ export function createCard(input: NewCard, ctx: EventContext): Change {
     ...(input.template === undefined ? {} : { template: input.template }),
     tasks,
     ...origin(input).event,
+    ...(card.autoMerge === true ? { autoMerge: true } : {}),
   };
   return { card, events: [event] };
 }

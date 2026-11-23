@@ -46,17 +46,24 @@ export interface NewCardInput {
   readonly agent?: string;
   /** A chain composed for this card alone. */
   readonly tasks?: readonly ComposedStep[];
+  /** Merge the card's pull request by itself once GitHub can and every check passed. */
+  readonly autoMerge?: boolean;
 }
 
-/** Where a new card works: general work or the project's repo, and its project, if one is picked. */
+/**
+ * Where a new card works: general work or the project's repo, and its project, if one is picked; and for repo work,
+ * whether Auto merge is ticked.
+ */
 export interface CardPlace {
   readonly general?: boolean;
   readonly projectId?: string;
+  readonly autoMerge?: boolean;
 }
 
 /**
  * The request for a new card from the form's fields: the chain is a template, an agent, a chain for this card only
- * or nothing, `general` asks for general work, with no repo, and an empty project id means no project.
+ * or nothing, `general` asks for general work, with no repo, and an empty project id means no project. Auto merge
+ * goes only with repo work, since general work opens no pull request.
  */
 export function newCardInput(title: string, goal: string, chain: ChainPick, place: CardPlace = {}): NewCardInput {
   return {
@@ -65,6 +72,7 @@ export function newCardInput(title: string, goal: string, chain: ChainPick, plac
     ...(place.general ? { work: 'general' as const } : {}),
     ...(place.projectId ? { projectId: place.projectId } : {}),
     ...chain,
+    ...(place.autoMerge === true && place.general !== true ? { autoMerge: true } : {}),
   };
 }
 

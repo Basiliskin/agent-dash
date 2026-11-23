@@ -133,14 +133,14 @@ export class SqliteCardStore extends CardStore {
       .prepare(
         `INSERT INTO cards (id, title, goal, work, repo_path, column_id, pull_request_url, ready_at, proposal, schedule,
            issue, webhook, project_id, cost_limit_usd, pull_request_merged_at, attachments, away, prevention, rules_check,
-           auto, cards_proposal, ticket, blocked_by, created_seq)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COUNT(*) FROM cards))
+           auto, cards_proposal, ticket, blocked_by, auto_merge, created_seq)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COUNT(*) FROM cards))
          ON CONFLICT(id) DO UPDATE SET title = excluded.title, goal = excluded.goal, column_id = excluded.column_id,
            pull_request_url = excluded.pull_request_url, ready_at = excluded.ready_at, proposal = excluded.proposal,
            schedule = excluded.schedule, issue = excluded.issue, project_id = excluded.project_id,
            cost_limit_usd = excluded.cost_limit_usd, pull_request_merged_at = excluded.pull_request_merged_at,
            attachments = excluded.attachments, away = excluded.away, rules_check = excluded.rules_check,
-           auto = excluded.auto, cards_proposal = excluded.cards_proposal`,
+           auto = excluded.auto, cards_proposal = excluded.cards_proposal, auto_merge = excluded.auto_merge`,
       )
       .run(
         card.id,
@@ -166,6 +166,7 @@ export class SqliteCardStore extends CardStore {
         jsonOrNull(card.cardsProposal),
         jsonOrNull(card.ticket),
         jsonOrNull(card.blockedBy),
+        card.autoMerge === true ? 1 : 0,
       );
   }
 
@@ -240,6 +241,7 @@ export class SqliteCardStore extends CardStore {
       ...optionalJson<NonNullable<Card['prevention']>>('prevention', row['prevention']),
       ...optionalJson<NonNullable<Card['rulesCheck']>>('rulesCheck', row['rules_check']),
       ...(row['auto'] === null || row['auto'] === undefined ? {} : { auto: row['auto'] === 1 }),
+      ...(row['auto_merge'] === 1 ? { autoMerge: true as const } : {}),
       ...optionalJson<NonNullable<Card['cardsProposal']>>('cardsProposal', row['cards_proposal']),
       ...optionalJson<NonNullable<Card['ticket']>>('ticket', row['ticket']),
       ...optionalJson<NonNullable<Card['blockedBy']>>('blockedBy', row['blocked_by']),

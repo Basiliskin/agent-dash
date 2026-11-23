@@ -6,13 +6,14 @@ import {
   SaveAutoSettingCommand,
   SendAutoReplyNowCommand,
   SetCardAutoCommand,
+  SetCardAutoMergeCommand,
   UndoAutoReplyCommand,
 } from '../../application/auto/auto-commands.js';
 import { BoardErrorFilter } from './board-error.filter.js';
 import { parseAutoSettingBody, parseCardAutoBody } from './request-bodies.js';
 
 /**
- * Auto: the switch in Settings, each card's own switch, and Undo or Send now on the reply Auto is about to send. Each
+ * Auto: the switch in Settings, each card's own switch and Auto merge switch, and Undo or Send now on the reply Auto is about to send. Each
  * answers with the switch in Settings and what Auto does with every card.
  */
 @Controller()
@@ -36,6 +37,11 @@ export class AutoController {
   @Put('cards/:id/auto')
   setCard(@Param('id') id: string, @Body() body: unknown): Promise<AutoBoardView> {
     return this.commands.execute(new SetCardAutoCommand(id, parseCardAutoBody(body)));
+  }
+
+  @Put('cards/:id/auto-merge')
+  setCardMerge(@Param('id') id: string, @Body() body: unknown): Promise<AutoBoardView> {
+    return this.commands.execute(new SetCardAutoMergeCommand(id, parseAutoSettingBody(body)));
   }
 
   @Post('cards/:id/auto/undo')

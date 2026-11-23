@@ -139,6 +139,8 @@ interface ServerApi {
   saveAuto(on: boolean): Promise<AutoBoardView>;
   /** Sets the card's own Auto switch; null makes it follow Settings again. */
   setCardAuto(id: string, auto: boolean | null): Promise<AutoBoardView>;
+  /** Turns the card's Auto merge on or off. */
+  setCardAutoMerge(id: string, on: boolean): Promise<AutoBoardView>;
   /** Stops the reply Auto is about to send: the stop waits for the user. */
   undoAuto(id: string): Promise<AutoBoardView>;
   /** Sends the reply Auto is about to send without waiting. */
@@ -233,6 +235,7 @@ export const serverApi: ServerApi = {
   auto: () => call('/auto'),
   saveAuto: (on) => call('/auto', { method: 'PUT', body: JSON.stringify({ on }) }),
   setCardAuto: (id, auto) => call(`/cards/${id}/auto`, { method: 'PUT', body: JSON.stringify({ auto }) }),
+  setCardAutoMerge: (id, on) => call(`/cards/${id}/auto-merge`, { method: 'PUT', body: JSON.stringify({ on }) }),
   undoAuto: (id) => call(`/cards/${id}/auto/undo`, { method: 'POST' }),
   sendAutoNow: (id) => call(`/cards/${id}/auto/send`, { method: 'POST' }),
   liveUrl: (id) => `${SERVER_URL}/cards/${id}/live`,
