@@ -40,7 +40,7 @@ function useBoardData() {
     clearError();
     refresh();
   });
-  return { ...shell, agents, templates, server };
+  return { ...shell, agents, templates, setTemplates, server };
 }
 
 /** The ↑ and ↓ keys move the selection through the list, except while typing. */
@@ -88,15 +88,17 @@ function useBoardList(allCards: readonly CardTileView[] | undefined, project: st
   };
 }
 
-type NewCardDialogProps = Omit<Parameters<typeof NewCardForm>[0], 'busy' | 'error' | 'onCreate'> & {
+type NewCardDialogProps = Omit<Parameters<typeof NewCardForm>[0], 'busy' | 'error' | 'onCreate' | 'onSaveTemplate'> & {
   readonly refresh: () => void;
+  /** The templates as they stand after one is saved. */
+  readonly onTemplates: (templates: TemplateView[]) => void;
 };
 
 /**
  * The New Card form with its own server call, mounted only while the dialog is open: it shows only its add's error,
  * fresh each time it opens, never polling or older errors from the page behind it.
  */
-function NewCardDialog({ refresh, ...form }: NewCardDialogProps): ReactElement {
+function NewCardDialog({ refresh, onTemplates, ...form }: NewCardDialogProps): ReactElement {
   const server = useServerAction(refresh);
   return (
     <NewCardForm
@@ -105,6 +107,14 @@ function NewCardDialog({ refresh, ...form }: NewCardDialogProps): ReactElement {
       error={server.error}
       onCreate={(input, files) => {
         server.act(async () => serverApi.createCard(input, await files()), { done: form.onClose });
+      }}
+      onSaveTemplate={(body) => {
+        server.act(
+          async () => {
+            onTemplates(await serverApi.createTemplate(body));
+          },
+          { toast: `Template ${body.name} saved` },
+        );
       }}
     />
   );
@@ -135,6 +145,7 @@ export function BoardView(): ReactElement {
           projects={data.projects}
           startProject={defaultProjectId(data.projects, list.project)}
           refresh={data.refresh}
+          onTemplates={data.setTemplates}
           onClose={() => {
             data.setAdding(false);
           }}

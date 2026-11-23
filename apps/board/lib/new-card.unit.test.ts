@@ -32,15 +32,17 @@ describe('chainChoices', () => {
 });
 
 describe('newCardInput', () => {
-  it('sends a template or an agent, whichever was chosen, and neither for no choice', () => {
-    expect(newCardInput('T', 'G', 'template:full')).toEqual({ title: 'T', goal: 'G', template: 'full' });
-    expect(newCardInput('T', 'G', 'agent:builder')).toEqual({ title: 'T', goal: 'G', agent: 'builder' });
-    expect(newCardInput('T', 'G', '')).toEqual({ title: 'T', goal: 'G' });
+  it('sends a template, an agent or a chain for this card only, whichever was composed, and none for no chain', () => {
+    expect(newCardInput('T', 'G', { template: 'full' })).toEqual({ title: 'T', goal: 'G', template: 'full' });
+    expect(newCardInput('T', 'G', { agent: 'builder' })).toEqual({ title: 'T', goal: 'G', agent: 'builder' });
+    const tasks = [{ agent: 'builder', title: 'B' }];
+    expect(newCardInput('T', 'G', { tasks })).toEqual({ title: 'T', goal: 'G', tasks });
+    expect(newCardInput('T', 'G', {})).toEqual({ title: 'T', goal: 'G' });
   });
 
   it('sends the picked project, and none for an empty one', () => {
-    expect(newCardInput('T', 'G', '', { projectId: 'p1' })).toEqual({ title: 'T', goal: 'G', projectId: 'p1' });
-    expect(newCardInput('T', 'G', '', { general: true, projectId: '' })).toEqual({
+    expect(newCardInput('T', 'G', {}, { projectId: 'p1' })).toEqual({ title: 'T', goal: 'G', projectId: 'p1' });
+    expect(newCardInput('T', 'G', {}, { general: true, projectId: '' })).toEqual({
       title: 'T',
       goal: 'G',
       work: 'general',
@@ -48,13 +50,13 @@ describe('newCardInput', () => {
   });
 
   it('asks for general work when chosen, and offers both kinds of work', () => {
-    expect(newCardInput('T', 'G', 'agent:planner', { general: true })).toEqual({
+    expect(newCardInput('T', 'G', { agent: 'planner' }, { general: true })).toEqual({
       title: 'T',
       goal: 'G',
       work: 'general',
       agent: 'planner',
     });
-    expect(newCardInput('T', 'G', '', { general: true })).toEqual({ title: 'T', goal: 'G', work: 'general' });
+    expect(newCardInput('T', 'G', {}, { general: true })).toEqual({ title: 'T', goal: 'G', work: 'general' });
     expect(WORK_CHOICES.map((w) => w.label)).toEqual(['Repo', 'No repo']);
   });
 });

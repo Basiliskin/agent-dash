@@ -25,7 +25,7 @@ When you send work back, you can have the board draft a change to the agent's in
 
 ## Templates
 
-A **template** is a named chain a new card can start from. Each is a file in `templates/`, listing its tasks in order; a task can be marked as a checkpoint, where the card stops for you before the rest runs. See [Your first card](first-card.md) for the ones that come with the board.
+A **template** is a named chain a new card can start from. Each is a file in `templates/`, listing its tasks in order; a task can be marked as a checkpoint, where the card stops for you before the rest runs. See [Your first card](first-card.md) for the ones that come with the board. **Save as template…** in the New card dialog writes a new file there from a chain you composed; nothing commits it, and the board never changes or deletes a template file.
 
 ## Tool servers
 

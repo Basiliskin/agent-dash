@@ -174,6 +174,72 @@
   font-weight: 600;
 }
 
+.new-card-steps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  margin: 0 0 10px;
+  font-size: 13px;
+}
+
+.new-card-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: ui-monospace, monospace;
+}
+
+.ui .new-card-step button,
+.ui .new-card-clear {
+  padding: 1px 6px;
+  font-size: 11px;
+  border-radius: 999px;
+}
+
+.ui .new-card-step button[aria-pressed='true'] {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.new-card-chain .new-card-alone {
+  margin: 0 0 12px;
+}
+
+.new-card-none {
+  margin: 0;
+  font-size: 12px;
+}
+
+.new-card-verdict {
+  margin: 10px 0 0;
+  font-size: 12px;
+  color: var(--dim);
+}
+
+.new-card-verdict p {
+  margin: 0;
+}
+
+.ui .new-card-verdict button {
+  padding: 1px 8px;
+  font-size: 12px;
+}
+
+.new-card-save {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.new-card-save input {
+  flex: 1 1 180px;
+  font-size: 12px;
+}
+
 .new-card-error {
   margin: 0;
   padding: 8px 20px 0;

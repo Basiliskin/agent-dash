@@ -17,6 +17,7 @@ import type {
   SessionLineView,
   TaskId,
   AgentEvent,
+  TemplateEvent,
   TriggerEvent,
   TriggerFields,
   WorkFileContentView,
@@ -319,6 +320,8 @@ export abstract class TemplateCatalog {
   abstract list(): Promise<Template[]>;
   /** One template; rejects with `UnknownTemplateError` when there is none by that name. */
   abstract template(name: string): Promise<Template>;
+  /** Writes a new template's file; rejects when one by that name is already there. Never changes one. */
+  abstract create(template: Template): Promise<void>;
 }
 
 /** A schedule: when it runs, and the card each run makes. */
@@ -383,7 +386,7 @@ export abstract class WebhookCatalog {
 
 /** The record of the user's changes to schedule, webhook and agent files, beside the card events. */
 export abstract class TriggerLog {
-  abstract append(event: TriggerEvent | AgentEvent): void;
+  abstract append(event: TriggerEvent | AgentEvent | TemplateEvent): void;
 }
 
 /** An open GitHub issue carrying the `agent-board` label. */

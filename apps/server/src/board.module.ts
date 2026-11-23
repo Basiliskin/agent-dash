@@ -75,6 +75,7 @@ import { FileWebhookCatalog } from './infrastructure/file-webhook-catalog.js';
 import { WebhooksController } from './interface/http/webhooks.controller.js';
 import { SchedulesController } from './interface/http/schedules.controller.js';
 import { AgentsController } from './interface/http/agents.controller.js';
+import { TemplatesController } from './interface/http/templates.controller.js';
 import { SqliteTriggerLog } from './infrastructure/sqlite/sqlite-trigger-log.js';
 import {
   DeleteTriggerHandler,
@@ -129,6 +130,7 @@ const DATABASE = Symbol('DATABASE');
     SchedulesController,
     ProjectsController,
     AgentsController,
+    TemplatesController,
     LimitsController,
     AutoController,
     HelpController,

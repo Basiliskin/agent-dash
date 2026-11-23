@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import type {
+  ChainStep,
   DefaultLimitValues,
   ProjectFields,
   ProjectIssueSettings,
@@ -7,6 +8,7 @@ import type {
   TriggerFields,
 } from '@agent-board/events';
 import type { NewAgentInput, SkillFile } from '../../domain/new-agent.js';
+import type { NewTemplateInput } from '../../domain/new-template.js';
 
 export interface CreateCardBody {
   readonly title: string;
@@ -18,17 +20,23 @@ export interface CreateCardBody {
   readonly work?: 'repo' | 'general';
   readonly agent?: string;
   readonly template?: string;
+  /** A chain composed for this card alone. */
+  readonly tasks?: ChainStep[];
 }
 
 /**
  * Checks the body of `POST /cards`: a title and a goal, and optionally repo or general work, the repo to work on
- * and either a chain template or a single agent.
+ * and one of a chain template, a single agent, or `tasks`, a chain composed for this card alone.
  */
 export function parseCreateCardBody(body: unknown): CreateCardBody {
   const value = asObject(body);
-  const pick = { ...optionalText(value, 'agent'), ...optionalText(value, 'template') };
-  if (pick.agent !== undefined && pick.template !== undefined) {
-    throw new BadRequestException('Pick a template or an agent, not both');
+  const pick = {
+    ...optionalText(value, 'agent'),
+    ...optionalText(value, 'template'),
+    ...(value['tasks'] === undefined ? {} : { tasks: chainTasks(value['tasks']) }),
+  };
+  if (Object.keys(pick).length > 1) {
+    throw new BadRequestException('Pick a template, an agent or a chain of tasks, only one');
   }
   const work = workOf(value);
   const repo = optionalText(value, 'repoPath');
@@ -45,6 +53,31 @@ export function parseCreateCardBody(body: unknown): CreateCardBody {
     ...project,
     ...pick,
   };
+}
+
+/** Checks the body of `POST /templates`: its name, the line saying what it is for, and its chain. */
+export function parseNewTemplateBody(body: unknown): NewTemplateInput {
+  const value = asObject(body);
+  return {
+    name: requiredText(value, 'name'),
+    summary: requiredText(value, 'summary'),
+    tasks: chainTasks(value['tasks']),
+  };
+}
+
+/** A chain as `[{ agent, title, checkpoint? }]`, `checkpoint` being "fresh" or "continue"; the domain checks the rest. */
+function chainTasks(tasks: unknown): ChainStep[] {
+  if (!Array.isArray(tasks)) throw new BadRequestException('tasks must be a list of { agent, title }');
+  return tasks.map((item: unknown) => {
+    const { agent, title, checkpoint } = asObject(item);
+    if (typeof agent !== 'string' || typeof title !== 'string') {
+      throw new BadRequestException('Each task needs an agent and a title');
+    }
+    if (checkpoint !== undefined && checkpoint !== 'fresh' && checkpoint !== 'continue') {
+      throw new BadRequestException('checkpoint must be "fresh" or "continue"');
+    }
+    return { agent, title, ...(checkpoint === undefined ? {} : { checkpoint }) };
+  });
 }
 
 /** Checks the body of `PUT /cards/:id`: the card's new title and goal, neither empty. */

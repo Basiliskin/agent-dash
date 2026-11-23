@@ -68,7 +68,7 @@ export interface CardCreated extends EventBase<'card.created', UserActor | Serve
   repoPath?: string;
   /** The project the card belongs to: always for repo work, by choice for general work. */
   projectId?: ProjectId;
-  /** The chain template the tasks came from; absent for a card with one chosen agent. */
+  /** The chain template the tasks came from; absent for one chosen agent or a chain composed for this card. */
   template?: string;
   tasks: PlannedTask[];
   /** The schedule run that created the card; absent for a card the user created. */
@@ -467,6 +467,7 @@ export type EventOfType<T extends BoardEventType> = Extract<BoardEvent, { type: 
 export type * from './projects.js';
 export type * from './triggers.js';
 export type * from './agents.js';
+export type * from './templates.js';
 export type * from './limits.js';
 export type * from './session.js';
 export type * from './views.js';

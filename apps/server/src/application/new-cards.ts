@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { CardWork, IssueLink, ChainStep, ProjectId, ScheduledRun, WebhookCall } from '@agent-board/events';
 import { createCard, moveCardToReady, SERVER, type Change } from '../domain/card.js';
+import { chainSteps } from '../domain/new-template.js';
 import { CardAccess } from './card-access.js';
 import { AgentCatalog, TemplateCatalog, WorkFolders, type CardSpec } from './ports.js';
 import { Projects } from './projects.js';
@@ -18,6 +19,15 @@ export interface CreateCardInput {
   readonly template?: string;
   /** A single agent; the card gets one task for it. Ignored when a template is given. */
   readonly agent?: string;
+  /** A chain composed for this card alone, given without a template or an agent. */
+  readonly tasks?: readonly ChainStep[];
+}
+
+/** How a new card's chain is picked: a template, one agent, or a chain composed for it alone. */
+export interface ChainPick {
+  readonly template?: string | undefined;
+  readonly agent?: string | undefined;
+  readonly tasks?: readonly ChainStep[] | undefined;
 }
 
 /** What made a card, when the server rather than the user made it. */
@@ -27,7 +37,10 @@ export interface CardOrigin {
   readonly webhookCall?: WebhookCall;
 }
 
-/** Picks a new card's chain: a template's tasks, or one task for the chosen agent, whose folders must exist. */
+/**
+ * Picks a new card's chain: a composed chain, a template's tasks, or one task for the chosen agent. Every agent's
+ * folder must exist.
+ */
 @Injectable()
 export class ChainPicker {
   constructor(
@@ -36,11 +49,13 @@ export class ChainPicker {
   ) {}
 
   /** A single agent's task carries the card's title. Refuses an agent that has no folder. */
-  async tasks(title: string, pick: { template: string | undefined; agent: string | undefined }): Promise<ChainStep[]> {
+  async tasks(title: string, pick: ChainPick): Promise<ChainStep[]> {
     const tasks =
-      pick.template === undefined
-        ? [{ agent: pick.agent ?? DEFAULT_AGENT, title }]
-        : [...(await this.templates.template(pick.template)).tasks];
+      pick.tasks !== undefined
+        ? chainSteps(pick.tasks)
+        : pick.template === undefined
+          ? [{ agent: pick.agent ?? DEFAULT_AGENT, title }]
+          : [...(await this.templates.template(pick.template)).tasks];
     await Promise.all(tasks.map((t) => this.agents.profile(t.agent)));
     return tasks;
   }
@@ -48,7 +63,7 @@ export class ChainPicker {
   /** Refuses a name that is neither a template nor an agent with a folder. */
   async check(name: string): Promise<void> {
     const chain = await this.chainFor(name);
-    await this.tasks(name, { template: undefined, agent: undefined, ...chain });
+    await this.tasks(name, chain);
   }
 
   /** A name picked outside the form, as on an issue's label: the template by that name, or else the agent. */
@@ -73,10 +88,10 @@ export class NewCards {
 
   /** A schedule run, an issue or a webhook call, when the server rather than the user is making the card. */
   async change(input: CreateCardInput, origin: CardOrigin = {}): Promise<Change> {
-    const { template, agent, projectId, work, ...rest } = input;
+    const { template, agent, tasks: composed, projectId, work, ...rest } = input;
     const card = { ...rest, ...this.projects.placeFor(work, projectId) };
     // Refuses an agent that has no folder, before anything is recorded.
-    const tasks = await this.chains.tasks(card.title, { template, agent });
+    const tasks = await this.chains.tasks(card.title, { template, agent, tasks: composed });
     const change = createCard(
       {
         ...card,
