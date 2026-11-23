@@ -1,0 +1,1011 @@
+<!doctype html>
+<!--
+  PROTOTYPE, throwaway. Not production code; nothing imports it.
+  Question: in a card's Edit form, how should the user add, change, reorder and remove the chain's tasks,
+  and which tasks may they touch once the card has started?
+  Open it: `open apps/board/prototype-edit-chain/edit-chain-prototype.html`
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>PROTOTYPE · Edit a card's chain</title>
+    <style>
+      :root {
+        --bg: #f6f6f8;
+        --panel: #fff;
+        --ink: #18181b;
+        --dim: #6b6b76;
+        --line: #e4e4e7;
+        --accent: #4f46e5;
+        --ok: #15803d;
+        --ok-bg: #dcfce7;
+        --bad: #dc2626;
+        --bad-bg: #fee2e2;
+        --warn: #b45309;
+        --warn-bg: #fef3c7;
+        --plan: #7c3aed;
+        --plan-bg: #ede9fe;
+        --info: #2563eb;
+        --info-bg: #dbeafe;
+        --quiet-bg: #f0f0f3;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0f0f12;
+          --panel: #18181d;
+          --ink: #ececf1;
+          --dim: #9a9aa6;
+          --line: #2a2a32;
+          --accent: #818cf8;
+          --ok: #4ade80;
+          --ok-bg: #12301f;
+          --bad: #f87171;
+          --bad-bg: #3a1616;
+          --warn: #fbbf24;
+          --warn-bg: #3a2a0c;
+          --plan: #a78bfa;
+          --plan-bg: #2a1f45;
+          --info: #60a5fa;
+          --info-bg: #14254a;
+          --quiet-bg: #23232a;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          14px/1.45 ui-sans-serif,
+          system-ui,
+          -apple-system,
+          'Segoe UI',
+          sans-serif;
+      }
+      .banner {
+        background: var(--warn-bg);
+        color: var(--warn);
+        padding: 6px 16px;
+        font-weight: 600;
+      }
+      .layout {
+        display: grid;
+        grid-template-columns: minmax(520px, 1fr) 420px;
+        gap: 16px;
+        padding: 16px;
+      }
+      .panel {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 14px;
+      }
+      h2 {
+        font-size: 13px;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--dim);
+        margin: 0 0 8px;
+      }
+      button,
+      select,
+      input {
+        font: inherit;
+        color: inherit;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 3px 9px;
+      }
+      button {
+        cursor: pointer;
+      }
+      button:disabled {
+        opacity: 0.4;
+        cursor: default;
+      }
+      button.primary {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #fff;
+      }
+      button[aria-pressed='true'] {
+        border-color: var(--accent);
+        color: var(--accent);
+        font-weight: 600;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        align-items: center;
+        margin-bottom: 8px;
+      }
+      .hint {
+        color: var(--dim);
+        font-size: 12px;
+      }
+      .error {
+        color: var(--bad);
+        font-size: 12px;
+      }
+      label.field {
+        display: block;
+        margin-bottom: 10px;
+        font-size: 12px;
+        color: var(--dim);
+      }
+      label.field input,
+      label.field textarea {
+        display: block;
+        width: 100%;
+        margin-top: 2px;
+        font: inherit;
+        font-size: 14px;
+        color: var(--ink);
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 5px 8px;
+      }
+      .mono {
+        font-family: ui-monospace, monospace;
+      }
+      .status {
+        font-size: 11px;
+        padding: 0 6px;
+        border-radius: 999px;
+        background: var(--quiet-bg);
+        color: var(--dim);
+      }
+      .status.done {
+        background: var(--ok-bg);
+        color: var(--ok);
+      }
+      .status.running {
+        background: var(--info-bg);
+        color: var(--info);
+      }
+      .new {
+        outline: 2px dashed var(--ok);
+        outline-offset: 1px;
+      }
+      .changed {
+        outline: 2px dashed var(--plan);
+        outline-offset: 1px;
+      }
+      .locked {
+        opacity: 0.6;
+      }
+      .chainbox {
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 10px;
+        margin-bottom: 10px;
+      }
+
+      /* A: chips, like the New card composer */
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        font-family: ui-monospace, monospace;
+        font-size: 13px;
+        border-radius: 999px;
+        padding: 2px 4px 2px 8px;
+        background: var(--quiet-bg);
+      }
+      .chip button {
+        padding: 0 5px;
+        font-size: 11px;
+        border-radius: 999px;
+      }
+      .arrow {
+        color: var(--dim);
+      }
+
+      /* B: numbered list */
+      table.steps {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      table.steps td {
+        padding: 4px;
+        border-top: 1px solid var(--line);
+        vertical-align: middle;
+      }
+      table.steps input[type='text'] {
+        width: 100%;
+      }
+      table.steps td.n {
+        color: var(--dim);
+        width: 22px;
+      }
+
+      /* C: drag cards with insert slots */
+      .lane {
+        display: flex;
+        align-items: stretch;
+        flex-wrap: wrap;
+        gap: 0;
+      }
+      .card {
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 6px 8px;
+        min-width: 110px;
+        background: var(--panel);
+        cursor: grab;
+      }
+      .card.locked {
+        cursor: not-allowed;
+      }
+      .card .agent {
+        font-family: ui-monospace, monospace;
+        font-weight: 600;
+      }
+      .card .title {
+        font-size: 12px;
+        color: var(--dim);
+      }
+      .card .tools {
+        display: flex;
+        gap: 4px;
+        margin-top: 4px;
+      }
+      .card .tools button {
+        padding: 0 5px;
+        font-size: 11px;
+      }
+      .slot {
+        display: flex;
+        align-items: center;
+        padding: 0 4px;
+      }
+      .slot button {
+        border-style: dashed;
+        border-radius: 999px;
+        padding: 0 7px;
+        color: var(--dim);
+      }
+      .slot.drop {
+        background: var(--plan-bg);
+        border-radius: 6px;
+      }
+      .picker {
+        margin-top: 8px;
+        padding: 8px;
+        border: 1px solid var(--accent);
+        border-radius: 8px;
+      }
+
+      pre {
+        background: var(--quiet-bg);
+        border-radius: 6px;
+        padding: 8px;
+        font-size: 12px;
+        overflow: auto;
+        margin: 0 0 10px;
+        white-space: pre-wrap;
+      }
+      .log li {
+        font-size: 12px;
+        font-family: ui-monospace, monospace;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="banner">
+      PROTOTYPE · Edit a card's chain (add, change, reorder, remove agents). State lives in memory; reload resets it.
+    </div>
+    <div class="layout">
+      <div>
+        <div class="panel" style="margin-bottom: 12px">
+          <h2>1 · Which card</h2>
+          <div class="row" id="scenarios"></div>
+          <div class="hint" id="scenario-note"></div>
+          <h2 style="margin-top: 12px">2 · Which design</h2>
+          <div class="row" id="variants"></div>
+          <div class="hint" id="variant-note"></div>
+          <h2 style="margin-top: 12px">3 · Which tasks can change once the card has started</h2>
+          <div class="row" id="rules"></div>
+          <div class="hint" id="rule-note"></div>
+        </div>
+
+        <div class="panel" role="dialog" aria-label="Edit card">
+          <h2>Edit card</h2>
+          <div id="refusal" class="error"></div>
+          <div id="form">
+            <label class="field">Title <input id="title" /></label>
+            <label class="field">Goal <textarea id="goal" rows="3"></textarea></label>
+            <div class="field" style="font-size: 12px; color: var(--dim); margin-bottom: 4px">Chain</div>
+            <div class="chainbox" id="chain"></div>
+            <div id="template-line" class="hint" style="margin-bottom: 10px"></div>
+            <div class="row">
+              <button id="reset">Cancel</button>
+              <button id="save" class="primary">Save</button>
+              <span id="save-why" class="hint"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>Card now (server state)</h2>
+        <pre id="card-state"></pre>
+        <h2>Draft in the form</h2>
+        <pre id="draft-state"></pre>
+        <h2>What Save would record</h2>
+        <pre id="diff"></pre>
+        <h2>Event log</h2>
+        <ol class="log" id="log"></ol>
+      </div>
+    </div>
+
+    <script>
+      // ---- Data, from agents/ and templates/ ----
+      const AGENTS = [
+        'builder',
+        'checker',
+        'griller',
+        'guardrails-auditor',
+        'investigator',
+        'planner',
+        'prototyper',
+        'reviewer',
+        'spec-writer',
+        'ticket-writer',
+      ];
+      const TEMPLATES = [
+        { name: 'build', tasks: [s('builder', 'Build the change'), s('reviewer', 'Review the change')] },
+        {
+          name: 'build-check',
+          tasks: [
+            s('builder', 'Build the change'),
+            s('checker', 'Check it in a browser'),
+            s('reviewer', 'Review the change and the check'),
+          ],
+        },
+        {
+          name: 'full',
+          tasks: [
+            s('investigator', 'Investigate the code and the problem'),
+            s('planner', 'Plan the change'),
+            s('builder', 'Build the change'),
+            s('reviewer', 'Review the change'),
+          ],
+        },
+        {
+          name: 'grill-build',
+          tasks: [
+            s('griller', 'Question the goal'),
+            s('planner', 'Plan from the decisions'),
+            s('builder', 'Build the change'),
+            s('reviewer', 'Review the change'),
+          ],
+        },
+        {
+          name: 'prototype',
+          tasks: [
+            s('prototyper', 'Prototype it', true),
+            s('builder', 'Build what was decided'),
+            s('reviewer', 'Review the change'),
+          ],
+        },
+        {
+          name: 'spec-tickets',
+          tasks: [
+            s('griller', 'Question the goal'),
+            s('spec-writer', 'Write the spec'),
+            s('ticket-writer', 'Cut the spec into tickets'),
+          ],
+        },
+      ];
+      function s(agent, title, checkpoint) {
+        return checkpoint ? { agent, title, checkpoint: true } : { agent, title };
+      }
+      function stepTitle(agent) {
+        const t = TEMPLATES.flatMap((t) => t.tasks).find((t) => t.agent === agent);
+        return t ? t.title : `Work as the ${agent}`;
+      }
+
+      // ---- Scenarios: the card the Edit form opens on ----
+      let nextId = 100;
+      const task = (agent, title, status, checkpoint) => ({
+        id: 't' + nextId++,
+        agent,
+        title,
+        status,
+        ...(checkpoint ? { checkpoint: true } : {}),
+      });
+      const SCENARIOS = {
+        ready: {
+          label: 'Ready, not started',
+          note: 'Column Ready. Every task is pending: today Edit is offered here and in Backlog.',
+          make: () => ({
+            column: 'ready',
+            title: 'Edit roles on a card',
+            goal: 'Let me add, reorder and remove agents.',
+            tasks: [
+              task('prototyper', 'Prototype it', 'pending', true),
+              task('builder', 'Build what was decided', 'pending'),
+              task('reviewer', 'Review the change', 'pending'),
+            ],
+          }),
+        },
+        alone: {
+          label: 'Backlog, builder alone',
+          note: 'A card made with no chain: builder works alone. Add agents to make it a chain.',
+          make: () => ({
+            column: 'backlog',
+            title: 'Fix the typo on Stats',
+            goal: 'The heading says Stast.',
+            tasks: [task('builder', 'Work as the builder', 'pending')],
+          }),
+        },
+        checkpoint: {
+          label: 'Stopped at a checkpoint',
+          note: 'prototyper is done and the card waits for the user. Today Edit is NOT offered here; the "rule" switch below decides.',
+          make: () => ({
+            column: 'review',
+            title: 'Edit roles on a card',
+            goal: 'Let me add, reorder and remove agents.',
+            tasks: [
+              task('prototyper', 'Prototype it', 'done', true),
+              task('builder', 'Build what was decided', 'pending'),
+              task('reviewer', 'Review the change', 'pending'),
+            ],
+          }),
+        },
+        running: {
+          label: 'Running task 2 of 4',
+          note: 'investigator done, planner running now. Today Edit is NOT offered here; the "rule" switch below decides.',
+          make: () => ({
+            column: 'in-progress',
+            title: 'Find why builds hang',
+            goal: 'CI hangs at the e2e step.',
+            tasks: [
+              task('investigator', 'Investigate the code and the problem', 'done'),
+              task('planner', 'Plan the change', 'running'),
+              task('builder', 'Build the change', 'pending'),
+              task('reviewer', 'Review the change', 'pending'),
+            ],
+          }),
+        },
+      };
+
+      const VARIANTS = {
+        A: {
+          label: 'A · Chips (like New card)',
+          note: 'The New card composer as-is, plus ‹ › to move a step and a click on the agent name to swap it. Add appends at the end. Smallest change to the code.',
+        },
+        B: {
+          label: 'B · Numbered list',
+          note: 'One row per task: agent dropdown, editable title, stop-after box, ↑ ↓ ✕. Add with a position picker. Most explicit; also edits titles.',
+        },
+        C: {
+          label: 'C · Drag cards, + between',
+          note: 'Drag a card to reorder (drop on a + slot). + between any two tasks inserts there. Click the agent name to swap it.',
+        },
+      };
+
+      const RULES = {
+        queued: {
+          label: 'Only queued cards (today)',
+          note: 'Edit stays Backlog/Ready only, as for title and goal. Mid-run changes keep going through plan edits from the agents.',
+        },
+        pending: {
+          label: 'Pending tasks, any time',
+          note: 'Edit also opens on a started card. Done and running tasks are locked; nothing can go before them. Title/goal stay queued-only.',
+        },
+      };
+
+      // ---- State ----
+      const state = {
+        scenario: 'ready',
+        variant: 'A',
+        rule: 'queued',
+        card: null, // the server's card
+        draft: null, // { title, goal, steps: [{ key, fromId?, agent, title, checkpoint?, status }] }
+        picker: null, // C: { at: index, replace?: index }  A: { replace: index }
+        drag: null,
+        log: [],
+      };
+
+      function load(scenario) {
+        state.scenario = scenario;
+        state.card = SCENARIOS[scenario].make();
+        resetDraft();
+      }
+      let keySeq = 0;
+      function resetDraft() {
+        const c = state.card;
+        state.draft = {
+          title: c.title,
+          goal: c.goal,
+          steps: c.tasks.map((t) => ({ ...t, key: 'k' + keySeq++, fromId: t.id })),
+        };
+        state.picker = null;
+      }
+
+      // ---- Rules (the logic the builder would put in apps/board/lib) ----
+      const queued = () => state.card.column === 'backlog' || state.card.column === 'ready';
+      function editRefusal() {
+        if (queued()) return undefined;
+        if (state.rule === 'queued') return 'Only a card in Backlog or Ready can be edited';
+        if (!state.card.tasks.some((t) => t.status === 'pending')) return 'The card has no tasks left to start';
+        return undefined;
+      }
+      const isLocked = (step) => step.status !== 'pending';
+      /** The first index a pending step may sit at: after every done or running task. */
+      const firstFree = () => {
+        let i = 0;
+        state.draft.steps.forEach((st, j) => {
+          if (isLocked(st)) i = j + 1;
+        });
+        return i;
+      };
+      function setSteps(steps) {
+        // The last step never stops: the card stops there anyway.
+        const last = steps.at(-1);
+        if (last && last.checkpoint && !isLocked(last)) {
+          const { checkpoint, ...rest } = last;
+          steps = [...steps.slice(0, -1), rest];
+        }
+        state.draft.steps = steps;
+        state.picker = null;
+        render();
+      }
+      function addAt(index, agent) {
+        const steps = [...state.draft.steps];
+        steps.splice(Math.max(index, firstFree()), 0, {
+          key: 'k' + keySeq++,
+          agent,
+          title: stepTitle(agent),
+          status: 'pending',
+        });
+        setSteps(steps);
+      }
+      function removeAt(i) {
+        if (isLocked(state.draft.steps[i])) return;
+        setSteps(state.draft.steps.filter((_, j) => j !== i));
+      }
+      function move(i, to) {
+        if (to < firstFree() || to >= state.draft.steps.length) return;
+        const steps = [...state.draft.steps];
+        const [st] = steps.splice(i, 1);
+        steps.splice(to, 0, st);
+        setSteps(steps);
+      }
+      function swapAgent(i, agent) {
+        setSteps(state.draft.steps.map((st, j) => (j === i ? { ...st, agent, title: stepTitle(agent) } : st)));
+      }
+      function setTitle(i, title) {
+        state.draft.steps = state.draft.steps.map((st, j) => (j === i ? { ...st, title } : st));
+        renderSide();
+        renderSave();
+      }
+      function toggleStop(i) {
+        setSteps(
+          state.draft.steps.map((st, j) => {
+            if (j !== i) return st;
+            const { checkpoint, ...rest } = st;
+            return checkpoint ? rest : { ...rest, checkpoint: true };
+          }),
+        );
+      }
+
+      /** What changed, in plan-edit words, matching draft steps to the card's tasks by id. */
+      function diff() {
+        const out = [];
+        const d = state.draft;
+        const c = state.card;
+        if (d.title.trim() !== c.title) out.push(`title → "${d.title.trim()}"`);
+        if (d.goal.trim() !== c.goal) out.push(`goal changed`);
+        const kept = d.steps.filter((st) => st.fromId);
+        c.tasks.forEach((t) => {
+          if (!kept.some((st) => st.fromId === t.id)) out.push(`cancel ${t.agent} (${t.id})`);
+        });
+        d.steps.forEach((st, i) => {
+          if (!st.fromId) {
+            out.push(`add ${st.agent} at ${i + 1}: "${st.title}"`);
+            return;
+          }
+          const t = c.tasks.find((t) => t.id === st.fromId);
+          if (t.agent !== st.agent) out.push(`change ${t.id} ${t.agent} → ${st.agent}`);
+          else if (t.title !== st.title) out.push(`retitle ${t.id}: "${st.title}"`);
+          if (!!t.checkpoint !== !!st.checkpoint)
+            out.push(`${st.checkpoint ? 'stop after' : 'no stop after'} ${st.agent} (${t.id})`);
+        });
+        const before = c.tasks.filter((t) => kept.some((st) => st.fromId === t.id)).map((t) => t.id);
+        const after = kept.map((st) => st.fromId);
+        if (before.join() !== after.join()) out.push(`reorder → ${after.join(', ')}`);
+        return out;
+      }
+      function saveProblem() {
+        if (state.draft.title.trim() === '' || state.draft.goal.trim() === '') return 'Needs a title and a goal';
+        if (state.draft.steps.length === 0) return 'A card needs at least one task';
+        if (!queued() && (state.draft.title.trim() !== state.card.title || state.draft.goal.trim() !== state.card.goal))
+          return 'Title and goal can change only before the card starts';
+        if (diff().length === 0) return 'Nothing changed';
+        return undefined;
+      }
+      function exactTemplate(steps) {
+        return TEMPLATES.find(
+          (t) =>
+            t.tasks.length === steps.length &&
+            steps.every((st, i) => t.tasks[i].agent === st.agent && !!t.tasks[i].checkpoint === !!st.checkpoint),
+        );
+      }
+      function save() {
+        const changes = diff();
+        const c = state.card;
+        c.title = state.draft.title.trim();
+        c.goal = state.draft.goal.trim();
+        c.tasks = state.draft.steps.map((st) => {
+          const t = {
+            id: st.fromId ?? 't' + nextId++,
+            agent: st.agent,
+            title: st.title,
+            status: st.status,
+          };
+          if (st.checkpoint) t.checkpoint = true;
+          return t;
+        });
+        state.log.push(`CardEdited ${JSON.stringify(changes)}`);
+        resetDraft();
+        render();
+      }
+
+      // ---- Rendering ----
+      const el = (tag, attrs = {}, ...kids) => {
+        const e = document.createElement(tag);
+        for (const [k, v] of Object.entries(attrs)) {
+          if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+          else if (k === 'class') e.className = v;
+          else if (v === true) e.setAttribute(k, '');
+          else if (v !== false && v !== undefined) e.setAttribute(k, v);
+        }
+        for (const kid of kids.flat()) if (kid != null && kid !== false) e.append(kid);
+        return e;
+      };
+      const btn = (label, onclick, attrs = {}) => el('button', { type: 'button', onclick, ...attrs }, label);
+      function stepMark(st) {
+        if (!st.fromId) return 'new';
+        const t = state.card.tasks.find((t) => t.id === st.fromId);
+        return t.agent !== st.agent || t.title !== st.title || !!t.checkpoint !== !!st.checkpoint ? 'changed' : '';
+      }
+      const statusChip = (st) => (isLocked(st) ? el('span', { class: 'status ' + st.status }, st.status) : null);
+      const agentSelect = (value, onchange, disabled) =>
+        el(
+          'select',
+          { onchange: (e) => onchange(e.target.value), disabled, 'aria-label': 'Agent' },
+          AGENTS.map((a) => el('option', { value: a, selected: a === value }, a)),
+        );
+
+      function renderPickers(onPick, cancel) {
+        return el(
+          'div',
+          { class: 'picker' },
+          el('div', { class: 'hint' }, 'Pick an agent'),
+          el(
+            'div',
+            { class: 'row' },
+            AGENTS.map((a) => btn(a, () => onPick(a))),
+            btn('Cancel', cancel),
+          ),
+        );
+      }
+
+      function variantA() {
+        const steps = state.draft.steps;
+        const free = firstFree();
+        const chips = el(
+          'div',
+          { class: 'row' },
+          steps.length === 0 ? el('span', { class: 'hint' }, 'No tasks. Add an agent below.') : null,
+          steps.map((st, i) => {
+            const locked = isLocked(st);
+            return [
+              i > 0 ? el('span', { class: 'arrow' }, '→') : null,
+              el(
+                'span',
+                { class: `chip ${stepMark(st)} ${locked ? 'locked' : ''}`, title: st.title },
+                locked
+                  ? el('span', {}, st.agent)
+                  : btn(st.agent, () => ((state.picker = { replace: i }), render()), {
+                      title: 'Click to change the agent',
+                      style: 'border:none;background:none;font:inherit;padding:0 2px',
+                    }),
+                statusChip(st),
+                !locked && btn('‹', () => move(i, i - 1), { disabled: i - 1 < free, title: 'Move earlier' }),
+                !locked && btn('›', () => move(i, i + 1), { disabled: i === steps.length - 1, title: 'Move later' }),
+                !locked && i < steps.length - 1
+                  ? btn('stop after', () => toggleStop(i), { 'aria-pressed': String(!!st.checkpoint) })
+                  : locked && st.checkpoint
+                    ? el('span', { class: 'hint' }, '⏸')
+                    : null,
+                !locked && btn('✕', () => removeAt(i), { 'aria-label': 'Remove ' + st.agent }),
+              ),
+            ];
+          }),
+        );
+        const add = el(
+          'div',
+          { class: 'row' },
+          'Add:',
+          AGENTS.map((a) => btn('+ ' + a, () => addAt(steps.length, a))),
+        );
+        const picker =
+          state.picker && state.picker.replace !== undefined
+            ? renderPickers(
+                (a) => swapAgent(state.picker.replace, a),
+                () => ((state.picker = null), render()),
+              )
+            : null;
+        return [chips, picker, add];
+      }
+
+      function variantB() {
+        const steps = state.draft.steps;
+        const free = firstFree();
+        const rows = steps.map((st, i) => {
+          const locked = isLocked(st);
+          return el(
+            'tr',
+            { class: `${stepMark(st)} ${locked ? 'locked' : ''}` },
+            el('td', { class: 'n' }, String(i + 1)),
+            el(
+              'td',
+              {},
+              agentSelect(st.agent, (a) => swapAgent(i, a), locked),
+            ),
+            el(
+              'td',
+              {},
+              el('input', {
+                type: 'text',
+                value: st.title,
+                disabled: locked,
+                oninput: (e) => setTitle(i, e.target.value),
+              }),
+            ),
+            el(
+              'td',
+              { style: 'white-space:nowrap' },
+              statusChip(st),
+              i < steps.length - 1
+                ? el(
+                    'label',
+                    { class: 'hint', title: 'Stop the card for you after this task' },
+                    el('input', {
+                      type: 'checkbox',
+                      checked: !!st.checkpoint,
+                      disabled: locked,
+                      onchange: () => toggleStop(i),
+                    }),
+                    ' stop after',
+                  )
+                : null,
+            ),
+            el(
+              'td',
+              { style: 'white-space:nowrap' },
+              btn('↑', () => move(i, i - 1), { disabled: locked || i - 1 < free }),
+              btn('↓', () => move(i, i + 1), { disabled: locked || i === steps.length - 1 }),
+              btn('✕', () => removeAt(i), { disabled: locked, 'aria-label': 'Remove ' + st.agent }),
+            ),
+          );
+        });
+        let pos = state.bPos ?? steps.length;
+        if (pos > steps.length || pos < free) pos = steps.length;
+        let agent = state.bAgent ?? 'checker';
+        const posSelect = el(
+          'select',
+          { onchange: (e) => (state.bPos = Number(e.target.value)), 'aria-label': 'Position' },
+          Array.from({ length: steps.length + 1 }, (_, p) => p)
+            .filter((p) => p >= free)
+            .map((p) =>
+              el(
+                'option',
+                { value: p, selected: p === pos },
+                p === steps.length ? 'at the end' : `before ${p + 1} (${steps[p].agent})`,
+              ),
+            ),
+        );
+        return [
+          steps.length === 0
+            ? el('p', { class: 'hint' }, 'No tasks. Add an agent below.')
+            : el('table', { class: 'steps' }, el('tbody', {}, rows)),
+          el(
+            'div',
+            { class: 'row', style: 'margin-top:8px' },
+            'Add',
+            agentSelect(agent, (a) => (state.bAgent = a)),
+            posSelect,
+            btn('+ Add', () => addAt(Number(posSelect.value), state.bAgent ?? 'checker')),
+          ),
+        ];
+      }
+
+      function variantC() {
+        const steps = state.draft.steps;
+        const free = firstFree();
+        const slot = (at) => {
+          const allowed = at >= free;
+          return el(
+            'div',
+            {
+              class: 'slot',
+              ondragover: (e) => {
+                if (state.drag !== null && allowed) {
+                  e.preventDefault();
+                  e.currentTarget.classList.add('drop');
+                }
+              },
+              ondragleave: (e) => e.currentTarget.classList.remove('drop'),
+              ondrop: (e) => {
+                e.preventDefault();
+                const from = state.drag;
+                state.drag = null;
+                move(from, at > from ? at - 1 : at);
+              },
+            },
+            allowed
+              ? btn('+', () => ((state.picker = { at }), render()), {
+                  title: 'Insert an agent here',
+                  'aria-pressed': String(state.picker?.at === at),
+                })
+              : el('span', { class: 'arrow' }, '→'),
+          );
+        };
+        const lane = el(
+          'div',
+          { class: 'lane' },
+          slot(0),
+          steps.map((st, i) => {
+            const locked = isLocked(st);
+            return [
+              el(
+                'div',
+                {
+                  class: `card ${stepMark(st)} ${locked ? 'locked' : ''}`,
+                  draggable: locked ? 'false' : 'true',
+                  ondragstart: () => (state.drag = i),
+                  ondragend: () => (state.drag = null),
+                },
+                el(
+                  'div',
+                  { class: 'agent' },
+                  locked
+                    ? st.agent
+                    : btn(st.agent, () => ((state.picker = { replace: i }), render()), {
+                        style: 'border:none;background:none;font:inherit;padding:0',
+                        title: 'Click to change the agent',
+                      }),
+                  ' ',
+                  statusChip(st),
+                ),
+                el('div', { class: 'title' }, st.title),
+                el(
+                  'div',
+                  { class: 'tools' },
+                  i < steps.length - 1
+                    ? btn('⏸ stop after', () => toggleStop(i), {
+                        'aria-pressed': String(!!st.checkpoint),
+                        disabled: locked,
+                      })
+                    : null,
+                  !locked && btn('✕', () => removeAt(i), { 'aria-label': 'Remove ' + st.agent }),
+                ),
+              ),
+              slot(i + 1),
+            ];
+          }),
+        );
+        const p = state.picker;
+        const picker = p
+          ? renderPickers(
+              (a) => (p.replace !== undefined ? swapAgent(p.replace, a) : addAt(p.at, a)),
+              () => ((state.picker = null), render()),
+            )
+          : null;
+        return [
+          lane,
+          el('div', { class: 'hint', style: 'margin-top:6px' }, 'Drag a card onto a + to move it.'),
+          picker,
+        ];
+      }
+
+      function renderSwitches() {
+        const mk = (id, map, key, after) => {
+          const box = document.getElementById(id);
+          box.replaceChildren(
+            ...Object.entries(map).map(([k, v]) =>
+              btn(v.label, () => ((state[key] = k), after && after(k), render()), {
+                'aria-pressed': String(state[key] === k),
+              }),
+            ),
+          );
+        };
+        mk('scenarios', SCENARIOS, 'scenario', (k) => load(k));
+        mk('variants', VARIANTS, 'variant', () => (state.picker = null));
+        mk('rules', RULES, 'rule', () => resetDraft());
+        document.getElementById('scenario-note').textContent = SCENARIOS[state.scenario].note;
+        document.getElementById('variant-note').textContent = VARIANTS[state.variant].note;
+        document.getElementById('rule-note').textContent = RULES[state.rule].note;
+      }
+
+      function renderSide() {
+        const fmt = (tasks) =>
+          tasks
+            .map(
+              (t, i) =>
+                `${i + 1}. ${t.agent.padEnd(13)} ${t.status.padEnd(8)}${t.checkpoint ? ' ⏸' : '  '} ${t.title}` +
+                (t.id ? `  [${t.id}]` : t.fromId ? `  [${t.fromId}]` : '  [new]'),
+            )
+            .join('\n');
+        const c = state.card;
+        document.getElementById('card-state').textContent =
+          `column: ${c.column}\ntitle:  ${c.title}\n\n${fmt(c.tasks)}`;
+        document.getElementById('draft-state').textContent = fmt(
+          state.draft.steps.map((st) => ({ ...st, id: undefined })),
+        );
+        const d = diff();
+        document.getElementById('diff').textContent = d.length ? d.join('\n') : '(nothing)';
+        document
+          .getElementById('log')
+          .replaceChildren(...(state.log.length ? state.log : ['(none yet)']).map((l) => el('li', {}, l)));
+      }
+
+      function renderSave() {
+        const problem = saveProblem();
+        document.getElementById('save').disabled = problem !== undefined;
+        document.getElementById('save-why').textContent = problem ?? '';
+        const ex = exactTemplate(state.draft.steps);
+        document.getElementById('template-line').textContent = ex
+          ? `This chain is the ${ex.name} template.`
+          : state.draft.steps.length
+            ? 'This chain matches no template: it goes to this card only.'
+            : '';
+      }
+
+      function render() {
+        renderSwitches();
+        const refusal = editRefusal();
+        document.getElementById('refusal').textContent = refusal ? `Edit is not offered: ${refusal}` : '';
+        document.getElementById('form').style.display = refusal ? 'none' : '';
+        const titleIn = document.getElementById('title');
+        const goalIn = document.getElementById('goal');
+        titleIn.value = state.draft.title;
+        goalIn.value = state.draft.goal;
+        titleIn.disabled = goalIn.disabled = !queued();
+        const view = { A: variantA, B: variantB, C: variantC }[state.variant]();
+        document.getElementById('chain').replaceChildren(...[view].flat().filter(Boolean));
+        renderSave();
+        renderSide();
+      }
+
+      document.getElementById('title').addEventListener('input', (e) => {
+        state.draft.title = e.target.value;
+        renderSave();
+        renderSide();
+      });
+      document.getElementById('goal').addEventListener('input', (e) => {
+        state.draft.goal = e.target.value;
+        renderSave();
+        renderSide();
+      });
+      document.getElementById('reset').addEventListener('click', () => {
+        resetDraft();
+        render();
+      });
+      document.getElementById('save').addEventListener('click', save);
+
+      load('ready');
+      render();
+    </script>
+  </body>
+</html>
