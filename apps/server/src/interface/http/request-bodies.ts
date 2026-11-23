@@ -22,6 +22,8 @@ export interface CreateCardBody {
   readonly template?: string;
   /** A chain composed for this card alone. */
   readonly tasks?: ChainStep[];
+  /** Merge the card's pull request by itself once GitHub can and every check passed. */
+  readonly autoMerge?: boolean;
 }
 
 /**
@@ -52,7 +54,16 @@ export function parseCreateCardBody(body: unknown): CreateCardBody {
     ...repo,
     ...project,
     ...pick,
+    ...optionalFlag(value, 'autoMerge'),
   };
+}
+
+/** A field that is true or false when given. */
+function optionalFlag<K extends string>(value: Record<string, unknown>, key: K): Partial<Record<K, boolean>> {
+  const flag = value[key];
+  if (flag === undefined) return {};
+  if (typeof flag !== 'boolean') throw new BadRequestException(`${key} must be true or false`);
+  return { [key]: flag } as Partial<Record<K, boolean>>;
 }
 
 /** Checks the body of `POST /templates`: its name, the line saying what it is for, and its chain. */

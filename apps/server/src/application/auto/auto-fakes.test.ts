@@ -13,10 +13,11 @@ import {
   SendBackExtras,
   WorkKeeping,
 } from '../review-card.js';
+import { MergePullRequestCommand, MergePullRequestHandler } from '../merge-pull-request.js';
 import { UpdatePullRequestCommand, UpdatePullRequestHandler } from '../update-pull-request.js';
 import { AutoReplies } from './auto-replies.js';
 import { AutoSender } from './auto-sender.js';
-import { AutoState, PullRequestConflicts } from './auto-state.js';
+import { AutoState, PullRequestStatuses } from './auto-state.js';
 import { AutoSettingStore, Timers } from './ports.js';
 
 export const HANDOFF = '## Done\nA\n## Found\nB\n## Left\nC\n## Risks\nD';
@@ -74,7 +75,7 @@ export function autoApp(): AutoApp {
   const app = fakeApp();
   const setting = new InMemoryAutoSetting();
   const timers = new ManualTimers();
-  const conflicts = new PullRequestConflicts(app.publisher);
+  const conflicts = new PullRequestStatuses(app.publisher);
   const state = new AutoState(app.cards, setting, app.policy, conflicts);
   const handlers = handlersOf(app);
   const bus = {
@@ -95,11 +96,13 @@ function handlersOf(app: FakeApp): [abstract new (...args: never[]) => object, (
   const reject = new RejectCardHandler(app.cards, app.launcher, app.policy, extras);
   const answer = new AnswerQuestionsHandler(app.cards, app.launcher, app.policy, app.attachments);
   const update = new UpdatePullRequestHandler(app.cards, app.publisher, app.launcher, app.policy);
+  const merge = new MergePullRequestHandler(app.cards, app.publisher, app.chains, app.projectStore);
   return [
     [ApproveCardCommand, (c: ApproveCardCommand) => approve.execute(c)],
     [RejectCardCommand, (c: RejectCardCommand) => reject.execute(c)],
     [AnswerQuestionsCommand, (c: AnswerQuestionsCommand) => answer.execute(c)],
     [UpdatePullRequestCommand, (c: UpdatePullRequestCommand) => update.execute(c)],
+    [MergePullRequestCommand, (c: MergePullRequestCommand) => merge.execute(c)],
   ] as never;
 }
 

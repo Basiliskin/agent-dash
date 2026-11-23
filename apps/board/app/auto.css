@@ -15,14 +15,22 @@
   color: inherit;
 }
 
-.auto-note.held {
+.auto-note.held,
+.auto-note.merge_stopped {
   color: var(--warn);
 }
 
 .auto-switch {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   align-items: center;
+}
+
+/* A narrow panel moves a switch to the next line rather than breaking its words over two or three. */
+.auto-switch button {
+  flex: none;
+  white-space: nowrap;
 }
 
 .auto-toggle.on {

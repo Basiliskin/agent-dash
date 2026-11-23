@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createCard, moveCardToReady, startCard, type Card, type EventContext } from '../../domain/card.js';
 import { skipRun } from '../../domain/schedule-runs.js';
-import { setCardAuto } from '../../domain/auto.js';
+import { setCardAuto, setCardAutoMerge } from '../../domain/auto.js';
 import { finishTask, type ChainRules } from '../../domain/chain.js';
 import { openDatabase } from './database.js';
 import { SqliteCardStore } from './sqlite-card-store.js';
@@ -123,6 +123,17 @@ describe(SqliteCardStore.name, () => {
     expect(store.get(made.card.id)?.auto).toBe(true);
     store.save(setCardAuto(made.card, null, context()));
     expect(store.get(made.card.id)).not.toHaveProperty('auto');
+  });
+
+  it('keeps a card’s Auto merge switch', () => {
+    const store = new SqliteCardStore(openDatabase(':memory:'));
+    const made = newChange();
+    store.save(made);
+    expect(store.get(made.card.id)).not.toHaveProperty('autoMerge');
+    store.save(setCardAutoMerge(made.card, true, context()));
+    expect(store.get(made.card.id)?.autoMerge).toBe(true);
+    store.save(setCardAutoMerge(made.card, false, context()));
+    expect(store.get(made.card.id)).not.toHaveProperty('autoMerge');
   });
 
   it('keeps the tool servers a task’s latest session got and skipped', () => {

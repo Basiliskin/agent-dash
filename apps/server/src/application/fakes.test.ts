@@ -249,7 +249,13 @@ export class FakePublisher extends Publisher {
     return Promise.resolve({ files: this.mergedFiles });
   }
   /** What `status` answers. */
-  pullRequest: PullRequestStatus = { state: 'open', mergeable: 'clean', base: 'main', head: 'task/pr' };
+  pullRequest: PullRequestStatus = {
+    state: 'open',
+    mergeable: 'clean',
+    base: 'main',
+    head: 'task/pr',
+    checks: 'passing',
+  };
   status(): Promise<PullRequestStatus> {
     return Promise.resolve(this.pullRequest);
   }

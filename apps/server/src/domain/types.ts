@@ -93,4 +93,6 @@ export interface NewCard {
   readonly ticket?: TicketLink;
   /** The ticket cards made before it that block it. */
   readonly blockedBy?: readonly CardId[];
+  /** The user ticked Auto merge; general work, which opens no pull request, never has it. */
+  readonly autoMerge?: boolean;
 }

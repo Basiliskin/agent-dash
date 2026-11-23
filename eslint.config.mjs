@@ -15,16 +15,19 @@ const NO_NEW_DATE = {
 /**
  * Auto (milestone 31) answers a stop only through the command the user's own button sends (`auto-sender.ts`), so it
  * keeps that command's checks and events, and never merges a pull request itself. Its code may read cards and record
- * its own events (`domain/auto.ts`), and nothing that changes a card for the user.
+ * its own events (`domain/auto.ts`), and nothing that changes a card for the user. Auto merge (milestone 36), a card's
+ * own switch, is the one exception: only `auto-sender.ts` may send the Merge PR command, and only for it.
  */
 const AUTO_ONLY_THROUGH_COMMANDS = 'Auto acts only through the user’s own command: send it from auto-sender.ts.';
 const AUTO_IMPORTS = [
   { regex: '/domain/(?!(auto|card|merge|domain-error|types)\\.js$)', message: AUTO_ONLY_THROUGH_COMMANDS },
   { regex: '/domain/card\\.js$', allowImportNames: ['Card', 'DomainError'], message: AUTO_ONLY_THROUGH_COMMANDS },
   { regex: '/domain/merge\\.js$', allowImportNames: ['pullRequestToMerge'], message: AUTO_ONLY_THROUGH_COMMANDS },
-  // Merge PR always waits for the user (GLOSSARY: Auto), so Auto may not even send the merge command.
-  { regex: '/merge-pull-request\\.js$', message: 'Auto never merges a pull request: Merge PR waits for the user.' },
+  // Merge PR waits for the user unless the card's Auto merge is on (GLOSSARY: Auto merge): only auto-sender.ts sends it.
+  { regex: '/merge-pull-request\\.js$', message: 'Only auto-sender.ts sends Merge PR, for a card with Auto merge on.' },
 ];
+/** What `auto-sender.ts` may not import: as the rest of Auto, but it may send Merge PR for Auto merge. */
+const AUTO_SENDER_IMPORTS = AUTO_IMPORTS.filter((rule) => !rule.regex.includes('merge-pull-request'));
 const AUTO_NO_PUBLISHING = {
   selector:
     "CallExpression > MemberExpression.callee:matches([object.property.name='publisher'], [object.name='publisher'])[property.name=/^(publish|merge|update|keep)$/]",
@@ -84,6 +87,12 @@ export default tseslint.config(
       'no-restricted-imports': ['error', { patterns: AUTO_IMPORTS }],
       // Repeats the core's rule: a later block's options replace an earlier one's.
       'no-restricted-syntax': ['error', NO_NEW_DATE, AUTO_NO_PUBLISHING],
+    },
+  },
+  {
+    files: ['apps/server/src/application/auto/auto-sender.ts'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: AUTO_SENDER_IMPORTS }],
     },
   },
   {

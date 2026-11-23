@@ -76,6 +76,21 @@ describe('createCard', () => {
     ]);
   });
 
+  it('turns Auto merge on when the user ticked it, and refuses it for general work', () => {
+    const input = {
+      title: 'T',
+      goal: 'G',
+      work: { kind: 'repo', repoPath: '/repo' },
+      tasks: [{ agent: 'builder', title: 'Build' }],
+      autoMerge: true,
+    } as const;
+    const { card, events } = createCard(input, context());
+    expect(card.autoMerge).toBe(true);
+    expect(events[0]).toMatchObject({ type: 'card.created', autoMerge: true });
+    expect(createCard({ ...input, autoMerge: false }, context()).card).not.toHaveProperty('autoMerge');
+    expect(() => createCard({ ...input, work: { kind: 'general' } }, context())).toThrow(DomainError);
+  });
+
   it('creates one pending task per chain step, in order, and records the template', () => {
     const { card, events } = createCard(
       {

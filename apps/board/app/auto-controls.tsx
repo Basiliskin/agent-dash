@@ -2,13 +2,21 @@
 
 import { useEffect, useState, type ReactElement } from 'react';
 import type { CardTileView } from '@agent-board/events';
-import { autoNote, autoSwitchText } from '../lib/auto';
+import { autoMergeSwitchText, autoNote, autoSwitchText, showsAutoMergeSwitch } from '../lib/auto';
 import { ActButton } from './act-button';
 import { serverApi } from './server-api';
 import type { ServerAction } from './use-server-action';
 import './auto.css';
 
 type AutoCard = Pick<CardTileView, 'id' | 'auto'>;
+
+/** Words before each kind of note Auto leaves on a card. */
+const NOTE_LEAD = {
+  waiting: 'Auto: ',
+  held: 'Needs you: ',
+  merge: 'Auto merge waits: ',
+  merge_stopped: 'Auto merge turned off: ',
+} as const;
 
 /**
  * The time now, ticking every second while `running`, for a countdown. It is read afresh the moment the countdown
@@ -46,7 +54,7 @@ export function AutoNote({
   if (note.kind !== 'pending') {
     return (
       <p className={`auto-note ${note.kind}`}>
-        {note.kind === 'waiting' ? 'Auto: ' : 'Needs you: '}
+        {NOTE_LEAD[note.kind]}
         {note.text}
       </p>
     );
@@ -76,12 +84,15 @@ export function AutoNote({
   );
 }
 
-/** The card's own Auto switch, and Follow Settings once it has one. */
+/**
+ * The card's own Auto switch, and Follow Settings once it has one; on repo work, its Auto merge switch too. General
+ * work opens no pull request, so it has no Auto merge.
+ */
 export function AutoSwitch({
   card,
   server,
 }: {
-  readonly card: AutoCard;
+  readonly card: AutoCard & Pick<CardTileView, 'work' | 'pullRequestMerged'>;
   readonly server: ServerAction;
 }): ReactElement | null {
   const { auto } = card;
@@ -105,6 +116,17 @@ export function AutoSwitch({
           busyLabel="Saving…"
           toast="Auto follows Settings"
           call={() => serverApi.setCardAuto(card.id, null)}
+        />
+      )}
+      {showsAutoMergeSwitch(card) && (
+        <ActButton
+          server={server}
+          id={`auto-merge:${card.id}`}
+          label={autoMergeSwitchText(auto)}
+          busyLabel="Saving…"
+          className={auto.autoMerge === true ? 'auto-toggle on' : 'auto-toggle'}
+          toast={auto.autoMerge === true ? 'Auto merge off for this card' : 'Auto merge on for this card'}
+          call={() => serverApi.setCardAutoMerge(card.id, auto.autoMerge !== true)}
         />
       )}
     </div>

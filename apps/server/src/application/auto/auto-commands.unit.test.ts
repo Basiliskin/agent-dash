@@ -12,12 +12,32 @@ import {
   SendAutoReplyNowHandler,
   SetCardAutoCommand,
   SetCardAutoHandler,
+  SetCardAutoMergeCommand,
+  SetCardAutoMergeHandler,
   UndoAutoReplyCommand,
   UndoAutoReplyHandler,
 } from './auto-commands.js';
 import { BUILDER } from './auto-fakes.test.js';
 
 describe(`Auto’s commands and ${GetAutoQuery.name}`, () => {
+  it('turns a card’s Auto merge on and off, with its event, and refuses general work', async () => {
+    const app = autoApp();
+    const card = stopped(app);
+    const handler = new SetCardAutoMergeHandler(app.cards, app.replies);
+    const on = await handler.execute(new SetCardAutoMergeCommand(card.id, true));
+    expect(on.cards[card.id]).toMatchObject({ autoMerge: true });
+    const off = await handler.execute(new SetCardAutoMergeCommand(card.id, false));
+    expect(off.cards[card.id]).not.toHaveProperty('autoMerge');
+    expect(events(app, 'card.auto_merge_set')).toEqual([
+      expect.objectContaining({ on: true }),
+      expect.objectContaining({ on: false }),
+    ]);
+    const general = app.cards.save(
+      createCard({ title: 'G', goal: 'G', work: { kind: 'general' }, tasks: BUILDER }, app.cards.context()),
+    );
+    await expect(handler.execute(new SetCardAutoMergeCommand(general.id, true))).rejects.toThrow(DomainError);
+  });
+
   it('does not send a reply the user pressed Undo on, and the stop waits for them', async () => {
     const app = autoApp();
     const card = stopped(app);

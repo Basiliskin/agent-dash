@@ -87,6 +87,8 @@ export interface CardCreated extends EventBase<'card.created', UserActor | Serve
   ticket?: TicketLink;
   /** The ticket cards made with this one that must be cleared before it moves to Ready. */
   blockedBy?: CardId[];
+  /** The user ticked Auto merge: the card merges its own pull request once GitHub can and every check passed. */
+  autoMerge?: true;
 }
 
 /**
@@ -270,7 +272,7 @@ export interface CardCostLimitRaised extends EventBase<'card.cost_limit_raised',
  * The user merged a Done card's pull request from the board: the server marked the draft ready, squash-merged it into
  * the default branch and deleted its branch. GitHub refusing (failing checks, conflicts) records nothing.
  */
-export interface CardPullRequestMerged extends EventBase<'card.pull_request_merged', UserActor> {
+export interface CardPullRequestMerged extends EventBase<'card.pull_request_merged', UserActor>, ByAuto {
   pullRequestUrl: string;
   /** The rule check card the merge went to, or why it went to none. */
   rulesCheck?: RulesCheckOutcome;
@@ -471,6 +473,7 @@ export type * from './templates.js';
 export type * from './limits.js';
 export type * from './session.js';
 export type * from './views.js';
+export type * from './pull-requests.js';
 export type * from './prevention.js';
 export type * from './rules-check.js';
 export type * from './ticket-cards.js';

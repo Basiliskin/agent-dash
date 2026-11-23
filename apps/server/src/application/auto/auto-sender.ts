@@ -4,6 +4,7 @@ import type { CardId } from '@agent-board/events';
 import type { AutoReply } from '../../domain/auto.js';
 import { AnswerQuestionsCommand } from '../answer-questions.js';
 import { CardAccess } from '../card-access.js';
+import { MergePullRequestCommand } from '../merge-pull-request.js';
 import { ApproveCardCommand, RejectCardCommand } from '../review-card.js';
 import { UpdatePullRequestCommand } from '../update-pull-request.js';
 
@@ -30,5 +31,7 @@ function commandFor(cardId: CardId, reply: AutoReply): object {
       return new RejectCardCommand(cardId, reply.comment);
     case 'update_from_main':
       return new UpdatePullRequestCommand(cardId);
+    case 'merge':
+      return new MergePullRequestCommand(cardId);
   }
 }

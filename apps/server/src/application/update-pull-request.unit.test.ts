@@ -56,9 +56,15 @@ describe(GetPullRequestHandler.name, () => {
   it('is the Done card’s pull request as GitHub sees it', async () => {
     const app = fakeApp();
     const card = await approvedCard(app);
-    app.publisher.pullRequest = { state: 'open', mergeable: 'conflicts', base: 'main', head: 'task/x' };
+    app.publisher.pullRequest = {
+      state: 'open',
+      mergeable: 'conflicts',
+      base: 'main',
+      head: 'task/x',
+      checks: 'passing',
+    };
     const view = await new GetPullRequestHandler(app.cards, app.publisher).execute(new GetPullRequestQuery(card.id));
-    expect(view).toEqual({ url: URL, state: 'open', mergeable: 'conflicts', base: 'main' });
+    expect(view).toEqual({ url: URL, state: 'open', mergeable: 'conflicts', base: 'main', checks: 'passing' });
   });
 });
 

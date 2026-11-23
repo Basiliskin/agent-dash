@@ -37,6 +37,7 @@ export function NewCardForm(props: NewCardFormProps): ReactElement {
   const [title, setTitle] = useState('');
   const [goal, setGoal] = useState('');
   const [steps, setSteps] = useState<readonly ComposedStep[]>([]);
+  const [autoMerge, setAutoMerge] = useState(false);
   const draft = useAttachmentDraft();
   const place = useCardPlace(props.projects, props.startProject);
   const modal = useModal(onClose);
@@ -48,7 +49,8 @@ export function NewCardForm(props: NewCardFormProps): ReactElement {
           // ⌘/Ctrl+Enter submits past the disabled Add button, so the same rule is checked here.
           if (place.noProject || props.busy) return;
           const chain = chainPick(steps, props.templates);
-          onCreate(newCardInput(title, goal, chain, { general: place.general, projectId: place.project }), draft.body);
+          const where = { general: place.general, projectId: place.project, autoMerge };
+          onCreate(newCardInput(title, goal, chain, where), draft.body);
         }}
         onKeyDown={(event) => {
           if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
@@ -70,7 +72,7 @@ export function NewCardForm(props: NewCardFormProps): ReactElement {
           busy={props.busy}
         />
         {props.error !== undefined && <p className="error new-card-error">{props.error}</p>}
-        <FormFoot place={place} busy={props.busy} />
+        <FormFoot place={place} busy={props.busy} autoMerge={autoMerge} setAutoMerge={setAutoMerge} />
       </form>
     </dialog>
   );
@@ -118,11 +120,36 @@ function CardText({ title, goal, setTitle, setGoal, draft }: CardTextProps): Rea
   );
 }
 
-/** The kind of work, the keys, and the add button, which takes no second click while the card is being added. */
-function FormFoot({ place, busy }: { readonly place: CardPlace; readonly busy: boolean }): ReactElement {
+interface FormFootProps {
+  readonly place: CardPlace;
+  readonly busy: boolean;
+  readonly autoMerge: boolean;
+  readonly setAutoMerge: (on: boolean) => void;
+}
+
+/**
+ * The kind of work, Auto merge for repo work, the keys, and the add button, which takes no second click while the
+ * card is being added.
+ */
+function FormFoot({ place, busy, autoMerge, setAutoMerge }: FormFootProps): ReactElement {
   return (
     <div className="new-card-foot">
       <WorkToggle place={place} />
+      {!place.general && (
+        <label
+          className="new-card-auto-merge"
+          title="Merge the pull request by itself once GitHub can merge it and every check passed"
+        >
+          <input
+            type="checkbox"
+            checked={autoMerge}
+            onChange={(e) => {
+              setAutoMerge(e.target.checked);
+            }}
+          />
+          Auto merge
+        </label>
+      )}
       <span className="hint new-card-keys">
         <kbd>esc</kbd> close · <kbd>⌘</kbd>
         <kbd>↵</kbd> add

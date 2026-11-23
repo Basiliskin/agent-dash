@@ -19,6 +19,18 @@ For a repo whose `origin` is not on GitHub, or a branch with no commits, approvi
 
 **Merge PR** on a card under To merge marks the pull request ready and squash-merges it on GitHub, with your `gh` login. The card moves into Done. If GitHub refuses, the reason shows under the button.
 
+## Auto merge
+
+Tick **Auto merge** in the New card form, or turn on the **Auto merge** switch on a repo card at any time until its pull request is merged, and the board merges the card's pull request for you, as **Merge PR** would. It works whether **Auto** is on or off, and after your approval or Auto's.
+
+It waits until GitHub says the pull request can merge and every check passed. Until then the card says what it waits for, such as "Checks are still running" or "A check failed". The board asks GitHub about once a minute, as soon as you turn the switch on, and once more just before it merges. Whenever GitHub cannot be read, the card says "GitHub could not be read" with GitHub's error, and it waits rather than merging on an older answer until GitHub answers again. The pull request line under the switches is read again each time what Auto merge says changes, so the two agree.
+
+When it is ready, the card shows **Merge the pull request** with a five-second countdown, **Undo** and **Send now**. **Undo** turns Auto merge off for the card, so the merge is yours until you turn it on again. If GitHub refuses the merge, for example because the branch needs a review, Auto merge turns off too, and the card says "Auto merge turned off:" with GitHub's reason until you set the switch again.
+
+A failed check only makes it wait: after a send-back fixes the work and the card is approved again, it merges once the checks pass. If the pull request conflicts with main, **Auto** runs **Update from main** when it is on, even after you pressed Undo on the merge, and Auto merge merges once the fix is approved and clean. With Auto off, use **Update from main** yourself.
+
+Auto merge checks only what GitHub reports. A repo with no checks merges as soon as GitHub can merge it.
+
 ## Update from main
 
 When a pull request falls behind the branch it merges into, **Update from main** brings it up to date. A clean merge is pushed to the pull request. If there are conflicts, the card goes back to work with a task that resolves them, and stops for your review again.

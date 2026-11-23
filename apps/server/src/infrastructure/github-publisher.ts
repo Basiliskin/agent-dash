@@ -77,9 +77,9 @@ export class GitHubPublisher extends Publisher {
     return toStatus(await this.view(input));
   }
 
-  /** What `gh pr view --json` says of the pull request: its state and branches, and any `more` fields. */
+  /** What `gh pr view --json` says of the pull request: its state, branches and checks, and any `more` fields. */
   private async view(input: PullRequestRef, more = ''): Promise<PullRequestJson> {
-    const fields = `state,mergeable,baseRefName,headRefName${more}`;
+    const fields = `state,mergeable,baseRefName,headRefName,statusCheckRollup${more}`;
     const { stdout } = await run(this.ghBin, ['pr', 'view', input.pullRequestUrl, '--json', fields], {
       cwd: input.repoPath,
     }).catch((error: unknown) => {
@@ -143,7 +143,15 @@ interface PullRequestJson {
   mergeable: string;
   baseRefName: string;
   headRefName: string;
+  /** Check runs (`status`, `conclusion`) and commit statuses (`state`), as GitHub lists them. */
+  statusCheckRollup?: CheckJson[];
   files?: { path: string }[];
+}
+
+interface CheckJson {
+  status?: string;
+  conclusion?: string;
+  state?: string;
 }
 
 /** What `gh pr view --json` printed, or a GitHubError when it printed something else. */
@@ -161,7 +169,26 @@ function toStatus(pr: PullRequestJson): PullRequestStatus {
     mergeable: MERGEABLE[pr.mergeable] ?? 'unknown',
     base: pr.baseRefName,
     head: pr.headRefName,
+    checks: checksOf(pr.statusCheckRollup ?? []),
   };
+}
+
+/** Check run conclusions and commit status states that count as passed. */
+const PASSED = new Set(['SUCCESS', 'NEUTRAL', 'SKIPPED']);
+/** Commit status states that mean the check has not finished. */
+const UNFINISHED = new Set(['PENDING', 'EXPECTED']);
+
+/** The pull request's checks added up: one failed, else one still running, else all passed (or there are none). */
+function checksOf(rollup: readonly CheckJson[]): PullRequestStatus['checks'] {
+  const each = rollup.map(checkOf);
+  if (each.includes('failing')) return 'failing';
+  return each.includes('pending') ? 'pending' : 'passing';
+}
+
+function checkOf(check: CheckJson): PullRequestStatus['checks'] {
+  const result = check.state ?? (check.status === 'COMPLETED' ? check.conclusion : 'PENDING') ?? '';
+  if (PASSED.has(result)) return 'passing';
+  return UNFINISHED.has(result) ? 'pending' : 'failing';
 }
 
 const STATES: Partial<Record<string, PullRequestStatus['state']>> = {

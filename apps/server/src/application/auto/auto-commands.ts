@@ -1,6 +1,6 @@
 import { CommandHandler, QueryHandler, type ICommandHandler, type IQueryHandler } from '@nestjs/cqrs';
 import type { AutoBoardView, CardId } from '@agent-board/events';
-import { setCardAuto } from '../../domain/auto.js';
+import { setCardAuto, setCardAutoMerge } from '../../domain/auto.js';
 import { CardAccess } from '../card-access.js';
 import { AutoReplies } from './auto-replies.js';
 import { AutoState } from './auto-state.js';
@@ -55,6 +55,29 @@ export class SetCardAutoHandler implements ICommandHandler<SetCardAutoCommand, A
   execute({ cardId, auto }: SetCardAutoCommand): Promise<AutoBoardView> {
     return Promise.resolve(cardId).then((id) => {
       this.cards.save(setCardAuto(this.cards.shown(id), auto, this.cards.context()));
+      return this.replies.view();
+    });
+  }
+}
+
+/** The user turns a card's Auto merge on or off. */
+export class SetCardAutoMergeCommand {
+  constructor(
+    readonly cardId: CardId,
+    readonly on: boolean,
+  ) {}
+}
+
+@CommandHandler(SetCardAutoMergeCommand)
+export class SetCardAutoMergeHandler implements ICommandHandler<SetCardAutoMergeCommand, AutoBoardView> {
+  constructor(
+    private readonly cards: CardAccess,
+    private readonly replies: AutoReplies,
+  ) {}
+
+  execute({ cardId, on }: SetCardAutoMergeCommand): Promise<AutoBoardView> {
+    return Promise.resolve(cardId).then((id) => {
+      this.cards.save(setCardAutoMerge(this.cards.shown(id), on, this.cards.context()));
       return this.replies.view();
     });
   }
