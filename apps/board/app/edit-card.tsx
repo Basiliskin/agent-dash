@@ -1,11 +1,13 @@
 'use client';
 
-import { useState, type ReactElement } from 'react';
-import type { CardDetailView } from '@agent-board/events';
+import { useEffect, useState, type ReactElement } from 'react';
+import type { AgentView, CardDetailView, TemplateView } from '@agent-board/events';
 import { removePlaceholder } from '../lib/attachments';
-import { canEdit, canSaveEdit } from '../lib/edit-card';
+import { canEdit, canSaveEdit, textEditRefusal } from '../lib/edit-card';
+import { chainDraft, chainEditRefusal, editedChain } from '../lib/edit-chain';
 import { ActButton } from './act-button';
 import { AttachableTextarea, AttachmentTray, useAttachmentDraft, type AttachmentDraft } from './attachments';
+import { ChainEditor } from './chain-editor';
 import { serverApi } from './server-api';
 import { useShell } from './shell-data';
 import { useServerAction, type ServerAction } from './use-server-action';
@@ -24,7 +26,10 @@ interface FormProps {
   readonly onClose: () => void;
 }
 
-/** Edit, on a queued card: opens a form for its title and goal, saved before the card starts. */
+/**
+ * Edit: opens a form for a queued card's title and goal, and for the tasks of the card's chain that have not started,
+ * on any card not Done that has some.
+ */
 export function EditCard({ card, server, formClassName }: EditCardProps): ReactElement | null {
   const [open, setOpen] = useState(false);
   if (!canEdit(card)) return null;
@@ -55,28 +60,39 @@ export function EditCard({ card, server, formClassName }: EditCardProps): ReactE
 }
 
 /**
- * The card's title and goal to change, with Save once they differ from what it has. Files pasted, dropped or picked
- * go with the goal, numbered after the card's own, as when the card was made. Save makes its own call, so a
- * refusal shows under the form, not at the top of the page, and goes when the form closes. It waits while another
- * of the card's calls runs.
+ * The card's title and goal to change while it is queued, and its waiting tasks, with Save once they differ from
+ * what it has. Files pasted, dropped or picked go with the goal, numbered after the card's own, as when the card was
+ * made. Save makes its own call, so a refusal shows under the form, not at the top of the page, and goes when the
+ * form closes. It waits while another of the card's calls runs.
  */
 function EditForm({ card, server, className, onClose }: FormProps): ReactElement {
   const [title, setTitle] = useState(card.title);
   const [goal, setGoal] = useState(card.goal);
+  const [steps, setSteps] = useState(() => chainDraft(card));
   const draft = useAttachmentDraft(card.attachments);
   const save = useServerAction(useShell().refresh);
+  const catalog = useCatalog();
+  const textRefusal = textEditRefusal(card);
+  const chain = chainEditRefusal(card) === undefined ? steps : undefined;
   return (
     <div className={`edit-card ${className}`} role="dialog" aria-label="Edit card">
-      <label>
-        Title
-        <input
-          value={title}
-          onChange={(e) => {
-            setTitle(e.target.value);
-          }}
-        />
-      </label>
-      <GoalField goal={goal} setGoal={setGoal} draft={draft} busy={server.busy} />
+      {textRefusal === undefined ? (
+        <>
+          <label>
+            Title
+            <input
+              value={title}
+              onChange={(e) => {
+                setTitle(e.target.value);
+              }}
+            />
+          </label>
+          <GoalField goal={goal} setGoal={setGoal} draft={draft} busy={server.busy} />
+        </>
+      ) : (
+        <p className="hint">{textRefusal}</p>
+      )}
+      {chain !== undefined && <ChainEditor {...catalog} steps={chain} onSteps={setSteps} />}
       <div className="edit-card-buttons">
         <button type="button" onClick={onClose}>
           Cancel
@@ -88,14 +104,28 @@ function EditForm({ card, server, className, onClose }: FormProps): ReactElement
           busyLabel="Saving…"
           toast="Card saved"
           className="primary"
-          disabled={server.busy || !canSaveEdit(card, title, goal)}
-          call={async () => serverApi.editCard(card.id, title, goal, await draft.body())}
+          disabled={server.busy || !canSaveEdit(card, title, goal, chain)}
+          call={async () =>
+            serverApi.editCard(card.id, { title, goal, tasks: chain && editedChain(chain) }, await draft.body())
+          }
           done={onClose}
         />
       </div>
       {save.error !== undefined && <p className="error">{save.error}</p>}
     </div>
   );
+}
+
+/** The agents and templates, read when the form opens; a failure leaves them empty and shows in the shell. */
+function useCatalog(): { agents: AgentView[]; templates: TemplateView[] } {
+  const { fail } = useShell();
+  const [agents, setAgents] = useState<AgentView[]>([]);
+  const [templates, setTemplates] = useState<TemplateView[]>([]);
+  useEffect(() => {
+    serverApi.agents().then(setAgents, fail);
+    serverApi.templates().then(setTemplates, fail);
+  }, [fail]);
+  return { agents, templates };
 }
 
 interface GoalFieldProps {

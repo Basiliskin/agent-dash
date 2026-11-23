@@ -1,10 +1,35 @@
-import type { CardEditedField } from '@agent-board/events';
+import type { CardEditedField, EditedChainStep } from '@agent-board/events';
 import { DomainError, USER, type Card, type Change, type EventContext, type Task } from './card.js';
+import { editChain } from './edit-chain.js';
 
 /** A queued card's new title and goal, as the user wrote them. */
-export interface CardText {
+interface CardText {
   readonly title: string;
   readonly goal: string;
+}
+
+/** What the Edit form saves: the title and goal, and the whole chain when the form sends it. */
+export interface CardEdit extends CardText {
+  readonly tasks?: readonly EditedChainStep[];
+}
+
+/**
+ * The user saves a card's Edit form. Its waiting tasks can change while it has any (see `editChain`); its title and
+ * goal only before it starts. Whichever changed is recorded, the chain's event first.
+ */
+export function editCard(card: Card, next: CardEdit, ctx: EventContext): Change {
+  if (next.tasks === undefined) return editText(card, next, ctx);
+  const chained = editChain(card, next.tasks, ctx);
+  const sameText = next.title.trim() === card.title && next.goal.trim() === card.goal;
+  if (!sameText) return withText(chained ?? { card, events: [] }, next, ctx);
+  if (chained) return chained;
+  throw new DomainError('Nothing to save: the card is already like this');
+}
+
+/** The chain's change, then the title and goal's, in one. */
+function withText(chained: Change, next: CardText, ctx: EventContext): Change {
+  const edited = editText(chained.card, next, ctx);
+  return { card: edited.card, events: [...chained.events, ...edited.events] };
 }
 
 /**
@@ -12,7 +37,7 @@ export interface CardText {
  * are, and so does its chain, except that a first task named after the card (as a one-step card's is) takes the new
  * title too. An issue card is refused, since its title and goal follow its issue while it is in Backlog.
  */
-export function editCard(card: Card, next: CardText, ctx: EventContext): Change {
+function editText(card: Card, next: CardText, ctx: EventContext): Change {
   assertEditable(card);
   const title = next.title.trim();
   const goal = next.goal.trim();
@@ -42,11 +67,11 @@ export function editCard(card: Card, next: CardText, ctx: EventContext): Change 
   };
 }
 
-/** Only a queued card that is still on the board, and not an issue card, can be edited. */
+/** Only a queued card that is still on the board, and not an issue card, can have its title and goal edited. */
 function assertEditable(card: Card): void {
   if (card.away !== undefined) throw new DomainError(`This card cannot be edited: it is ${card.away.kind}`);
   if (card.column !== 'backlog' && card.column !== 'ready') {
-    throw new DomainError('This card has started, so it can no longer be edited');
+    throw new DomainError('This card has started, so its title and goal can no longer change');
   }
   if (card.issue) throw new DomainError('This card follows its GitHub issue, so edit the issue instead');
 }

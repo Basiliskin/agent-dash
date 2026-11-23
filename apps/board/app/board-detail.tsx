@@ -172,6 +172,7 @@ function ReviewActions({
   const { over } = costRoom(card);
   return (
     <div className="detail-actions">
+      <EditCard card={card} server={server} formClassName="detail-edit" />
       <CheckpointDecision card={card} />
       <CostLimit key={card.costLimitUsd} card={card} server={server} />
       <ReviewComment
@@ -215,9 +216,10 @@ function ControlActions({
   readonly server: ServerAction;
 }): ReactElement | null {
   const { canPause, canResume, canKill, note } = controlActions(card);
-  if (!canKill) return null;
+  if (!canKill) return <EditCard card={card} server={server} formClassName="detail-edit" />;
   return (
     <div className="detail-actions row">
+      <EditCard card={card} server={server} formClassName="detail-edit" />
       {canPause && (
         <ActButton
           server={server}

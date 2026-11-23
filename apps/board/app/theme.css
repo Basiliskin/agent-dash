@@ -506,3 +506,96 @@ body {
   margin: 0;
   overflow-wrap: anywhere;
 }
+
+/* The chain in a card's Edit form: a box per task, a + between waiting tasks to add one or drop a dragged one. */
+.ui .chain-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ui .chain-editor-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 4px;
+}
+
+.ui .chain-editor-step {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 120px;
+  max-width: 200px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+  cursor: grab;
+}
+
+.ui .chain-editor-step.new {
+  border-color: var(--accent);
+}
+
+.ui .chain-editor-step.started {
+  background: var(--quiet-bg);
+  color: var(--dim);
+  cursor: default;
+}
+
+.ui .chain-editor-agent {
+  align-self: flex-start;
+  padding: 0;
+  border: none;
+  background: none;
+  font-weight: 600;
+  color: inherit;
+}
+
+.ui button.chain-editor-agent {
+  cursor: pointer;
+  text-decoration: underline dotted;
+}
+
+.ui .chain-editor-title {
+  font-size: 12px;
+  color: var(--dim);
+}
+
+.ui .chain-editor-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  font-size: 12px;
+}
+
+.ui .chain-editor-tools button {
+  padding: 0 4px;
+  font-size: 12px;
+}
+
+.ui .chain-editor-slot {
+  align-self: center;
+  padding: 2px 6px;
+  border: 1px dashed var(--line);
+  background: none;
+  color: var(--dim);
+}
+
+.ui .chain-editor-slot.over,
+.ui .chain-editor-slot[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.ui .chain-editor-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.ui .chain-editor .hint,
+.ui .chain-editor .error {
+  margin: 0;
+}

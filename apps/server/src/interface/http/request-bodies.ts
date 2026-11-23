@@ -2,6 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import type {
   ChainStep,
   DefaultLimitValues,
+  EditedChainStep,
   ProjectFields,
   ProjectIssueSettings,
   ScheduleFields,
@@ -80,10 +81,28 @@ function chainTasks(tasks: unknown): ChainStep[] {
   });
 }
 
-/** Checks the body of `PUT /cards/:id`: the card's new title and goal, neither empty. */
-export function parseEditCardBody(body: unknown): { title: string; goal: string } {
+/**
+ * Checks the body of `PUT /cards/:id`: the card's title and goal, neither empty, and optionally `tasks`, its whole
+ * chain as `[{ taskId?, agent, title, checkpoint? }]`, a task without `taskId` being a new one.
+ */
+export function parseEditCardBody(body: unknown): { title: string; goal: string; tasks?: EditedChainStep[] } {
   const value = asObject(body);
-  return { title: requiredText(value, 'title'), goal: requiredText(value, 'goal') };
+  const tasks = value['tasks'];
+  return {
+    title: requiredText(value, 'title'),
+    goal: requiredText(value, 'goal'),
+    ...(tasks === undefined ? {} : { tasks: editedChainTasks(tasks) }),
+  };
+}
+
+/** A card's chain as the Edit form sends it: each step as in `chainTasks`, with the id of the task it keeps. */
+function editedChainTasks(tasks: unknown): EditedChainStep[] {
+  const steps = chainTasks(tasks);
+  return (tasks as unknown[]).map((item, i) => {
+    const { taskId } = asObject(item);
+    if (taskId !== undefined && typeof taskId !== 'string') throw new BadRequestException('taskId must be text');
+    return { ...steps[i], ...(taskId === undefined ? {} : { taskId }) } as EditedChainStep;
+  });
 }
 
 function workOf(value: Record<string, unknown>): 'repo' | 'general' | undefined {

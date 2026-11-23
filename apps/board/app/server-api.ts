@@ -7,6 +7,7 @@ import type {
   CardDetailView,
   CardSummaryView,
   CardTileView,
+  EditedChainStep,
   FleetView,
   StatsDays,
   StatsView,
@@ -41,6 +42,13 @@ type LimitsBody = Partial<Record<LimitKey, number | null>>;
 /** The NestJS server. The board holds no rules: it only calls these endpoints. */
 export const SERVER_URL = process.env['NEXT_PUBLIC_SERVER_URL'] ?? 'http://localhost:4311';
 
+/** What the Edit form saves: the title and goal, and the whole chain when it is edited. */
+interface CardEditBody {
+  readonly title: string;
+  readonly goal: string;
+  readonly tasks?: readonly EditedChainStep[] | undefined;
+}
+
 interface ServerApi {
   board(): Promise<CardTileView[]>;
   /** The archived cards, the most recently archived first. */
@@ -50,7 +58,8 @@ interface ServerApi {
   /** Deletes a Done card for good. */
   deleteCard(id: string): Promise<CardSummaryView>;
   /** Changes a Backlog or Ready card's title and goal before it starts; files go with the goal. */
-  editCard(id: string, title: string, goal: string, attachments?: readonly AttachmentBody[]): Promise<CardSummaryView>;
+  /** Saves the Edit form: the title and goal, files added to the goal, and the whole chain when it is edited. */
+  editCard(id: string, edit: CardEditBody, attachments?: readonly AttachmentBody[]): Promise<CardSummaryView>;
   /** Archives or restores several cards, one after another; stops at the first the server refuses. */
   archiveMany(ids: readonly string[], archived: boolean): Promise<void>;
   /** Deletes several Done cards for good, one after another; stops at the first the server refuses. */
@@ -152,8 +161,8 @@ export const serverApi: ServerApi = {
   archived: () => call('/cards/archived'),
   archive: (id, archived) => call(`/cards/${id}/${archived ? 'archive' : 'restore'}`, { method: 'POST' }),
   deleteCard: (id) => call(`/cards/${id}`, { method: 'DELETE' }),
-  editCard: (id, title, goal, attachments = []) =>
-    call(`/cards/${id}`, { method: 'PUT', body: JSON.stringify({ title, goal, attachments }) }),
+  editCard: (id, edit, attachments = []) =>
+    call(`/cards/${id}`, { method: 'PUT', body: JSON.stringify({ ...edit, attachments }) }),
   archiveMany: (ids, archived) => inTurn(ids, (id) => serverApi.archive(id, archived)),
   deleteMany: (ids) => inTurn(ids, (id) => serverApi.deleteCard(id)),
   card: (id) => call(`/cards/${id}`),

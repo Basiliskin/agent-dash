@@ -7,6 +7,7 @@ import type { CardDetailView } from '@agent-board/events';
 import { canMerge, cardTone, money, reviewLabel } from '../lib/board';
 import { columnLabel } from '../lib/board-columns';
 import { controlActions, costRoom, lessonLabel, reviewActions } from '../lib/card-detail';
+import { canEdit } from '../lib/edit-card';
 import { originText } from '../lib/card-page';
 import { preventionOrigin } from '../lib/prevention';
 import { ActButton } from './act-button';
@@ -65,7 +66,8 @@ function CardAuto({ id }: { id: string }): ReactElement | null {
 }
 
 /**
- * The actions Backlog, Ready and Done have: Edit, which changes a queued card's title and goal before it starts;
+ * The card's own actions: Edit, which changes a queued card's title and goal before it starts, and the tasks not
+ * started yet of any card not Done;
  * Move to Ready, which starts the card once a slot is free and plan usage allows, and Delete, which removes a
  * Backlog card for good and goes back to the Board; and Merge PR, which lands the pull request an approved card
  * opened. None while a one-click reply to the card is being sent.
@@ -74,7 +76,9 @@ function ColumnAction({ card }: { card: CardDetailView }): ReactElement | null {
   const server = useServerAction();
   const router = useRouter();
   const sending = useReplySending(card.id);
-  if (sending || (card.column !== 'backlog' && card.column !== 'ready' && !canMerge(card))) return null;
+  if (sending || (card.column !== 'backlog' && card.column !== 'ready' && !canMerge(card) && !canEdit(card))) {
+    return null;
+  }
   return (
     <div className="card-actions">
       <EditCard key={card.id} card={card} server={server} formClassName="send-back" />
