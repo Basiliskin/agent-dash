@@ -1,0 +1,8 @@
+{
+  "summary": "Find unwritten rules and repeat bugs, then build the checks you pick",
+  "tasks": [
+    { "agent": "inventor", "title": "Find hidden rules", "checkpoint": true },
+    { "agent": "builder", "title": "Build the picked checks" },
+    { "agent": "reviewer", "title": "Review the change" }
+  ]
+}
