@@ -89,7 +89,7 @@ A change an agent proposes to its own card's chain, such as adding, splitting or
 _Avoid_: Replan, chain mutation
 
 **Chain edit**:
-A change the user makes by hand to a card's tasks that have not started, in its Edit form: adding, removing or moving tasks, giving one another agent, or switching a stop after one. It applies when saved, before the card starts or while it runs or waits for review, but not while a proposal waits.
+A change the user makes by hand to a card's tasks that have not started, in its Edit form: adding, removing or moving tasks, giving one another agent, or switching a stop after one. It applies when saved, before the card starts or while it runs or waits for review, but not while a proposal waits. A removed task that ran before a send-back is cancelled, not dropped, so its earlier run stays on the card.
 _Avoid_: Manual plan edit, chain override
 
 **Proposal**:

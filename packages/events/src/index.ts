@@ -145,7 +145,7 @@ export interface CardChainEdited extends EventBase<'card.chain_edited', UserActo
   tasks: PlannedTask[];
   /** Tasks of `tasks` this edit made; a task given another agent is a new task. */
   addedTaskIds: TaskId[];
-  /** Waiting tasks this edit took out of the chain. */
+  /** Waiting tasks this edit took out of the chain. One that ran before a send-back stays on the card, cancelled. */
   removedTaskIds: TaskId[];
 }
 

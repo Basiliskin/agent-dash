@@ -18,7 +18,8 @@ export function chainEditRefusal(card: Card): string | undefined {
  * The user changes the card's waiting tasks: `steps` is the whole chain as the Edit form shows it, the started tasks
  * first, as they are, then the waiting ones in their new order. A step with the id of a waiting task keeps that task,
  * with its new title and stop; given another agent, it becomes a new task. A step without an id is a new task, and a
- * waiting task no step names leaves the chain. Started tasks keep their order and every waiting task runs after them.
+ * waiting task no step names leaves the chain: deleted when it never ran, cancelled when it ran before a send-back
+ * (it has a branch), so its earlier run keeps its agent in the trace and on the card page. Started tasks keep their order and every waiting task runs after them.
  * Refused when the card moved on since the form opened. Nothing when the chain is already like this.
  */
 export function editChain(card: Card, steps: readonly EditedChainStep[], ctx: EventContext): Change | undefined {
@@ -42,8 +43,9 @@ export function editChain(card: Card, steps: readonly EditedChainStep[], ctx: Ev
   if (sameTasks(tasks, waiting)) return undefined;
   const kept = new Set(tasks.map((t) => t.id));
   const before = new Set(waiting.map((t) => t.id));
+  const removed = waiting.filter((t) => !kept.has(t.id));
   return {
-    card: { ...card, tasks: [...started, ...tasks] },
+    card: { ...card, tasks: [...started, ...ranBefore(removed), ...tasks] },
     events: [
       {
         id: ctx.nextId(),
@@ -58,10 +60,15 @@ export function editChain(card: Card, steps: readonly EditedChainStep[], ctx: Ev
           ...(t.checkpoint === undefined ? {} : { checkpoint: t.checkpoint }),
         })),
         addedTaskIds: tasks.filter((t) => !before.has(t.id)).map((t) => t.id),
-        removedTaskIds: waiting.filter((t) => !kept.has(t.id)).map((t) => t.id),
+        removedTaskIds: removed.map((t) => t.id),
       },
     ],
   };
+}
+
+/** The removed tasks that ran before, as cancelled tasks: they stay on the card with their history. */
+function ranBefore(removed: readonly Task[]): Task[] {
+  return removed.filter((t) => t.branch !== undefined).map((t) => ({ ...t, status: 'cancelled' }));
 }
 
 /** Every id the draft names is a waiting task's, named once. */

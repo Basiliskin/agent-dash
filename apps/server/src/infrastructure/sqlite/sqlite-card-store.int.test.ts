@@ -3,11 +3,20 @@ import type { FailureAnalysisResult } from '@agent-board/events';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createCard, moveCardToReady, startCard, type Card, type EventContext } from '../../domain/card.js';
+import {
+  createCard,
+  moveCardToReady,
+  startCard,
+  type Card,
+  type Change,
+  type EventContext,
+} from '../../domain/card.js';
 import { skipRun } from '../../domain/schedule-runs.js';
 import { setCardAuto } from '../../domain/auto.js';
 import { editChain } from '../../domain/edit-chain.js';
 import { finishTask, type ChainRules } from '../../domain/chain.js';
+import { rejectCard } from '../../domain/review.js';
+import { cardTrace } from '../../application/card-trace.js';
 import { openDatabase } from './database.js';
 import { SqliteCardStore } from './sqlite-card-store.js';
 
@@ -100,6 +109,65 @@ describe(SqliteCardStore.name, () => {
     expect(tasks.map((t) => [t.agent, t.status])).toEqual([['planner', 'pending']]);
     expect(tasks[0]?.id).not.toBe(build.id);
     expect(store.history(made.card.id).filter((e) => e.type === 'card.chain_edited')).toHaveLength(2);
+  });
+
+  it('keeps a removed task that ran before a send-back as cancelled, so its trace still names its agent', () => {
+    const store = new SqliteCardStore(openDatabase(':memory:'));
+    const ctx = context();
+    const rules: ChainRules = {
+      ...RULES,
+      workspaceFor: (task) => ({ sessionId: `s-${task.id}`, worktreePath: `/w/${task.id}`, branch: `task/${task.id}` }),
+    };
+    const note = '## Done\nDid it\n## Found\nNothing\n## Left\nNothing\n## Risks\nNone';
+    let card = createCard(
+      {
+        title: 'T',
+        goal: 'G',
+        work: { kind: 'repo', repoPath: '/r' },
+        tasks: [
+          { agent: 'builder', title: 'Build' },
+          { agent: 'reviewer', title: 'Review' },
+        ],
+      },
+      ctx,
+    ).card;
+    const step = (change: Change): void => {
+      store.save(change);
+      card = change.card;
+    };
+    step({ card, events: [] });
+    step(moveCardToReady(card, ctx));
+    step(startCard(card, { sessionId: 's-b', worktreePath: '/w/b', branch: 'task/b' }, ctx));
+    step(finishTask(card, { kind: 'succeeded', resultText: note }, ctx, rules));
+    step(finishTask(card, { kind: 'succeeded', resultText: note }, ctx, rules));
+    step(rejectCard(card, 'Handle errors', ctx, (agent) => agent === 'builder'));
+    const [build, review] = card.tasks;
+    if (!build || !review) fail();
+    expect(store.get(card.id)?.tasks.map((t) => [t.status, t.branch])).toEqual([
+      ['running', 'task/b'],
+      ['pending', `task/${review.id}`],
+    ]);
+
+    const edited = editChain(
+      card,
+      [
+        { taskId: build.id, agent: 'builder', title: 'Build' },
+        { agent: 'checker', title: 'Check it' },
+      ],
+      ctx,
+    );
+    if (!edited) fail();
+    step(edited);
+
+    const stored = store.get(card.id) ?? fail();
+    expect(stored.tasks.map((t) => [t.agent, t.status])).toEqual([
+      ['builder', 'running'],
+      ['reviewer', 'cancelled'],
+      ['checker', 'pending'],
+    ]);
+    const reviewerLines = cardTrace(stored, store.history(card.id), []).filter((e) => e.taskId === review.id);
+    expect(reviewerLines.map((e) => e.type)).toEqual(['task.started', 'task.finished', 'task.requeued']);
+    expect(reviewerLines.every((e) => e.agent === 'reviewer')).toBe(true);
   });
 
   it('keeps a task’s new title once an edit to the card renamed it', () => {

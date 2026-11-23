@@ -146,7 +146,7 @@ export function rejectCard(
   const rejectionEventId = ctx.nextId();
   const later = card.tasks.slice(card.tasks.findIndex((t) => t.id === task.id) + 1);
   const rerun = later.filter((t) => t.status === 'done' || t.status === 'failed');
-  const tasks = [reopened(task), ...rerun.map((t): Task => ({ ...planned(t), status: 'pending' }))];
+  const tasks = [reopened(task), ...rerun.map(requeuedTask)];
   const rest = withoutProposal(card);
   return {
     card: { ...rest, column: 'running', tasks: tasks.reduce(replaceTask, card.tasks) },
@@ -178,6 +178,14 @@ export function rejectCard(
 function reopened(task: WorkedTask): Task {
   const { sessionId, worktreePath, branch } = task;
   return { ...planned(task), status: 'running', sessionId, worktreePath, ...(branch === undefined ? {} : { branch }) };
+}
+
+/**
+ * A task after the reopened one, waiting to run again from the start. It keeps its branch, since that branch still
+ * holds its earlier run and the task runs on it again, so a chain edit can tell it has run before.
+ */
+function requeuedTask(task: Task): Task {
+  return { ...planned(task), status: 'pending', ...(task.branch === undefined ? {} : { branch: task.branch }) };
 }
 
 /** What a task was planned as, before it ran: kept when it runs again. */

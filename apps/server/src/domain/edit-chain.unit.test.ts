@@ -83,6 +83,22 @@ describe('editChain', () => {
     });
   });
 
+  it('cancels a removed task that ran before a send-back, keeping it on the card, and deletes one that never ran', () => {
+    const card = runningCard(PROTOTYPE);
+    const running = step(card, 0);
+    const ran: Task = { ...task(card, 1), branch: 'task/ran' };
+    const fresh = task(card, 2);
+    const sentBack: Card = { ...card, tasks: [task(card, 0), ran, fresh] };
+    const change = editChain(sentBack, [running, { agent: 'checker', title: 'Check it' }], laterContext());
+    expect(change?.card.tasks.map((t) => [t.agent, t.status])).toEqual([
+      [task(card, 0).agent, 'running'],
+      [ran.agent, 'cancelled'],
+      ['checker', 'pending'],
+    ]);
+    expect(change?.card.tasks[1]).toEqual({ ...ran, status: 'cancelled' });
+    expect(change?.events[0]).toMatchObject({ removedTaskIds: [ran.id, fresh.id] });
+  });
+
   it('switches a stop on and off, keeping how a kept stop continues', () => {
     const card = backlogCard([{ ...task(backlogCard(PROTOTYPE), 0), checkpoint: 'continue' }, ...BUILD]);
     const proto = step(card, 0);

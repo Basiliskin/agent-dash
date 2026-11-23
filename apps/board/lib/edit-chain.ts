@@ -20,7 +20,8 @@ type ChainCard = Pick<CardDetailView, 'column' | 'tasks' | 'proposal'>;
 
 /**
  * Why the card's waiting tasks cannot be changed, or undefined when they can: as the server decides, a card not
- * Done with a task left to start and no plan edits of an agent's waiting for the user.
+ * Done with a task left to start and no plan edits of an agent's waiting for the user. The server also refuses an
+ * archived card, but only Done cards can be archived, so the Done check covers it.
  */
 export function chainEditRefusal(card: ChainCard): string | undefined {
   if (card.column === 'done') return 'This card is done, so its chain can no longer change';

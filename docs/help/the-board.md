@@ -28,7 +28,7 @@ The same form edits the card's chain: the tasks that have not started yet. You c
 - **Move a task:** drag it onto a **+**, or use **‹** and **›**.
 - **Add an agent:** click the **+** where it should go and pick the agent. Its task gets the title the templates give that agent, such as "Check it in a browser".
 - **Give a task another agent:** click the agent's name and pick another one. The task takes that agent's usual title.
-- **Remove a task:** click **✕**.
+- **Remove a task:** click **✕**. A task that ran before you sent the card back stays in the list as cancelled, so its earlier run still shows on the card.
 - **Stop after:** the card stops for you after that task, as at a [checkpoint](needs-you.md), and the next task starts fresh. The last task never has one, since the card stops there anyway.
 
 Tasks that have started, finished or been cancelled are greyed out and stay where they are, and nothing can go before them. The card must keep at least one task that has not started. Below the chain, a line says which template it matches, if any. While an agent's plan edits wait for you, the chain can't be edited: approve them or send the card back first. If a task starts while the form is open, Save is refused: close the form and open it again. The card's history records each chain edit.

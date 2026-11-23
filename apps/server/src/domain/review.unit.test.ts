@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DomainError } from './card.js';
-import type { Card } from './card.js';
+import type { Card, Task } from './card.js';
 import { finishTask } from './chain.js';
 import {
   BUILD,
@@ -140,7 +140,14 @@ describe('rejectCard in a chain', () => {
     const [builder, reviewer] = before.tasks;
     const { card, events } = rejectCard(before, 'Handle errors', context(), canChangeFiles);
     expect(card.tasks.map((t) => t.status)).toEqual(['running', 'pending']);
-    expect(card.tasks[1]).toEqual({ id: reviewer?.id, agent: 'reviewer', title: 'Review it', status: 'pending' });
+    expect(card.tasks[1]).toEqual({
+      id: reviewer?.id,
+      agent: 'reviewer',
+      title: 'Review it',
+      status: 'pending',
+      branch: reviewer?.branch,
+    });
+    expect(card.tasks[1]?.branch).toBeDefined();
     expect(events).toMatchObject([
       { id: 'id-1', type: 'card.rejected', returnedToTaskId: builder?.id },
       { type: 'task.reopened', taskId: builder?.id },
@@ -153,6 +160,21 @@ describe('rejectCard in a chain', () => {
         actor: { kind: 'user' },
       },
     ]);
+  });
+
+  it('requeues a task that ran without a branch, without one', () => {
+    const before = finishedChain();
+    const unbranched: Card = {
+      ...before,
+      tasks: before.tasks.map((t) => {
+        const rest: { -readonly [K in keyof Task]: Task[K] } = { ...t };
+        delete rest.branch;
+        return rest;
+      }),
+    };
+    const { card } = rejectCard(unbranched, 'Handle errors', context(), canChangeFiles);
+    expect(card.tasks.map((t) => t.status)).toEqual(['running', 'pending']);
+    expect(card.tasks[1]).not.toHaveProperty('branch');
   });
 
   it('returns to the last task when no agent can change files', () => {
