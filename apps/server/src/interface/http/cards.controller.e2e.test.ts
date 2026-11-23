@@ -331,7 +331,28 @@ describe(CardsController.name, () => {
     const inReview = await cardInReview();
     const refused = await send('PUT', `/cards/${inReview.id}`, { title: 'T', goal: 'G' });
     expect(refused.status).toBe(409);
-    expect(await refused.text()).toContain('This card has started, so it can no longer be edited');
+    expect(await refused.text()).toContain('This card has started, so its title and goal can no longer change');
+  });
+
+  it('edits a card’s waiting tasks, records it, and refuses an agent with no folder', async () => {
+    const card = await createCard('Add hello route');
+    const [first] = (await getCard(card.id)).tasks;
+    const kept = { taskId: first?.id, agent: first?.agent, title: first?.title };
+    const body = { title: card.title, goal: 'Add GET /hello', tasks: [{ agent: 'reviewer', title: 'Look' }, kept] };
+
+    expect((await send('PUT', `/cards/${card.id}`, body)).status).toBe(200);
+    const shown = await getCard(card.id);
+    expect(shown.tasks.map((t) => t.agent)).toEqual(['reviewer', 'builder']);
+    const trace = (await (await send('GET', `/cards/${card.id}/trace`)).json()) as { text: string }[];
+    expect(trace.map((e) => e.text)).toContain('Edited the tasks to come: reviewer → builder; added 1');
+
+    const removed = await send('PUT', `/cards/${card.id}`, { ...body, tasks: [kept] });
+    expect(removed.status).toBe(200);
+    expect((await getCard(card.id)).tasks.map((t) => t.agent)).toEqual(['builder']);
+
+    const ghost = { ...body, tasks: [{ agent: 'ghost', title: 'Haunt' }] };
+    expect((await send('PUT', `/cards/${card.id}`, ghost)).status).toBe(400);
+    expect((await send('PUT', `/cards/${card.id}`, { ...body, tasks: [{ agent: 'builder' }] })).status).toBe(400);
   });
 
   it('answers 400 for a card without a goal', async () => {

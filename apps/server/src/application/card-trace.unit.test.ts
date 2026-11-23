@@ -579,6 +579,33 @@ const EVENTS: [BoardEvent, string][] = [
     { ...base, at: '28', type: 'card.edited', actor: user, title: 'Fix log-in', goal: 'G4', changed: ['goal'] },
     'Edited the goal',
   ],
+  [
+    {
+      ...base,
+      at: '28',
+      type: 'card.chain_edited',
+      actor: user,
+      tasks: [
+        { taskId: 'n', agent: 'planner', title: 'Plan it', checkpoint: 'fresh' },
+        { taskId: 'b', agent: 'builder', title: 'Build it' },
+      ],
+      addedTaskIds: ['n'],
+      removedTaskIds: ['r', 's'],
+    },
+    'Edited the tasks to come: planner (stop after) → builder; added 1, removed 2',
+  ],
+  [
+    {
+      ...base,
+      at: '28',
+      type: 'card.chain_edited',
+      actor: user,
+      tasks: [{ taskId: 'b', agent: 'builder', title: 'Build it' }],
+      addedTaskIds: [],
+      removedTaskIds: [],
+    },
+    'Edited the tasks to come: builder',
+  ],
   [{ ...base, at: '29', type: 'card.issue_left', actor: server, reason: 'closed' }, 'The issue was closed'],
   [
     { ...base, at: '30', type: 'card.issue_left', actor: server, reason: 'unlabelled' },

@@ -193,6 +193,16 @@ function editedLine(event: Extract<CardEvent, { type: 'card.edited' }>): string 
   return `Edited the ${what}: ${event.title}${task}`;
 }
 
+/** "Edited the tasks to come: planner → builder (stop after) → reviewer; added 1, removed 1". */
+function chainEditedLine(event: Extract<CardEvent, { type: 'card.chain_edited' }>): string {
+  const tasks = event.tasks.map((t) => `${t.agent}${t.checkpoint === undefined ? '' : ' (stop after)'}`);
+  const counts = [
+    ...(event.addedTaskIds.length > 0 ? [`added ${String(event.addedTaskIds.length)}`] : []),
+    ...(event.removedTaskIds.length > 0 ? [`removed ${String(event.removedTaskIds.length)}`] : []),
+  ];
+  return `Edited the tasks to come: ${tasks.join(' → ')}${counts.length > 0 ? `; ${counts.join(', ')}` : ''}`;
+}
+
 /** Each note event's line. */
 const NOTES = {
   'card.schedule_skipped': (event: Extract<CardEvent, { type: 'card.schedule_skipped' }>) =>
@@ -206,6 +216,7 @@ const NOTES = {
   'card.issue_commented': (event: Extract<CardEvent, { type: 'card.issue_commented' }>) =>
     `Commented on the issue with the pull request: ${event.commentUrl}`,
   'card.edited': (event: Extract<CardEvent, { type: 'card.edited' }>) => editedLine(event),
+  'card.chain_edited': (event: Extract<CardEvent, { type: 'card.chain_edited' }>) => chainEditedLine(event),
   'card.project_assigned': () => "Joined its repo's project",
   'card.cost_limit_raised': (event: Extract<CardEvent, { type: 'card.cost_limit_raised' }>) =>
     `Raised the card's cost limit from ${usd(event.fromUsd)} to ${usd(event.toUsd)}`,

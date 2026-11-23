@@ -61,6 +61,7 @@ export class SqliteCardStore extends CardStore {
 
   private write(change: Change): void {
     this.writeCard(change.card);
+    this.deleteDroppedTasks(change.card);
     change.card.tasks.forEach((task, position) => {
       this.writeTask(change.card.id, task, position);
     });
@@ -167,6 +168,14 @@ export class SqliteCardStore extends CardStore {
         jsonOrNull(card.blockedBy),
         card.autoMerge === true ? 1 : 0,
       );
+  }
+
+  /** Every change carries the whole card, so a task row it no longer lists left the chain (a chain edit removed it). */
+  private deleteDroppedTasks(card: Card): void {
+    const ids = card.tasks.map((t) => t.id);
+    this.db
+      .prepare(`DELETE FROM tasks WHERE card_id = ? AND id NOT IN (${ids.map(() => '?').join(', ')})`)
+      .run(card.id, ...ids);
   }
 
   private writeTask(cardId: CardId, task: Task, position: number): void {

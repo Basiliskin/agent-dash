@@ -163,8 +163,9 @@ export class CardsController {
   }
 
   /**
-   * Changes a Backlog or Ready card's title and goal before it starts, with any files added to the goal in the body's
-   * `attachments`. An issue card follows its issue instead.
+   * Saves a card's Edit form. A Backlog or Ready card's title and goal change before it starts, with any files added
+   * to the goal in the body's `attachments`; an issue card follows its issue instead. The body's `tasks`, the whole
+   * chain, changes the tasks that have not started, on any card not Done that has some.
    */
   @Put(':id')
   edit(@Param('id') id: string, @Body() body: unknown): Promise<CardSummaryView> {

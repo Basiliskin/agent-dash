@@ -19,9 +19,19 @@ The **Board** lists your cards, grouped by where each one is. Chips at the top f
 
 **Needs you** gathers the cards in Needs review and any running card whose task [looks stuck](watch-a-card.md). **Queued** is Backlog and Ready together.
 
-## Edit a queued card
+## Edit a card
 
-Until a card starts, you can change its title and goal: click **Edit** on the card's page or in the panel beside the Board, change them, and click **Save**. You can add screenshots and files to the goal as when you made the card: paste or drop them into the goal, or click **📎 Attach**. They are numbered after the card's own files, and every task gets them. A Ready card keeps its place in the queue. Its project and earlier files stay as they are, and so does its chain, except that a first task named after the card takes the new title too. The card's history says what you changed. If the card starts before you save, Save is refused and says so under the form. A card made from a GitHub issue has no Edit, since its title and goal follow the issue: edit the issue instead. Once a card is Running, its goal is what its agents were given; send it back with a comment to change course.
+Until a card starts, you can change its title and goal: click **Edit** on the card's page or in the panel beside the Board, change them, and click **Save**. You can add screenshots and files to the goal as when you made the card: paste or drop them into the goal, or click **📎 Attach**. They are numbered after the card's own files, and every task gets them. A Ready card keeps its place in the queue. Its project and earlier files stay as they are, and a first task named after the card takes the new title too. If the card starts before you save, Save is refused and says so under the form. A card made from a GitHub issue keeps the title and goal of its issue: edit the issue instead. Once a card is Running, its goal is what its agents were given; send it back with a comment to change course.
+
+The same form edits the card's chain: the tasks that have not started yet. You can do this before the card starts, while it runs, and while it waits for you in Needs review, until it is Done:
+
+- **Move a task:** drag it onto a **+**, or use **‹** and **›**.
+- **Add an agent:** click the **+** where it should go and pick the agent. Its task gets the title the templates give that agent, such as "Check it in a browser".
+- **Give a task another agent:** click the agent's name and pick another one; the task you're changing is outlined while you pick. The task takes that agent's usual title.
+- **Remove a task:** click **✕**. A task that ran before you sent the card back stays in the list as cancelled, so its earlier run still shows on the card.
+- **Stop after:** when it's on, the button is filled in, and the card stops for you after that task, as at a [checkpoint](needs-you.md), and the next task starts fresh. The last task never has one, since the card stops there anyway.
+
+Tasks that have started, finished or been cancelled are greyed out and stay where they are, and nothing can go before them. The card must keep at least one task that has not started. Below the chain, a line says which template it matches, if any. While an agent's plan edits wait for you, the chain can't be edited: approve them or send the card back first. If a task you moved, removed, swapped, retitled or gave a stop starts while the form is open, Save is refused, so your change to it is never lost without notice: close the form and open it again. The card's history records each chain edit.
 
 **To merge** holds the Done cards whose pull request is still open, so you can merge them from the board. Its chip has a dot while any card waits there. See [Pull requests and merging](pull-requests.md).
 

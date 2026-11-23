@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createCard, DomainError } from '../domain/card.js';
+import { UnknownAgentError } from './ports.js';
 import { CardNotFoundError } from './card-access.js';
 import { EditCardCommand, EditCardHandler } from './edit-card.js';
 import { fakeApp } from './fakes.test.js';
@@ -9,7 +10,7 @@ function newCard(app = fakeApp()) {
   const card = app.cards.save(
     createCard({ title: 'T', goal: 'G', work: { kind: 'repo', repoPath: '/repo' }, tasks }, app.cards.context()),
   );
-  return { app, card, handler: new EditCardHandler(app.cards, app.attachments) };
+  return { app, card, handler: new EditCardHandler(app.cards, app.attachments, app.agents) };
 }
 
 describe(EditCardHandler.name, () => {
@@ -47,5 +48,25 @@ describe(EditCardHandler.name, () => {
     await expect(handler.execute(new EditCardCommand(card.id, { title: 'T2', goal: 'G2' }))).rejects.toThrow(
       CardNotFoundError,
     );
+  });
+
+  it('saves the chain’s waiting tasks, checking only the agents it did not have', async () => {
+    const { app, card, handler } = newCard();
+    const kept = card.tasks.map((t) => ({ taskId: t.id, agent: t.agent, title: t.title }));
+    const tasks = [...kept, { agent: 'reviewer', title: 'Review' }];
+
+    await handler.execute(new EditCardCommand(card.id, { title: 'T', goal: 'G', tasks }));
+
+    expect(app.store.get(card.id)?.tasks.map((t) => t.agent)).toEqual(['builder', 'reviewer']);
+    expect(app.store.history(card.id).at(-1)).toMatchObject({ type: 'card.chain_edited' });
+  });
+
+  it('refuses an agent that has no folder, recording nothing', async () => {
+    const { app, card, handler } = newCard();
+    const tasks = [{ agent: 'ghost', title: 'Haunt' }];
+    await expect(handler.execute(new EditCardCommand(card.id, { title: 'T', goal: 'G', tasks }))).rejects.toThrow(
+      UnknownAgentError,
+    );
+    expect(app.store.history(card.id)).toHaveLength(1);
   });
 });

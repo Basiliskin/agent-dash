@@ -189,6 +189,17 @@ describe('parseEditCardBody', () => {
     expect(() => parseEditCardBody({ title: 'T' })).toThrow('goal is required');
     expect(() => parseEditCardBody({ title: '', goal: 'G' })).toThrow('title is required');
   });
+
+  it('keeps the chain’s steps, each with the id of the task it keeps, and refuses an id that is not text', () => {
+    const tasks = [
+      { taskId: 't1', agent: 'builder', title: 'Build', checkpoint: 'fresh' },
+      { agent: 'reviewer', title: 'Review' },
+    ];
+    expect(parseEditCardBody({ title: 'T', goal: 'G', tasks })).toEqual({ title: 'T', goal: 'G', tasks });
+    const bad = [{ taskId: 7, agent: 'builder', title: 'Build' }];
+    expect(() => parseEditCardBody({ title: 'T', goal: 'G', tasks: bad })).toThrow('taskId must be text');
+    expect(() => parseEditCardBody({ title: 'T', goal: 'G', tasks: 'x' })).toThrow('tasks must be a list');
+  });
 });
 
 describe('requiredQuery', () => {

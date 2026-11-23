@@ -136,6 +136,21 @@ export interface CardEdited extends EventBase<'card.edited', UserActor> {
   attachments?: Attachment[];
 }
 
+/**
+ * The user changed a card's tasks that had not started, in its Edit form: added, removed, reordered them, gave one
+ * another agent or title, or switched a stop after one. Started tasks stay as they were, and every waiting task runs
+ * after them. Allowed before the card starts and while it runs or waits for review, never while an agent's plan edits
+ * wait for the user.
+ */
+export interface CardChainEdited extends EventBase<'card.chain_edited', UserActor> {
+  /** Every task not started yet, in the order they will run, as they now are. */
+  tasks: PlannedTask[];
+  /** Tasks of `tasks` this edit made; a task given another agent is a new task. */
+  addedTaskIds: TaskId[];
+  /** Waiting tasks this edit took out of the chain. One that ran before a send-back stays on the card, cancelled. */
+  removedTaskIds: TaskId[];
+}
+
 /** The issue behind the card was closed or lost the `agent-board` label. Recorded once; the card stays where it is. */
 export interface CardIssueLeft extends EventBase<'card.issue_left', ServerActor> {
   reason: 'closed' | 'unlabelled';
@@ -345,6 +360,7 @@ export type CardEvent =
   | CardWebhookSkipped
   | CardIssueChanged
   | CardEdited
+  | CardChainEdited
   | CardIssueLeft
   | CardIssueCommented
   | CardStarted
@@ -369,6 +385,11 @@ export interface NewTask {
 /** A step of a new card's chain, as a template plans it. */
 export interface ChainStep extends NewTask {
   checkpoint?: CheckpointThen;
+}
+
+/** A task of a card's chain as the Edit form sends it: an existing task by its id, or a new one without. */
+export interface EditedChainStep extends ChainStep {
+  taskId?: TaskId;
 }
 
 /**

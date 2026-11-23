@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { deleteCard } from './archive.js';
 import { moveCardToReady, type Card } from './card.js';
 import { editCard } from './edit-card.js';
-import { backlogCard, context, reviewCard, runningCard } from './fixtures.test.js';
+import { BUILD, backlogCard, context, laterContext, reviewCard, runningCard } from './fixtures.test.js';
 
 const NEXT = { title: 'Add routes', goal: 'Add GET /hello and GET /bye' };
 
@@ -60,7 +60,7 @@ describe('editCard', () => {
 
   it('refuses a card that has started', () => {
     expect(() => editCard(runningCard(), NEXT, context())).toThrow(
-      'This card has started, so it can no longer be edited',
+      'This card has started, so its title and goal can no longer change',
     );
     expect(() => editCard(reviewCard(), NEXT, context())).toThrow('This card has started');
   });
@@ -84,5 +84,39 @@ describe('editCard', () => {
     expect(() => editCard(card, { title: card.title, goal: card.goal }, context())).toThrow(
       'The card already has this title and goal',
     );
+  });
+});
+
+describe('editCard with the chain', () => {
+  const chainOf = (card: Card) => card.tasks.map((t) => ({ taskId: t.id, agent: t.agent, title: t.title }));
+
+  it('saves a chain edit alone on a started card, whose title and goal it sends as they are', () => {
+    const card = runningCard(BUILD);
+    const [running] = chainOf(card);
+    const tasks = [...(running ? [running] : []), { agent: 'planner', title: 'Plan it' }];
+    const change = editCard(card, { title: card.title, goal: card.goal, tasks }, laterContext());
+    expect(change.events.map((e) => e.type)).toEqual(['card.chain_edited']);
+    expect(change.card.tasks.map((t) => t.agent)).toEqual(['builder', 'planner']);
+  });
+
+  it('records the chain first, then the title, which renames the task still named after the card', () => {
+    const card = backlogCard();
+    const tasks = [...chainOf(card), { agent: 'reviewer', title: 'Review it' }];
+    const change = editCard(card, { ...NEXT, tasks }, laterContext());
+    expect(change.events.map((e) => e.type)).toEqual(['card.chain_edited', 'card.edited']);
+    expect(change.card.tasks.map((t) => t.title)).toEqual([NEXT.title, 'Review it']);
+  });
+
+  it('saves a title change with the chain sent unchanged', () => {
+    const card = backlogCard();
+    const change = editCard(card, { ...NEXT, tasks: chainOf(card) }, laterContext());
+    expect(change.events.map((e) => e.type)).toEqual(['card.edited']);
+  });
+
+  it('refuses a save that changes nothing, and a title change on a started card', () => {
+    const card = runningCard(BUILD);
+    const same = { title: card.title, goal: card.goal, tasks: chainOf(card) };
+    expect(() => editCard(card, same, laterContext())).toThrow('Nothing to save');
+    expect(() => editCard(card, { ...same, title: 'Other' }, laterContext())).toThrow('title and goal can no longer');
   });
 });
