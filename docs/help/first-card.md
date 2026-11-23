@@ -42,6 +42,7 @@ A first card that changes no code, such as "List the npm scripts and what each d
 | build-check | builder → checker → reviewer | Changes to pages people look at |
 | full | investigator → planner → builder → reviewer | Work that needs understanding first |
 | grill-build | griller → planner → builder → reviewer | A goal that is still vague |
+| invent | inventor (checkpoint) → builder → reviewer | Finding unwritten rules and repeat bugs, and checks that guard them; you pick which to build |
 | prototype | prototyper (checkpoint) → builder → reviewer | Work whose shape is not clear yet |
 | spec-tickets | griller → spec-writer → ticket-writer | A feature too big for one card: it ends by making one card per ticket. See [Spec to cards](spec-to-cards.md) |
 

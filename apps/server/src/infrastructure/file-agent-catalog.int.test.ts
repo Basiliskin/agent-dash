@@ -128,6 +128,7 @@ describe(FileAgentCatalog.name, () => {
       'checker',
       'griller',
       'guardrails-auditor',
+      'inventor',
       'investigator',
       'planner',
       'prototyper',
