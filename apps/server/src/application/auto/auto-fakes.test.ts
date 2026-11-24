@@ -91,11 +91,11 @@ export function autoApp(): AutoApp {
 
 function handlersOf(app: FakeApp): [abstract new (...args: never[]) => object, (c: never) => Promise<unknown>][] {
   const keeping = new WorkKeeping(app.publisher, app.attachments, app.tickets);
-  const approve = new ApproveCardHandler(app.cards, keeping, app.launcher, app.policy);
+  const approve = new ApproveCardHandler(app.cards, keeping, app.policy, app.scheduler);
   const extras = new SendBackExtras(app.attachments, app.drafting);
-  const reject = new RejectCardHandler(app.cards, app.launcher, app.policy, extras);
-  const answer = new AnswerQuestionsHandler(app.cards, app.launcher, app.policy, app.attachments);
-  const update = new UpdatePullRequestHandler(app.cards, app.publisher, app.launcher, app.policy);
+  const reject = new RejectCardHandler(app.cards, app.scheduler, app.policy, extras);
+  const answer = new AnswerQuestionsHandler(app.cards, app.scheduler, app.policy, app.attachments);
+  const update = new UpdatePullRequestHandler(app.cards, app.publisher, app.policy, app.scheduler);
   const merge = new MergePullRequestHandler(app.cards, app.publisher, app.chains, app.projectStore);
   return [
     [ApproveCardCommand, (c: ApproveCardCommand) => approve.execute(c)],

@@ -49,6 +49,8 @@ export interface Task {
   readonly ranMs?: number;
   /** When the user asked to resume the paused task. Paused tasks resume in this order, ahead of Ready cards. */
   readonly resumeRequestedAt?: IsoTimestamp;
+  /** How a restart held for a slot starts once one frees: a new session, or its own session with this input. */
+  readonly heldStart?: HeldStart;
   /** The card stops for the user's review after this task, and what the next task starts from. */
   readonly checkpoint?: CheckpointThen;
   /** The user's note when they passed or stopped at this checkpoint, and the record of its work. */
@@ -60,6 +62,9 @@ export interface Task {
   /** The tool servers its latest session got, and those its agent names that it did not get, with why. */
   readonly toolServers?: TaskToolServers;
 }
+
+/** How a task held for a slot starts: `launch` sets up its workspace and starts its session; `resume` continues it. */
+export type HeldStart = { readonly kind: 'launch' } | { readonly kind: 'resume'; readonly prompt: string };
 
 /** A checkpoint the user decided on: what they said, any files they added to it, and where its work is kept. */
 export type CheckpointPassed = Readonly<CheckpointDecided>;

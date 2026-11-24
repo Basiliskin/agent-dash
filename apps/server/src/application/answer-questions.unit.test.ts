@@ -26,7 +26,17 @@ function asking(app: FakeApp): Card {
   return cards.save(finishTask(running, { kind: 'succeeded', resultText: ASK }, cards.context(), RULES));
 }
 
-const handler = (app: FakeApp) => new AnswerQuestionsHandler(app.cards, app.launcher, app.policy, app.attachments);
+/** A card moved to Ready, waiting for a slot. */
+function ready(app: FakeApp, title: string): string {
+  const { cards } = app;
+  const tasks = [{ agent: 'builder', title: 'Build' }];
+  const created = cards.save(
+    createCard({ title, goal: 'G', work: { kind: 'repo', repoPath: '/repo' }, tasks }, cards.context()),
+  );
+  return cards.save(moveCardToReady(created, cards.context())).id;
+}
+
+const handler = (app: FakeApp) => new AnswerQuestionsHandler(app.cards, app.scheduler, app.policy, app.attachments);
 
 describe(AnswerQuestionsHandler.name, () => {
   it('continues the asking task’s own session with the answers', async () => {
@@ -51,6 +61,29 @@ describe(AnswerQuestionsHandler.name, () => {
       { number: 1, name: 'menu.png', mediaType: 'image/png', size: 1, taskId: card.tasks[0]?.id },
     ]);
     expect(app.runner.started[0]?.spec.prompt).toContain(`[image 1] menu.png: /attachments/${card.id}/1-menu.png`);
+  });
+
+  it('holds the answers until a slot frees when every slot is taken, then resumes ahead of Ready cards', async () => {
+    const app = fakeApp();
+    const card = asking(app);
+    const others = ['A', 'B', 'C'].map((title) => ready(app, title));
+    app.scheduler.fill();
+    await settle();
+
+    const view = await handler(app).execute(new AnswerQuestionsCommand(card.id, ['Yes, slim']));
+    await settle();
+    expect(view.column).toBe('running');
+    expect(app.store.get(card.id)?.tasks[0]).toMatchObject({ status: 'paused', heldStart: { kind: 'resume' } });
+    expect(app.store.events.at(-1)).toMatchObject({ type: 'task.held', from: 'running', to: 'paused' });
+    expect(app.runner.started).toHaveLength(2);
+    expect(app.scheduler.capacity().running).toBe(2);
+
+    app.runner.started[0]?.listener.onExit({ code: 1 });
+    await settle();
+    expect(app.store.get(card.id)?.tasks[0]).not.toHaveProperty('heldStart');
+    expect(app.store.get(others[2] ?? '')?.column).toBe('ready');
+    expect(app.runner.started[2]?.spec).toMatchObject({ sessionId: 'session-1', resume: true });
+    expect(app.runner.started[2]?.spec.prompt).toContain('Answer: Yes, slim');
   });
 
   it('refuses answers on a card past its cost limit', async () => {

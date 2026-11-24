@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Card, Task } from './card.js';
-import { cardsToStart, heldForUsage, queuedCards, readyQueue, runningCount } from './scheduling.js';
+import { cardsToStart, heldForUsage, mustWaitForSlot, queuedCards, readyQueue, runningCount } from './scheduling.js';
 
 const NOW = '2026-11-13T12:00:00.000Z';
 const limits = { maxRunning: 2, usageHold: 0.8 };
@@ -39,6 +39,20 @@ describe('heldForUsage', () => {
       false,
     );
     expect(heldForUsage(undefined, limits, NOW)).toBe(false);
+  });
+});
+
+describe('mustWaitForSlot', () => {
+  it('lets a restart start at once while a slot is free and nothing waits ahead of it', () => {
+    expect(mustWaitForSlot([card('a', 'running'), paused('p'), card('r', 'ready')], limits, undefined, NOW)).toBe(
+      false,
+    );
+  });
+
+  it('makes it wait while every slot is taken, a paused task waits to resume, or usage holds new starts', () => {
+    expect(mustWaitForSlot([card('a', 'running'), card('b', 'running')], limits, undefined, NOW)).toBe(true);
+    expect(mustWaitForSlot([paused('p', '2026-11-13T11:00:00.000Z')], limits, undefined, NOW)).toBe(true);
+    expect(mustWaitForSlot([], limits, { fiveHourUtilization: 0.9 }, NOW)).toBe(true);
   });
 });
 

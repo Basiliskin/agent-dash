@@ -47,10 +47,10 @@ const approve = (app: FakeApp) =>
   new ApproveCardHandler(
     app.cards,
     new WorkKeeping(app.publisher, app.attachments, app.tickets),
-    app.launcher,
     app.policy,
+    app.scheduler,
   );
-const update = (app: FakeApp) => new UpdatePullRequestHandler(app.cards, app.publisher, app.launcher, app.policy);
+const update = (app: FakeApp) => new UpdatePullRequestHandler(app.cards, app.publisher, app.policy, app.scheduler);
 
 describe(GetPullRequestHandler.name, () => {
   it('is the Done card’s pull request as GitHub sees it', async () => {

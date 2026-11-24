@@ -9,6 +9,7 @@ import {
   requestResume,
   resumeQueue,
   currentRunMs,
+  holdForSlot,
 } from './control.js';
 import { BUILD, backlogCard, context, laterContext, reviewCard, runningCard } from './fixtures.test.js';
 
@@ -39,6 +40,30 @@ describe('pauseTask', () => {
   it('refuses a card that is not Running or has no running task', () => {
     expect(() => pauseTask(backlogCard(), 0, context())).toThrow('it is in backlog, not running');
     expect(() => pauseTask(paused(), 0, context())).toThrow('no task is running');
+  });
+});
+
+describe('holdForSlot', () => {
+  it('pauses the restarted task in the same change, queued to resume and keeping how it starts', () => {
+    const restart = { card: runningCard(BUILD), events: [] };
+    const { card, events } = holdForSlot(restart, { kind: 'resume', prompt: 'Answer: yes' }, laterContext());
+    expect(card.tasks[0]).toMatchObject({
+      status: 'paused',
+      resumeRequestedAt: laterContext().at,
+      heldStart: { kind: 'resume', prompt: 'Answer: yes' },
+    });
+    expect(events).toMatchObject([
+      { type: 'task.held', from: 'running', to: 'paused', actor: { kind: 'server' }, sessionId: 'session-1' },
+    ]);
+    expect(resumeQueue([card])).toEqual([card]);
+
+    const resumed = continuePausedTask(card, context());
+    expect(resumed.task).not.toHaveProperty('heldStart');
+    expect(killTask(card, context()).card.tasks[0]).not.toHaveProperty('heldStart');
+  });
+
+  it('refuses a change with no running task', () => {
+    expect(() => holdForSlot({ card: paused(), events: [] }, { kind: 'launch' }, context())).toThrow('no running task');
   });
 });
 

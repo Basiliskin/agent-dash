@@ -6,9 +6,11 @@ import {
   replaceTask,
   requireColumn,
   reviewRequested,
+  runningTask,
   type Card,
   type Change,
   type EventContext,
+  type HeldStart,
   type Task,
 } from './card.js';
 import { askingTask, killAskingTask } from './questions.js';
@@ -32,7 +34,28 @@ function taskIn(card: Card, status: 'running' | 'paused', action: string): Worke
 function unqueued(task: Task): Task {
   const rest: { -readonly [K in keyof Task]: Task[K] } = { ...task };
   delete rest.resumeRequestedAt;
+  delete rest.heldStart;
   return rest;
+}
+
+/**
+ * The change that restarts a card, with its running task held instead: paused and waiting to resume ahead of Ready
+ * cards, keeping how to start it once a slot frees.
+ */
+export function holdForSlot(change: Change, start: HeldStart, ctx: EventContext): Change {
+  const { card } = change;
+  const task = workedTask(runningTask(card));
+  const held: Task = { ...task, status: 'paused', resumeRequestedAt: ctx.at, heldStart: start };
+  return {
+    card: { ...card, tasks: replaceTask(card.tasks, held) },
+    events: [
+      ...change.events,
+      {
+        ...{ id: ctx.nextId(), at: ctx.at, cardId: card.id, actor: SERVER, taskId: task.id, agent: task.agent },
+        ...{ type: 'task.held', from: 'running', to: 'paused', sessionId: task.sessionId },
+      },
+    ],
+  };
 }
 
 /** How long the task's current run has lasted at `now`: since its last start, resume or reopening. */
