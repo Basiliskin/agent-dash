@@ -1,0 +1,202 @@
+<!doctype html>
+<!-- PROTOTYPE, not production code. Question: how should the user narrow the Running section to running or paused cards? -->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Prototype: filter Running vs Paused</title>
+<style>
+  :root { --bg:#0f0f12; --panel:#18181d; --ink:#ececf1; --dim:#9a9aa6; --line:#2a2a32; --accent:#818cf8; --warn:#fbbf24; --warn-bg:#3a2a0c; --ok:#4ade80; --ok-bg:#12301f; --quiet-bg:#23232a; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.45 ui-sans-serif,system-ui,-apple-system,sans-serif; }
+  .proto { background:#2a1f45; color:#d8ccff; padding:10px 20px; display:flex; gap:10px; align-items:center; flex-wrap:wrap; border-bottom:1px solid var(--line); }
+  .proto b { margin-right:6px; }
+  .proto button { background:transparent; color:inherit; border:1px solid #a78bfa66; border-radius:6px; padding:4px 10px; cursor:pointer; font:inherit; }
+  .proto button.on { background:#a78bfa; color:#0f0f12; }
+  .proto .note { width:100%; color:#b9aee6; font-size:13px; }
+  main { max-width:900px; padding:16px 24px; }
+  .chips { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:18px; }
+  .chip { border:1px solid var(--line); background:transparent; color:var(--ink); border-radius:999px; padding:6px 14px; font:inherit; font-size:15px; cursor:pointer; display:inline-flex; align-items:center; gap:6px; }
+  .chip .n { color:var(--dim); }
+  .chip.on { border-color:var(--accent); box-shadow:0 0 0 2px #818cf855; }
+  .chip.small { font-size:13px; padding:3px 11px; }
+  .split { display:inline-flex; border:1px solid var(--line); border-radius:999px; overflow:hidden; }
+  .split.on { border-color:var(--accent); box-shadow:0 0 0 2px #818cf855; }
+  .split button { background:transparent; border:0; color:var(--ink); font:inherit; font-size:15px; padding:6px 12px; cursor:pointer; display:inline-flex; gap:6px; align-items:center; }
+  .split button + button { border-left:1px solid var(--line); }
+  .split button.sub { font-size:13px; color:var(--dim); }
+  .split button.sub.on { background:var(--quiet-bg); color:var(--ink); }
+  .head { display:flex; align-items:center; gap:12px; margin:14px 0 8px; }
+  .head h3 { margin:0; font-size:13px; letter-spacing:.12em; color:var(--dim); font-weight:600; }
+  .head h3 button { all:unset; cursor:pointer; }
+  .seg { display:inline-flex; background:var(--quiet-bg); border-radius:7px; padding:2px; }
+  .seg button { background:transparent; border:0; color:var(--dim); font:inherit; font-size:12px; padding:2px 10px; border-radius:5px; cursor:pointer; }
+  .seg button.on { background:var(--panel); color:var(--ink); }
+  .tile { border:1px solid var(--line); background:var(--panel); border-radius:10px; padding:10px 16px; margin-bottom:10px; }
+  .tile.paused { border-top:3px solid var(--warn); }
+  .badges { display:flex; gap:8px; align-items:center; font-size:12px; color:var(--dim); }
+  .badge { background:var(--quiet-bg); padding:1px 7px; border-radius:4px; }
+  .badge.warn { background:var(--warn-bg); color:var(--warn); font-weight:700; letter-spacing:.05em; }
+  .badge.ok { background:var(--ok-bg); color:var(--ok); font-weight:700; letter-spacing:.05em; }
+  .title { font-weight:600; font-size:15px; margin:4px 0; }
+  .row { display:flex; justify-content:space-between; align-items:center; font-size:12px; color:var(--dim); }
+  .row button { background:transparent; border:1px solid var(--line); color:var(--ink); border-radius:6px; padding:2px 9px; cursor:pointer; font:inherit; font-size:12px; }
+  .empty { color:var(--dim); padding:14px 0; }
+  pre { background:#000; color:#9f9; font-size:12px; padding:10px; border-radius:8px; overflow:auto; }
+</style>
+</head>
+<body>
+<div class="proto">
+  <b>PROTOTYPE</b> Version:
+  <span id="versions"></span>
+  <button id="toggleState">Show state</button>
+  <div class="note" id="note"></div>
+</div>
+<main>
+  <div class="chips" id="chips"></div>
+  <div id="list"></div>
+  <pre id="state" hidden></pre>
+</main>
+<script>
+const cards = [
+  { id: 1, title: 'Record Applications and Not Interested marks', ticket: 'Ticket 3', project: 'Drushim', status: 'paused', time: '6m 05s' },
+  { id: 2, title: 'Edit the Relevance Rule', ticket: 'Ticket 4', project: 'Drushim', status: 'paused', time: '5m 02s' },
+  { id: 3, title: 'Tune AllJobs with nimvarya and port the AllJobs reader', ticket: 'Ticket 5', project: 'Drushim', status: 'running', time: '19s' },
+  { id: 4, title: 'SyncRun endpoints and Still Listed', ticket: 'Ticket 7', project: 'Drushim', status: 'paused', time: '56s' },
+  { id: 5, title: 'Profile screen and CV', ticket: 'Ticket 18', project: 'Drushim', status: 'running', time: '1m 19s' },
+  { id: 6, title: 'Runners more then avalibale slots', ticket: '', project: 'agent-dash', status: 'running', time: '3m 40s' },
+];
+const others = { needs_you: 0, queued: 14, to_merge: 0, done: 11 };
+
+const VERSIONS = {
+  A: { label: 'A · Sub-chips under Running', note: 'Clicking Running shows a second row of small chips: All · Running · Paused. The top bar stays the same.' },
+  B: { label: 'B · Split top chip', note: 'The Running chip has two halves: "▶ 3" and "⏸ 3". Click the label for all running cards, a half for just that kind.' },
+  C: { label: 'C · Two top chips', note: 'Running and Paused become separate top filters. Simple, one click, but the top bar gets longer.' },
+  D: { label: 'D · Toggle on the section heading', note: 'A small All / Running / Paused switch sits on the RUNNING heading itself, so it works under any top filter (also All).' },
+  E: { label: 'E · Two sub-groups', note: 'No filter: the Running section is split into RUNNING and PAUSED headings; click a heading to fold it away.' },
+};
+
+const s = { version: 'A', top: 'running', sub: 'all', folded: { running: false, paused: false }, showState: false };
+
+const count = (st) => cards.filter((c) => st === 'all' || c.status === st).length;
+const set = (patch) => { Object.assign(s, patch); render(); };
+
+function chip(label, n, on, onclick, cls = '') {
+  const b = document.createElement('button');
+  b.className = `chip ${cls} ${on ? 'on' : ''}`;
+  b.innerHTML = `${label} <span class="n">${n}</span>`;
+  b.onclick = onclick;
+  return b;
+}
+
+function topChips() {
+  const el = document.getElementById('chips'); el.innerHTML = '';
+  const add = (id, label, n) => el.append(chip(label, n, s.top === id, () => set({ top: id, sub: 'all' })));
+  add('needs_you', 'Needs you', others.needs_you);
+  if (s.version === 'B') {
+    const sp = document.createElement('span');
+    sp.className = `split ${s.top === 'running' ? 'on' : ''}`;
+    const main = document.createElement('button');
+    main.innerHTML = `Running <span class="n" style="color:var(--dim)">${count('all')}</span>`;
+    main.onclick = () => set({ top: 'running', sub: 'all' });
+    sp.append(main);
+    for (const [st, icon] of [['running', '▶'], ['paused', '⏸']]) {
+      const b = document.createElement('button');
+      b.className = `sub ${s.top === 'running' && s.sub === st ? 'on' : ''}`;
+      b.title = st === 'running' ? 'Only running' : 'Only paused';
+      b.textContent = `${icon} ${count(st)}`;
+      b.onclick = () => set({ top: 'running', sub: s.top === 'running' && s.sub === st ? 'all' : st });
+      sp.append(b);
+    }
+    el.append(sp);
+  } else if (s.version === 'C') {
+    add('running', 'Running', count('running'));
+    add('paused', 'Paused', count('paused'));
+  } else {
+    add('running', 'Running', count('all'));
+  }
+  add('queued', 'Queued', others.queued);
+  add('to_merge', 'To merge', others.to_merge);
+  add('done', 'Done', others.done);
+  add('all', 'All', cards.length + others.queued + others.done);
+
+  if (s.version === 'A' && s.top === 'running') {
+    const row = document.createElement('div');
+    row.style.cssText = 'width:100%;display:flex;gap:6px;padding-left:4px';
+    for (const [st, label] of [['all', 'All'], ['running', 'Running'], ['paused', 'Paused']])
+      row.append(chip(label, count(st), s.sub === st, () => set({ sub: st }), 'small'));
+    el.append(row);
+  }
+}
+
+function tile(c) {
+  const d = document.createElement('div');
+  d.className = `tile ${c.status === 'paused' ? 'paused' : ''}`;
+  d.innerHTML = `
+    <div class="badges">${c.status === 'paused' ? '<span class="badge warn">PAUSED</span>' : ''}
+      ${c.ticket ? `<span class="badge">${c.ticket}</span>` : ''}<span>${c.project}</span></div>
+    <div class="title">${c.title}</div>
+    <div class="row"><span>${c.time} · now</span></div>`;
+  const b = document.createElement('button');
+  b.textContent = c.status === 'paused' ? 'Resume' : 'Pause';
+  b.onclick = () => { c.status = c.status === 'paused' ? 'running' : 'paused'; render(); };
+  d.querySelector('.row').append(b);
+  return d;
+}
+
+function section(label, shown, extra) {
+  const wrap = document.createElement('div');
+  const h = document.createElement('div'); h.className = 'head';
+  h.innerHTML = `<h3>${label} ${shown.length}</h3>`;
+  if (extra) h.append(extra);
+  wrap.append(h);
+  if (shown.length === 0) wrap.insertAdjacentHTML('beforeend', '<div class="empty">Nothing here.</div>');
+  shown.forEach((c) => wrap.append(tile(c)));
+  return wrap;
+}
+
+function list() {
+  const el = document.getElementById('list'); el.innerHTML = '';
+  const runningShown = s.top === 'running' || s.top === 'all' || s.top === 'paused';
+  if (!runningShown) { el.innerHTML = '<div class="empty">(other sections are not part of this prototype; pick Running or All)</div>'; return; }
+
+  if (s.version === 'E') {
+    for (const st of ['running', 'paused']) {
+      const shown = cards.filter((c) => c.status === st);
+      const h = document.createElement('div'); h.className = 'head';
+      h.innerHTML = `<h3><button>${s.folded[st] ? '▸' : '▾'} ${st.toUpperCase()} ${shown.length}</button></h3>`;
+      h.querySelector('button').onclick = () => set({ folded: { ...s.folded, [st]: !s.folded[st] } });
+      el.append(h);
+      if (!s.folded[st]) shown.forEach((c) => el.append(tile(c)));
+    }
+  } else {
+    const want = s.version === 'C' ? (s.top === 'paused' ? 'paused' : s.top === 'running' ? 'running' : 'all') : s.sub;
+    const shown = cards.filter((c) => want === 'all' || c.status === want);
+    let extra;
+    if (s.version === 'D') {
+      extra = document.createElement('span'); extra.className = 'seg';
+      for (const [st, label] of [['all', `All ${count('all')}`], ['running', `Running ${count('running')}`], ['paused', `Paused ${count('paused')}`]]) {
+        const b = document.createElement('button'); b.className = s.sub === st ? 'on' : ''; b.textContent = label;
+        b.onclick = () => set({ sub: st }); extra.append(b);
+      }
+    }
+    const label = s.version === 'C' && s.top === 'paused' ? 'PAUSED' : 'RUNNING';
+    el.append(section(label, shown, extra));
+  }
+  if (s.top === 'all') el.insertAdjacentHTML('beforeend', '<div class="empty">… Queued, Done sections would follow here</div>');
+}
+
+function render() {
+  const v = document.getElementById('versions'); v.innerHTML = '';
+  for (const [id, { label }] of Object.entries(VERSIONS)) {
+    const b = document.createElement('button'); b.textContent = label; b.className = s.version === id ? 'on' : '';
+    b.onclick = () => set({ version: id, sub: 'all', top: 'running' }); v.append(b);
+  }
+  document.getElementById('note').textContent = VERSIONS[s.version].note + ' Use Pause / Resume on a tile to watch the counts move.';
+  topChips(); list();
+  const st = document.getElementById('state'); st.hidden = !s.showState;
+  st.textContent = JSON.stringify({ ...s, cards: cards.map((c) => `${c.id}:${c.status}`) }, null, 1);
+}
+document.getElementById('toggleState').onclick = () => set({ showState: !s.showState });
+render();
+</script>
+</body>
+</html>
