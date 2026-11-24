@@ -26,6 +26,14 @@ export function activePage(pathname: string): NavPage['id'] {
   return page?.id ?? 'board';
 }
 
+/** The pages the sidebar's project filter narrows; the others list everything whatever project is picked. */
+const FILTERED_PAGES: readonly string[] = ['/', '/archive', '/fleet', '/stats', '/schedules'];
+
+/** Whether the page at this path shows only the picked project; a card's own page does not. */
+export function filtersByProject(pathname: string): boolean {
+  return FILTERED_PAGES.includes(pathname);
+}
+
 /** How full the board is in a few words for the slim sidebar, such as "2/3", with "!" while new starts wait. */
 export function capacityShort(capacity: CapacityView): string {
   const short = `${String(capacity.running)}/${String(capacity.limit)}`;

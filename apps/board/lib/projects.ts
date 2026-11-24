@@ -45,18 +45,88 @@ export function filterLabel(project: ProjectView): string {
   return project.archived ? `${project.name} (archived)` : project.name;
 }
 
-/** The board's project filter: all projects, then each project it can be filtered to. */
-export function projectFilterChoices(projects: readonly ProjectView[]): ProjectChoice[] {
+/**
+ * The colours a project can take: the board works one out from the project's id, and the user can pick another on
+ * the Projects page. Each reads on both the light and the dark theme.
+ */
+export const PROJECT_COLORS: readonly string[] = [
+  '#4f46e5',
+  '#0d9488',
+  '#db2777',
+  '#ea580c',
+  '#16a34a',
+  '#0284c7',
+  '#9333ea',
+  '#ca8a04',
+];
+
+/** The colour the board works out from a project's id: always the same one for the same id. */
+export function autoColor(id: string): string {
+  let hash = 0;
+  for (let i = 0; i < id.length; i++) hash = (hash * 31 + id.charCodeAt(i)) % 1_000_003;
+  // The remainder is always an index of the palette.
+  return String(PROJECT_COLORS[hash % PROJECT_COLORS.length]);
+}
+
+/** The project's colour: the one the user picked, or else the one worked out from its id. */
+export function projectColor(project: Pick<ProjectView, 'id' | 'color'>): string {
+  return project.color ?? autoColor(project.id);
+}
+
+/** What a colour button on the Projects page says: Auto for the worked-out colour, else the colour itself. */
+export function colorChoiceLabel(color: string | undefined): string {
+  return color === undefined ? 'Auto: worked out from the project' : `Colour ${color}`;
+}
+
+/** A project as a badge shows it: its name and colour. */
+export interface ProjectTag {
+  readonly name: string;
+  readonly color: string;
+}
+
+/** Each project's name and colour by its id, for tiles, rows and bars. */
+export function projectTags(projects: readonly ProjectView[]): ReadonlyMap<string, ProjectTag> {
+  return new Map(projects.map((p) => [p.id, { name: p.name, color: projectColor(p) }]));
+}
+
+/** Each project's name and colour by its name in lower case, for files that name their project, such as schedules. */
+export function projectTagsByName(projects: readonly ProjectView[]): ReadonlyMap<string, ProjectTag> {
+  return new Map(projects.map((p) => [p.name.toLowerCase(), { name: p.name, color: projectColor(p) }]));
+}
+
+/** One line of the sidebar's project list: all projects, or one with its colour, and how many cards it has on the Board. */
+export interface SidebarProject {
+  readonly value: string;
+  readonly label: string;
+  /** Absent for All projects. */
+  readonly color?: string;
+  readonly count: number;
+}
+
+/**
+ * The sidebar's project list: All projects, then each project the board can be filtered to, with its colour and how
+ * many of the given cards (those on the Board) it has.
+ */
+export function sidebarProjects(
+  projects: readonly ProjectView[],
+  cards: readonly Pick<CardSummaryView, 'projectId'>[],
+): SidebarProject[] {
   return [
-    { value: ANY_PROJECT, label: 'All projects' },
-    ...projects.filter(filtersTo).map((p) => ({ value: p.id, label: filterLabel(p) })),
+    { value: ANY_PROJECT, label: 'All projects', count: cards.length },
+    ...projects.filter(filtersTo).map((p) => ({
+      value: p.id,
+      label: filterLabel(p),
+      color: projectColor(p),
+      count: cards.filter((c) => c.projectId === p.id).length,
+    })),
   ];
 }
 
-/** The name of the project the board is filtered to, or undefined when it shows all projects. */
-export function pickedProjectName(projects: readonly ProjectView[], filter: string): string | undefined {
+/** The project every page is filtered to, as a badge shows it, or undefined when they show all projects. */
+export function pickedProjectTag(projects: readonly ProjectView[], filter: string): ProjectTag | undefined {
   if (filter === ANY_PROJECT) return undefined;
-  return projects.find((p) => p.id === filter)?.name ?? filter;
+  const project = projects.find((p) => p.id === filter);
+  return project ? { name: project.name, color: projectColor(project) } : { name: filter, color: autoColor(filter) };
 }
 
 /** Each project's name by its id, for tiles. */

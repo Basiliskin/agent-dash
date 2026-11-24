@@ -1,10 +1,13 @@
 'use client';
 
 import { useCallback, useState, type ReactElement } from 'react';
-import { KINDS, pickedSource, sources, span, type Kind, type Source } from '../../lib/schedules';
+import { pickedProjectTag, projectTagsByName, type ProjectTag } from '../../lib/projects';
+import { KINDS, keepsSource, pickedSource, sources, span, type Kind, type Source } from '../../lib/schedules';
 import { newTriggerForm, type TriggerForm } from '../../lib/trigger-form';
 import { useHashPick } from '../use-hash-pick';
 import { SERVER_URL, serverApi } from '../server-api';
+import { ProjectPill } from '../project-pill';
+import { useShell } from '../shell-data';
 import { usePolling, useServerError } from '../use-polling';
 import { SourceDetail } from './source-detail';
 import { SourceActions } from './source-actions';
@@ -15,10 +18,11 @@ import './schedules.css';
 /**
  * What makes cards without the user: every schedule on a timeline across the top, then the schedules, webhooks and
  * GitHub issues listed with those in trouble first, and the picked one in detail, where the user changes it. Schedules
- * and webhooks are files in the board's repo, which the server writes for the page.
+ * and webhooks are files in the board's repo, which the server writes for the page. Only the sources of the project
+ * picked in the sidebar show.
  */
 export function SchedulesPage(): ReactElement {
-  const { all, error, refresh } = useSources();
+  const { all, tags, error, refresh } = useShownSources();
   const { picked, setPicked, editing, setEditing } = usePickedSource();
   const source = all && pickedSource(all, picked);
   const trouble = all?.filter((s) => s.problems.length > 0).length ?? 0;
@@ -36,6 +40,7 @@ export function SchedulesPage(): ReactElement {
         <div className="schedules-split">
           <Rail
             all={all}
+            tags={tags}
             picked={editing ? undefined : source}
             now={now}
             onPick={(key) => {
@@ -74,6 +79,19 @@ function usePickedSource() {
   }, []);
   useHashPick(pickFromHash);
   return { picked, setPicked, editing, setEditing };
+}
+
+/** The sources of the project picked in the sidebar, with each project's name and colour by its name. */
+function useShownSources() {
+  const shell = useShell();
+  const { all, error, refresh } = useSources();
+  const projectName = pickedProjectTag(shell.projects, shell.project)?.name;
+  return {
+    all: all?.filter((s) => keepsSource(s, projectName)),
+    tags: projectTagsByName(shell.projects),
+    error,
+    refresh,
+  };
 }
 
 /** Every source, read again every few seconds and after each change. */
@@ -144,6 +162,8 @@ function Pane({ source, editing, now, onEdit, onDone, onChanged }: PaneProps): R
 
 interface RailProps {
   readonly all: readonly Source[];
+  /** Each project's name and colour, by its name in lower case. */
+  readonly tags: ReadonlyMap<string, ProjectTag>;
   readonly picked: Source | undefined;
   readonly now: Date;
   readonly onPick: (key: string) => void;
@@ -151,7 +171,7 @@ interface RailProps {
 }
 
 /** Each kind's sources, a button to make a schedule or webhook, and how to add one. */
-function Rail({ all, picked, now, onPick, onNew }: RailProps): ReactElement {
+function Rail({ all, tags, picked, now, onPick, onNew }: RailProps): ReactElement {
   return (
     <nav className="schedules-rail">
       {KINDS.map((kind) => {
@@ -161,7 +181,14 @@ function Rail({ all, picked, now, onPick, onNew }: RailProps): ReactElement {
           <section key={kind.kind}>
             <h2>{kind.title}</h2>
             {listed.map((s) => (
-              <Pick key={s.key} source={s} on={s === picked} now={now} onPick={onPick} />
+              <Pick
+                key={s.key}
+                source={s}
+                tag={tags.get(s.project?.toLowerCase() ?? '')}
+                on={s === picked}
+                now={now}
+                onPick={onPick}
+              />
             ))}
             {made && (
               <button
@@ -195,13 +222,15 @@ function HowToAdd({ kind, open }: { readonly kind: Kind; readonly open: boolean 
 
 interface PickProps {
   readonly source: Source;
+  /** The project its cards go to, when its file names one the board has. */
+  readonly tag: ProjectTag | undefined;
   readonly on: boolean;
   readonly now: Date;
   readonly onPick: (key: string) => void;
 }
 
 /** One source in the list: when it runs and its next run, then its first problem or its latest cards. */
-function Pick({ source, on, now, onPick }: PickProps): ReactElement {
+function Pick({ source, tag, on, now, onPick }: PickProps): ReactElement {
   const [problem] = source.problems;
   const [next] = source.nextRuns;
   return (
@@ -212,7 +241,9 @@ function Pick({ source, on, now, onPick }: PickProps): ReactElement {
         onPick(source.key);
       }}
     >
-      <b>{source.name}</b>
+      <b>
+        {source.name} {tag !== undefined && source.kind !== 'issues' && <ProjectPill tag={tag} />}
+      </b>
       <small className="dim">
         {source.when}
         {next !== undefined && <> · next in {span(Date.parse(next) - now.getTime())}</>}

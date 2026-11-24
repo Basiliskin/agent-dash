@@ -1,4 +1,13 @@
-import type { CapacityView, CardFlag, FleetTaskView, QueuedCardView, StuckReason } from '@agent-board/events';
+import type {
+  CapacityView,
+  CardFlag,
+  CardSummaryView,
+  FleetTaskView,
+  FleetView,
+  QueuedCardView,
+  StuckReason,
+} from '@agent-board/events';
+import { ANY_PROJECT } from './projects';
 
 /** A length of time in a few characters: "45s", "4m 05s", "1h 02m". */
 export function duration(ms: number): string {
@@ -126,4 +135,37 @@ const FLAGS: Record<CardFlag, string> = { paused: 'Paused', looks_stuck: 'Looks 
 /** The badge on a board tile, if the card has one. */
 export function flagLabel(flag: CardFlag | undefined): string | undefined {
   return flag === undefined ? undefined : FLAGS[flag];
+}
+
+/** The Fleet's tasks and queue for one project, and how many running tasks of other projects take a slot. */
+export interface ProjectFleet {
+  readonly tasks: readonly FleetTaskView[];
+  readonly queue: readonly QueuedCardView[];
+  readonly otherRunning: number;
+}
+
+/**
+ * The tasks and Ready cards of the project picked in the sidebar, found through their cards on the Board. Slots are
+ * shared by every project, so the running tasks left out are counted, not forgotten.
+ */
+export function fleetForProject(
+  fleet: Pick<FleetView, 'tasks' | 'queue'>,
+  cards: readonly Pick<CardSummaryView, 'id' | 'projectId'>[],
+  filter: string,
+): ProjectFleet {
+  if (filter === ANY_PROJECT) return { tasks: fleet.tasks, queue: fleet.queue, otherRunning: 0 };
+  const inProject = new Set(cards.filter((c) => c.projectId === filter).map((c) => c.id));
+  const tasks = fleet.tasks.filter((t) => inProject.has(t.cardId));
+  const running = (list: readonly FleetTaskView[]) => list.filter((t) => t.status === 'running').length;
+  return {
+    tasks,
+    queue: fleet.queue.filter((q) => inProject.has(q.cardId)),
+    otherRunning: running(fleet.tasks) - running(tasks),
+  };
+}
+
+/** The line under Running for the slots taken by other projects' tasks, when there are any. */
+export function otherRunningLine(count: number): string | undefined {
+  if (count === 0) return undefined;
+  return `${String(count)} running in other ${count === 1 ? 'project' : 'projects'}`;
 }

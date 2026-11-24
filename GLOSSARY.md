@@ -29,7 +29,7 @@ _Avoid_: Review (that word is reserved for the user's decision)
 ### Work
 
 **Project**:
-A repo on the user's machine that cards work on, with a name and a description its agents are told. Projects are archived, never deleted.
+A repo on the user's machine that cards work on, with a name and a description its agents are told, and a colour that tints its cards: worked out from the project until the user picks one. Projects are archived, never deleted. The sidebar's project list narrows the Board, Archive, Fleet, Stats and Schedules to one project.
 _Avoid_: Repo (the folder itself), workspace
 
 **Card**:

@@ -5,8 +5,10 @@ import {
   duration,
   fleetActions,
   flagLabel,
+  fleetForProject,
   initialTask,
   meters,
+  otherRunningLine,
   queueNote,
   statusText,
   troubles,
@@ -144,5 +146,44 @@ describe('flagLabel', () => {
       'Looks stuck',
       undefined,
     ]);
+  });
+});
+
+describe('fleetForProject', () => {
+  const queued = {
+    cardId: 'q',
+    cardTitle: 'Q',
+    agent: 'builder',
+    readyAt: '2026-11-14T09:51:00.000Z',
+    waitsFor: 'slot' as const,
+  };
+  const fleet = {
+    tasks: [
+      task,
+      { ...task, cardId: 'd', taskId: 'u' },
+      { ...task, cardId: 'e', taskId: 'v', status: 'paused' as const },
+    ],
+    queue: [queued, { ...queued, cardId: 'r' }],
+  };
+  const cards = [
+    { id: 'c', projectId: 'shop' },
+    { id: 'q', projectId: 'shop' },
+    { id: 'd', projectId: 'docs' },
+    { id: 'e', projectId: 'docs' },
+    { id: 'r' },
+  ];
+
+  it('keeps everything for all projects', () => {
+    expect(fleetForProject(fleet, cards, '')).toEqual({ ...fleet, otherRunning: 0 });
+  });
+
+  it('keeps one project’s tasks and queue, counting the running tasks of the others', () => {
+    const kept = fleetForProject(fleet, cards, 'shop');
+    expect(kept.tasks.map((t) => t.taskId)).toEqual(['t']);
+    expect(kept.queue.map((q) => q.cardId)).toEqual(['q']);
+    expect(kept.otherRunning).toBe(1);
+    expect(otherRunningLine(kept.otherRunning)).toBe('1 running in other project');
+    expect(otherRunningLine(2)).toBe('2 running in other projects');
+    expect(otherRunningLine(0)).toBeUndefined();
   });
 });

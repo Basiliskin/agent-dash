@@ -97,6 +97,18 @@ describe(ProjectsController.name, () => {
     expect((await send('PUT', `/projects/${project.id}/issues`, { on: 'yes', chain: 'build' })).status).toBe(400);
   });
 
+  it('picks a project’s colour and goes back to the worked-out one, refusing a non-colour', async () => {
+    const project = await json<ProjectView>(await send('POST', '/projects', { name: 'paint', folder: makeTestRepo() }));
+    expect(project.color).toBeUndefined();
+    const set = await send('PUT', `/projects/${project.id}/color`, { color: '#DB2777' });
+    expect((await json<ProjectView>(set)).color).toBe('#db2777');
+    expect((await send('PUT', `/projects/${project.id}/color`, { color: 'pink' })).status).toBe(409);
+    expect((await send('PUT', `/projects/${project.id}/color`, {})).status).toBe(400);
+    expect((await send('PUT', '/projects/missing/color', { color: null })).status).toBe(404);
+    const back = await send('PUT', `/projects/${project.id}/color`, { color: null });
+    expect((await json<ProjectView>(back)).color).toBeUndefined();
+  });
+
   it('answers 404 for an unknown project, and 400 for a project and a repo path together', async () => {
     expect((await send('POST', '/projects/missing/archive')).status).toBe(404);
     const both = await send('POST', '/cards', { title: 'T', goal: 'G', projectId: 'p', repoPath: '/r' });

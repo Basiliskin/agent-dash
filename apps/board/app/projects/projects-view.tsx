@@ -2,10 +2,12 @@
 
 import { useCallback, useEffect, useState, type ReactElement } from 'react';
 import type { ProjectView } from '@agent-board/events';
-import { NEW_PROJECT, initialProjectPane, projectLine, projectsHeadline } from '../../lib/projects';
+import { NEW_PROJECT, initialProjectPane, projectColor, projectLine, projectsHeadline } from '../../lib/projects';
 import { serverApi } from '../server-api';
+import { useShell } from '../shell-data';
 import { useServerError } from '../use-polling';
 import { ProjectBranches } from './project-branches';
+import { ProjectColor } from './project-color';
 import { ProjectPane } from './project-pane';
 import { ProjectToolServers } from './project-tool-servers';
 import './projects.css';
@@ -38,19 +40,29 @@ export function ProjectsView(): ReactElement {
               setPicked(saved.id);
             }}
           />
-          {project && (
-            <ProjectToolServers
-              key={`tools-${project.id}`}
-              project={project}
-              onSaved={() => {
-                load();
-              }}
-            />
-          )}
-          {project && !project.archived && <ProjectBranches key={`branches-${project.id}`} project={project} />}
+          {project && <ProjectSections project={project} onSaved={load} />}
         </section>
       </div>
     </main>
+  );
+}
+
+/** The picked project's colour, tool servers and, while it is active, task branches; each saves on its own. */
+function ProjectSections({ project, onSaved }: { readonly project: ProjectView; readonly onSaved: () => void }) {
+  const { reloadProjects } = useShell();
+  return (
+    <>
+      <ProjectColor
+        key={`color-${project.id}`}
+        project={project}
+        onSaved={() => {
+          onSaved();
+          reloadProjects();
+        }}
+      />
+      <ProjectToolServers key={`tools-${project.id}`} project={project} onSaved={onSaved} />
+      {!project.archived && <ProjectBranches key={`branches-${project.id}`} project={project} />}
+    </>
   );
 }
 
@@ -82,7 +94,9 @@ function ProjectsRail({ projects, pane, onPane }: RailProps): ReactElement {
             onPane(project.id);
           }}
         >
-          <b>{project.name}</b>
+          <b>
+            <i className="project-dot" style={{ background: projectColor(project) }} aria-hidden /> {project.name}
+          </b>
           <small>{projectLine(project)}</small>
         </button>
       ))}

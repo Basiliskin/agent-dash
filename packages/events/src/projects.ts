@@ -54,6 +54,14 @@ export interface ProjectToolServersSet extends ProjectEventBase<'project.tool_se
   toolServers: string[];
 }
 
+/**
+ * The user picked the project's colour on the Projects page, `#rrggbb`, or `null` to go back to the colour the board
+ * works out from the project's id. The colour marks the project's cards and its place in the sidebar.
+ */
+export interface ProjectColorSet extends ProjectEventBase<'project.color_set'> {
+  color: string | null;
+}
+
 /** A task branch the user deleted, with the commit it pointed at: `git branch <name> <sha>` brings it back. */
 export interface DeletedBranch {
   name: string;
@@ -75,6 +83,7 @@ export type ProjectEvent =
   | ProjectRestored
   | ProjectIssuesSet
   | ProjectToolServersSet
+  | ProjectColorSet
   | ProjectBranchesDeleted;
 
 /** A project as the board shows it. */
@@ -84,6 +93,8 @@ export interface ProjectView extends ProjectFields {
   issues: ProjectIssueSettings;
   /** The per-project tool servers ticked on, by name; a name whose file is gone or is no longer per-project stays until the next save. */
   toolServers: string[];
+  /** The colour the user picked, `#rrggbb`; absent while the board works one out from the id. */
+  color?: string;
   /** How many cards the project has, Done included. */
   cards: number;
   /** How many of them are open: not Done. */

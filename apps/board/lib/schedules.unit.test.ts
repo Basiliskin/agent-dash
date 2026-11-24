@@ -9,6 +9,7 @@ import {
   outcome,
   pickedSource,
   place,
+  keepsSource,
   sources,
   span,
   timeline,
@@ -71,6 +72,22 @@ const webhook: WebhookView = {
   cards: [],
 };
 const issues: IssueSyncView = { everyMinutes: 5, problems: [], cards: [] };
+
+describe('keepsSource', () => {
+  it('keeps a source of the picked project, by name in any case, and every source with no project picked', () => {
+    const [nightly, hook, sync] = sources(
+      [{ ...schedule, project: 'Shop' }],
+      [webhook],
+      [{ ...issues, project: 'docs', projectId: 'p2' }],
+      'http://s',
+    );
+    expect(nightly?.project).toBe('Shop');
+    expect(hook?.project).toBeUndefined();
+    expect(sync?.project).toBe('docs');
+    expect([nightly, hook, sync].filter((s) => s !== undefined && keepsSource(s, 'shop'))).toEqual([nightly]);
+    expect([nightly, hook, sync].every((s) => s !== undefined && keepsSource(s, undefined))).toBe(true);
+  });
+});
 
 describe('sources', () => {
   it('lists schedules, webhooks and the issue sync, saying when each makes a card', () => {

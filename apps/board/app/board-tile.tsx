@@ -1,13 +1,15 @@
 'use client';
 
-import type { ReactElement } from 'react';
+import type { CSSProperties, ReactElement } from 'react';
 import type { CardSummaryView, CardTileView, ChainStepView } from '@agent-board/events';
 import { canDelete, canPutAway, deleteQuestion } from '../lib/archive';
+import type { ProjectTag } from '../lib/projects';
 import { cardAction, cardBadges, cardFacts, cardTone } from '../lib/board';
 import { suggestedReplies } from '../lib/suggested-replies';
 import { ActButton } from './act-button';
 import { AutoNote } from './auto-controls';
 import { ConfirmButton } from './confirm-button';
+import { ProjectPill } from './project-pill';
 import { serverApi } from './server-api';
 import { SuggestedReplies, useReplySending } from './suggested-replies';
 import type { ServerAction } from './use-server-action';
@@ -22,8 +24,8 @@ const QUICK_CALLS = {
 
 interface TileProps {
   readonly card: CardTileView;
-  /** The name of the card's project, when it has one. */
-  readonly project: string | undefined;
+  /** The card's project, when it has one: the tile takes a tint of its colour and a pill with its name. */
+  readonly project: ProjectTag | undefined;
   readonly selected: boolean;
   readonly now: Date;
   readonly onSelect: (id: string) => void;
@@ -39,7 +41,8 @@ export function BoardTile({ card, project, selected, now, onSelect, server }: Ti
   const tone = cardTone(card);
   return (
     <article
-      className={`tile${tone ? ` tone-${tone}` : ''}${selected ? ' selected' : ''}`}
+      className={`tile${tone ? ` tone-${tone}` : ''}${selected ? ' selected' : ''}${project ? ' tinted' : ''}`}
+      style={project ? ({ '--pc': project.color } as CSSProperties) : undefined}
       aria-current={selected}
       onClick={() => {
         onSelect(card.id);
@@ -51,7 +54,7 @@ export function BoardTile({ card, project, selected, now, onSelect, server }: Ti
             {badge.text}
           </span>
         ))}
-        {project !== undefined && <span className="tile-project">{project}</span>}
+        {project !== undefined && <ProjectPill tag={project} className="tile-project" />}
       </div>
       <h3 className="tile-title">{card.title}</h3>
       {card.review && <p className="tile-why">{card.review.summary}</p>}

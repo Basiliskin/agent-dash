@@ -117,6 +117,7 @@
   margin: 0;
 }
 
+.project-color,
 .project-tool-servers {
   display: flex;
   flex-direction: column;
@@ -126,11 +127,13 @@
   margin-top: 32px;
 }
 
+.project-color h2,
 .project-tool-servers h2 {
   margin: 0;
   font-size: 16px;
 }
 
+.project-color p,
 .project-tool-servers p {
   margin: 0;
 }
@@ -235,4 +238,37 @@
   .projects-pane {
     padding: 16px;
   }
+}
+
+.project-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.project-swatches .swatch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px;
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: none;
+}
+
+.project-swatches .swatch.auto {
+  padding: 3px 10px 3px 4px;
+  border-color: var(--line);
+}
+
+.project-swatches .swatch[aria-pressed='true'] {
+  border-color: var(--ink);
+}
+
+.project-swatches .swatch i {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
 }

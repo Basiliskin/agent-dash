@@ -15,6 +15,7 @@ import {
   parseProjectBody,
   parseProjectIssuesBody,
   parseProjectToolServersBody,
+  parseProjectColorBody,
   parseRejectCardBody,
   parseScheduleBody,
   parseTriggerBody,
@@ -217,6 +218,15 @@ describe('parseAnswersBody', () => {
     for (const body of [{}, { answers: [] }, { answers: 'No' }, { answers: ['No', 3] }, null]) {
       expect(() => parseAnswersBody(body)).toThrow(BadRequestException);
     }
+  });
+});
+
+describe('parseProjectColorBody', () => {
+  it('takes a colour, or null for the worked-out one', () => {
+    expect(parseProjectColorBody({ color: '#db2777' })).toBe('#db2777');
+    expect(parseProjectColorBody({ color: null })).toBeUndefined();
+    expect(() => parseProjectColorBody({})).toThrow('color must be a colour');
+    expect(() => parseProjectColorBody({ color: 3 })).toThrow('color must be a colour');
   });
 });
 

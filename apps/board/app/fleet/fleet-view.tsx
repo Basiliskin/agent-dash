@@ -2,8 +2,9 @@
 
 import { useCallback, useState, type ReactElement } from 'react';
 import type { FleetView } from '@agent-board/events';
-import { initialTask, usageLine } from '../../lib/fleet';
+import { fleetForProject, initialTask, usageLine, type ProjectFleet } from '../../lib/fleet';
 import { serverApi } from '../server-api';
+import { useShell } from '../shell-data';
 import { usePolling, useServerError } from '../use-polling';
 import { FleetLanes } from './fleet-lanes';
 import { FleetTaskPane } from './fleet-task';
@@ -11,22 +12,14 @@ import './fleet.css';
 
 /**
  * Every running and paused task and the Ready cards waiting to start, in lanes, refreshed every two seconds; the
- * picked task's session, live, beside them. It opens on the task most in need of a look.
+ * picked task's session, live, beside them. It opens on the task most in need of a look. Only the project picked in
+ * the sidebar shows; the slots and plan usage stay the whole board's.
  */
 export function FleetPage(): ReactElement {
-  const [fleet, setFleet] = useState<FleetView>();
+  const { fleet, kept, error } = useFleet();
   const [picked, setPicked] = useState<string>();
-  const { error, fail, clear } = useServerError();
-  const refresh = useCallback(() => {
-    serverApi.fleet().then((next) => {
-      setFleet(next);
-      clear();
-    }, fail);
-  }, [fail, clear]);
-  usePolling(refresh);
-  const tasks = fleet?.tasks ?? [];
-  const known = tasks.some((t) => t.taskId === picked);
-  const shown = known ? picked : initialTask(tasks);
+  const tasks = kept?.tasks ?? [];
+  const shown = tasks.some((t) => t.taskId === picked) ? picked : initialTask(tasks);
   const task = tasks.find((t) => t.taskId === shown);
   return (
     <main className="ui fleet-page">
@@ -35,9 +28,9 @@ export function FleetPage(): ReactElement {
         {fleet && <UsageBar fleet={fleet} />}
       </header>
       {error && <p className="error">{error}</p>}
-      {fleet && (
+      {fleet && kept && (
         <div className="fleet-split">
-          <FleetLanes fleet={fleet} picked={shown} onPick={setPicked} />
+          <FleetLanes fleet={fleet} kept={kept} picked={shown} onPick={setPicked} />
           <section className="fleet-pane">
             {task ? (
               <FleetTaskPane key={task.taskId} task={task} />
@@ -49,6 +42,21 @@ export function FleetPage(): ReactElement {
       )}
     </main>
   );
+}
+
+/** The fleet, read every two seconds, and the part of it in the project picked in the sidebar. */
+function useFleet(): { fleet: FleetView | undefined; kept: ProjectFleet | undefined; error: string | undefined } {
+  const shell = useShell();
+  const [fleet, setFleet] = useState<FleetView>();
+  const { error, fail, clear } = useServerError();
+  const refresh = useCallback(() => {
+    serverApi.fleet().then((next) => {
+      setFleet(next);
+      clear();
+    }, fail);
+  }, [fail, clear]);
+  usePolling(refresh);
+  return { fleet, kept: fleet && fleetForProject(fleet, shell.cards ?? [], shell.project), error };
 }
 
 /** Plan usage as a bar, red while it holds new starts, with when it resets. */

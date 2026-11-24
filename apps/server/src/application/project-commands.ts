@@ -42,6 +42,14 @@ export class SetProjectToolServersCommand {
   ) {}
 }
 
+/** The user picks a project's colour, `#rrggbb`, or `undefined` for the one the board works out from its id. */
+export class SetProjectColorCommand {
+  constructor(
+    readonly projectId: ProjectId,
+    readonly color: string | undefined,
+  ) {}
+}
+
 /** Every file in `tools/`, for the Projects page's picker. */
 // eslint-disable-next-line @typescript-eslint/no-extraneous-class -- a query without parameters is still its own type for the bus
 export class GetToolServersQuery {}
@@ -103,6 +111,15 @@ export class SetProjectToolServersHandler implements ICommandHandler<SetProjectT
     const perProject = toolServerViews(await this.toolServers.list()).filter((s) => s.perProject);
     const names = perProject.map((s) => s.name);
     return this.projects.view(this.projects.setToolServers(command.projectId, command.toolServers, names));
+  }
+}
+
+@CommandHandler(SetProjectColorCommand)
+export class SetProjectColorHandler implements ICommandHandler<SetProjectColorCommand, ProjectView> {
+  constructor(private readonly projects: Projects) {}
+
+  execute(command: SetProjectColorCommand): Promise<ProjectView> {
+    return Promise.resolve(this.projects.view(this.projects.setColor(command.projectId, command.color)));
   }
 }
 

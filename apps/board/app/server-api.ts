@@ -121,6 +121,8 @@ interface ServerApi {
   toolServers(): Promise<ToolServerView[]>;
   /** Ticks the project's per-project tool servers on; the others are off for its cards. */
   setProjectToolServers(id: string, toolServers: readonly string[]): Promise<ProjectView>;
+  /** Picks the project's colour, `#rrggbb`, or with `undefined` goes back to the one worked out from its id. */
+  setProjectColor(id: string, color: string | undefined): Promise<ProjectView>;
   /** Makes (`name` in the body) or changes a schedule's or webhook's file; answers with every one of its kind. */
   saveTrigger(kind: 'schedule' | 'webhook', name: string | undefined, body: TriggerBody): Promise<unknown>;
   deleteTrigger(kind: 'schedule' | 'webhook', name: string): Promise<unknown>;
@@ -215,6 +217,8 @@ export const serverApi: ServerApi = {
   archiveProject: (id, archived) => call(`/projects/${id}/${archived ? 'archive' : 'restore'}`, { method: 'POST' }),
   setProjectIssues: (id, settings) => call(`/projects/${id}/issues`, { method: 'PUT', body: JSON.stringify(settings) }),
   toolServers: () => call('/tool-servers'),
+  setProjectColor: (id, color) =>
+    call(`/projects/${id}/color`, { method: 'PUT', body: JSON.stringify({ color: color ?? null }) }),
   setProjectToolServers: (id, toolServers) =>
     call(`/projects/${id}/tool-servers`, { method: 'PUT', body: JSON.stringify({ toolServers }) }),
   saveTrigger: (kind, name, body) =>

@@ -68,8 +68,93 @@
   color: var(--dim);
 }
 
-.sidebar-project select {
+.sidebar-projects {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
   width: 100%;
+}
+
+.sidebar-projects button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--dim);
+  text-align: left;
+}
+
+.sidebar-projects button:hover {
+  background: var(--quiet-bg);
+  color: var(--ink);
+}
+
+.sidebar-projects button.on {
+  background: var(--quiet-bg);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.sidebar-projects .sidebar-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sidebar-count {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--dim);
+  font-weight: 400;
+}
+
+/* A project's colour, as a dot; All projects is a hollow one. */
+.project-dot {
+  flex: none;
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.project-dot.all {
+  border: 1px solid var(--dim);
+}
+
+/* The project every page is filtered to, on top of each page, so the filter is not forgotten. */
+.filter-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 16px;
+  border-bottom: 1px solid color-mix(in srgb, var(--pc) 45%, var(--line));
+  background: color-mix(in srgb, var(--pc) 12%, var(--panel));
+  color: var(--ink);
+  font: 13px/1.45 var(--sans);
+}
+
+.filter-strip button {
+  padding: 1px 8px;
+  font-size: 12px;
+}
+
+/* A card's project: a pill in the project's colour. */
+.project-pill {
+  display: inline-block;
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--pc) 45%, transparent);
+  background: color-mix(in srgb, var(--pc) 18%, var(--panel));
+  color: color-mix(in srgb, var(--pc) 70%, var(--ink));
+  font-size: 11px;
+  font-weight: 600;
 }
 
 .sidebar-nav {

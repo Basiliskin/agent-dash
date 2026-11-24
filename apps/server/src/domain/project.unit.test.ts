@@ -8,6 +8,7 @@ import {
   DEFAULT_ISSUE_SETTINGS,
   editProject,
   projectFields,
+  setProjectColor,
   setProjectIssues,
   setProjectToolServers,
 } from './project.js';
@@ -146,5 +147,20 @@ describe('setProjectToolServers', () => {
       'The tool servers are already so',
     );
     expect(setProjectToolServers(set, [], [], laterContext()).project.toolServers).toEqual([]);
+  });
+});
+
+describe('setProjectColor', () => {
+  it('picks a #rrggbb colour in lower case, goes back to the worked-out one, and refuses a non-colour or no change', () => {
+    const { project } = createProject(FIELDS, context());
+    const { project: picked, event } = setProjectColor(project, ' #DB2777 ', laterContext());
+    expect(picked.color).toBe('#db2777');
+    expect(event).toMatchObject({ type: 'project.color_set', actor: { kind: 'user' }, color: '#db2777' });
+    expect(() => setProjectColor(picked, '#db2777', laterContext())).toThrow('The project already has that colour');
+    expect(() => setProjectColor(project, 'pink', laterContext())).toThrow('A colour is written #rrggbb');
+    const back = setProjectColor(picked, undefined, laterContext());
+    expect(back.project).toEqual(project);
+    expect(back.event).toMatchObject({ type: 'project.color_set', color: null });
+    expect(() => setProjectColor(project, undefined, laterContext())).toThrow('The project already has that colour');
   });
 });

@@ -12,7 +12,7 @@ import {
   type BoardFilter,
   type CardGroup,
 } from '../lib/board';
-import { ANY_PROJECT, defaultProjectId, keepsProject, pickedProjectName, projectNames } from '../lib/projects';
+import { defaultProjectId, keepsProject, projectTags, type ProjectTag } from '../lib/projects';
 import { archiveMergedLabel, countOf, mergedCards } from '../lib/archive';
 import { ActButton } from './act-button';
 import { BoardDetail } from './board-detail';
@@ -130,10 +130,6 @@ export function BoardView(): ReactElement {
       <BoardHeader
         cards={list.cards}
         list={list}
-        project={data.slim ? pickedProjectName(data.projects, data.project) : undefined}
-        onShowAllProjects={() => {
-          data.setProject(ANY_PROJECT);
-        }}
         onAdd={() => {
           data.setAdding(true);
         }}
@@ -155,7 +151,7 @@ export function BoardView(): ReactElement {
       <main className="board-split">
         <CardList
           groups={list.groups}
-          names={projectNames(data.projects)}
+          tags={projectTags(data.projects)}
           selectedId={list.selectedId}
           now={data.now}
           loaded={data.cards !== undefined}
@@ -170,7 +166,7 @@ export function BoardView(): ReactElement {
 
 interface CardListProps {
   readonly groups: readonly CardGroup[];
-  readonly names: ReadonlyMap<string, string>;
+  readonly tags: ReadonlyMap<string, ProjectTag>;
   readonly selectedId: string | undefined;
   readonly now: Date;
   readonly loaded: boolean;
@@ -180,7 +176,7 @@ interface CardListProps {
 }
 
 /** The kept cards as tiles, under a heading for each column. */
-function CardList({ groups, names, selectedId, now, loaded, onSelect, server }: CardListProps): ReactElement {
+function CardList({ groups, tags, selectedId, now, loaded, onSelect, server }: CardListProps): ReactElement {
   return (
     <div className="board-list">
       {groups.map((group) => (
@@ -193,7 +189,7 @@ function CardList({ groups, names, selectedId, now, loaded, onSelect, server }: 
             <BoardTile
               key={card.id}
               card={card}
-              project={card.projectId === undefined ? undefined : names.get(card.projectId)}
+              project={card.projectId === undefined ? undefined : tags.get(card.projectId)}
               selected={card.id === selectedId}
               now={now}
               onSelect={onSelect}
@@ -228,15 +224,12 @@ function ArchiveMerged(props: { readonly cards: readonly CardTileView[]; readonl
 interface HeaderProps {
   readonly cards: readonly CardTileView[];
   readonly list: Pick<ReturnType<typeof useBoardList>, 'filter' | 'setFilter'>;
-  /** The picked project's name, shown while the sidebar is slim and hides its picker. */
-  readonly project: string | undefined;
-  readonly onShowAllProjects: () => void;
   readonly onAdd: () => void;
 }
 
 /**
- * The filters with their counts, Jump (⌘K) to find anything, and a new card. The pages, project and capacity are in the sidebar; while
- * it is slim, a picked project shows here as a chip that × removes.
+ * The filters with their counts, Jump (⌘K) to find anything, and a new card. The pages, projects and capacity are in
+ * the sidebar; the project picked there shows above every page it narrows.
  */
 function BoardHeader(props: HeaderProps): ReactElement {
   const counts = filterCounts(props.cards);
@@ -257,19 +250,6 @@ function BoardHeader(props: HeaderProps): ReactElement {
           </button>
         ))}
       </div>
-      {props.project !== undefined && (
-        <span className="project-chip">
-          Project: <strong title={props.project}>{props.project}</strong>
-          <button
-            type="button"
-            aria-label="Show all projects"
-            title="Show all projects"
-            onClick={props.onShowAllProjects}
-          >
-            ×
-          </button>
-        </span>
-      )}
       <JumpButton />
       <button type="button" className="primary" onClick={props.onAdd}>
         + New card
