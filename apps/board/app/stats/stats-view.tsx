@@ -19,18 +19,21 @@ import {
   type CountBar,
   type StatsColumn,
 } from '../../lib/stats';
+import { ANY_PROJECT, projectTags, type ProjectTag } from '../../lib/projects';
 import { serverApi } from '../server-api';
+import { useShell } from '../shell-data';
 import { usePolling, useServerError } from '../use-polling';
 import './stats.css';
 
 /**
  * The Stats page: a table comparing the projects over the period, then how cards flowed and where the money went in
- * the project picked from it, or in all of them.
+ * the project picked, or in all of them. Picking a row picks the project in the sidebar, for every page.
  */
 export function StatsPage(): ReactElement {
   const [days, setDays] = useState<StatsDays>(30);
   const [sortBy, setSortBy] = useState<StatsColumn>(SPEND_COLUMN);
-  const [picked, setPicked] = useState<string>();
+  const shell = useShell();
+  const picked = shell.project === ANY_PROJECT ? undefined : shell.project;
   const view = useStats(days);
   const period = STATS_PERIODS.find((p) => p.days === days)?.label ?? '';
   return (
@@ -56,7 +59,16 @@ export function StatsPage(): ReactElement {
       {view.error !== undefined && <p className="error">{view.error}</p>}
       {view.stats && (
         <div className="stats-body">
-          <CompareTable view={view.stats} sortBy={sortBy} onSort={setSortBy} picked={picked} onPick={setPicked} />
+          <CompareTable
+            view={view.stats}
+            tags={projectTags(shell.projects)}
+            sortBy={sortBy}
+            onSort={setSortBy}
+            picked={picked}
+            onPick={(projectId) => {
+              shell.setProject(projectId ?? ANY_PROJECT);
+            }}
+          />
           <FlowAndSpend stats={pickedStats(view.stats, picked)} period={period} />
         </div>
       )}
@@ -77,6 +89,8 @@ function useStats(days: StatsDays): { stats: StatsView | undefined; error: strin
 
 interface CompareProps {
   readonly view: StatsView;
+  /** Each project's name and colour, for its dot and bars. */
+  readonly tags: ReadonlyMap<string, ProjectTag>;
   readonly sortBy: StatsColumn;
   readonly onSort: (column: StatsColumn) => void;
   readonly picked: string | undefined;
@@ -84,7 +98,7 @@ interface CompareProps {
 }
 
 /** A row per project and a column per number, each with a bar; all projects together on top. */
-function CompareTable({ view, sortBy, onSort, picked, onPick }: CompareProps): ReactElement {
+function CompareTable({ view, tags, sortBy, onSort, picked, onPick }: CompareProps): ReactElement {
   const rows = sortProjects(view.projects, sortBy);
   const shown = pickedStats(view, picked);
   return (
@@ -112,7 +126,14 @@ function CompareTable({ view, sortBy, onSort, picked, onPick }: CompareProps): R
         <tbody>
           <CompareRow row={view.all} rows={[]} picked={shown === view.all} onPick={onPick} />
           {rows.map((row) => (
-            <CompareRow key={row.projectId} row={row} rows={rows} picked={shown === row} onPick={onPick} />
+            <CompareRow
+              key={row.projectId}
+              row={row}
+              rows={rows}
+              color={tags.get(row.projectId ?? '')?.color}
+              picked={shown === row}
+              onPick={onPick}
+            />
           ))}
         </tbody>
       </table>
@@ -124,11 +145,13 @@ interface RowProps {
   readonly row: ProjectStatsView;
   /** The rows its bars are measured against; none for all projects together, which has no bars. */
   readonly rows: readonly ProjectStatsView[];
+  /** The project's colour, for its dot and bars; none for all projects together. */
+  readonly color?: string | undefined;
   readonly picked: boolean;
   readonly onPick: (projectId: string | undefined) => void;
 }
 
-function CompareRow({ row, rows, picked, onPick }: RowProps): ReactElement {
+function CompareRow({ row, rows, color, picked, onPick }: RowProps): ReactElement {
   return (
     <tr className={picked ? 'picked' : undefined} aria-selected={picked}>
       <td>
@@ -139,13 +162,15 @@ function CompareRow({ row, rows, picked, onPick }: RowProps): ReactElement {
             onPick(row.projectId);
           }}
         >
-          {row.name}
+          {color !== undefined && <i className="project-dot" style={{ background: color }} aria-hidden />} {row.name}
         </button>
       </td>
       {STATS_COLUMNS.map((c) => (
         <td key={c.key} className="num">
           {c.text(row)}
-          {rows.length > 0 && <span className="stats-bar" style={{ width: `${String(barPercent(row, c, rows))}%` }} />}
+          {rows.length > 0 && (
+            <span className="stats-bar" style={{ width: `${String(barPercent(row, c, rows))}%`, background: color }} />
+          )}
         </td>
       ))}
     </tr>

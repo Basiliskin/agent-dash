@@ -126,6 +126,7 @@ const ADDED_COLUMNS: readonly { table: string; column: string; definition: strin
   { table: 'cards', column: 'blocked_by', definition: 'TEXT' },
   { table: 'cards', column: 'auto_merge', definition: 'INTEGER NOT NULL DEFAULT 0' },
   { table: 'tasks', column: 'held_start', definition: 'TEXT' },
+  { table: 'projects', column: 'color', definition: 'TEXT' },
   { table: 'tasks', column: 'bumped', definition: 'INTEGER NOT NULL DEFAULT 0' },
 ];
 

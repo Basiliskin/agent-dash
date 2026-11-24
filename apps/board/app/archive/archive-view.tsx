@@ -17,9 +17,10 @@ import {
   togglePicked,
   type ArchiveFilter,
 } from '../../lib/archive';
-import { projectFilterChoices, projectNames } from '../../lib/projects';
+import { projectNames, projectTags, type ProjectTag } from '../../lib/projects';
 import { ActButton } from '../act-button';
 import { PutAwayButtons } from '../board-tile';
+import { ProjectPill } from '../project-pill';
 import { ConfirmButton } from '../confirm-button';
 import { serverApi } from '../server-api';
 import { useShell } from '../shell-data';
@@ -27,14 +28,18 @@ import { usePolling, useServerError } from '../use-polling';
 import { useServerAction, type ServerAction } from '../use-server-action';
 import './archive.css';
 
-/** The archived cards: a search and filters on top, then a row per card with Restore and Delete. */
+/**
+ * The archived cards: a search and filters on top, then a row per card with Restore and Delete. Only the project
+ * picked in the sidebar shows.
+ */
 export function ArchiveView(): ReactElement {
   const shell = useShell();
   const { cards, error, server } = useArchived();
   const [filter, setFilter] = useState<ArchiveFilter>(NO_FILTER);
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const names = projectNames(shell.projects);
-  const shown = filterArchive(cards ?? [], filter, names, shell.now);
+  const tags = projectTags(shell.projects);
+  const shown = filterArchive(cards ?? [], { ...filter, project: shell.project }, names, shell.now);
   const problem = server.error ?? error;
   return (
     <main className="ui archive-page">
@@ -42,7 +47,7 @@ export function ArchiveView(): ReactElement {
         <h1>Archive</h1>
         <span className="dim">{cards && archiveCount(shown.length, cards.length)}</span>
       </header>
-      <ArchiveFilters filter={filter} onFilter={setFilter} projects={projectFilterChoices(shell.projects)} />
+      <ArchiveFilters filter={filter} onFilter={setFilter} />
       {problem !== undefined && <p className="error">{problem}</p>}
       {cards?.length === 0 && (
         <p className="hint archive-empty">No archived cards. Archive a Done card from the Board.</p>
@@ -53,7 +58,7 @@ export function ArchiveView(): ReactElement {
           <ArchiveRow
             key={card.id}
             card={card}
-            project={names.get(card.projectId ?? '')}
+            project={tags.get(card.projectId ?? '')}
             picked={picked.has(card.id)}
             onPick={() => {
               setPicked(togglePicked(picked, card.id));
@@ -80,7 +85,7 @@ function useArchived(): { cards: CardTileView[] | undefined; error: string | und
 
 interface RowProps {
   readonly card: CardTileView;
-  readonly project: string | undefined;
+  readonly project: ProjectTag | undefined;
   readonly picked: boolean;
   readonly onPick: () => void;
   readonly now: Date;
@@ -95,7 +100,10 @@ function ArchiveRow({ card, project, picked, onPick, now, server }: RowProps): R
         <Link href={`/cards/${card.id}`} className="archive-title">
           {card.title}
         </Link>
-        <span className="dim">{[project, pullRequestWords(card)].filter(Boolean).join(' · ')}</span>
+        <span className="dim">
+          {project && <ProjectPill tag={project} />}
+          {pullRequestWords(card)}
+        </span>
       </div>
       <span className="archive-facts">{archivedFacts(card, now)}</span>
       <div className="archive-actions">
@@ -188,10 +196,10 @@ function BulkActions({ cards, server, onDone }: BulkProps): ReactElement {
 interface FiltersProps {
   readonly filter: ArchiveFilter;
   readonly onFilter: (filter: ArchiveFilter) => void;
-  readonly projects: readonly { value: string; label: string }[];
 }
 
-function ArchiveFilters({ filter, onFilter, projects }: FiltersProps): ReactElement {
+/** The search and the page's own filters; the project is picked in the sidebar, for every page. */
+function ArchiveFilters({ filter, onFilter }: FiltersProps): ReactElement {
   return (
     <div className="archive-filters">
       <input
@@ -201,14 +209,6 @@ function ArchiveFilters({ filter, onFilter, projects }: FiltersProps): ReactElem
         value={filter.query}
         onChange={(e) => {
           onFilter({ ...filter, query: e.target.value });
-        }}
-      />
-      <Choice
-        label="Project"
-        value={filter.project}
-        choices={projects}
-        onPick={(project) => {
-          onFilter({ ...filter, project });
         }}
       />
       <Choice

@@ -3,17 +3,17 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { ReactElement } from 'react';
-import type { CapacityView, LessonView, ProjectView } from '@agent-board/events';
+import type { CapacityView, CardTileView, LessonView, ProjectView } from '@agent-board/events';
 import { capacityLine } from '../lib/capacity';
 import { lessonsToReview, waitsForUser } from '../lib/lessons';
 import { NAV_PAGES, activePage, capacityShort, type NavPage } from '../lib/nav';
-import { projectFilterChoices } from '../lib/projects';
+import { sidebarProjects } from '../lib/projects';
 import { HelpDrawer } from './help-drawer';
 import { useShell } from './shell-data';
 import { useAlerts } from './use-alerts';
 
 /**
- * The pages, with a badge on Agents for the agent changes to review, the project the Board shows, help on the page,
+ * The projects to filter every page by, the pages, with a badge on Agents for the agent changes to review, help on the page,
  * how full the board is, and the notifications and sound switches. It shrinks to icons with «.
  */
 export function Sidebar(): ReactElement {
@@ -34,8 +34,13 @@ export function Sidebar(): ReactElement {
           {slim ? '»' : '«'}
         </button>
       </div>
-      {!slim && pathname === '/' && (
-        <ProjectPicker projects={shell.projects} project={shell.project} onPick={shell.setProject} />
+      {!slim && (
+        <ProjectList
+          projects={shell.projects}
+          cards={shell.cards ?? []}
+          project={shell.project}
+          onPick={shell.setProject}
+        />
       )}
       <PageLinks current={activePage(pathname)} slim={slim} lessons={shell.lessons ?? []} />
       <div className="sidebar-foot">
@@ -47,31 +52,42 @@ export function Sidebar(): ReactElement {
   );
 }
 
-interface PickerProps {
+interface ProjectListProps {
   readonly projects: readonly ProjectView[];
+  readonly cards: readonly CardTileView[];
   readonly project: string;
   readonly onPick: (project: string) => void;
 }
 
-/** The project the Board shows: all of them, or one. */
-function ProjectPicker({ projects, project, onPick }: PickerProps): ReactElement {
+/**
+ * The project every page shows, picked from a list: All projects, or one, each with its colour and how many cards it
+ * has on the Board. The pick holds from page to page.
+ */
+function ProjectList({ projects, cards, project, onPick }: ProjectListProps): ReactElement {
   return (
-    <label className="sidebar-project">
-      <span className="sidebar-heading">Project</span>
-      <select
-        aria-label="Project"
-        value={project}
-        onChange={(e) => {
-          onPick(e.target.value);
-        }}
-      >
-        {projectFilterChoices(projects).map((c) => (
-          <option key={c.value} value={c.value}>
-            {c.label}
-          </option>
-        ))}
-      </select>
-    </label>
+    <nav className="sidebar-projects" aria-label="Projects">
+      <span className="sidebar-heading">Projects</span>
+      {sidebarProjects(projects, cards).map((p) => (
+        <button
+          key={p.value}
+          type="button"
+          className={p.value === project ? 'on' : undefined}
+          aria-pressed={p.value === project}
+          title={p.label}
+          onClick={() => {
+            onPick(p.value);
+          }}
+        >
+          <i
+            className={`project-dot${p.color === undefined ? ' all' : ''}`}
+            style={p.color === undefined ? undefined : { background: p.color }}
+            aria-hidden
+          />
+          <span className="sidebar-label">{p.label}</span>
+          <span className="sidebar-count">{p.count}</span>
+        </button>
+      ))}
+    </nav>
   );
 }
 

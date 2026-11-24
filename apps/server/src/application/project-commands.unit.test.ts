@@ -9,6 +9,8 @@ import {
   EditProjectHandler,
   GetProjectsHandler,
   GetProjectsQuery,
+  SetProjectColorCommand,
+  SetProjectColorHandler,
   SetProjectIssuesCommand,
   SetProjectIssuesHandler,
   SetProjectToolServersCommand,
@@ -72,5 +74,14 @@ describe('project commands', () => {
       'tools/playwright.json is not a per-project tool server',
     );
     expect(app.projects.get(made.id).toolServers).toEqual(['db']);
+  });
+
+  it('picks a project’s colour and goes back to the worked-out one', async () => {
+    const app = fakeApp();
+    const made = await app.projects.create(SHOP);
+    const handler = new SetProjectColorHandler(app.projects);
+    expect((await handler.execute(new SetProjectColorCommand(made.id, '#0D9488'))).color).toBe('#0d9488');
+    expect((await handler.execute(new SetProjectColorCommand(made.id, undefined))).color).toBeUndefined();
+    expect(() => handler.execute(new SetProjectColorCommand(made.id, 'teal'))).toThrow('#rrggbb');
   });
 });

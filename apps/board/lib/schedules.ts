@@ -47,6 +47,8 @@ export interface Source {
   /** Unique on the page: the kind and the name. */
   readonly key: string;
   readonly name: string;
+  /** The project its cards go to, by name; absent when its file names none. */
+  readonly project?: string;
   /** When it makes a card, in words. */
   readonly when: string;
   /** The cron time, for a schedule. */
@@ -112,11 +114,14 @@ export const KINDS: readonly Kind[] = [
 
 const problemsOf = (problem: string | undefined): SourceProblem[] => (problem === undefined ? [] : [{ text: problem }]);
 
+const projectOf = (project: string | undefined) => (project === undefined ? {} : { project });
+
 function scheduleSource(view: ScheduleView): Source {
   return {
     kind: 'schedule',
     key: `schedule:${view.name}`,
     name: view.name,
+    ...projectOf(view.project),
     when: view.cron === '' ? 'Cannot read' : (cronWords(view.cron) ?? view.cron),
     ...(view.cron === '' ? {} : { cron: view.cron }),
     makes: makesText(view),
@@ -132,6 +137,7 @@ function webhookSource(view: WebhookView, serverUrl: string): Source {
     kind: 'webhook',
     key: `webhook:${view.name}`,
     name: view.name,
+    ...projectOf(view.project),
     when: view.problem === undefined ? 'When a program calls it' : 'Refuses calls',
     makes: makesText(view),
     nextRuns: [],
@@ -151,6 +157,7 @@ function issueSource(view: IssueSyncView): Source {
     kind: 'issues',
     key: view.project === undefined ? 'issues' : `issues:${view.project}`,
     name: view.project ?? 'GitHub issues',
+    ...projectOf(view.project),
     when: issueWhen(view),
     makes: `a card for each new issue labelled agent-board, ${chain} unless a second label picks the chain, ${view.project === undefined ? 'this repo' : `project ${view.project}`}`,
     nextRuns: [],
@@ -190,6 +197,14 @@ export function sources(
   ];
   const fine = (s: Source) => Number(s.problems.length === 0);
   return all.sort((a, b) => fine(a) - fine(b));
+}
+
+/**
+ * Whether the source makes cards in the project picked in the sidebar, matched by name in any case; with no project
+ * picked (`undefined`) every source shows. One whose file names no project shows only then.
+ */
+export function keepsSource(source: Pick<Source, 'project'>, project: string | undefined): boolean {
+  return project === undefined || source.project?.toLowerCase() === project.toLowerCase();
 }
 
 /** The source the page opens on, or the one picked while it still exists. */

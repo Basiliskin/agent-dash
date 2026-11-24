@@ -28,11 +28,12 @@ export class SqliteProjectStore extends ProjectStore {
       this.db
         .prepare(
           `INSERT INTO projects (id, name, description, folder, archived, issues_on, issues_chain, tool_servers,
-             created_seq)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, (SELECT COUNT(*) FROM projects))
+             color, created_seq)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COUNT(*) FROM projects))
            ON CONFLICT(id) DO UPDATE SET name = excluded.name, description = excluded.description,
              folder = excluded.folder, archived = excluded.archived, issues_on = excluded.issues_on,
-             issues_chain = excluded.issues_chain, tool_servers = excluded.tool_servers`,
+             issues_chain = excluded.issues_chain, tool_servers = excluded.tool_servers,
+             color = excluded.color`,
         )
         .run(
           project.id,
@@ -43,6 +44,7 @@ export class SqliteProjectStore extends ProjectStore {
           project.issues.on ? 1 : 0,
           project.issues.chain,
           JSON.stringify(project.toolServers),
+          project.color ?? null,
         );
       this.db
         .prepare('INSERT INTO domain_events (id, type, card_id, at, body) VALUES (?, ?, ?, ?, ?)')
@@ -67,5 +69,6 @@ function toProject(row: Record<string, SQLOutputValue>): Project {
     archived: row['archived'] === 1,
     issues: { on: row['issues_on'] === 1, chain: String(row['issues_chain']) },
     toolServers: JSON.parse(String(row['tool_servers'])) as string[],
+    ...(typeof row['color'] === 'string' ? { color: row['color'] } : {}),
   };
 }

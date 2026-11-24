@@ -161,6 +161,14 @@ export function parseProjectToolServersBody(body: unknown): string[] {
   return toolServers as string[];
 }
 
+/** Checks the body of `PUT /projects/:id/color`: `{ color }`, a colour such as "#db2777", or null for the worked-out one. */
+export function parseProjectColorBody(body: unknown): string | undefined {
+  const { color } = asObject(body);
+  if (color === null) return undefined;
+  if (typeof color !== 'string') throw new BadRequestException('color must be a colour such as #db2777, or null');
+  return color;
+}
+
 /** Checks the body of `POST /cards/:id/reject`: the comment for the agent, and whether to ask for a lesson. */
 /** A webhook's card as the Schedules page sends it; the domain trims it and checks what a card needs. */
 export function parseTriggerBody(body: unknown): TriggerFields {

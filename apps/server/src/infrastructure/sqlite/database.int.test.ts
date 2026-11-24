@@ -48,8 +48,8 @@ describe('openDatabase', () => {
        INSERT INTO projects VALUES ('p1', 'shop', '', '/code/shop', 0, 0);`,
     );
     old.close();
-    const row = openDatabase(path).prepare('SELECT issues_on, issues_chain, tool_servers FROM projects').get();
-    expect(row).toEqual({ issues_on: 1, issues_chain: 'build', tool_servers: '[]' });
+    const row = openDatabase(path).prepare('SELECT issues_on, issues_chain, tool_servers, color FROM projects').get();
+    expect(row).toEqual({ issues_on: 1, issues_chain: 'build', tool_servers: '[]', color: null });
   });
 
   it('gives tasks from an earlier version no record of their tool servers', () => {

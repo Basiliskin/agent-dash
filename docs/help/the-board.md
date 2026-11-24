@@ -7,6 +7,8 @@ pages: board, archive
 
 The **Board** lists your cards, grouped by where each one is. Chips at the top filter the list: **Needs you**, **Running**, **Queued**, **To merge**, **Done** and **All**. When any card needs you, the board opens on **Needs you**.
 
+A card in a project is tinted with the project's colour and shows its name in a pill. Click a project in the sidebar to see only its cards, here and on the other pages; see [Projects](projects.md).
+
 ## Where a card can be
 
 | Where | What it means |

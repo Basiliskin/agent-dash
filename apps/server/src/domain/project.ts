@@ -12,6 +12,8 @@ export interface Project extends ProjectFields {
   readonly issues: ProjectIssueSettings;
   /** The per-project tool servers ticked on, by name: its cards' tasks get them when their agents name them. */
   readonly toolServers: readonly string[];
+  /** The colour the user picked, `#rrggbb`; absent while the board works one out from the id. */
+  readonly color?: string;
 }
 
 /** A project's new state and the event that explains it. Saved together or not at all. */
@@ -116,6 +118,31 @@ export function setProjectToolServers(
       projectId: project.id,
       actor: USER,
       toolServers,
+    },
+  };
+}
+
+const HEX_COLOR = /^#[0-9a-f]{6}$/;
+
+/**
+ * The user picks the project's colour, `#rrggbb` in any case, or `undefined` to go back to the colour the board works
+ * out from the project's id.
+ */
+export function setProjectColor(project: Project, input: string | undefined, ctx: EventContext): ProjectChange {
+  const color = input?.trim().toLowerCase();
+  if (color !== undefined && !HEX_COLOR.test(color)) throw new DomainError('A colour is written #rrggbb');
+  if (color === project.color) throw new DomainError('The project already has that colour');
+  const rest = { ...project };
+  delete rest.color;
+  return {
+    project: color === undefined ? rest : { ...rest, color },
+    event: {
+      id: ctx.nextId(),
+      type: 'project.color_set',
+      at: ctx.at,
+      projectId: project.id,
+      actor: USER,
+      color: color ?? null,
     },
   };
 }

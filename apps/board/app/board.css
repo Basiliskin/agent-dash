@@ -389,6 +389,12 @@
   outline-offset: 1px;
 }
 
+/* A card in a project takes a light tint of the project's colour; a tone's top border still shows over it. */
+.tile.tinted {
+  background: color-mix(in srgb, var(--pc) 7%, var(--panel));
+  border-color: color-mix(in srgb, var(--pc) 35%, var(--line));
+}
+
 .tile.tone-ok {
   border-top: 3px solid var(--ok);
 }
@@ -408,6 +414,7 @@
 .tile-top {
   display: flex;
   flex-wrap: wrap;
+  align-self: stretch;
   gap: 5px;
 }
 
@@ -418,8 +425,6 @@
 /* The card's project, at the far end of the badges. */
 .tile-project {
   margin-left: auto;
-  font-size: 11px;
-  color: var(--dim);
 }
 
 .tile-title {
@@ -676,37 +681,4 @@
   .board-header .jump-button {
     margin-left: 0;
   }
-}
-
-/* The picked project, shown in the bar while the sidebar is slim; × shows all projects again. */
-.board-header .project-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  max-width: 220px;
-  padding: 2px 4px 2px 10px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  color: var(--dim);
-  font-size: 13px;
-}
-
-.board-header .project-chip strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--ink);
-}
-
-.board-header .project-chip button {
-  padding: 0 6px;
-  border: 0;
-  border-radius: 999px;
-  background: none;
-  color: var(--dim);
-}
-
-.board-header .project-chip button:hover {
-  background: var(--quiet-bg);
-  color: var(--ink);
 }

@@ -5,6 +5,7 @@ import {
   assignProject,
   createProject,
   editProject,
+  setProjectColor,
   setProjectIssues,
   setProjectToolServers,
 } from '../../domain/project.js';
@@ -30,7 +31,12 @@ describe(SqliteProjectStore.name, () => {
     store.save(archiveProject(edited.project, true, context()));
     const issued = setProjectIssues({ ...edited.project, archived: true }, { on: false, chain: 'checker' }, context());
     store.save(issued);
-    store.save(setProjectToolServers(issued.project, ['db'], ['db'], context()));
+    const ticked = setProjectToolServers(issued.project, ['db'], ['db'], context());
+    store.save(ticked);
+    const colored = setProjectColor(ticked.project, '#db2777', context());
+    store.save(colored);
+    expect(store.get(made.project.id)?.color).toBe('#db2777');
+    store.save(setProjectColor(colored.project, undefined, context()));
 
     expect(store.get(made.project.id)).toEqual({
       ...edited.project,
@@ -46,6 +52,8 @@ describe(SqliteProjectStore.name, () => {
       'project.archived',
       'project.issues_set',
       'project.tool_servers_set',
+      'project.color_set',
+      'project.color_set',
     ]);
   });
 

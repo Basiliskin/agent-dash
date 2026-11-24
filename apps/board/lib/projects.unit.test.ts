@@ -9,11 +9,17 @@ import {
   initialProjectPane,
   keepsProject,
   pickedProject,
-  pickedProjectName,
+  PROJECT_COLORS,
+  autoColor,
+  colorChoiceLabel,
+  pickedProjectTag,
   projectChoices,
-  projectFilterChoices,
+  projectColor,
   projectLine,
   projectNames,
+  projectTags,
+  projectTagsByName,
+  sidebarProjects,
   projectsHeadline,
 } from './projects';
 
@@ -76,9 +82,15 @@ describe('keepsProject', () => {
   });
 });
 
-describe('projectFilterChoices', () => {
-  it('lists all projects, then active ones and archived ones that still have cards', () => {
-    expect(projectFilterChoices(ALL).map((c) => c.label)).toEqual(['All projects', 'shop', 'old (archived)', 'docs']);
+describe('sidebarProjects', () => {
+  it('lists all projects, then active ones and archived ones that still have cards, each with its colour and count', () => {
+    const cards = [{ projectId: 'shop' }, { projectId: 'shop' }, {}];
+    expect(sidebarProjects(ALL, cards)).toEqual([
+      { value: ANY_PROJECT, label: 'All projects', count: 3 },
+      { value: 'shop', label: 'shop', color: projectColor(SHOP), count: 2 },
+      { value: 'old', label: 'old (archived)', color: projectColor(OLD), count: 0 },
+      { value: 'docs', label: 'docs', color: projectColor(DOCS), count: 0 },
+    ]);
   });
 
   it('says which projects the board can show and how each is named there', () => {
@@ -86,14 +98,56 @@ describe('projectFilterChoices', () => {
   });
 });
 
-describe('pickedProjectName', () => {
-  it('names the project the board is filtered to, and nothing when it shows all', () => {
-    expect(pickedProjectName([project('shop', { name: 'Shop' })], 'shop')).toBe('Shop');
-    expect(pickedProjectName(ALL, ANY_PROJECT)).toBeUndefined();
+describe('projectColor', () => {
+  it('takes the picked colour, else always the same palette colour for the same id', () => {
+    expect(projectColor({ id: 'shop', color: '#123456' })).toBe('#123456');
+    expect(projectColor({ id: 'shop' })).toBe(autoColor('shop'));
+    expect(PROJECT_COLORS).toContain(autoColor('shop'));
+    expect(autoColor('')).toBe(PROJECT_COLORS[0]);
+  });
+
+  it('spreads ids over the palette', () => {
+    const ids = Array.from({ length: 40 }, (_, i) => `project-${String(i)}`);
+    expect(new Set(ids.map(autoColor)).size).toBeGreaterThan(4);
+  });
+});
+
+describe('colorChoiceLabel', () => {
+  it('names the Auto choice and each palette colour', () => {
+    expect(colorChoiceLabel(undefined)).toBe('Auto: worked out from the project');
+    expect(colorChoiceLabel('#db2777')).toBe('Colour #db2777');
+  });
+});
+
+describe('projectTags', () => {
+  it('finds a project’s name and colour by its id', () => {
+    expect(projectTags([project('shop', { name: 'Shop', color: '#000000' })]).get('shop')).toEqual({
+      name: 'Shop',
+      color: '#000000',
+    });
+  });
+});
+
+describe('projectTagsByName', () => {
+  it('finds a project’s name and colour by its name in lower case', () => {
+    expect(projectTagsByName([project('p1', { name: 'Shop' })]).get('shop')).toEqual({
+      name: 'Shop',
+      color: autoColor('p1'),
+    });
+  });
+});
+
+describe('pickedProjectTag', () => {
+  it('names and colours the project every page is filtered to, and nothing when they show all', () => {
+    expect(pickedProjectTag([project('shop', { name: 'Shop' })], 'shop')).toEqual({
+      name: 'Shop',
+      color: autoColor('shop'),
+    });
+    expect(pickedProjectTag(ALL, ANY_PROJECT)).toBeUndefined();
   });
 
   it('falls back to the id while the projects are not read yet', () => {
-    expect(pickedProjectName([], 'shop')).toBe('shop');
+    expect(pickedProjectTag([], 'shop')).toEqual({ name: 'shop', color: autoColor('shop') });
   });
 });
 

@@ -7,6 +7,7 @@ import {
   CreateProjectCommand,
   EditProjectCommand,
   GetProjectsQuery,
+  SetProjectColorCommand,
   SetProjectIssuesCommand,
   SetProjectToolServersCommand,
 } from '../../application/project-commands.js';
@@ -14,6 +15,7 @@ import { BoardErrorFilter } from './board-error.filter.js';
 import {
   parseDeleteBranchesBody,
   parseProjectBody,
+  parseProjectColorBody,
   parseProjectIssuesBody,
   parseProjectToolServersBody,
 } from './request-bodies.js';
@@ -70,6 +72,12 @@ export class ProjectsController {
   @Put(':id/tool-servers')
   setToolServers(@Param('id') id: string, @Body() body: unknown): Promise<ProjectView> {
     return this.commands.execute(new SetProjectToolServersCommand(id, parseProjectToolServersBody(body)));
+  }
+
+  /** Picks the project's colour, `{ color: "#rrggbb" }`, or `{ color: null }` for the one worked out from its id. */
+  @Put(':id/color')
+  setColor(@Param('id') id: string, @Body() body: unknown): Promise<ProjectView> {
+    return this.commands.execute(new SetProjectColorCommand(id, parseProjectColorBody(body)));
   }
 
   /** The project's local `task/*` branches, each with whether it is safe to delete; refused for an archived project. */

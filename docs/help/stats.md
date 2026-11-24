@@ -9,7 +9,7 @@ The **Stats** page shows how each project went over the last **7 days**, **30 da
 
 ## Compare projects
 
-The table has a row per project, with **All projects** on top. All projects also counts cards that are in no project. Click a column's name to sort by it, highest first. Click a project's name to show its details below the table.
+The table has a row per project, with **All projects** on top. All projects also counts cards that are in no project. Click a column's name to sort by it, highest first. Click a project's name to show its details below the table; that also picks the project in the sidebar, so the other pages show only it too ([Projects](projects.md)). Click **All projects** to go back.
 
 | Column | What it counts |
 | --- | --- |

@@ -6,6 +6,7 @@ import {
   assignProject,
   createProject,
   editProject,
+  setProjectColor,
   setProjectIssues,
   setProjectToolServers,
   type Project,
@@ -126,6 +127,13 @@ export class Projects implements OnModuleInit {
   /** Ticks the project's per-project tool servers on; `perProject` names those in `tools/` now. */
   setToolServers(id: ProjectId, ticked: readonly string[], perProject: readonly string[]): Project {
     const change = setProjectToolServers(this.get(id), ticked, perProject, this.cards.context());
+    this.store.save(change);
+    return change.project;
+  }
+
+  /** Picks the project's colour, `#rrggbb`, or with `undefined` goes back to the one worked out from its id. */
+  setColor(id: ProjectId, color: string | undefined): Project {
+    const change = setProjectColor(this.get(id), color, this.cards.context());
     this.store.save(change);
     return change.project;
   }

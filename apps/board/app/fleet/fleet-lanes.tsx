@@ -3,26 +3,31 @@
 import Link from 'next/link';
 import type { ReactElement, ReactNode } from 'react';
 import type { FleetTaskView, FleetView } from '@agent-board/events';
-import { byUrgency, duration, queueNote, troubles } from '../../lib/fleet';
+import { byUrgency, duration, otherRunningLine, queueNote, troubles, type ProjectFleet } from '../../lib/fleet';
 
 interface LanesProps {
   readonly fleet: FleetView;
+  /** The tasks and queue of the project picked in the sidebar; slots count every project's. */
+  readonly kept: ProjectFleet;
   readonly picked: string | undefined;
   readonly onPick: (taskId: string) => void;
 }
 
 /** The tasks in lanes: Running in its slots, Paused, and the Ready cards up next with what each waits for. */
-export function FleetLanes({ fleet, picked, onPick }: LanesProps): ReactElement {
-  const ordered = byUrgency(fleet.tasks);
+export function FleetLanes({ fleet, kept, picked, onPick }: LanesProps): ReactElement {
+  const ordered = byUrgency(kept.tasks);
   const running = ordered.filter((t) => t.status === 'running');
   const paused = ordered.filter((t) => t.status === 'paused');
-  const free = Math.max(0, fleet.capacity.limit - running.length);
+  const busy = running.length + kept.otherRunning;
+  const free = Math.max(0, fleet.capacity.limit - busy);
+  const others = otherRunningLine(kept.otherRunning);
   const now = new Date();
   const pick = (t: FleetTaskView) => <Pick key={t.taskId} task={t} on={t.taskId === picked} onPick={onPick} />;
   return (
     <nav className="fleet-lanes">
-      <Lane title={`Running · ${String(running.length)} of ${String(fleet.capacity.limit)} slots`}>
+      <Lane title={`Running · ${String(busy)} of ${String(fleet.capacity.limit)} slots`}>
         {running.map(pick)}
+        {others !== undefined && <div className="fleet-free">{others}</div>}
         {Array.from({ length: free }, (_, i) => (
           <div key={i} className="fleet-free">
             free slot
@@ -30,8 +35,8 @@ export function FleetLanes({ fleet, picked, onPick }: LanesProps): ReactElement 
         ))}
       </Lane>
       <Lane title={`Paused · ${String(paused.length)}`}>{paused.map(pick)}</Lane>
-      <Lane title={`Up next from Ready · ${String(fleet.queue.length)}`}>
-        {fleet.queue.map((card) => (
+      <Lane title={`Up next from Ready · ${String(kept.queue.length)}`}>
+        {kept.queue.map((card) => (
           <Link key={card.cardId} className="fleet-queued" href={`/cards/${card.cardId}`}>
             {card.cardTitle}
             <small className="dim">{queueNote(card, now)}</small>

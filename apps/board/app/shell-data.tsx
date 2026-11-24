@@ -17,6 +17,8 @@ export interface ShellData {
   readonly capacity: CapacityView | undefined;
   readonly lessons: LessonView[] | undefined;
   readonly projects: ProjectView[];
+  /** Reads the projects again, such as after one's colour is picked on the Projects page. */
+  readonly reloadProjects: () => void;
   readonly now: Date;
   readonly error: string | undefined;
   readonly clearError: () => void;
@@ -24,6 +26,7 @@ export interface ShellData {
   readonly refresh: () => void;
   /** Reads the cards, capacity and lessons again now; settles once they are in. */
   readonly reload: () => Promise<void>;
+  /** The project every page is filtered to, picked in the sidebar; it holds from page to page. */
   readonly project: string;
   readonly setProject: (project: string) => void;
   /** Whether the sidebar shows only icons. */
@@ -126,10 +129,14 @@ function useShellData(): ShellData {
   const { failed } = poll;
   const { cards, capacity, lessons, now, reload, refresh } = usePolledBoard(poll);
 
+  const reloadProjects = useCallback(() => {
+    serverApi.projects().then(setProjects, failed);
+  }, [failed]);
+
   // Read again on each page change, so a project made on the Projects page shows on the Board.
   useEffect(() => {
-    serverApi.projects().then(setProjects, failed);
-  }, [failed, pathname]);
+    reloadProjects();
+  }, [reloadProjects, pathname]);
 
   // The New card form belongs to the Board: leaving it (say, through Jump while the form is open) closes the form, so
   // it does not pop up on the next visit.
@@ -142,6 +149,7 @@ function useShellData(): ShellData {
     capacity,
     lessons,
     projects,
+    reloadProjects,
     now,
     error: error ?? poll.error,
     clearError: clear,
