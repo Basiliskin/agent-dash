@@ -64,14 +64,17 @@ export class UpdatePullRequestHandler implements ICommandHandler<UpdatePullReque
     if (outcome === 'updated') {
       return { outcome, base, card: toSummaryView(this.cards.save(branchUpdated(card, base, this.cards.context()))) };
     }
-    return { outcome, base, card: this.reopen(card, base, rejectionTarget(card, canChangeFiles).agent) };
+    return { outcome, base, card: await this.reopen(card, base, rejectionTarget(card, canChangeFiles).agent) };
   }
 
-  /** Adds the task that resolves the conflicts and starts it, as long as the card may still spend. */
-  private reopen(card: Card, base: string, agent: string): CardSummaryView {
+  /**
+   * Adds the task that resolves the conflicts and starts it ahead of every other card, as long as the card may still
+   * spend.
+   */
+  private async reopen(card: Card, base: string, agent: string): Promise<CardSummaryView> {
     this.chain.requireCostRoom(card);
     const task = conflictTask(this.cards.newId(), agent, base);
     const change = reopenForConflicts(card, task, this.scheduler.plan(card, task), this.cards.context());
-    return toSummaryView(this.scheduler.restart(change, { kind: 'launch' }));
+    return toSummaryView(await this.scheduler.restartFirst(change, { kind: 'launch' }));
   }
 }
