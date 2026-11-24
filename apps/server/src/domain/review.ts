@@ -263,13 +263,46 @@ function requeued(card: Card, task: Task, rejectionEventId: string, ctx: EventCo
   };
 }
 
-/** The draft pull request's title and description: the card's goal and each finished task's handoff note. */
-export function pullRequestText(card: Card): { title: string; body: string } {
+/** GitHub refuses a pull request description over 65,536 characters; this leaves room to spare. */
+export const PULL_REQUEST_BODY_LIMIT = 60_000;
+
+const CUT_MARK = '\n\n_…cut to fit GitHub’s limit. The full text is on the card._';
+
+/**
+ * The draft pull request's title and description: the card's goal and each finished task's handoff note.
+ * When that is longer than `limit`, the oldest notes are left out first; the goal and the last note always stay,
+ * and are themselves cut if they alone are too long.
+ */
+export function pullRequestText(card: Card, limit = PULL_REQUEST_BODY_LIMIT): { title: string; body: string } {
   taskToApprove(card);
   const notes = card.tasks.flatMap((t) => (t.status === 'done' && t.handoffNote ? [{ t, note: t.handoffNote }] : []));
-  const sections = notes.flatMap(({ t, note }) => {
+  const sections = notes.map(({ t, note }) => {
     const heading = notes.length > 1 ? [`# ${t.agent}: ${t.title}`] : [];
-    return [...heading, '## Done', note.done, '## Found', note.found, '## Left', note.left, '## Risks', note.risks];
+    return [
+      ...heading,
+      '## Done',
+      note.done,
+      '## Found',
+      note.found,
+      '## Left',
+      note.left,
+      '## Risks',
+      note.risks,
+    ].join('\n\n');
   });
-  return { title: card.title, body: ['## Goal', card.goal.trim(), ...sections].join('\n\n') };
+  const goal = ['## Goal', card.goal.trim()].join('\n\n');
+  return { title: card.title, body: fitBody(goal, sections, limit) };
+}
+
+function fitBody(goal: string, sections: string[], limit: number): string {
+  for (let dropped = 0; dropped < sections.length; dropped++) {
+    const left =
+      dropped > 0
+        ? [`_${String(dropped)} earlier handoff note(s) left out to fit GitHub’s limit. They are on the card._`]
+        : [];
+    const body = [goal, ...left, ...sections.slice(dropped)].join('\n\n');
+    if (body.length <= limit) return body;
+  }
+  const body = [goal, ...sections.slice(-1)].join('\n\n');
+  return body.length <= limit ? body : body.slice(0, limit - CUT_MARK.length) + CUT_MARK;
 }

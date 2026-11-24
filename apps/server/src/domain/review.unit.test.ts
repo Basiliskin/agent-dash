@@ -24,6 +24,7 @@ import {
   branchOf,
   approveCard,
   continueChain,
+  PULL_REQUEST_BODY_LIMIT,
   pullRequestText,
   rejectCard,
   rejectionTarget,
@@ -259,6 +260,38 @@ describe('pullRequestText', () => {
       tasks: card.tasks.map((t) => ({ id: t.id, agent: t.agent, title: t.title, status: t.status, ...WORKSPACE })),
     };
     expect(pullRequestText(noNote).body).toBe('## Goal\n\nAdd GET /hello');
+  });
+
+  it('keeps the whole text when it fits the limit', () => {
+    const full = pullRequestText(finishedChain()).body;
+    expect(pullRequestText(finishedChain(), full.length).body).toBe(full);
+  });
+
+  it('leaves out the oldest notes first, keeping the goal and the last note, and says so', () => {
+    const full = pullRequestText(finishedChain()).body;
+    const body = pullRequestText(finishedChain(), full.length - 1).body;
+    expect(body).toContain('## Goal');
+    expect(body).not.toContain('# builder: Build it');
+    expect(body).toContain('# reviewer: Review it');
+    expect(body).toContain('1 earlier handoff note(s) left out');
+    expect(body.length).toBeLessThan(full.length);
+  });
+
+  it('cuts the goal and the last note when they alone are too long', () => {
+    const body = pullRequestText(finishedChain(), 120).body;
+    expect(body).toHaveLength(120);
+    expect(body.startsWith('## Goal')).toBe(true);
+    expect(body).toMatch(/The full text is on the card\._$/);
+  });
+
+  it('keeps a real description under GitHub’s 65,536 characters', () => {
+    const card = finishedChain();
+    const long = 'x'.repeat(40_000);
+    const big = {
+      ...card,
+      tasks: card.tasks.map((t) => (t.handoffNote ? { ...t, handoffNote: { ...t.handoffNote, done: long } } : t)),
+    };
+    expect(pullRequestText(big).body.length).toBeLessThanOrEqual(PULL_REQUEST_BODY_LIMIT);
   });
 });
 
