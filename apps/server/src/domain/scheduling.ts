@@ -1,6 +1,6 @@
 import type { IsoTimestamp, QueuedCardView } from '@agent-board/events';
 import { nextTask, type Card } from './card.js';
-import { resumeQueue } from './control.js';
+import { activeTask, resumeQueue } from './control.js';
 
 /** The latest plan usage a session reported. */
 export interface PlanUsage {
@@ -38,6 +38,26 @@ export function mustWaitForSlot(
 ): boolean {
   if (heldForUsage(usage, limits, now)) return true;
   return runningCount(cards) >= limits.maxRunning || resumeQueue(cards).length > 0;
+}
+
+/** How far through its chain a card is: the share of its tasks that are done, cancelled ones left out. */
+function progress(card: Card): number {
+  const counted = card.tasks.filter((t) => t.status !== 'cancelled');
+  return counted.filter((t) => t.status === 'done').length / counted.length;
+}
+
+/**
+ * The running card to pause so a conflict task from To merge can have its slot: the one least far through its chain,
+ * and of those the one that started last. Never another card's conflict task; none when every running card has one.
+ */
+export function cardToBump(cards: readonly Card[]): Card | undefined {
+  return cards
+    .filter((card) => {
+      const task = card.column === 'running' ? activeTask(card) : undefined;
+      return task?.status === 'running' && task.updatesFrom === undefined;
+    })
+    .map((card) => ({ card, done: progress(card) }))
+    .sort((a, b) => a.done - b.done || (b.card.readyAt ?? '').localeCompare(a.card.readyAt ?? ''))[0]?.card;
 }
 
 /**

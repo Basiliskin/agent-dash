@@ -22,7 +22,7 @@ A card past its budget shows **Raise limit** in its review panel. It gives that 
 
 ## How many run at once
 
-Three cards run at once by default; the others wait in Ready. A card you send back, answer or pass at a checkpoint waits for a slot too, ahead of Ready. New starts also wait while your five-hour plan usage is at 80% or more. The foot of the sidebar shows both, for example "Running 2 of 3 · plan usage 45%". To change these, see [Server settings](server-settings.md).
+Three cards run at once by default; the others wait in Ready. A card you send back, answer or pass at a checkpoint waits for a slot too, ahead of Ready. A conflict task from **Update from main** does not wait: it pauses the running card least far through its chain, which resumes first once a slot frees ([A card does not start](card-does-not-start.md)). New starts also wait while your five-hour plan usage is at 80% or more. The foot of the sidebar shows both, for example "Running 2 of 3 · plan usage 45%". To change these, see [Server settings](server-settings.md).
 
 ## What a card cost
 

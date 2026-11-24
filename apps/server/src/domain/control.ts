@@ -1,4 +1,4 @@
-import type { BoardEvent, IsoTimestamp, TaskId } from '@agent-board/events';
+import type { BoardEvent, CardId, IsoTimestamp, TaskId } from '@agent-board/events';
 import {
   DomainError,
   SERVER,
@@ -35,6 +35,7 @@ function unqueued(task: Task): Task {
   const rest: { -readonly [K in keyof Task]: Task[K] } = { ...task };
   delete rest.resumeRequestedAt;
   delete rest.heldStart;
+  delete rest.bumped;
   return rest;
 }
 
@@ -77,6 +78,26 @@ export function pauseTask(card: Card, runMs: number, ctx: EventContext): Change 
       {
         ...{ id: ctx.nextId(), at: ctx.at, cardId: card.id, actor: USER, taskId, agent },
         ...{ type: 'task.paused', from: 'running', to: 'paused', sessionId, ranMs },
+      },
+    ],
+  };
+}
+
+/**
+ * running → paused by the server, to give the slot to card `byCardId`'s conflict task. The task is queued to resume in
+ * its own session at once, ahead of held tasks and Ready cards, so it goes on as soon as a slot frees.
+ */
+export function bumpTask(card: Card, runMs: number, byCardId: CardId, ctx: EventContext): Change {
+  const task = taskIn(card, 'running', 'bump');
+  const ranMs = (task.ranMs ?? 0) + Math.max(0, runMs);
+  const bumped: Task = { ...task, status: 'paused', ranMs, resumeRequestedAt: ctx.at, bumped: true };
+  const { id: taskId, agent, sessionId } = task;
+  return {
+    card: { ...card, tasks: replaceTask(card.tasks, bumped) },
+    events: [
+      {
+        ...{ id: ctx.nextId(), at: ctx.at, cardId: card.id, actor: SERVER, taskId, agent },
+        ...{ type: 'task.bumped', from: 'running', to: 'paused', sessionId, ranMs, byCardId },
       },
     ],
   };
@@ -146,13 +167,23 @@ export function neverStarted(task: Task): boolean {
   return task.failure?.kind === 'stopped_by_user' && task.failure.beforeStart === true;
 }
 
-/** Paused tasks the user asked to resume, oldest request first. */
+/** Where a waiting task stands in the resume queue: conflict tasks first, then bumped tasks, then the rest. */
+function resumeRank(task: Task): number {
+  if (task.updatesFrom !== undefined) return 0;
+  return task.bumped === true ? 1 : 2;
+}
+
+/**
+ * Paused tasks waiting to resume, in the order they go on: a held conflict task from To merge first, then tasks bumped
+ * to make room for one, then the rest; each group oldest request first.
+ */
 export function resumeQueue(cards: readonly Card[]): Card[] {
   return cards
     .flatMap((card) => {
-      const at = card.column === 'running' ? activeTask(card)?.resumeRequestedAt : undefined;
-      return at === undefined ? [] : [{ card, at }];
+      const task = card.column === 'running' ? activeTask(card) : undefined;
+      const at = task?.resumeRequestedAt;
+      return task === undefined || at === undefined ? [] : [{ card, at, rank: resumeRank(task) }];
     })
-    .sort((a, b) => a.at.localeCompare(b.at))
+    .sort((a, b) => a.rank - b.rank || a.at.localeCompare(b.at))
     .map(({ card }) => card);
 }

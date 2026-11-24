@@ -1,6 +1,6 @@
 /** Events that change a task's status. Types only. */
 
-import type { EventId, HandoffNote, Question, TaskFailureReason } from './base.js';
+import type { CardId, EventId, HandoffNote, Question, TaskFailureReason } from './base.js';
 import type { AgentActor, ServerActor, TaskTransition, UserActor } from './envelope.js';
 
 // ---------------------------------------------------------------------------
@@ -60,6 +60,19 @@ export interface TaskResumeRequested extends TaskTransition<'task.resume_request
  */
 export interface TaskHeld extends TaskTransition<'task.held', 'running', 'paused', ServerActor> {
   sessionId: string;
+}
+
+/**
+ * running → paused. Every slot was taken when a card in To merge reopened with a conflict task, so the server paused
+ * this task, the least far through its chain, to give the conflict task its slot. It resumes in its own session ahead
+ * of held tasks and Ready cards once a slot frees.
+ */
+export interface TaskBumped extends TaskTransition<'task.bumped', 'running', 'paused', ServerActor> {
+  sessionId: string;
+  /** How long the task has run in all, so its time limit counts only time actually running. */
+  ranMs: number;
+  /** The card whose conflict task took the slot. */
+  byCardId: CardId;
 }
 
 /** running, paused or asking → failed. The user stopped the task for good; the card goes to Needs review. */
@@ -149,6 +162,7 @@ export type TaskEvent =
   | TaskPaused
   | TaskResumeRequested
   | TaskHeld
+  | TaskBumped
   | TaskKilled
   | TaskReopened
   | TaskFixRequested
