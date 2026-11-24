@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { Card, Task } from './card.js';
-import { cardsToStart, heldForUsage, mustWaitForSlot, queuedCards, readyQueue, runningCount } from './scheduling.js';
+import {
+  cardToBump,
+  cardsToStart,
+  heldForUsage,
+  mustWaitForSlot,
+  queuedCards,
+  readyQueue,
+  runningCount,
+} from './scheduling.js';
 
 const NOW = '2026-11-13T12:00:00.000Z';
 const limits = { maxRunning: 2, usageHold: 0.8 };
@@ -94,6 +102,37 @@ describe('cardsToStart with paused tasks', () => {
       'second',
       'ready',
     ]);
+  });
+});
+
+describe('cardToBump', () => {
+  const task = (status: Task['status'], extra: Partial<Task> = {}): Task => ({
+    ...{ id: `t-${status}`, agent: 'builder', title: 'T', status },
+    ...extra,
+  });
+  const chain = (id: string, readyAt: string, ...tasks: Task[]): Card => ({ ...card(id, 'running', readyAt), tasks });
+
+  it('picks the running card least far through its chain, the one that started last among equals', () => {
+    const halfway = chain('halfway', '2026-11-13T09:00:00.000Z', task('done'), task('running'));
+    const early = chain('early', '2026-11-13T09:00:00.000Z', task('running'), task('pending'), task('cancelled'));
+    const later = chain('later', '2026-11-13T10:00:00.000Z', task('running'), task('pending'));
+    expect(cardToBump([halfway, early, later])?.id).toBe('later');
+    expect(cardToBump([halfway, early])?.id).toBe('early');
+    const noReady = chain('no-ready', '', task('running'));
+    expect(cardToBump([noReady, early])?.id).toBe('early');
+    expect(cardToBump([early, noReady])?.id).toBe('early');
+  });
+
+  it('never bumps a paused task, a card not running, or another conflict task', () => {
+    const conflict = chain(
+      'conflict',
+      '2026-11-13T09:00:00.000Z',
+      task('done'),
+      task('running', { updatesFrom: 'main' }),
+    );
+    expect(
+      cardToBump([conflict, paused('p'), card('r', 'ready'), { ...card('x', 'running'), tasks: [] }]),
+    ).toBeUndefined();
   });
 });
 

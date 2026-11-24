@@ -296,6 +296,7 @@ const PLAIN_TASK = {
   'task.paused': 'Paused by you',
   'task.resume_requested': 'Asked to resume',
   'task.held': 'Waits for a slot, or for plan usage to drop',
+  'task.bumped': 'Paused to give its slot to a conflict task from To merge; resumes first',
   'task.killed': 'Stopped by you',
   'task.reopened': 'Reopened with the review comment',
   'task.requeued': 'Will run again after the rework',

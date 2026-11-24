@@ -51,6 +51,8 @@ export interface Task {
   readonly resumeRequestedAt?: IsoTimestamp;
   /** How a restart held for a slot starts once one frees: a new session, or its own session with this input. */
   readonly heldStart?: HeldStart;
+  /** The server paused the running task to give its slot to a conflict task; it resumes ahead of held tasks. */
+  readonly bumped?: true;
   /** The card stops for the user's review after this task, and what the next task starts from. */
   readonly checkpoint?: CheckpointThen;
   /** The user's note when they passed or stopped at this checkpoint, and the record of its work. */

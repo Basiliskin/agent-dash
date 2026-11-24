@@ -367,6 +367,14 @@ const EVENTS: [BoardEvent, string][] = [
   [
     {
       ...task('b', 'builder'),
+      ...{ at: '15', type: 'task.bumped', actor: server, from: 'running', to: 'paused' },
+      ...{ sessionId: 's', ranMs: 1, byCardId: 'merging' },
+    },
+    'Paused to give its slot to a conflict task from To merge; resumes first',
+  ],
+  [
+    {
+      ...task('b', 'builder'),
       at: '15',
       type: 'task.tool_servers_picked',
       actor: server,

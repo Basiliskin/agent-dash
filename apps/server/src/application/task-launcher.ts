@@ -126,6 +126,11 @@ export class TaskLauncher {
     }
   }
 
+  /** Stops the task's session, if it has one running, and resolves once it has exited. */
+  stop(taskId: string): Promise<boolean> {
+    return this.runner.stop(taskId);
+  }
+
   /** Calls `listener` each time a task finishes or fails, so waiting cards can take its slot. */
   whenTaskSettles(listener: () => void): void {
     this.session.onTaskSettled(listener);

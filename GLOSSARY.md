@@ -176,6 +176,10 @@ _Avoid_: Suspend
 A card restarted from Needs review or Done, by the user or Auto, while every slot is taken or plan usage holds new starts. Its task waits as paused, ahead of Ready cards, and starts once a slot frees: in a new session, or in its own session with the answers or comment it was restarted with. The user did not pause it.
 _Avoid_: Queued (that is a Ready card waiting), suspended
 
+**Bumped**:
+A running task the server paused to give its slot to a card from To merge whose Update from main hit conflicts, when every slot was taken. The board bumps the running card least far through its chain, never another conflict task. The bumped task resumes in its own session as soon as a slot frees, ahead of held tasks and Ready cards. The user did not pause it.
+_Avoid_: Preempted, evicted
+
 **Kill**:
 The user stopping a running or paused task for good. The task fails and the card goes to review. A held task that never started is sent back in a new session, since it has none to continue.
 _Avoid_: Cancel (that word is for pending tasks a plan edit removes), abort

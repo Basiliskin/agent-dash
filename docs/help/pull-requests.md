@@ -35,7 +35,7 @@ Auto merge checks only what GitHub reports. A repo with no checks merges as soon
 
 ## Update from main
 
-When a pull request falls behind the branch it merges into, **Update from main** brings it up to date. A clean merge is pushed to the pull request. If there are conflicts, the card goes back to work with a task that resolves them, and stops for your review again.
+When a pull request falls behind the branch it merges into, **Update from main** brings it up to date. A clean merge is pushed to the pull request. If there are conflicts, the card goes back to work with a task that resolves them, and stops for your review again. That task starts at once even when every slot is taken: the board pauses the running card least far through its chain and resumes it first when a slot frees.
 
 ## Issues
 

@@ -184,8 +184,8 @@ export class SqliteCardStore extends CardStore {
       .prepare(
         `INSERT INTO tasks (id, card_id, position, agent, title, status, session_id, worktree_path, branch, handoff_note,
            failure, resumed, ran_ms, resume_requested_at, checkpoint, checkpoint_passed, fix_asked, updates_from,
-           questions, send_back_draft, tool_servers, held_start)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           questions, send_back_draft, tool_servers, held_start, bumped)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET position = excluded.position, title = excluded.title, status = excluded.status,
            session_id = excluded.session_id, worktree_path = excluded.worktree_path, branch = excluded.branch,
            handoff_note = excluded.handoff_note, failure = excluded.failure, resumed = excluded.resumed,
@@ -193,7 +193,7 @@ export class SqliteCardStore extends CardStore {
            checkpoint = excluded.checkpoint, checkpoint_passed = excluded.checkpoint_passed,
            fix_asked = excluded.fix_asked, updates_from = excluded.updates_from, questions = excluded.questions,
            send_back_draft = excluded.send_back_draft, tool_servers = excluded.tool_servers,
-           held_start = excluded.held_start`,
+           held_start = excluded.held_start, bumped = excluded.bumped`,
       )
       .run(
         task.id,
@@ -218,6 +218,7 @@ export class SqliteCardStore extends CardStore {
         jsonOrNull(task.sendBackDraft),
         jsonOrNull(task.toolServers),
         jsonOrNull(task.heldStart),
+        Number(task.bumped === true),
       );
   }
 
@@ -275,6 +276,7 @@ function toTask(row: Row): Task {
     ...optionalJson<SendBackDraft>('sendBackDraft', row['send_back_draft']),
     ...optionalJson<TaskToolServers>('toolServers', row['tool_servers']),
     ...optionalJson<HeldStart>('heldStart', row['held_start']),
+    ...(row['bumped'] === 1 ? { bumped: true } : {}),
   };
 }
 

@@ -3,6 +3,7 @@ import type { BoardEvent } from '@agent-board/events';
 import type { Card, Task } from './card.js';
 import {
   activeTask,
+  bumpTask,
   continuePausedTask,
   killTask,
   pauseTask,
@@ -42,6 +43,41 @@ describe('pauseTask', () => {
   it('refuses a card that is not Running or has no running task', () => {
     expect(() => pauseTask(backlogCard(), 0, context())).toThrow('it is in backlog, not running');
     expect(() => pauseTask(paused(), 0, context())).toThrow('no task is running');
+  });
+});
+
+describe('bumpTask', () => {
+  it('pauses the running task for another card’s conflict task, queued to resume first', () => {
+    const { card, events } = bumpTask(runningCard(BUILD), 60_000, 'merging', laterContext());
+    expect(card.tasks[0]).toMatchObject({
+      status: 'paused',
+      ranMs: 60_000,
+      resumeRequestedAt: laterContext().at,
+      bumped: true,
+    });
+    expect(events).toMatchObject([
+      {
+        ...{ type: 'task.bumped', from: 'running', to: 'paused', actor: { kind: 'server' } },
+        ...{ sessionId: 'session-1', ranMs: 60_000, byCardId: 'merging' },
+      },
+    ]);
+    const asked = { ...waiting(), id: 'asked' };
+    expect(resumeQueue([asked, { ...card, id: 'bumped' }]).map((c) => c.id)).toEqual(['bumped', 'asked']);
+    const resumed = continuePausedTask(card, context()).card.tasks[0];
+    expect(resumed?.status).toBe('running');
+    expect(resumed).not.toHaveProperty('bumped');
+    expect(bumpTask(runningCard(BUILD), -5, 'merging', context()).card.tasks[0]?.ranMs).toBe(0);
+  });
+
+  it('puts a held conflict task ahead of bumped tasks', () => {
+    const bumped = { ...bumpTask(runningCard(BUILD), 0, 'merging', context()).card, id: 'bumped' };
+    const conflict = runningCard([{ agent: 'builder', title: 'Merge' }]);
+    const held = holdForSlot(
+      { card: { ...conflict, tasks: conflict.tasks.map((t) => ({ ...t, updatesFrom: 'main' })) }, events: [] },
+      { kind: 'launch' },
+      laterContext(),
+    ).card;
+    expect(resumeQueue([bumped, { ...held, id: 'merging' }]).map((c) => c.id)).toEqual(['merging', 'bumped']);
   });
 });
 
