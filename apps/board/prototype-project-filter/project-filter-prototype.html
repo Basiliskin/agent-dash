@@ -1,0 +1,271 @@
+<!doctype html>
+<!--
+  PROTOTYPE — throwaway, not production code.
+  Question: where should one project filter live so it holds on every page (Board, Archive, Fleet, Stats, Schedules),
+  and which coloured project badge on a card reads best?
+  Open this file in a browser. Switch the filter placement, the badge style and the colour source at the top.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>PROTOTYPE · Project filter and coloured badge</title>
+<style>
+  :root {
+    --bg: #f6f6f8; --panel: #fff; --ink: #18181b; --dim: #6b6b76; --line: #e4e4e7; --accent: #4f46e5;
+    --ok: #15803d; --ok-bg: #dcfce7; --warn: #b45309; --warn-bg: #fef3c7; --info: #2563eb; --info-bg: #dbeafe;
+    --quiet-bg: #f0f0f3; --sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0f0f12; --panel: #18181d; --ink: #ececf1; --dim: #9a9aa6; --line: #2a2a32; --accent: #818cf8;
+      --ok: #4ade80; --ok-bg: #12301f; --warn: #fbbf24; --warn-bg: #3a2a0c; --info: #60a5fa; --info-bg: #14254a; --quiet-bg: #23232a; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 var(--sans); }
+  button, select { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 7px; padding: 4px 10px; cursor: pointer; }
+  button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .proto-bar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 14px; align-items: center;
+    padding: 8px 14px; background: #fde68a; color: #422006; border-bottom: 2px dashed #b45309; font-size: 13px; }
+  .proto-bar b { margin-right: 4px; }
+  .proto-bar .grp { display: flex; gap: 4px; align-items: center; }
+  .proto-bar button { padding: 2px 8px; font-size: 12px; background: #fffbeb; color: #422006; border-color: #d97706; }
+  .proto-bar button.on { background: #b45309; color: #fff; }
+  .proto-note { padding: 6px 14px; font-size: 12px; color: var(--dim); border-bottom: 1px solid var(--line); }
+
+  .app { display: flex; min-height: calc(100vh - 80px); }
+  .sidebar { width: 200px; flex: none; padding: 12px 10px; border-right: 1px solid var(--line); background: var(--panel); display: flex; flex-direction: column; gap: 12px; }
+  .brand { font-weight: 700; }
+  .sidebar-heading { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--dim); margin-bottom: 4px; }
+  .sidebar select { width: 100%; }
+  .nav a { display: block; padding: 5px 8px; border-radius: 6px; color: inherit; text-decoration: none; cursor: pointer; }
+  .nav a.on { background: var(--quiet-bg); font-weight: 600; }
+  .plist a { display: flex; align-items: center; gap: 7px; padding: 4px 8px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+  .plist a.on { background: var(--quiet-bg); font-weight: 600; }
+  .plist .count { margin-left: auto; color: var(--dim); font-size: 11px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; display: inline-block; }
+
+  main { flex: 1; padding: 14px 18px; min-width: 0; }
+  .page-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+  .page-head h1 { font-size: 18px; margin: 0; }
+  .scope { font-size: 12px; color: var(--dim); }
+  .chips-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+  .pchip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); cursor: pointer; font-size: 12px; }
+  .pchip.on { border-color: var(--pc, var(--accent)); background: color-mix(in srgb, var(--pc, var(--accent)) 16%, var(--panel)); font-weight: 600; }
+  .filter-banner { display: flex; align-items: center; gap: 8px; padding: 6px 10px; margin-bottom: 12px; border-radius: 8px;
+    background: color-mix(in srgb, var(--pc) 14%, var(--panel)); border: 1px solid color-mix(in srgb, var(--pc) 45%, var(--line)); font-size: 13px; }
+  .filter-banner button { margin-left: auto; padding: 1px 8px; font-size: 12px; }
+
+  .cols { display: grid; grid-template-columns: repeat(4, minmax(180px, 1fr)); gap: 12px; }
+  .col h2 { font-size: 12px; text-transform: uppercase; color: var(--dim); margin: 0 0 8px; letter-spacing: .04em; }
+  .tile { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: 9px; padding: 9px 11px; margin-bottom: 9px; display: flex; flex-direction: column; gap: 6px; }
+  .tile-top { display: flex; gap: 6px; align-items: center; min-height: 18px; }
+  .tile-title { font-size: 14px; font-weight: 600; margin: 0; }
+  .tile-facts { font-size: 11px; color: var(--dim); }
+  .chip { font-size: 11px; padding: 1px 7px; border-radius: 999px; background: var(--quiet-bg); }
+  .chip.warn { background: var(--warn-bg); color: var(--warn); }
+  .chip.info { background: var(--info-bg); color: var(--info); }
+  .chip.ok { background: var(--ok-bg); color: var(--ok); }
+
+  /* Badge styles — B1 pill, B2 stripe, B3 dot, B4 tab over the card */
+  .pb-pill { margin-left: auto; font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 999px;
+    background: color-mix(in srgb, var(--pc) 18%, var(--panel)); color: color-mix(in srgb, var(--pc) 75%, var(--ink)); border: 1px solid color-mix(in srgb, var(--pc) 45%, transparent); }
+  .pb-dot { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--dim); }
+  .tile.stripe { border-left: 4px solid var(--pc); padding-left: 9px; }
+  .pb-stripe-name { margin-left: auto; font-size: 11px; color: var(--pc); font-weight: 600; }
+  .tile.tabbed { margin-top: 16px; border-top-left-radius: 0; }
+  .pb-tab { position: absolute; top: -17px; left: -1px; font-size: 10.5px; font-weight: 700; padding: 1px 9px; border-radius: 6px 6px 0 0; background: var(--pc); color: #fff; letter-spacing: .02em; }
+  .tile.tinted { background: color-mix(in srgb, var(--pc) 7%, var(--panel)); border-color: color-mix(in srgb, var(--pc) 35%, var(--line)); }
+
+  table { border-collapse: collapse; width: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+  td, th { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); font-size: 13px; }
+  th { font-size: 11px; color: var(--dim); text-transform: uppercase; }
+  .lanes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .bar { height: 8px; border-radius: 4px; background: var(--quiet-bg); overflow: hidden; }
+  .bar span { display: block; height: 100%; background: var(--pc, var(--accent)); }
+  .empty { color: var(--dim); padding: 20px; text-align: center; border: 1px dashed var(--line); border-radius: 8px; }
+  .palette { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 6px; }
+  .palette span { width: 18px; height: 18px; border-radius: 50%; cursor: pointer; border: 2px solid transparent; }
+  .palette span.on { border-color: var(--ink); }
+  .settings-card { background: var(--panel); border: 1px solid var(--line); border-radius: 9px; padding: 12px; margin-bottom: 10px; max-width: 520px; }
+  .state { margin-top: 18px; font: 11px/1.4 ui-monospace, monospace; color: var(--dim); white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<div class="proto-bar" id="bar"></div>
+<div class="proto-note" id="note"></div>
+<div class="app">
+  <aside class="sidebar" id="sidebar"></aside>
+  <main id="main"></main>
+</div>
+
+<script>
+// ---- fake data, all in memory ----
+const PALETTE = ['#4f46e5', '#0d9488', '#db2777', '#ea580c', '#16a34a', '#0284c7', '#9333ea', '#ca8a04'];
+const projects = [
+  { id: 'p1', name: 'agent-dash', picked: null },
+  { id: 'p2', name: 'billing-api', picked: null },
+  { id: 'p3', name: 'marketing-site', picked: null },
+  { id: 'p4', name: 'old-cli', picked: null, archived: true },
+];
+const cards = [
+  { t: 'Filter by Project in all sections', p: 'p1', col: 'Running', chips: [['Running', 'info']], facts: 'prototyper · 4m' },
+  { t: 'Retry webhook on 502', p: 'p2', col: 'Running', chips: [['Running', 'info']], facts: 'builder · 12m' },
+  { t: 'Hero copy for pricing page', p: 'p3', col: 'Needs you', chips: [['Question', 'warn']], facts: 'writer · asked 3m ago' },
+  { t: 'Invoice PDF rounding bug', p: 'p2', col: 'Needs you', chips: [['Review', 'warn']], facts: 'reviewer · 2 comments' },
+  { t: 'Explore cost limit per card', p: null, col: 'Backlog', chips: [], facts: 'general work' },
+  { t: 'Dark mode for Stats', p: 'p1', col: 'Backlog', chips: [], facts: 'not started' },
+  { t: 'Sitemap generation', p: 'p3', col: 'Ready', chips: [['Waits for a slot', 'info']], facts: 'next up' },
+  { t: 'Kill and resume', p: 'p1', col: 'Done', chips: [['Merged', 'ok']], facts: 'PR #34' },
+  { t: 'Strip ANSI from output', p: 'p4', col: 'Done', chips: [['Merged', 'ok']], facts: 'PR #9', archivedCard: true },
+  { t: 'Stripe sandbox keys', p: 'p2', col: 'Done', chips: [['Approved', 'ok']], facts: 'pushed', archivedCard: true },
+  { t: 'Footer links', p: 'p3', col: 'Done', chips: [['Merged', 'ok']], facts: 'PR #12', archivedCard: true },
+];
+const schedules = [
+  { name: 'Nightly dependency bump', p: 'p1', when: 'every day 02:00' },
+  { name: 'GitHub issues sync', p: 'p2', when: 'every 15 min' },
+  { name: 'Weekly copy review', p: 'p3', when: 'Mondays 09:00' },
+];
+const stats = { p1: [14, 3.2], p2: [9, 5.8], p3: [6, 1.1], p4: [2, 0.4] };
+
+// ---- state ----
+const state = {
+  page: 'Board',
+  filter: '',          // '' = All projects
+  filterUi: 'F1',      // F1 sidebar select on every page · F2 sidebar list with dots · F3 chips on top of each page
+  badge: 'B1',         // B1 pill · B2 stripe · B3 dot · B4 tab over card · B5 tint + pill
+  colour: 'auto',      // auto (from the project) · picked (set on Projects page)
+  remember: true,      // filter survives page changes
+};
+const OPTIONS = {
+  filterUi: { F1: 'Sidebar dropdown, every page', F2: 'Sidebar list with colour dots', F3: 'Chips on top of each page' },
+  badge: { B1: 'Coloured pill', B2: 'Left stripe + name', B3: 'Dot + name', B4: 'Tab over the card', B5: 'Tinted card + pill' },
+  colour: { auto: 'Auto colour', picked: 'Picked on Projects page' },
+};
+const PAGES = ['Board', 'Archive', 'Fleet', 'Stats', 'Schedules', 'Projects'];
+
+function colourOf(id) {
+  const p = projects.find((x) => x.id === id);
+  if (!p) return '#9a9aa6';
+  if (state.colour === 'picked' && p.picked) return p.picked;
+  let h = 0; for (const c of id + p.name) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return PALETTE[h % PALETTE.length];
+}
+const nameOf = (id) => projects.find((p) => p.id === id)?.name;
+const keeps = (pid) => state.filter === '' || pid === state.filter;
+const set = (k, v) => { state[k] = v; render(); };
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+// ---- prototype controls ----
+function renderBar() {
+  const grp = (key, label) => `<span class="grp"><b>${label}</b>${Object.entries(OPTIONS[key]).map(([v, l]) =>
+    `<button class="${state[key] === v ? 'on' : ''}" onclick="set('${key}','${v}')">${v.length < 4 ? v + ' ' : ''}${l}</button>`).join('')}</span>`;
+  document.getElementById('bar').innerHTML = `<b>PROTOTYPE</b>` + grp('filterUi', 'Filter:') + grp('badge', 'Badge:') + grp('colour', 'Colour:') +
+    `<span class="grp"><label><input type="checkbox" ${state.remember ? 'checked' : ''} onchange="set('remember', this.checked)"> Filter stays when changing page</label></span>`;
+  document.getElementById('note').textContent =
+    'Pick a project, then move between pages in the sidebar: the filter should hold everywhere. On Projects you can pick a colour (switch Colour to "Picked" to see it used).';
+}
+
+// ---- filter UIs ----
+function filterChoices() {
+  return [{ id: '', name: 'All projects' }, ...projects.map((p) => ({ id: p.id, name: p.archived ? `${p.name} (archived)` : p.name }))];
+}
+function sidebarFilter() {
+  if (state.filterUi === 'F1') {
+    return `<label><span class="sidebar-heading">Project</span><select onchange="set('filter', this.value)">${filterChoices().map((c) =>
+      `<option value="${c.id}" ${c.id === state.filter ? 'selected' : ''}>${c.id ? '● ' : ''}${esc(c.name)}</option>`).join('')}</select></label>`;
+  }
+  if (state.filterUi === 'F2') {
+    return `<div class="plist"><span class="sidebar-heading">Projects</span>${filterChoices().map((c) => {
+      const n = cards.filter((x) => c.id === '' || x.p === c.id).length;
+      return `<a class="${c.id === state.filter ? 'on' : ''}" onclick="set('filter','${c.id}')">${c.id ? `<span class="dot" style="background:${colourOf(c.id)}"></span>` : '<span class="dot" style="border:1px solid var(--dim)"></span>'}${esc(c.name)}<span class="count">${n}</span></a>`;
+    }).join('')}</div>`;
+  }
+  return '';
+}
+function topFilter() {
+  let html = '';
+  if (state.filterUi === 'F3') {
+    html += `<div class="chips-row">${filterChoices().map((c) =>
+      `<span class="pchip ${c.id === state.filter ? 'on' : ''}" style="--pc:${c.id ? colourOf(c.id) : 'var(--accent)'}" onclick="set('filter','${c.id}')">${c.id ? `<span class="dot" style="background:${colourOf(c.id)}"></span>` : ''}${esc(c.name)}</span>`).join('')}</div>`;
+  }
+  if (state.filter && state.filterUi !== 'F3' && state.page !== 'Projects') {
+    html += `<div class="filter-banner" style="--pc:${colourOf(state.filter)}"><span class="dot" style="background:${colourOf(state.filter)}"></span>Showing only <b>${esc(nameOf(state.filter))}</b><button onclick="set('filter','')">Show all</button></div>`;
+  }
+  return html;
+}
+
+// ---- badge ----
+function tile(c) {
+  const pc = c.p ? colourOf(c.p) : null;
+  const n = c.p ? esc(nameOf(c.p)) : null;
+  let cls = 'tile', top = '', over = '';
+  if (pc) {
+    if (state.badge === 'B1') top = `<span class="pb-pill">${n}</span>`;
+    if (state.badge === 'B2') { cls += ' stripe'; top = `<span class="pb-stripe-name">${n}</span>`; }
+    if (state.badge === 'B3') top = `<span class="pb-dot"><span class="dot" style="background:${pc}"></span>${n}</span>`;
+    if (state.badge === 'B4') { cls += ' tabbed'; over = `<span class="pb-tab">${n}</span>`; }
+    if (state.badge === 'B5') { cls += ' tinted'; top = `<span class="pb-pill">${n}</span>`; }
+  } else if (state.badge === 'B4') cls += ' tabbed';
+  return `<article class="${cls}" style="--pc:${pc ?? 'transparent'}">${over}
+    <div class="tile-top">${c.chips.map(([t, k]) => `<span class="chip ${k}">${t}</span>`).join('')}${top}</div>
+    <h3 class="tile-title">${esc(c.t)}</h3><span class="tile-facts">${esc(c.facts)}</span></article>`;
+}
+function inlineBadge(pid) {
+  if (!pid) return '<span class="tile-facts">no project</span>';
+  const pc = colourOf(pid), n = esc(nameOf(pid));
+  if (state.badge === 'B3' || state.badge === 'B2') return `<span class="pb-dot" style="margin:0"><span class="dot" style="background:${pc}"></span>${n}</span>`;
+  return `<span class="pb-pill" style="--pc:${pc};margin:0">${n}</span>`;
+}
+
+// ---- pages ----
+const PAGE_RENDER = {
+  Board() {
+    const shown = cards.filter((c) => !c.archivedCard && keeps(c.p));
+    return `<div class="cols">${['Backlog', 'Ready', 'Running', 'Needs you'].map((col) =>
+      `<div class="col"><h2>${col}</h2>${shown.filter((c) => c.col === col).map(tile).join('') || '<div class="empty">none</div>'}</div>`).join('')}</div>
+      <h2 style="font-size:12px;color:var(--dim);text-transform:uppercase;margin-top:14px">Done</h2>
+      <div class="cols">${shown.filter((c) => c.col === 'Done').map(tile).join('')}</div>`;
+  },
+  Archive() {
+    const rows = cards.filter((c) => c.archivedCard && keeps(c.p));
+    return rows.length ? `<table><tr><th>Card</th><th>Project</th><th>Pull request</th></tr>${rows.map((c) =>
+      `<tr><td>${esc(c.t)}</td><td>${inlineBadge(c.p)}</td><td class="tile-facts">${esc(c.facts)}</td></tr>`).join('')}</table>` : '<div class="empty">No archived cards in this project.</div>';
+  },
+  Fleet() {
+    const live = cards.filter((c) => (c.col === 'Running' || c.col === 'Ready' || c.col === 'Needs you') && keeps(c.p));
+    return `<div class="lanes">${['Running', 'Needs you', 'Ready'].map((l) =>
+      `<div><h2 style="font-size:12px;color:var(--dim);text-transform:uppercase">${l}</h2>${live.filter((c) => c.col === l).map(tile).join('') || '<div class="empty">none</div>'}</div>`).join('')}</div>
+      <p class="tile-facts" style="margin-top:10px">Usage bar stays board-wide: slots are shared by all projects.</p>`;
+  },
+  Stats() {
+    const ids = Object.keys(stats).filter(keeps);
+    const max = Math.max(...Object.values(stats).map((s) => s[1]));
+    return `<table><tr><th>Project</th><th>Cards done</th><th>Spend ($)</th><th></th></tr>${ids.map((id) =>
+      `<tr><td>${inlineBadge(id)}</td><td>${stats[id][0]}</td><td>${stats[id][1].toFixed(2)}</td><td style="width:40%"><div class="bar"><span style="width:${(stats[id][1] / max) * 100}%;--pc:${colourOf(id)}"></span></div></td></tr>`).join('')}</table>`;
+  },
+  Schedules() {
+    const rows = schedules.filter((s) => keeps(s.p));
+    return rows.length ? `<table><tr><th>Schedule</th><th>Project</th><th>When</th></tr>${rows.map((s) =>
+      `<tr><td>${esc(s.name)}</td><td>${inlineBadge(s.p)}</td><td class="tile-facts">${s.when}</td></tr>`).join('')}</table>` : '<div class="empty">No schedules in this project.</div>';
+  },
+  Projects() {
+    return `<p class="tile-facts">The Projects page lists every project, so the filter does not narrow it; this is where a colour would be picked.</p>` +
+      projects.map((p) => `<div class="settings-card"><div style="display:flex;gap:8px;align-items:center">${inlineBadge(p.id)}${p.archived ? '<span class="chip">archived</span>' : ''}</div>
+      <div class="palette">${PALETTE.map((c) => `<span class="${colourOf(p.id) === c ? 'on' : ''}" style="background:${c}" onclick="pickColour('${p.id}','${c}')"></span>`).join('')}</div></div>`).join('');
+  },
+};
+function pickColour(id, c) { projects.find((p) => p.id === id).picked = c; state.colour = 'picked'; render(); }
+function go(page) { state.page = page; if (!state.remember) state.filter = ''; render(); }
+
+function render() {
+  renderBar();
+  document.getElementById('sidebar').innerHTML = `<strong class="brand">Agent Board</strong>${sidebarFilter()}
+    <nav class="nav">${PAGES.map((p) => `<a class="${p === state.page ? 'on' : ''}" onclick="go('${p}')">${p}</a>`).join('')}</nav>`;
+  const scope = state.page === 'Projects' ? '' : `<span class="scope">${state.filter ? 'filtered to ' + esc(nameOf(state.filter)) : 'all projects'}</span>`;
+  document.getElementById('main').innerHTML = `<div class="page-head"><h1>${state.page}</h1>${scope}</div>` +
+    (state.page === 'Projects' ? '' : topFilter()) + PAGE_RENDER[state.page]() +
+    `<div class="state">state = ${esc(JSON.stringify({ ...state, picked: Object.fromEntries(projects.map((p) => [p.name, p.picked])) }, null, 1))}</div>`;
+}
+render();
+</script>
+</body>
+</html>
