@@ -1,7 +1,7 @@
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import type { CardId, CardSummaryView, CheckpointRecord } from '@agent-board/events';
+import type { CardId, CardSummaryView, CardWork, CheckpointRecord } from '@agent-board/events';
 import { Injectable } from '@nestjs/common';
-import type { Card, Change, EventContext, Task } from '../domain/card.js';
+import type { Card, Change, EventContext, HeldStart, Task } from '../domain/card.js';
 import { DomainError } from '../domain/card.js';
 import {
   atCheckpoint,
@@ -21,8 +21,9 @@ import {
   taskToApprove,
   taskToContinueWith,
 } from '../domain/review.js';
+import { neverStarted } from '../domain/control.js';
 import { askAgentToFix } from '../domain/fix.js';
-import { buildFixPrompt, buildRejectionPrompt } from '../domain/task-prompt.js';
+import { buildFixPrompt, buildRejectionPrompt, buildSendBackNote } from '../domain/task-prompt.js';
 import { Attachments } from './attachments.js';
 import { CardAccess } from './card-access.js';
 import { ChainPolicy } from './chain-policy.js';
@@ -250,11 +251,21 @@ export class RejectCardHandler implements ICommandHandler<RejectCardCommand, Car
     const target = rejectionTarget(card, canChangeFiles);
     const rejection = rejectCard(card, command.comment, ctx, canChangeFiles);
     const { change, lines } = await this.extras.add(rejection, command, { target, ctx });
-    const prompt = buildRejectionPrompt(command.comment, card.work.kind, lines);
-    const running = this.scheduler.restart(change, { kind: 'resume', prompt });
+    const running = this.scheduler.restart(change, startAfterRejection(target, command.comment, card.work.kind, lines));
     this.extras.draft(change);
     return toSummaryView(running);
   }
+}
+
+/** A rejected task continues its own session with the comment, or starts fresh if it was stopped before it began. */
+function startAfterRejection(
+  target: Task,
+  comment: string,
+  work: CardWork['kind'],
+  lines: readonly string[],
+): HeldStart {
+  if (neverStarted(target)) return { kind: 'launch', note: buildSendBackNote(comment, lines) };
+  return { kind: 'resume', prompt: buildRejectionPrompt(comment, work, lines) };
 }
 
 /**

@@ -25,9 +25,9 @@ import type {
   TicketLink,
 } from '@agent-board/events';
 import { DomainError } from './domain-error.js';
-import type { CardsProposal, FailureAnalysis, Lesson, NewCard, TaskToolServers } from './types.js';
+import type { CardsProposal, FailureAnalysis, HeldStart, Lesson, NewCard, TaskToolServers } from './types.js';
 
-export type { FailureAnalysis, Lesson, NewCard, TaskToolServers } from './types.js';
+export type { FailureAnalysis, HeldStart, Lesson, NewCard, TaskToolServers } from './types.js';
 
 export interface Task {
   readonly id: TaskId;
@@ -62,9 +62,6 @@ export interface Task {
   /** The tool servers its latest session got, and those its agent names that it did not get, with why. */
   readonly toolServers?: TaskToolServers;
 }
-
-/** How a task held for a slot starts: `launch` sets up its workspace and starts its session; `resume` continues it. */
-export type HeldStart = { readonly kind: 'launch' } | { readonly kind: 'resume'; readonly prompt: string };
 
 /** A checkpoint the user decided on: what they said, any files they added to it, and where its work is kept. */
 export type CheckpointPassed = Readonly<CheckpointDecided>;

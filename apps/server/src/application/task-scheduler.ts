@@ -111,7 +111,7 @@ export class TaskScheduler {
 
   /** Starts the card's task in the background, since setting up a worktree can take a while. */
   private run(card: Card, start: HeldStart, task = workedTask(runningTask(card))): void {
-    if (start.kind === 'launch') void this.launcher.launch(card, task);
+    if (start.kind === 'launch') void this.launcher.launch(card, task, start.note);
     else void this.launcher.resume(card, task, start.prompt);
   }
 }

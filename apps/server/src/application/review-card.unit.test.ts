@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ChainStep } from '@agent-board/events';
 import { DomainError, createCard, moveCardToReady, nextTask, startCard, type Card } from '../domain/card.js';
 import { finishTask } from '../domain/chain.js';
+import { KillTaskCommand, KillTaskHandler } from './control-task.js';
 import { fakeApp, settle, type FakeApp } from './fakes.test.js';
 import {
   ApproveCardCommand,
@@ -326,6 +327,24 @@ describe('approving at a checkpoint', () => {
     expect(app.store.get(card.id)?.tasks[1]?.status).toBe('running');
     expect(app.runner.started.at(-1)?.spec).toMatchObject({ resume: false });
     expect(app.runner.started.at(-1)?.spec.prompt).toContain('The user, at this checkpoint: Go with B');
+  });
+
+  it('sends back a held next task killed before it started in a new session, with the comment', async () => {
+    const app = fakeApp();
+    const card = cardInReview(app, HANDOFF, PROTOTYPE);
+    app.log.usage = { fiveHourUtilization: 0.9, fiveHourResetsAt: '2099-01-01T00:00:00.000Z' };
+    await approve(app).execute(new ApproveCardCommand(card.id, 'Go with B'));
+    await new KillTaskHandler(app.cards, app.runner, app.scheduler).execute(new KillTaskCommand(card.id));
+    expect(app.store.get(card.id)?.tasks[1]?.failure).toEqual({ kind: 'stopped_by_user', beforeStart: true });
+
+    app.log.usage = { fiveHourUtilization: 0.1 };
+    await reject(app).execute(new RejectCardCommand(card.id, 'Use plan C instead'));
+    await settle();
+    expect(app.workspaces.prepared).toHaveLength(1);
+    const spec = app.runner.started.at(-1)?.spec;
+    expect(spec).toMatchObject({ resume: false, sessionId: app.store.get(card.id)?.tasks[1]?.sessionId });
+    expect(spec?.prompt).toContain('The user, at this checkpoint: Go with B');
+    expect(spec?.prompt).toContain('sent this task back before it started, with this comment:\n\nUse plan C instead');
   });
 
   it('writes the note’s files, keeps them with the note and lists them for the next task', async () => {

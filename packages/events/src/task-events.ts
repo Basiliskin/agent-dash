@@ -37,6 +37,11 @@ export interface TaskResumed extends TaskTransition<
   ServerActor
 > {
   sessionId: string;
+  /**
+   * The paused task was held for a slot when the card restarted, not paused by the user: `launch` when it starts its
+   * first session now, `resume` when it continues its own.
+   */
+  held?: 'launch' | 'resume';
 }
 
 /** running → paused. The user stopped the session to continue it later; its slot is free meanwhile. */

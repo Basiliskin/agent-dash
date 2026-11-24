@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { Card } from './card.js';
-import { buildFixPrompt, buildRejectionPrompt, buildResumePrompt, buildTaskPrompt } from './task-prompt.js';
+import {
+  buildFixPrompt,
+  buildRejectionPrompt,
+  buildResumePrompt,
+  buildSendBackNote,
+  buildTaskPrompt,
+} from './task-prompt.js';
 
 const task = { id: 't1', agent: 'builder', title: 'Add route', status: 'pending' } as const;
 const card: Card = {
@@ -251,5 +257,16 @@ describe('buildTaskPrompt around a checkpoint', () => {
     const bare = { id: 'p', agent: 'prototyper', title: 'P', status: 'done', checkpoint: 'fresh' } as const;
     const noBranch: Card = { ...c, tasks: [{ ...bare, handoffNote: note, checkpointPassed: { note: 'B' } }, second] };
     expect(prompt(noBranch, 'b')).toContain('`git log -p `');
+  });
+});
+
+describe('buildSendBackNote', () => {
+  it('gives the comment, and its files when there are any', () => {
+    expect(buildSendBackNote(' Use C ')).toBe(
+      '# Comment from the user\n\nThe user sent this task back before it started, with this comment:\n\nUse C',
+    );
+    expect(buildSendBackNote('See [file 1]', ['[file 1] a.txt: /a/1-a.txt'])).toMatch(
+      /See \[file 1\]\n\n\[file 1\] a.txt: \/a\/1-a.txt$/,
+    );
   });
 });

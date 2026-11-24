@@ -91,8 +91,11 @@ export type TaskFailureReason =
   | { kind: 'cost_limit'; costUsd: number; limitUsd: number }
   /** This run of the task cost more than one run of its agent's tasks may. */
   | { kind: 'task_cost_limit'; costUsd: number; limitUsd: number }
-  /** The user stopped the task for good. */
-  | { kind: 'stopped_by_user' }
+  /**
+   * The user stopped the task for good. `beforeStart` when it was held for a slot and its session never started, so
+   * sending it back starts it fresh.
+   */
+  | { kind: 'stopped_by_user'; beforeStart?: true }
   /** General work's chain ended without a non-empty REPORT.md in the card's folder. */
   | { kind: 'no_report' }
   /** The task's final message asked questions the board cannot read, such as more than three at once. */
