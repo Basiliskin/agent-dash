@@ -132,8 +132,9 @@ describe(CardsController.name, () => {
       () => send('POST', `/cards/${card.id}/ready`),
     );
 
+    // A change saved while the card stays in a column, such as the builder's tool servers being picked, repeats it.
     const columns = items.flatMap((i) => (i.type === 'card_changed' ? [i.column] : []));
-    expect(columns).toEqual(['ready', 'running', 'needs_review']);
+    expect(columns.filter((column, i) => column !== columns[i - 1])).toEqual(['ready', 'running', 'needs_review']);
     const kinds = items.flatMap((i) => (i.type === 'session_lines' ? i.lines.map((l) => l.kind) : []));
     expect(kinds).toEqual([
       'init',
