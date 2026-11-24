@@ -9,8 +9,10 @@ import {
   initialFilter,
   listGroups,
   moveSelection,
+  RUNNING_VIEWS,
   type BoardFilter,
   type CardGroup,
+  type RunningView,
 } from '../lib/board';
 import { defaultProjectId, keepsProject, projectTags, type ProjectTag } from '../lib/projects';
 import { archiveMergedLabel, countOf, mergedCards } from '../lib/archive';
@@ -72,8 +74,9 @@ function useBoardList(allCards: readonly CardTileView[] | undefined, project: st
     if (cards && chosenFilter === undefined) setFilter(initialFilter(cards));
   }, [cards, chosenFilter]);
   const [chosenId, setSelected] = useState<string>();
+  const [running, setRunning] = useState<RunningView>('all');
   const filter = chosenFilter ?? 'all';
-  const groups = listGroups(cards ?? [], filter);
+  const groups = listGroups(cards ?? [], filter, running);
   const ids = groups.flatMap((g) => g.cards.map((c) => c.id));
   const selectedId = chosenId !== undefined && ids.includes(chosenId) ? chosenId : ids[0];
   useArrowKeys(ids, selectedId, setSelected);
@@ -82,6 +85,8 @@ function useBoardList(allCards: readonly CardTileView[] | undefined, project: st
     cards: cards ?? [],
     filter,
     setFilter,
+    running,
+    setRunning,
     groups,
     selectedId,
     setSelected,
@@ -155,6 +160,8 @@ export function BoardView(): ReactElement {
           selectedId={list.selectedId}
           now={data.now}
           loaded={data.cards !== undefined}
+          running={list.running}
+          onRunning={list.setRunning}
           onSelect={list.setSelected}
           server={data.server}
         />
@@ -170,13 +177,17 @@ interface CardListProps {
   readonly selectedId: string | undefined;
   readonly now: Date;
   readonly loaded: boolean;
+  /** What the switch on the Running heading keeps. */
+  readonly running: RunningView;
+  readonly onRunning: (view: RunningView) => void;
   readonly onSelect: (id: string) => void;
   /** Runs the tiles' quick actions, one call at a time across the page. */
   readonly server: ServerAction;
 }
 
 /** The kept cards as tiles, under a heading for each column. */
-function CardList({ groups, tags, selectedId, now, loaded, onSelect, server }: CardListProps): ReactElement {
+function CardList(props: CardListProps): ReactElement {
+  const { groups, tags, selectedId, now, loaded, onSelect, server } = props;
   return (
     <div className="board-list">
       {groups.map((group) => (
@@ -184,7 +195,11 @@ function CardList({ groups, tags, selectedId, now, loaded, onSelect, server }: C
           <h2 className="group-heading">
             {group.label} <span>{group.cards.length}</span>
             {group.id === 'done' && <ArchiveMerged cards={group.cards} server={server} />}
+            {group.running && <RunningSwitch counts={group.running} view={props.running} onChange={props.onRunning} />}
           </h2>
+          {group.cards.length === 0 && (
+            <p className="empty">None {props.running === 'paused' ? 'paused' : 'at work'}.</p>
+          )}
           {group.cards.map((card) => (
             <BoardTile
               key={card.id}
@@ -200,6 +215,30 @@ function CardList({ groups, tags, selectedId, now, loaded, onSelect, server }: C
       ))}
       {loaded && groups.length === 0 && <p className="empty">Nothing here.</p>}
     </div>
+  );
+}
+
+/** The switch on the Running heading: every running card, only those at work, or only the paused ones. */
+function RunningSwitch(props: {
+  readonly counts: Record<RunningView, number>;
+  readonly view: RunningView;
+  readonly onChange: (view: RunningView) => void;
+}): ReactElement {
+  return (
+    <span className="group-switch" role="group" aria-label="Show running cards">
+      {RUNNING_VIEWS.map((v) => (
+        <button
+          key={v.id}
+          type="button"
+          aria-pressed={v.id === props.view}
+          onClick={() => {
+            props.onChange(v.id);
+          }}
+        >
+          {v.label} <span>{props.counts[v.id]}</span>
+        </button>
+      ))}
+    </span>
   );
 }
 

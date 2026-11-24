@@ -325,6 +325,41 @@
   padding: 2px 9px;
 }
 
+/* The All / Running / Paused switch on the Running heading: one small segmented control. */
+.ui .group-heading .group-switch {
+  display: inline-flex;
+  margin-left: 12px;
+  opacity: 1;
+  vertical-align: middle;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.ui .group-heading .group-switch button {
+  font-size: 12px;
+  font-weight: 500;
+  padding: 2px 9px;
+  border-radius: 0;
+}
+
+.ui .group-heading .group-switch button + button {
+  margin-left: -1px;
+}
+
+.ui .group-heading .group-switch button:first-child {
+  border-radius: 999px 0 0 999px;
+}
+
+.ui .group-heading .group-switch button:last-child {
+  border-radius: 0 999px 999px 0;
+}
+
+.ui .group-heading .group-switch button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--bg);
+  border-color: var(--ink);
+}
+
 .board-list .empty {
   padding: 24px 2px;
   color: var(--dim);

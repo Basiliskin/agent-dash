@@ -21,6 +21,8 @@ A card in a project is tinted with the project's colour and shows its name in a 
 
 **Needs you** gathers the cards in Needs review and any running card whose task [looks stuck](watch-a-card.md). **Queued** is Backlog and Ready together.
 
+The **Running** heading has its own switch: **All**, **Running** or **Paused**, each with its count. **Running** keeps the cards whose agent is at work, a stuck one included. **Paused** keeps the cards you paused and those waiting for a free slot to start again. The switch works under any chip that shows the Running heading, and the other headings stay as they are.
+
 ## Edit a card
 
 Until a card starts, you can change its title and goal: click **Edit** on the card's page or in the panel beside the Board, change them, and click **Save**. You can add screenshots and files to the goal as when you made the card: paste or drop them into the goal, or click **📎 Attach**. They are numbered after the card's own files, and every task gets them. A Ready card keeps its place in the queue. Its project and earlier files stay as they are, and a first task named after the card takes the new title too. If the card starts before you save, Save is refused and says so under the form. A card made from a GitHub issue keeps the title and goal of its issue: edit the issue instead. Once a card is Running, its goal is what its agents were given; send it back with a comment to change course.
