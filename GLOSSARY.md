@@ -170,10 +170,14 @@ _Avoid_: Rebase, sync, refresh
 
 **Pause**:
 The user stopping a running task to continue it later in the same session. A paused task gives up its slot, and its time limit counts only the time it ran.
-_Avoid_: Suspend, hold
+_Avoid_: Suspend
+
+**Held**:
+A card restarted from Needs review or Done, by the user or Auto, while every slot is taken or plan usage holds new starts. Its task waits as paused, ahead of Ready cards, and starts once a slot frees: in a new session, or in its own session with the answers or comment it was restarted with. The user did not pause it.
+_Avoid_: Queued (that is a Ready card waiting), suspended
 
 **Kill**:
-The user stopping a running or paused task for good. The task fails and the card goes to review.
+The user stopping a running or paused task for good. The task fails and the card goes to review. A held task that never started is sent back in a new session, since it has none to continue.
 _Avoid_: Cancel (that word is for pending tasks a plan edit removes), abort
 
 **Limits**:

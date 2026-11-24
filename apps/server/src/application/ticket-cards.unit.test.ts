@@ -47,8 +47,8 @@ function approve(app: FakeApp): ApproveCardHandler {
   return new ApproveCardHandler(
     app.cards,
     new WorkKeeping(app.publisher, app.attachments, app.tickets),
-    app.launcher,
     app.policy,
+    app.scheduler,
   );
 }
 

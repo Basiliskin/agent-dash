@@ -12,6 +12,8 @@ A card in **Ready** starts by itself as soon as it can. Look at the foot of the 
 | **Running 3 of 3** | Every slot is taken | It starts when a running card stops for you or finishes. Change the number of slots with `AGENT_BOARD_MAX_RUNNING` ([Server settings](server-settings.md)) |
 | **new starts wait until plan usage resets** | Your five-hour plan usage is at or above the hold, 80% by default | It starts by itself once the five-hour window resets. The board checks once a minute |
 
+A card you answered, sent back or passed at a checkpoint waits the same way when no slot is free. It shows under **Paused** on the **Fleet**, resuming when a slot frees, and starts ahead of the cards in Ready.
+
 A card in **Backlog** never starts by itself. Open it and click **Move to Ready**. The one exception is a card made from a ticket list that waits for other cards: the board moves it to Ready once they are merged ([Spec to cards](spec-to-cards.md)).
 
 A card that started but failed while its task was being set up shows "Could not start the task" on the card. See [A task failed](task-failed.md).

@@ -86,7 +86,7 @@ describe(AutoSender.name, () => {
     const app = await conflicting();
     const id = onlyCard(app);
     app.replies.undo(id);
-    await new UpdatePullRequestHandler(app.cards, app.publisher, app.launcher, app.policy).execute(
+    await new UpdatePullRequestHandler(app.cards, app.publisher, app.policy, app.scheduler).execute(
       new UpdatePullRequestCommand(id),
     );
     finishRunning(app, id);

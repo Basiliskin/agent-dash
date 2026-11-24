@@ -37,6 +37,11 @@ export interface TaskResumed extends TaskTransition<
   ServerActor
 > {
   sessionId: string;
+  /**
+   * The paused task was held for a slot when the card restarted, not paused by the user: `launch` when it starts its
+   * first session now, `resume` when it continues its own.
+   */
+  held?: 'launch' | 'resume';
 }
 
 /** running → paused. The user stopped the session to continue it later; its slot is free meanwhile. */
@@ -48,6 +53,14 @@ export interface TaskPaused extends TaskTransition<'task.paused', 'running', 'pa
 
 /** paused → paused. The user asked to continue the task; it resumes ahead of Ready cards once a slot is free. */
 export interface TaskResumeRequested extends TaskTransition<'task.resume_requested', 'paused', 'paused', UserActor> {}
+
+/**
+ * running → paused, in the same change that set the task running. Every slot was taken, or plan usage held new
+ * starts, when the user (or Auto) restarted the card: it waits for a slot ahead of Ready cards, like a resume.
+ */
+export interface TaskHeld extends TaskTransition<'task.held', 'running', 'paused', ServerActor> {
+  sessionId: string;
+}
 
 /** running, paused or asking → failed. The user stopped the task for good; the card goes to Needs review. */
 export interface TaskKilled extends TaskTransition<
@@ -135,6 +148,7 @@ export type TaskEvent =
   | TaskResumed
   | TaskPaused
   | TaskResumeRequested
+  | TaskHeld
   | TaskKilled
   | TaskReopened
   | TaskFixRequested

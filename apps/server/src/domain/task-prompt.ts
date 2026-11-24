@@ -229,6 +229,16 @@ export function buildRejectionPrompt(
 }
 
 /**
+ * What follows the first prompt of a task the user stopped before it started and then sent back: its comment, with
+ * `attached` listing the comment's files.
+ */
+export function buildSendBackNote(comment: string, attached: readonly string[] = []): string {
+  return ['# Comment from the user', '', 'The user sent this task back before it started, with this comment:', '']
+    .concat([comment.trim(), ...(attached.length === 0 ? [] : ['', ...attached])])
+    .join('\n');
+}
+
+/**
  * The input a task's session continues with when its agent has to fix its final message. Its work stands; only
  * the message, or for general work REPORT.md, is written again.
  */

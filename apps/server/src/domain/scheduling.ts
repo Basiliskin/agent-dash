@@ -27,6 +27,20 @@ export function runningCount(cards: readonly Card[]): number {
 }
 
 /**
+ * Whether a card the user (or Auto) restarts must wait: plan usage holds new starts, every slot is taken, or paused
+ * tasks already wait to resume ahead of it.
+ */
+export function mustWaitForSlot(
+  cards: readonly Card[],
+  limits: SchedulingLimits,
+  usage: PlanUsage | undefined,
+  now: IsoTimestamp,
+): boolean {
+  if (heldForUsage(usage, limits, now)) return true;
+  return runningCount(cards) >= limits.maxRunning || resumeQueue(cards).length > 0;
+}
+
+/**
  * The cards to start now, as many as there are free slots, and none while usage holds new starts: first paused
  * tasks the user asked to resume, oldest request first, then Ready cards in the order they were moved there.
  */

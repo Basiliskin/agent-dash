@@ -1,8 +1,8 @@
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
-import type { CardId, CardSummaryView, CheckpointRecord } from '@agent-board/events';
+import type { CardId, CardSummaryView, CardWork, CheckpointRecord } from '@agent-board/events';
 import { Injectable } from '@nestjs/common';
-import type { Card, Change, EventContext, Task } from '../domain/card.js';
-import { DomainError, runningTask } from '../domain/card.js';
+import type { Card, Change, EventContext, HeldStart, Task } from '../domain/card.js';
+import { DomainError } from '../domain/card.js';
 import {
   atCheckpoint,
   checkpointNote,
@@ -20,17 +20,17 @@ import {
   withLessonRequest,
   taskToApprove,
   taskToContinueWith,
-  workedTask,
 } from '../domain/review.js';
+import { neverStarted } from '../domain/control.js';
 import { askAgentToFix } from '../domain/fix.js';
-import { buildFixPrompt, buildRejectionPrompt } from '../domain/task-prompt.js';
+import { buildFixPrompt, buildRejectionPrompt, buildSendBackNote } from '../domain/task-prompt.js';
 import { Attachments } from './attachments.js';
 import { CardAccess } from './card-access.js';
 import { ChainPolicy } from './chain-policy.js';
 import { toSummaryView } from './card-views.js';
 import { LessonDrafting } from './lesson-drafting.js';
 import { Publisher, type NewAttachment } from './ports.js';
-import { TaskLauncher } from './task-launcher.js';
+import { TaskScheduler } from './task-scheduler.js';
 import { TicketCards } from './ticket-cards.js';
 
 /** Where a card's work goes when the user decides: published for review, or kept at a checkpoint with its note. */
@@ -99,8 +99,8 @@ export class ApproveCardHandler implements ICommandHandler<ApproveCardCommand, C
   constructor(
     private readonly cards: CardAccess,
     private readonly keeping: WorkKeeping,
-    private readonly launcher: TaskLauncher,
     private readonly chain: ChainPolicy,
+    private readonly scheduler: TaskScheduler,
   ) {}
 
   execute(command: ApproveCardCommand): Promise<CardSummaryView> {
@@ -113,20 +113,17 @@ export class ApproveCardHandler implements ICommandHandler<ApproveCardCommand, C
     if (command.attachments.length > 0) throw new DomainError('Files can go with an approval only at a checkpoint');
     const next = taskToContinueWith(card);
     if (!next) return this.publish(card);
-    const running = this.cards.save(continueChain(card, this.launcher.plan(card, next), this.cards.context()));
-    void this.launcher.launch(running, workedTask(runningTask(running)));
-    return toSummaryView(running);
+    const continuing = continueChain(card, this.scheduler.plan(card, next), this.cards.context());
+    return toSummaryView(this.scheduler.restart(continuing, { kind: 'launch' }));
   }
 
   /** Keeps the checkpoint's work first, so a failed push leaves the card waiting at the checkpoint. */
   private async pass(card: Card, note: string, files: readonly NewAttachment[]): Promise<CardSummaryView> {
-    const workspace = this.launcher.plan(card, taskAfterCheckpoint(card));
+    const workspace = this.scheduler.plan(card, taskAfterCheckpoint(card));
     const passing = await this.keeping.decide(card, files, (record) =>
       passCheckpoint(card, { note, ...record }, workspace, this.cards.context()),
     );
-    const running = this.cards.save(passing);
-    void this.launcher.launch(running, workedTask(runningTask(running)));
-    return toSummaryView(running);
+    return toSummaryView(this.scheduler.restart(passing, { kind: 'launch' }));
   }
 
   /**
@@ -237,7 +234,7 @@ export class SendBackExtras {
 export class RejectCardHandler implements ICommandHandler<RejectCardCommand, CardSummaryView> {
   constructor(
     private readonly cards: CardAccess,
-    private readonly launcher: TaskLauncher,
+    private readonly scheduler: TaskScheduler,
     private readonly chain: ChainPolicy,
     private readonly extras: SendBackExtras,
   ) {}
@@ -254,11 +251,21 @@ export class RejectCardHandler implements ICommandHandler<RejectCardCommand, Car
     const target = rejectionTarget(card, canChangeFiles);
     const rejection = rejectCard(card, command.comment, ctx, canChangeFiles);
     const { change, lines } = await this.extras.add(rejection, command, { target, ctx });
-    const running = this.cards.save(change);
-    void this.launcher.resume(running, target, buildRejectionPrompt(command.comment, card.work.kind, lines));
+    const running = this.scheduler.restart(change, startAfterRejection(target, command.comment, card.work.kind, lines));
     this.extras.draft(change);
     return toSummaryView(running);
   }
+}
+
+/** A rejected task continues its own session with the comment, or starts fresh if it was stopped before it began. */
+function startAfterRejection(
+  target: Task,
+  comment: string,
+  work: CardWork['kind'],
+  lines: readonly string[],
+): HeldStart {
+  if (neverStarted(target)) return { kind: 'launch', note: buildSendBackNote(comment, lines) };
+  return { kind: 'resume', prompt: buildRejectionPrompt(comment, work, lines) };
 }
 
 /**
@@ -273,7 +280,7 @@ export class AskAgentToFixCommand {
 export class AskAgentToFixHandler implements ICommandHandler<AskAgentToFixCommand, CardSummaryView> {
   constructor(
     private readonly cards: CardAccess,
-    private readonly launcher: TaskLauncher,
+    private readonly scheduler: TaskScheduler,
     private readonly chain: ChainPolicy,
   ) {}
 
@@ -286,8 +293,6 @@ export class AskAgentToFixHandler implements ICommandHandler<AskAgentToFixComman
     const card = this.cards.load(cardId);
     this.chain.requireCostRoom(card);
     const { change, failure } = askAgentToFix(card, this.cards.context(), canChangeFiles);
-    const running = this.cards.save(change);
-    void this.launcher.resume(running, workedTask(runningTask(running)), buildFixPrompt(failure));
-    return toSummaryView(running);
+    return toSummaryView(this.scheduler.restart(change, { kind: 'resume', prompt: buildFixPrompt(failure) }));
   }
 }

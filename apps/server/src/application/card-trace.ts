@@ -295,6 +295,7 @@ const PLAIN_TASK = {
   'task.interrupted': 'Interrupted by a server restart',
   'task.paused': 'Paused by you',
   'task.resume_requested': 'Asked to resume',
+  'task.held': 'Waits for a slot, or for plan usage to drop',
   'task.killed': 'Stopped by you',
   'task.reopened': 'Reopened with the review comment',
   'task.requeued': 'Will run again after the rework',
@@ -311,7 +312,7 @@ function describeTaskEvent(event: Exclude<TaskEvent, CheckpointEvent | { type: '
     return 'Cancelled: the card stopped at the checkpoint';
   }
   if (event.type === 'task.asked') return `Asked you: ${event.questions.map((q) => firstLine(q.text)).join(' · ')}`;
-  if (event.type === 'task.resumed') return RESUMED[event.from];
+  if (event.type === 'task.resumed') return describeResumed(event);
   return PLAIN_TASK[event.type];
 }
 
@@ -326,7 +327,10 @@ const RESUMED = {
   paused: 'Resumed after the pause',
   interrupted: 'Resumed after the restart',
   asking: 'Went on with your answers',
+  launch: 'Started once a slot was free',
+  resume: 'Went on once a slot was free',
 } as const;
+const describeResumed = (e: Extract<TaskEvent, { type: 'task.resumed' }>): string => RESUMED[e.held ?? e.from];
 
 /** The first line of a handoff note's part, without its list marker; the whole part is on the task. */
 function firstLine(text: string): string {

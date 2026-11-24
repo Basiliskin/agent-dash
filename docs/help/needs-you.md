@@ -21,6 +21,10 @@ Most stops offer whole replies you can send with one click, such as "All the rec
 
 With [Auto](auto.md) on, the board sends the obvious reply for you.
 
+## When every slot is taken
+
+Answers, a send-back, a passed checkpoint and approved plan edits all start the card again, and that needs a free slot like any other start. If every slot is taken, or plan usage holds new starts, the card goes to Running with its task waiting: the **Fleet** shows it under **Paused** as resuming when a slot frees. It starts before any card in Ready ([A card does not start](card-does-not-start.md)).
+
 ## Send back
 
 **Send back** returns the work to the agent with your comment, and the task runs again. You can attach files to the comment, such as a screenshot of what is wrong.

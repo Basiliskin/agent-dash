@@ -403,6 +403,32 @@ const EVENTS: [BoardEvent, string][] = [
     'Resumed after the pause',
   ],
   [
+    {
+      ...task('b', 'builder'),
+      at: '15',
+      type: 'task.resumed',
+      actor: server,
+      from: 'paused',
+      to: 'running',
+      sessionId: 's',
+      held: 'launch',
+    },
+    'Started once a slot was free',
+  ],
+  [
+    {
+      ...task('b', 'builder'),
+      at: '15',
+      type: 'task.resumed',
+      actor: server,
+      from: 'paused',
+      to: 'running',
+      sessionId: 's',
+      held: 'resume',
+    },
+    'Went on once a slot was free',
+  ],
+  [
     { ...task('b', 'builder'), at: '15', type: 'task.killed', actor: user, from: 'paused', to: 'failed' },
     'Stopped by you',
   ],

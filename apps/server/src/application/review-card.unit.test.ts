@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ChainStep } from '@agent-board/events';
 import { DomainError, createCard, moveCardToReady, nextTask, startCard, type Card } from '../domain/card.js';
 import { finishTask } from '../domain/chain.js';
+import { KillTaskCommand, KillTaskHandler } from './control-task.js';
 import { fakeApp, settle, type FakeApp } from './fakes.test.js';
 import {
   ApproveCardCommand,
@@ -63,13 +64,13 @@ function approve(app: FakeApp): ApproveCardHandler {
   return new ApproveCardHandler(
     app.cards,
     new WorkKeeping(app.publisher, app.attachments, app.tickets),
-    app.launcher,
     app.policy,
+    app.scheduler,
   );
 }
 
 function reject(app: FakeApp): RejectCardHandler {
-  return new RejectCardHandler(app.cards, app.launcher, app.policy, new SendBackExtras(app.attachments, app.drafting));
+  return new RejectCardHandler(app.cards, app.scheduler, app.policy, new SendBackExtras(app.attachments, app.drafting));
 }
 
 describe(ApproveCardHandler.name, () => {
@@ -310,6 +311,42 @@ describe('approving at a checkpoint', () => {
     expect(app.runner.started.at(-1)?.spec.prompt).toContain('The user, at this checkpoint: Go with B');
   });
 
+  it('holds the next task while plan usage holds new starts, and starts it fresh once usage allows', async () => {
+    const app = fakeApp();
+    const card = cardInReview(app, HANDOFF, PROTOTYPE);
+    app.log.usage = { fiveHourUtilization: 0.9, fiveHourResetsAt: '2099-01-01T00:00:00.000Z' };
+
+    await approve(app).execute(new ApproveCardCommand(card.id, 'Go with B'));
+    await settle();
+    expect(app.store.get(card.id)?.tasks[1]).toMatchObject({ status: 'paused', heldStart: { kind: 'launch' } });
+    expect(app.workspaces.prepared).toHaveLength(0);
+
+    app.log.usage = { fiveHourUtilization: 0.1 };
+    app.scheduler.fill();
+    await settle();
+    expect(app.store.get(card.id)?.tasks[1]?.status).toBe('running');
+    expect(app.runner.started.at(-1)?.spec).toMatchObject({ resume: false });
+    expect(app.runner.started.at(-1)?.spec.prompt).toContain('The user, at this checkpoint: Go with B');
+  });
+
+  it('sends back a held next task killed before it started in a new session, with the comment', async () => {
+    const app = fakeApp();
+    const card = cardInReview(app, HANDOFF, PROTOTYPE);
+    app.log.usage = { fiveHourUtilization: 0.9, fiveHourResetsAt: '2099-01-01T00:00:00.000Z' };
+    await approve(app).execute(new ApproveCardCommand(card.id, 'Go with B'));
+    await new KillTaskHandler(app.cards, app.runner, app.scheduler).execute(new KillTaskCommand(card.id));
+    expect(app.store.get(card.id)?.tasks[1]?.failure).toEqual({ kind: 'stopped_by_user', beforeStart: true });
+
+    app.log.usage = { fiveHourUtilization: 0.1 };
+    await reject(app).execute(new RejectCardCommand(card.id, 'Use plan C instead'));
+    await settle();
+    expect(app.workspaces.prepared).toHaveLength(1);
+    const spec = app.runner.started.at(-1)?.spec;
+    expect(spec).toMatchObject({ resume: false, sessionId: app.store.get(card.id)?.tasks[1]?.sessionId });
+    expect(spec?.prompt).toContain('The user, at this checkpoint: Go with B');
+    expect(spec?.prompt).toContain('sent this task back before it started, with this comment:\n\nUse plan C instead');
+  });
+
   it('writes the note’s files, keeps them with the note and lists them for the next task', async () => {
     const app = fakeApp();
     const card = cardInReview(app, HANDOFF, PROTOTYPE);
@@ -411,7 +448,7 @@ describe(AskAgentToFixHandler.name, () => {
       finishTask(asked, { kind: 'succeeded', resultText: 'no note' }, app.cards.context(), RULES),
     );
     expect(failed.column).toBe('needs_review');
-    const handler = new AskAgentToFixHandler(app.cards, app.launcher, app.policy);
+    const handler = new AskAgentToFixHandler(app.cards, app.scheduler, app.policy);
     expect((await handler.execute(new AskAgentToFixCommand(failed.id))).column).toBe('running');
     await settle();
     const spec = app.runner.started.at(-1)?.spec;
@@ -421,7 +458,7 @@ describe(AskAgentToFixHandler.name, () => {
 
   it('refuses a card whose agent has nothing to fix', async () => {
     const app = fakeApp();
-    const handler = new AskAgentToFixHandler(app.cards, app.launcher, app.policy);
+    const handler = new AskAgentToFixHandler(app.cards, app.scheduler, app.policy);
     await expect(handler.execute(new AskAgentToFixCommand(cardInReview(app).id))).rejects.toThrow(DomainError);
   });
 });

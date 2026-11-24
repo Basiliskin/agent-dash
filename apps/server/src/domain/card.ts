@@ -25,9 +25,9 @@ import type {
   TicketLink,
 } from '@agent-board/events';
 import { DomainError } from './domain-error.js';
-import type { CardsProposal, FailureAnalysis, Lesson, NewCard, TaskToolServers } from './types.js';
+import type { CardsProposal, FailureAnalysis, HeldStart, Lesson, NewCard, TaskToolServers } from './types.js';
 
-export type { FailureAnalysis, Lesson, NewCard, TaskToolServers } from './types.js';
+export type { FailureAnalysis, HeldStart, Lesson, NewCard, TaskToolServers } from './types.js';
 
 export interface Task {
   readonly id: TaskId;
@@ -49,6 +49,8 @@ export interface Task {
   readonly ranMs?: number;
   /** When the user asked to resume the paused task. Paused tasks resume in this order, ahead of Ready cards. */
   readonly resumeRequestedAt?: IsoTimestamp;
+  /** How a restart held for a slot starts once one frees: a new session, or its own session with this input. */
+  readonly heldStart?: HeldStart;
   /** The card stops for the user's review after this task, and what the next task starts from. */
   readonly checkpoint?: CheckpointThen;
   /** The user's note when they passed or stopped at this checkpoint, and the record of its work. */

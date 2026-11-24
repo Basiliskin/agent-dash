@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BoardEvent } from '@agent-board/events';
-import type { Card } from './card.js';
+import type { Card, Task } from './card.js';
 import {
   activeTask,
   continuePausedTask,
@@ -9,11 +9,14 @@ import {
   requestResume,
   resumeQueue,
   currentRunMs,
+  holdForSlot,
+  neverStarted,
 } from './control.js';
 import { BUILD, backlogCard, context, laterContext, reviewCard, runningCard } from './fixtures.test.js';
 
 const paused = (card = runningCard(BUILD)): Card => pauseTask(card, 60_000, context()).card;
 const waiting = (card = paused()): Card => requestResume(card, laterContext()).card;
+const firstTask = (card: Card): Task => card.tasks[0] ?? { id: 'none', agent: 'none', title: '', status: 'pending' };
 
 describe('pauseTask', () => {
   it('pauses the running task, adding this run to the time it already ran', () => {
@@ -42,6 +45,43 @@ describe('pauseTask', () => {
   });
 });
 
+describe('holdForSlot', () => {
+  it('pauses the restarted task in the same change, queued to resume and keeping how it starts', () => {
+    const restart = { card: runningCard(BUILD), events: [] };
+    const { card, events } = holdForSlot(restart, { kind: 'resume', prompt: 'Answer: yes' }, laterContext());
+    expect(card.tasks[0]).toMatchObject({
+      status: 'paused',
+      resumeRequestedAt: laterContext().at,
+      heldStart: { kind: 'resume', prompt: 'Answer: yes' },
+    });
+    expect(events).toMatchObject([
+      { type: 'task.held', from: 'running', to: 'paused', actor: { kind: 'server' }, sessionId: 'session-1' },
+    ]);
+    expect(resumeQueue([card])).toEqual([card]);
+
+    const resumed = continuePausedTask(card, context());
+    expect(resumed.task).not.toHaveProperty('heldStart');
+    expect(resumed.events).toMatchObject([{ type: 'task.resumed', held: 'resume' }]);
+    const killed = firstTask(killTask(card, context()).card);
+    expect(killed).not.toHaveProperty('heldStart');
+    expect(killed.failure).toEqual({ kind: 'stopped_by_user' });
+    expect(neverStarted(killed)).toBe(false);
+  });
+
+  it('marks a held task that never launched as never started when killed, so it can start fresh', () => {
+    const held = holdForSlot({ card: runningCard(BUILD), events: [] }, { kind: 'launch' }, laterContext()).card;
+    expect(continuePausedTask(held, context()).events).toMatchObject([{ type: 'task.resumed', held: 'launch' }]);
+    const killed = firstTask(killTask(held, context()).card);
+    expect(killed).toMatchObject({ status: 'failed', failure: { kind: 'stopped_by_user', beforeStart: true } });
+    expect(neverStarted(killed)).toBe(true);
+    expect(neverStarted(firstTask(killTask(runningCard(BUILD), context()).card))).toBe(false);
+  });
+
+  it('refuses a change with no running task', () => {
+    expect(() => holdForSlot({ card: paused(), events: [] }, { kind: 'launch' }, context())).toThrow('no running task');
+  });
+});
+
 describe('requestResume and continuePausedTask', () => {
   it('queues the paused task, then resumes it in its own session', () => {
     const asked = requestResume(paused(), laterContext());
@@ -52,6 +92,7 @@ describe('requestResume and continuePausedTask', () => {
     expect(task).toMatchObject({ status: 'running', sessionId: 'session-1', ranMs: 60_000 });
     expect(card.tasks[0]).not.toHaveProperty('resumeRequestedAt');
     expect(events).toMatchObject([{ type: 'task.resumed', from: 'paused', to: 'running', actor: { kind: 'server' } }]);
+    expect(events[0]).not.toHaveProperty('held');
   });
 
   it('refuses to ask twice, to resume a task that is not paused, or to continue one nobody asked for', () => {

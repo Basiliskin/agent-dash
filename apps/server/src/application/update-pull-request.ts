@@ -1,6 +1,6 @@
 import { CommandHandler, QueryHandler, type ICommandHandler, type IQueryHandler } from '@nestjs/cqrs';
 import type { BranchUpdateView, CardId, CardSummaryView, PullRequestView } from '@agent-board/events';
-import { runningTask, type Card } from '../domain/card.js';
+import type { Card } from '../domain/card.js';
 import {
   branchUpdated,
   conflictTask,
@@ -8,12 +8,12 @@ import {
   pullRequestToUpdate,
   reopenForConflicts,
 } from '../domain/merge.js';
-import { rejectionTarget, workedTask } from '../domain/review.js';
+import { rejectionTarget } from '../domain/review.js';
 import { CardAccess } from './card-access.js';
 import { toSummaryView } from './card-views.js';
 import { ChainPolicy } from './chain-policy.js';
 import { Publisher } from './ports.js';
-import { TaskLauncher } from './task-launcher.js';
+import { TaskScheduler } from './task-scheduler.js';
 
 /** A Done card's open pull request as GitHub sees it now: whether it can merge, and into which branch. */
 export class GetPullRequestQuery {
@@ -47,8 +47,8 @@ export class UpdatePullRequestHandler implements ICommandHandler<UpdatePullReque
   constructor(
     private readonly cards: CardAccess,
     private readonly publisher: Publisher,
-    private readonly launcher: TaskLauncher,
     private readonly chain: ChainPolicy,
+    private readonly scheduler: TaskScheduler,
   ) {}
 
   /** A decision, so a second click waits for the first. Git works first: a failure records nothing. */
@@ -71,9 +71,7 @@ export class UpdatePullRequestHandler implements ICommandHandler<UpdatePullReque
   private reopen(card: Card, base: string, agent: string): CardSummaryView {
     this.chain.requireCostRoom(card);
     const task = conflictTask(this.cards.newId(), agent, base);
-    const change = reopenForConflicts(card, task, this.launcher.plan(card, task), this.cards.context());
-    const running = this.cards.save(change);
-    void this.launcher.launch(running, workedTask(runningTask(running)));
-    return toSummaryView(running);
+    const change = reopenForConflicts(card, task, this.scheduler.plan(card, task), this.cards.context());
+    return toSummaryView(this.scheduler.restart(change, { kind: 'launch' }));
   }
 }

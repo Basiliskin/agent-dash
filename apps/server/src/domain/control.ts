@@ -6,9 +6,11 @@ import {
   replaceTask,
   requireColumn,
   reviewRequested,
+  runningTask,
   type Card,
   type Change,
   type EventContext,
+  type HeldStart,
   type Task,
 } from './card.js';
 import { askingTask, killAskingTask } from './questions.js';
@@ -32,7 +34,28 @@ function taskIn(card: Card, status: 'running' | 'paused', action: string): Worke
 function unqueued(task: Task): Task {
   const rest: { -readonly [K in keyof Task]: Task[K] } = { ...task };
   delete rest.resumeRequestedAt;
+  delete rest.heldStart;
   return rest;
+}
+
+/**
+ * The change that restarts a card, with its running task held instead: paused and waiting to resume ahead of Ready
+ * cards, keeping how to start it once a slot frees.
+ */
+export function holdForSlot(change: Change, start: HeldStart, ctx: EventContext): Change {
+  const { card } = change;
+  const task = workedTask(runningTask(card));
+  const held: Task = { ...task, status: 'paused', resumeRequestedAt: ctx.at, heldStart: start };
+  return {
+    card: { ...card, tasks: replaceTask(card.tasks, held) },
+    events: [
+      ...change.events,
+      {
+        ...{ id: ctx.nextId(), at: ctx.at, cardId: card.id, actor: SERVER, taskId: task.id, agent: task.agent },
+        ...{ type: 'task.held', from: 'running', to: 'paused', sessionId: task.sessionId },
+      },
+    ],
+  };
 }
 
 /** How long the task's current run has lasted at `now`: since its last start, resume or reopening. */
@@ -79,13 +102,14 @@ export function continuePausedTask(card: Card, ctx: EventContext): Change & { ta
   const task = taskIn(card, 'paused', 'continue');
   if (task.resumeRequestedAt === undefined) throw new DomainError(`Card ${card.id} was not asked to resume`);
   const resumed = workedTask({ ...unqueued(task), status: 'running' });
+  const held = task.heldStart === undefined ? {} : { held: task.heldStart.kind };
   return {
     task: resumed,
     card: { ...card, tasks: replaceTask(card.tasks, resumed) },
     events: [
       {
         ...{ id: ctx.nextId(), at: ctx.at, cardId: card.id, actor: SERVER, taskId: task.id, agent: task.agent },
-        ...{ type: 'task.resumed', from: 'paused', to: 'running', sessionId: task.sessionId },
+        ...{ type: 'task.resumed', from: 'paused', to: 'running', sessionId: task.sessionId, ...held },
       },
     ],
   };
@@ -93,7 +117,8 @@ export function continuePausedTask(card: Card, ctx: EventContext): Change & { ta
 
 /**
  * running, paused or asking → failed, stopped by the user. The card goes to, or stays in, Needs review, where a
- * rejection restarts the task.
+ * rejection restarts the task. A task held for a slot before its first session is marked as never started, so the
+ * rejection starts it fresh instead of resuming a session that does not exist.
  */
 export function killTask(card: Card, ctx: EventContext): Change {
   const asking = askingTask(card);
@@ -101,7 +126,8 @@ export function killTask(card: Card, ctx: EventContext): Change {
   requireColumn(card, 'running', 'kill');
   const task = activeTask(card);
   if (!task) throw new DomainError(`Cannot kill card ${card.id}: no task is running or paused`);
-  const killed: Task = { ...unqueued(task), status: 'failed', failure: { kind: 'stopped_by_user' } };
+  const beforeStart = task.heldStart?.kind === 'launch' ? { beforeStart: true as const } : {};
+  const killed: Task = { ...unqueued(task), status: 'failed', failure: { kind: 'stopped_by_user', ...beforeStart } };
   const from = task.status as 'running' | 'paused';
   return {
     card: { ...card, column: 'needs_review', tasks: replaceTask(card.tasks, killed) },
@@ -113,6 +139,11 @@ export function killTask(card: Card, ctx: EventContext): Change {
       reviewRequested(card.id, { kind: 'task_failed', taskId: task.id }, ctx),
     ],
   };
+}
+
+/** Whether the task was stopped while held for a slot, before its first session started. */
+export function neverStarted(task: Task): boolean {
+  return task.failure?.kind === 'stopped_by_user' && task.failure.beforeStart === true;
 }
 
 /** Paused tasks the user asked to resume, oldest request first. */

@@ -25,4 +25,4 @@ A task **looks stuck** when it has been quiet for a while or keeps making the sa
 ## Pause and Kill
 
 - **Pause** stops a running task so you can continue it later in the same session. It gives up its slot, and its time limit counts only the time it ran. **Resume** continues it.
-- **Kill** stops a running or paused task for good. The task fails and the card goes to Needs review, where you can send it back or stop.
+- **Kill** stops a running or paused task for good. The task fails and the card goes to Needs review, where you can send it back or stop. Killing a card that was waiting for a slot before its task ever started leaves that task to start fresh when you send it back, with your comment.

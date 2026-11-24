@@ -96,3 +96,7 @@ export interface NewCard {
   /** The user ticked Auto merge; general work, which opens no pull request, never has it. */
   readonly autoMerge?: boolean;
 }
+
+/** How a held task starts: `launch` a new session, `note` after its first prompt; `resume` its own with `prompt`. */
+export type HeldStart =
+  { readonly kind: 'launch'; readonly note?: string } | { readonly kind: 'resume'; readonly prompt: string };

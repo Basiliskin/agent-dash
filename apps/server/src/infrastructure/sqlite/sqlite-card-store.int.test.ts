@@ -481,6 +481,7 @@ describe(SqliteCardStore.name, () => {
         resumed: true,
         ranMs: 90_000,
         resumeRequestedAt: '2026-11-13T11:00:00.000Z',
+        heldStart: { kind: 'resume' as const, prompt: 'Answer: yes' },
       })),
     };
     store.save({ card: approved, events: [] });
