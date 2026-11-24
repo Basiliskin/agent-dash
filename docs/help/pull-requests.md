@@ -11,6 +11,8 @@ Agents never push. Your approval is the only thing that does. You need `gh` logg
 
 On a finished repo card, **Approve & open PR** pushes the card's branch and opens a draft pull request. The card moves to Done and shows under **To merge** on the Board.
 
+The pull request's description is the card's goal followed by each finished task's handoff note. GitHub caps a description at 65,536 characters, so on a long chain the board leaves out the oldest notes first and says how many it left out. The goal and the last note always stay. The full notes are still on the card.
+
 If the card already has a pull request, for example after you sent it back, **Approve & update PR** pushes the new work to the same one.
 
 For a repo whose `origin` is not on GitHub, or a branch with no commits, approving pushes nothing and opens no pull request: the card moves to Done and its branch stays on your machine.

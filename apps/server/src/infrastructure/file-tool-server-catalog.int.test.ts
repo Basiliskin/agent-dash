@@ -133,8 +133,9 @@ describe(FileToolServerCatalog.name, () => {
 
   it('reads the Playwright server committed in this repo, holding its browser to the task’s port', async () => {
     const tools = join(import.meta.dirname, '../../../../tools');
-    const servers = await new FileToolServerCatalog(tools, '/board', {}).list();
-    const playwright = servers.find((s) => s.name === 'playwright');
+    const playwright = (await new FileToolServerCatalog(tools, '/board', {}).list()).find(
+      (t) => t.name === 'playwright',
+    );
     expect(playwright).toMatchObject({
       name: 'playwright',
       server: { command: '/board/node_modules/.bin/playwright-mcp', perProject: false },
