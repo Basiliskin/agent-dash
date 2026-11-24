@@ -1,3 +1,4 @@
 {
-  "tools": ["Bash", "Read", "Edit", "Write", "Glob", "Grep", "TodoWrite"]
+  "tools": ["Bash", "Read", "Edit", "Write", "Glob", "Grep", "TodoWrite"],
+  "mcp": ["nimvarya"]
 }

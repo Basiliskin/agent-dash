@@ -1,0 +1,30 @@
+{
+  "command": "node",
+  "args": ["/Users/dimitrykatz/workspace/nimvarya/bin/mcp.mjs"],
+  "perProject": true,
+  "tools": [
+    "ping",
+    "getTabState",
+    "navigateTo",
+    "navigateBack",
+    "navigateForward",
+    "reloadTab",
+    "readPage",
+    "getPageText",
+    "findElement",
+    "evaluatePage",
+    "executeScript",
+    "readNetworkRequests",
+    "readConsoleMessages",
+    "captureTab",
+    "saveImage",
+    "scrollPage",
+    "waitFor",
+    "hover",
+    "clickElement",
+    "clickAt",
+    "typeText",
+    "sendKeys",
+    "closeSandboxTab"
+  ]
+}
