@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { CardTileView } from '@agent-board/events';
+import type { BoardFilter } from './board';
 import {
   BOARD_FILTERS,
+  RUNNING_VIEWS,
   ago,
   canMerge,
   cardAction,
@@ -94,6 +96,44 @@ describe('listGroups', () => {
 
   it('keeps every card for a filter it does not know', () => {
     expect(listGroups(cards, 'unknown' as never).flatMap((g) => g.cards.map((c) => c.id))).toHaveLength(cards.length);
+  });
+
+  describe('the Running switch', () => {
+    it('reads All, Running, Paused', () => {
+      expect(RUNNING_VIEWS.map((v) => v.label)).toEqual(['All', 'Running', 'Paused']);
+    });
+
+    const fleet = [
+      tile('w', 'running'),
+      tile('p', 'running', { flag: 'paused' }),
+      tile('s', 'running', { flag: 'looks_stuck' }),
+      tile('d', 'done'),
+    ];
+    const running = (view: Parameters<typeof listGroups>[2], filter: BoardFilter = 'all') =>
+      listGroups(fleet, filter, view).find((g) => g.id === 'running');
+
+    it('shows every running card by default and counts each place of the switch', () => {
+      expect(running(undefined)?.cards.map((c) => c.id)).toEqual(['w', 'p', 's']);
+      expect(running('all')?.running).toEqual({ all: 3, running: 2, paused: 1 });
+    });
+
+    it('keeps the cards at work, a stuck one too, or only the paused ones, waiting for a slot or not', () => {
+      expect(running('running')?.cards.map((c) => c.id)).toEqual(['w', 's']);
+      expect(running('paused')?.cards.map((c) => c.id)).toEqual(['p']);
+      expect(running('paused')?.running).toEqual({ all: 3, running: 2, paused: 1 });
+    });
+
+    it('works under any filter that shows the Running group, and leaves the other groups alone', () => {
+      expect(running('paused', 'running')?.cards.map((c) => c.id)).toEqual(['p']);
+      expect(running('running', 'needs_you')?.running).toEqual({ all: 1, running: 1, paused: 0 });
+      expect(listGroups(fleet, 'all', 'paused').find((g) => g.id === 'done')?.running).toBeUndefined();
+    });
+
+    it('keeps the Running heading when the switch leaves it empty, so it can be switched back', () => {
+      const atWork = running('paused', 'needs_you');
+      expect(atWork?.cards).toEqual([]);
+      expect(atWork?.label).toBe('Running');
+    });
   });
 });
 

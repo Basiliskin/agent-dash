@@ -55,17 +55,59 @@ export interface CardGroup {
   readonly id: GroupId;
   readonly label: string;
   readonly cards: readonly CardTileView[];
+  /** On the Running group: how many cards each place of its switch keeps, before the switch narrows them. */
+  readonly running?: Record<RunningView, number>;
 }
 
-/** The cards the filter keeps, grouped under their heading in list order; empty groups are left out. */
-export function listGroups(cards: readonly CardTileView[], filter: BoardFilter): CardGroup[] {
+/** The switch on the Running heading: every running card, only those at work, or only the paused ones. */
+export const RUNNING_VIEWS = [
+  { id: 'all', label: 'All' },
+  { id: 'running', label: 'Running' },
+  { id: 'paused', label: 'Paused' },
+] as const;
+
+export type RunningView = (typeof RUNNING_VIEWS)[number]['id'];
+
+/** A running card whose task is paused, by the user or held until a slot frees; a stuck task at work is not. */
+function isPaused(card: Pick<CardTileView, 'flag'>): boolean {
+  return card.flag === 'paused';
+}
+
+function keepsRunning(view: RunningView): (card: CardTileView) => boolean {
+  if (view === 'all') return () => true;
+  return (card) => isPaused(card) === (view === 'paused');
+}
+
+/** How many of the Running group's cards each place of its switch keeps. */
+function runningCounts(cards: readonly CardTileView[]): Record<RunningView, number> {
+  return Object.fromEntries(RUNNING_VIEWS.map((v) => [v.id, cards.filter(keepsRunning(v.id)).length])) as Record<
+    RunningView,
+    number
+  >;
+}
+
+/**
+ * The cards the filter keeps, grouped under their heading in list order; empty groups are left out. The Running group
+ * keeps only what its switch picks, and stays while the filter keeps any running card, so the switch stays in reach.
+ */
+export function listGroups(
+  cards: readonly CardTileView[],
+  filter: BoardFilter,
+  running: RunningView = 'all',
+): CardGroup[] {
   const keeps = BOARD_FILTERS.find((f) => f.id === filter)?.keeps ?? (() => true);
   const shown = cards.filter(keeps);
   return LIST_ORDER.map((id) => ({
     id,
     label: id === 'to_merge' ? 'To merge' : columnLabel(id),
-    cards: shown.filter((c) => groupOf(c) === id),
-  })).filter((group) => group.cards.length > 0);
+    all: shown.filter((c) => groupOf(c) === id),
+  }))
+    .filter((group) => group.all.length > 0)
+    .map(({ all, ...group }) =>
+      group.id === 'running'
+        ? { ...group, cards: all.filter(keepsRunning(running)), running: runningCounts(all) }
+        : { ...group, cards: all },
+    );
 }
 
 /** The next or previous card in the list (wrapping round), for the ↑ and ↓ keys; the first when none is selected. */
