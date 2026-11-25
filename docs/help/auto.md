@@ -10,14 +10,14 @@ pages: settings, board
 ## What it answers
 
 - Questions: it sends the recommended answers.
-- Plan edits: it applies them.
+- Plan edits: it applies them, unless one cancels a task.
 - A failed task: it sends it back with the suggested comment, twice at most per task.
 - Finished work: it approves it, which opens the pull request.
 - A pull request that conflicts: it clicks **Update from main**.
 
 ## What always waits for you
 
-Checkpoints, **Merge PR**, a card over its card budget, a task you killed, and a task that looks stuck.
+Checkpoints, plan edits that cancel a task, **Merge PR**, a card over its card budget, a task you killed, and a task that looks stuck.
 
 Merging is not part of Auto. To have a card merge its own pull request, turn on its **Auto merge** switch: see [Pull requests and merging](pull-requests.md).
 
