@@ -11,7 +11,7 @@ When a task fails, its card stops in **Needs review** and says why. Most failure
 
 | Failure | What happened | What to try |
 | --- | --- | --- |
-| `session_error` | The session could not start or ended badly. "Could not start the task" means setting up its copy of the repo failed, often `npm ci` | Read the message and the session's last turns |
+| `session_error` | The session could not start or ended badly. "Could not start the task" means setting up its copy of the repo failed, often installing dependencies (`npm ci`, `pnpm install`, `bun install` or `yarn install`) | Read the message and the session's last turns |
 | `turn_limit` | It used all its turns | Split the goal into smaller cards, or raise the agent's turn limit on Settings |
 | `time_limit` | It ran out of time. The clock starts when its session starts, after setup | Read its last turns: what was it doing? |
 | `cost_limit` | The card's sessions cost more than its card budget | **Raise limit** on the card, or the default card budget on Settings |

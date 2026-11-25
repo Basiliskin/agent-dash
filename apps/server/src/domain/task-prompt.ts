@@ -22,8 +22,11 @@ export function buildTaskPrompt(input: {
   attachmentsFolder?: string;
   /** The templates a proposed card may take, for an agent that proposes cards; absent for every other agent. */
   cardTemplates?: readonly Pick<TemplateView, 'name' | 'summary'>[];
+  /** Whether the agent can change files; one that cannot has nothing to run, so it gives no Try it. True when absent. */
+  changesFiles?: boolean;
 }): string {
   const { card, task, role, project, port, attachmentsFolder, cardTemplates } = input;
+  const changesFiles = input.changesFiles ?? true;
   const chain = card.tasks.length > 1 ? chainSection(card, task, attachmentsFolder) : [];
   return [
     role.trim(),
@@ -38,7 +41,7 @@ export function buildTaskPrompt(input: {
     `You are the ${task.agent} for this card.`,
     ...WORKPLACE[card.work.kind],
     ...(port === undefined ? [] : portLines(port)),
-    ...checkpointLines(card, task),
+    ...checkpointLines(card, task, changesFiles),
     '',
     ...QUESTION_INSTRUCTIONS,
     '',
@@ -130,15 +133,8 @@ function portLines(port: number): string[] {
  * What a checkpoint means for this task: its own work stops the card for the user to try, or for repo work, where
  * its branch starts. After a fresh checkpoint it starts from the default branch and may only read the checkpoint's.
  */
-function checkpointLines(card: Card, task: Task): string[] {
-  const own = card.tasks.some((t) => t.status === 'pending' && t.id !== task.id) && task.checkpoint !== undefined;
-  const stop = own
-    ? [
-        'When you finish, the card stops so the user can try your work. End the Done part of your handoff note with ' +
-          'one line of the form Try it: `<command>`, holding a single shell command that, run from the root of your ' +
-          'working folder, starts or opens your work.',
-      ]
-    : [];
+function checkpointLines(card: Card, task: Task, changesFiles: boolean): string[] {
+  const stop = stopLines(card, task, changesFiles);
   if (card.work.kind === 'general') return stop;
   if (task.updatesFrom !== undefined) return conflictLines(task.updatesFrom);
   const last = card.tasks
@@ -160,7 +156,24 @@ function checkpointLines(card: Card, task: Task): string[] {
   ];
 }
 
+/** For a checkpoint task with tasks still to run after it: how to end, since the card stops for the user. */
+function stopLines(card: Card, task: Task, changesFiles: boolean): string[] {
+  const own = card.tasks.some((t) => t.status === 'pending' && t.id !== task.id) && task.checkpoint !== undefined;
+  if (!own) return [];
+  return [changesFiles ? TRY_IT : PICK_AN_OPTION];
+}
+
 const COMMIT = 'Commit your work to it when done. Never push.';
+
+const TRY_IT =
+  'When you finish, the card stops so the user can try your work. End the Done part of your handoff note with ' +
+  'one line of the form Try it: `<command>`, holding a single shell command that, run from the root of your ' +
+  'working folder, starts or opens your work.';
+
+/** For a checkpoint agent that changes no files: there is nothing to run, so the user picks from its options. */
+const PICK_AN_OPTION =
+  'When you finish, the card stops so the user can pick from your options. Do not give a Try it command: you ' +
+  'change no files, so there is nothing to run.';
 
 /**
  * The job of a task added to a Done card whose pull request conflicts with its base: merge the base in and resolve

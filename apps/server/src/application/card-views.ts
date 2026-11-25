@@ -27,6 +27,8 @@ export interface TileFacts {
   readonly costLimitUsd: number;
   /** The agent a rejection would go back to. */
   readonly rejectsTo: string | undefined;
+  /** Which agents can change files; a checkpoint whose agent cannot has nothing to run. */
+  readonly canChangeFiles?: (agent: string) => boolean;
   /** The running or paused task's badge, run time and last tool call. */
   readonly glance: { readonly flag?: CardFlag; readonly runMs?: number; readonly now?: string };
   /** The card's place in the Ready queue, from 1, while it waits there. */
@@ -37,7 +39,7 @@ export interface TileFacts {
 
 export function toTileView(card: Card, facts: TileFacts): CardTileView {
   const origin = originOf(card);
-  const review = reviewOf(card, facts.history, facts.rejectsTo);
+  const review = reviewOf(card, facts.history, facts.rejectsTo, facts.canChangeFiles);
   const updatedAt: IsoTimestamp = facts.history.at(-1)?.at ?? '';
   return {
     ...toSummaryView(card),
@@ -73,7 +75,12 @@ function originOf(card: Card): CardOriginView | undefined {
 }
 
 /** Why a card in Needs review waits there, from the newest review request in its history, in one line. */
-export function reviewOf(card: Card, history: readonly BoardEvent[], rejectsTo?: string): CardReviewView | undefined {
+export function reviewOf(
+  card: Card,
+  history: readonly BoardEvent[],
+  rejectsTo?: string,
+  canChangeFiles: (agent: string) => boolean = () => true,
+): CardReviewView | undefined {
   if (card.column !== 'needs_review') return undefined;
   const requested = history
     .filter((e): e is Extract<BoardEvent, { type: 'card.review_requested' }> => e.type === 'card.review_requested')
@@ -92,7 +99,7 @@ export function reviewOf(card: Card, history: readonly BoardEvent[], rejectsTo?:
     reason: reason.kind,
     summary,
     ...(rejectsTo === undefined ? {} : { rejectsTo }),
-    ...checkpointWork(card),
+    ...checkpointWork(card, canChangeFiles),
     ...(fixableTask(card) === undefined ? {} : { fixable: true as const }),
     ...suggestionSources(card, reason),
     ...sendBackDraftOf(card, reason),
@@ -133,28 +140,38 @@ function lastDone(card: Card): Task | undefined {
  */
 const AFTER_WORK: ReadonlySet<CardReviewView['reason']> = new Set(['chain_finished', 'checkpoint', 'plan_edit']);
 
-function checkpointWait(card: Card): CheckpointWaitView | undefined {
+function checkpointWait(card: Card, canChangeFiles: (agent: string) => boolean): CheckpointWaitView | undefined {
   const task = atCheckpoint(card);
   const then = task && checkpointThen(card, task);
   if (!task?.worktreePath || then === undefined) return undefined;
-  const tryIt = tryItCommand(task.handoffNote);
-  return { taskId: task.id, worktreePath: task.worktreePath, then, ...(tryIt === undefined ? {} : { tryIt }) };
+  return { taskId: task.id, worktreePath: task.worktreePath, then, ...workToTry(task, canChangeFiles) };
 }
 
 /** The checkpoint the card waits at, or else the work of a finished checkpoint it does not wait at. */
-function checkpointWork(card: Card): Pick<CardReviewView, 'checkpoint' | 'tryOut'> {
-  const checkpoint = checkpointWait(card);
+function checkpointWork(
+  card: Card,
+  canChangeFiles: (agent: string) => boolean,
+): Pick<CardReviewView, 'checkpoint' | 'tryOut'> {
+  const checkpoint = checkpointWait(card, canChangeFiles);
   if (checkpoint) return { checkpoint };
-  const tryOut = tryOutOf(card);
+  const tryOut = tryOutOf(card, canChangeFiles);
   return tryOut ? { tryOut } : {};
 }
 
 /** The work of a finished checkpoint the card does not wait at, while its working folder is still there. */
-function tryOutOf(card: Card): TryOutView | undefined {
+function tryOutOf(card: Card, canChangeFiles: (agent: string) => boolean): TryOutView | undefined {
   const task = finishedCheckpoint(card);
   if (!task?.worktreePath) return undefined;
+  return { taskId: task.id, worktreePath: task.worktreePath, ...workToTry(task, canChangeFiles) };
+}
+
+/** The checkpoint task's command for trying its work, and whether its agent changes no files at all. */
+function workToTry(task: Task, canChangeFiles: (agent: string) => boolean): Pick<TryOutView, 'tryIt' | 'changesFiles'> {
   const tryIt = tryItCommand(task.handoffNote);
-  return { taskId: task.id, worktreePath: task.worktreePath, ...(tryIt === undefined ? {} : { tryIt }) };
+  return {
+    ...(tryIt === undefined ? {} : { tryIt }),
+    ...(canChangeFiles(task.agent) ? {} : { changesFiles: false as const }),
+  };
 }
 
 function finishedSummary(card: Card): string {

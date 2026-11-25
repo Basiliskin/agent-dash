@@ -53,6 +53,7 @@ export class GetBoardHandler implements IQueryHandler<GetBoardQuery, CardTileVie
       costUsd: cardSpendUsd(this.log.resultsForCard(card.id)),
       costLimitUsd: this.chain.costLimitUsd(card),
       rejectsTo: rejectsTo(card, canChangeFiles),
+      canChangeFiles,
       glance: this.watch.glance(card),
     });
   }
@@ -90,7 +91,7 @@ export class GetCardHandler implements IQueryHandler<GetCardQuery, CardDetailVie
     const canChangeFiles = await this.chain.canChangeFiles();
     const card = this.cards.shown(query.cardId);
     const to = rejectsTo(card, canChangeFiles);
-    const review = reviewOf(card, this.cards.history(card.id), to);
+    const review = reviewOf(card, this.cards.history(card.id), to, canChangeFiles);
     const detail = toDetailView(card, this.log.listForCard(card.id), {
       costUsd: cardSpendUsd(this.log.resultsForCard(card.id)),
       costLimitUsd: this.chain.costLimitUsd(card),

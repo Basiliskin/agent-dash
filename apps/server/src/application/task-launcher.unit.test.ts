@@ -97,13 +97,26 @@ describe(TaskLauncher.name, () => {
     const card = runningCard(app);
     const prepare = app.workspaces.prepare.bind(app.workspaces);
     app.workspaces.prepare = async (spec) => {
-      await prepare(spec);
+      const notes = await prepare(spec);
       app.agents.taskCost.set('builder', 3);
+      return notes;
     };
 
     await app.launcher.launch(card, workedTask(card.tasks[0] ?? nextTask(card)));
 
     expect(app.runner.started[0]?.spec.profile).toMatchObject({ name: 'builder', taskCostUsd: 3 });
+  });
+
+  it('tells the agent what went wrong setting up its worktree, to pass on in its handoff note', async () => {
+    const app = fakeApp();
+    app.workspaces.notes = ['pnpm-lock.yaml found but pnpm is not installed; dependencies were not installed.'];
+    const card = runningCard(app);
+
+    await app.launcher.launch(card, workedTask(card.tasks[0] ?? nextTask(card)));
+
+    const prompt = app.runner.started[0]?.spec.prompt ?? '';
+    expect(prompt).toContain('# Worktree setup\n\n- pnpm-lock.yaml found but pnpm is not installed');
+    expect(prompt).toContain('Say this in the Left part of your handoff note.');
   });
 
   it('continues an existing session with the given input', async () => {

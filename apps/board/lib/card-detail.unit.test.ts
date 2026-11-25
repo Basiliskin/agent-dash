@@ -250,11 +250,26 @@ describe('tryOut', () => {
   });
 
   it('goes to the work of a checkpoint the card does not wait at, and tries it when the task said how', () => {
-    expect(tryOut(stopped())).toEqual({ path: '/wt/p', command: "cd '/wt/p'", runs: false });
+    expect(tryOut(stopped())).toEqual({ path: '/wt/p', command: "cd '/wt/p'", runs: false, readOnly: false });
     expect(tryOut(stopped('open d.html', "/it's here"))).toEqual({
       path: "/it's here",
       command: "cd '/it'\\''s here' && open d.html",
       runs: true,
+      readOnly: false,
+    });
+  });
+
+  it('only goes to the work of an agent that changes no files, even when its note gave a Try it', () => {
+    const card = stopped('npm run dev');
+    const review = card.review && {
+      ...card.review,
+      tryOut: { taskId: 'p', worktreePath: '/wt/p', tryIt: 'npm run dev', changesFiles: false as const },
+    };
+    expect(tryOut({ ...card, ...(review ? { review } : {}) })).toEqual({
+      path: '/wt/p',
+      command: "cd '/wt/p'",
+      runs: false,
+      readOnly: true,
     });
   });
 
@@ -281,6 +296,7 @@ describe('checkpointChoice', () => {
       path: '/wt/p',
       command: "cd '/wt/p'",
       runs: false,
+      readOnly: false,
       next: "builder starts fresh from the default branch, with your note and this work's branch to read.",
       passLabel: 'Pass checkpoint',
     });
@@ -297,6 +313,22 @@ describe('checkpointChoice', () => {
     expect(checkpointChoice({ ...card, ...(review ? { review } : {}) })).toMatchObject({
       command: "cd '/wt/p' && open d.html",
       runs: true,
+    });
+  });
+
+  it('marks a checkpoint whose agent changes no files, and leaves out a Try it its note still gave', () => {
+    const card = waiting('fresh');
+    const checkpoint = { taskId: 'p', worktreePath: '/wt/p', then: 'fresh' as const, changesFiles: false as const };
+    const review = card.review && { ...card.review, checkpoint };
+    expect(checkpointChoice({ ...card, ...(review ? { review } : {}) })).toMatchObject({
+      command: "cd '/wt/p'",
+      runs: false,
+      readOnly: true,
+    });
+    const stale = card.review && { ...card.review, checkpoint: { ...checkpoint, tryIt: 'npm run dev' } };
+    expect(checkpointChoice({ ...card, ...(stale ? { review: stale } : {}) })).toMatchObject({
+      command: "cd '/wt/p'",
+      readOnly: true,
     });
   });
 

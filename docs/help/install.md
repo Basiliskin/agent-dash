@@ -42,3 +42,8 @@ Other settings, such as how many cards run at once, are listed in [Server settin
 Everything the board records is in the `.agent-board/` folder: the cards and their history, the files you attach to cards, and the agents' working files. Delete that folder and the board starts empty.
 
 Each task works in its own copy of your repo, in a folder beside it named `<repo>-worktrees`, on its own branch `task/<id>`. Your own checkout is never touched.
+
+Before the agent starts, the board gets that copy ready to run:
+
+- Your repo's `.env` files that git ignores, such as `.env` or `packages/web/.env.local`, are copied to the same place in it. Files under `node_modules` are not. Because git ignores them, they are never committed from it. Agents can read them there.
+- Dependencies are installed with the package manager your lock file names: `npm ci` for `package-lock.json`, `pnpm install` for `pnpm-lock.yaml`, `bun install` for `bun.lock`, `yarn install` for `yarn.lock`. If that package manager is not installed, nothing is installed and the agent says so in its handoff note.

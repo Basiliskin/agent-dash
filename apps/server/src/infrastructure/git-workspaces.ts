@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
+import { copyFile, mkdir } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { promisify } from 'node:util';
 import type { TaskId } from '@agent-board/events';
@@ -12,13 +13,32 @@ export function worktreesDirFor(repoPath: string): string {
   return join(dirname(repoPath), `${basename(repoPath)}-worktrees`);
 }
 
+/** How a lock file's dependencies install, in the order the lock files are looked for. */
+const INSTALLS: readonly { lock: string; tool: string; args: (npmCache: string) => string[] }[] = [
+  {
+    lock: 'package-lock.json',
+    tool: 'npm',
+    args: (c) => ['ci', '--prefer-offline', '--no-audit', '--no-fund', '--cache', c],
+  },
+  { lock: 'pnpm-lock.yaml', tool: 'pnpm', args: () => ['install', '--frozen-lockfile'] },
+  { lock: 'bun.lock', tool: 'bun', args: () => ['install', '--frozen-lockfile'] },
+  { lock: 'bun.lockb', tool: 'bun', args: () => ['install', '--frozen-lockfile'] },
+  // Yarn 1 and Yarn 2+ take different flags for a frozen lock file, so neither is given.
+  { lock: 'yarn.lock', tool: 'yarn', args: () => ['install'] },
+];
+
 /**
  * One git worktree per task, on its own `task/<taskId>` branch from the previous task's branch, or the
  * repo's current HEAD for a chain's first task.
- * Node projects get their dependencies installed before the agent starts, from the shared npm cache.
+ * The repo's git-ignored `.env*` files are copied in, and Node projects get their dependencies installed with the
+ * package manager their lock file names, npm from the shared npm cache, before the agent starts.
  */
 export class GitWorkspaces extends Workspaces {
-  constructor(private readonly npmCache: string) {
+  constructor(
+    private readonly npmCache: string,
+    /** Where installs look for their package manager, in place of the server's own PATH. */
+    private readonly installPath?: string,
+  ) {
     super();
   }
 
@@ -26,7 +46,7 @@ export class GitWorkspaces extends Workspaces {
     return { worktreePath: join(worktreesDirFor(input.repoPath), input.taskId), branch: `task/${input.taskId}` };
   }
 
-  async prepare(spec: WorktreeSpec): Promise<void> {
+  async prepare(spec: WorktreeSpec): Promise<string[]> {
     if (existsSync(spec.worktreePath)) await this.remove(spec);
     await run('git', [
       '-C',
@@ -39,12 +59,27 @@ export class GitWorkspaces extends Workspaces {
       spec.base ?? 'HEAD',
     ]);
     const conflicted = spec.merge === undefined ? [] : await startMerge(spec.worktreePath, spec.merge);
-    // A lock file left with conflict markers cannot install; the agent installs once it has resolved it.
-    if (existsSync(join(spec.worktreePath, 'package-lock.json')) && !conflicted.includes('package-lock.json')) {
-      await run('npm', ['ci', '--prefer-offline', '--no-audit', '--no-fund', '--cache', this.npmCache], {
-        cwd: spec.worktreePath,
-        env: withoutNpmSettings(process.env),
+    await copyEnvFiles(spec.repoPath, spec.worktreePath);
+    return this.install(spec.worktreePath, conflicted);
+  }
+
+  /**
+   * Installs the dependencies, with notes for the agent when its package manager is missing. A lock file left with
+   * conflict markers cannot install; the agent installs once it has resolved it. Any other failure throws.
+   */
+  private async install(worktreePath: string, conflicted: readonly string[]): Promise<string[]> {
+    const found = INSTALLS.find(({ lock }) => existsSync(join(worktreePath, lock)));
+    if (!found || conflicted.includes(found.lock)) return [];
+    const env = withoutNpmSettings(process.env);
+    try {
+      await run(found.tool, found.args(this.npmCache), {
+        cwd: worktreePath,
+        env: this.installPath === undefined ? env : { ...env, PATH: this.installPath },
       });
+      return [];
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+      return [`${found.lock} found but ${found.tool} is not installed; dependencies were not installed.`];
     }
   }
 
@@ -57,6 +92,27 @@ export class GitWorkspaces extends Workspaces {
       () => true,
       () => false,
     );
+  }
+}
+
+/**
+ * Copies the repo's git-ignored `.env*` files, from any folder but `node_modules`, to the same place in the worktree,
+ * so the work runs as it does in the repo. Being ignored, they can never be committed from it.
+ */
+async function copyEnvFiles(repoPath: string, worktreePath: string): Promise<void> {
+  const { stdout } = await run(
+    'git',
+    ['-C', repoPath, 'ls-files', '-z', '--others', '--ignored', '--exclude-standard', '--directory'],
+    { maxBuffer: 64 * 1024 * 1024 },
+  );
+  const envFiles = stdout
+    .split('\0')
+    .filter((path) => basename(path).startsWith('.env') && !path.endsWith('/'))
+    .filter((path) => !path.split('/').includes('node_modules'));
+  for (const path of envFiles) {
+    const to = join(worktreePath, path);
+    await mkdir(dirname(to), { recursive: true });
+    await copyFile(join(repoPath, path), to);
   }
 }
 

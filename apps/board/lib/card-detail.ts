@@ -259,6 +259,8 @@ export interface TryWork {
   readonly command: string;
   /** Whether the command also starts or opens the work, not only goes to it. */
   readonly runs: boolean;
+  /** Whether the checkpoint's agent changes no files, such as an architect: there is nothing to run, only options. */
+  readonly readOnly: boolean;
 }
 
 /**
@@ -270,13 +272,20 @@ export function tryOut(card: CardDetailView): TryWork | undefined {
   return found && tryWork(found);
 }
 
-function tryWork(work: { readonly worktreePath: string; readonly tryIt?: string }): TryWork {
+/** A read-only agent's Try it line, which notes written before it was told not to give one may still hold, is left out. */
+function tryWork(work: {
+  readonly worktreePath: string;
+  readonly tryIt?: string;
+  readonly changesFiles?: false;
+}): TryWork {
+  const readOnly = work.changesFiles === false;
+  const tryIt = readOnly ? undefined : work.tryIt;
   return {
     path: work.worktreePath,
-    command: [
-      `cd '${work.worktreePath.replaceAll("'", `'\\''`)}'`,
-      ...(work.tryIt === undefined ? [] : [work.tryIt]),
-    ].join(' && '),
-    runs: work.tryIt !== undefined,
+    command: [`cd '${work.worktreePath.replaceAll("'", `'\\''`)}'`, ...(tryIt === undefined ? [] : [tryIt])].join(
+      ' && ',
+    ),
+    runs: tryIt !== undefined,
+    readOnly,
   };
 }
