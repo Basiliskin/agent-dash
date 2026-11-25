@@ -12,9 +12,10 @@ import type {
   ProposalView,
   SessionLineView,
   TaskView,
+  TryOutView,
 } from '@agent-board/events';
 import type { Card, Proposal, Task } from '../domain/card.js';
-import { atCheckpoint, checkpointThen, tryItCommand } from '../domain/checkpoint.js';
+import { atCheckpoint, checkpointThen, finishedCheckpoint, tryItCommand } from '../domain/checkpoint.js';
 import { describePlanEdit } from '../domain/plan.js';
 import { describeFailure } from './card-trace.js';
 
@@ -87,12 +88,11 @@ export function reviewOf(card: Card, history: readonly BoardEvent[], rejectsTo?:
         : reason.kind === 'questions'
           ? questionsSummary(card.tasks.find((t) => t.id === reason.taskId))
           : failedSummary(card.tasks.find((t) => t.id === reason.taskId));
-  const checkpoint = checkpointWait(card);
   return {
     reason: reason.kind,
     summary,
     ...(rejectsTo === undefined ? {} : { rejectsTo }),
-    ...(checkpoint === undefined ? {} : { checkpoint }),
+    ...checkpointWork(card),
     ...(fixableTask(card) === undefined ? {} : { fixable: true as const }),
     ...suggestionSources(card, reason),
     ...sendBackDraftOf(card, reason),
@@ -139,6 +139,22 @@ function checkpointWait(card: Card): CheckpointWaitView | undefined {
   if (!task?.worktreePath || then === undefined) return undefined;
   const tryIt = tryItCommand(task.handoffNote);
   return { taskId: task.id, worktreePath: task.worktreePath, then, ...(tryIt === undefined ? {} : { tryIt }) };
+}
+
+/** The checkpoint the card waits at, or else the work of a finished checkpoint it does not wait at. */
+function checkpointWork(card: Card): Pick<CardReviewView, 'checkpoint' | 'tryOut'> {
+  const checkpoint = checkpointWait(card);
+  if (checkpoint) return { checkpoint };
+  const tryOut = tryOutOf(card);
+  return tryOut ? { tryOut } : {};
+}
+
+/** The work of a finished checkpoint the card does not wait at, while its working folder is still there. */
+function tryOutOf(card: Card): TryOutView | undefined {
+  const task = finishedCheckpoint(card);
+  if (!task?.worktreePath) return undefined;
+  const tryIt = tryItCommand(task.handoffNote);
+  return { taskId: task.id, worktreePath: task.worktreePath, ...(tryIt === undefined ? {} : { tryIt }) };
 }
 
 function finishedSummary(card: Card): string {

@@ -5,6 +5,7 @@ import {
   atCheckpoint,
   checkpointNote,
   checkpointThen,
+  finishedCheckpoint,
   passCheckpoint,
   stopAtCheckpoint,
   taskAfterCheckpoint,
@@ -47,6 +48,26 @@ describe('atCheckpoint', () => {
       `${HANDOFF}\n## Plan edits\n- cancel 2. Reason: the prototype is enough`,
     );
     expect(atCheckpoint(cancelling)).toBeUndefined();
+  });
+});
+
+describe('finishedCheckpoint', () => {
+  const cancellingAll = () =>
+    checkpointCard(
+      PROTOTYPE,
+      `${HANDOFF}\n## Plan edits\n- cancel 2. Reason: no code here\n- cancel 3. Reason: nothing to review`,
+    );
+
+  it('is the checkpoint task when its plan edits cancel everything after it', () => {
+    expect(finishedCheckpoint(cancellingAll())).toMatchObject({ title: 'Prototype it', status: 'done' });
+  });
+
+  it('is nothing when the card waits at the checkpoint, it was passed, or the card is not in Needs review', () => {
+    expect(finishedCheckpoint(checkpointCard())).toBeUndefined();
+    expect(finishedCheckpoint(passed())).toBeUndefined();
+    expect(finishedCheckpoint(runningCard(PROTOTYPE))).toBeUndefined();
+    expect(finishedCheckpoint({ ...cancellingAll(), column: 'done' })).toBeUndefined();
+    expect(finishedCheckpoint(finishedChain())).toBeUndefined();
   });
 });
 

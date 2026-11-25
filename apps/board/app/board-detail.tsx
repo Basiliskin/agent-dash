@@ -11,7 +11,7 @@ import { ActButton } from './act-button';
 import { AutoNote, AutoSwitch } from './auto-controls';
 import { ApproveButton } from './approve-button';
 import { PullRequestActions } from './pull-request-actions';
-import { CheckpointDecision } from './checkpoint-decision';
+import { CheckpointDecision, TryOut } from './checkpoint-decision';
 import { CostLimit } from './cost-limit';
 import { EditCard } from './edit-card';
 import { FixButton } from './fix-button';
@@ -174,6 +174,7 @@ function ReviewActions({
     <div className="detail-actions">
       <EditCard card={card} server={server} formClassName="detail-edit" />
       <CheckpointDecision card={card} />
+      <TryOut card={card} />
       <CostLimit key={card.costLimitUsd} card={card} server={server} />
       <ReviewComment
         placeholder={`Comment for ${target} (needed to send it back)`}

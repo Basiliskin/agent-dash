@@ -233,13 +233,7 @@ export function failureText(failure: TaskFailureReason): string {
 }
 
 /** What the card page offers at a checkpoint: where to try the work, and what passing it starts. */
-export interface CheckpointChoice {
-  /** The checkpoint task's worktree, or the card's folder for general work. */
-  readonly path: string;
-  /** A command to paste into a terminal: going there, then trying the work when the task said how. */
-  readonly command: string;
-  /** Whether the command also starts or opens the work, not only goes to it. */
-  readonly runs: boolean;
+export interface CheckpointChoice extends TryWork {
   /** What the next task starts from once the checkpoint is passed. */
   readonly next: string;
   readonly passLabel: string;
@@ -254,14 +248,35 @@ export function checkpointChoice(card: CardDetailView): CheckpointChoice | undef
     wait.then === 'fresh'
       ? `${agent} starts fresh from the default branch, with your note and this work's branch to read.`
       : `${agent} builds on this work, with your note.`;
+  return { ...tryWork(wait), next, passLabel: card.proposal ? 'Pass & apply plan edits' : 'Pass checkpoint' };
+}
+
+/** Where a checkpoint's work is and a command to paste into a terminal for it. */
+export interface TryWork {
+  /** The checkpoint task's worktree, or the card's folder for general work. */
+  readonly path: string;
+  /** Going there, then trying the work when the task said how. */
+  readonly command: string;
+  /** Whether the command also starts or opens the work, not only goes to it. */
+  readonly runs: boolean;
+}
+
+/**
+ * The work of a finished checkpoint the card does not wait at, because its plan edits leave nothing to run, while the
+ * card is in Needs review: approving opens the pull request without it, so it can be tried first.
+ */
+export function tryOut(card: CardDetailView): TryWork | undefined {
+  const found = card.column === 'needs_review' ? card.review?.tryOut : undefined;
+  return found && tryWork(found);
+}
+
+function tryWork(work: { readonly worktreePath: string; readonly tryIt?: string }): TryWork {
   return {
-    path: wait.worktreePath,
+    path: work.worktreePath,
     command: [
-      `cd '${wait.worktreePath.replaceAll("'", `'\\''`)}'`,
-      ...(wait.tryIt === undefined ? [] : [wait.tryIt]),
+      `cd '${work.worktreePath.replaceAll("'", `'\\''`)}'`,
+      ...(work.tryIt === undefined ? [] : [work.tryIt]),
     ].join(' && '),
-    runs: wait.tryIt !== undefined,
-    next,
-    passLabel: card.proposal ? 'Pass & apply plan edits' : 'Pass checkpoint',
+    runs: work.tryIt !== undefined,
   };
 }

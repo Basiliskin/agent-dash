@@ -26,12 +26,29 @@ export function atCheckpoint(card: Card): Task | undefined {
   return waiting(card)?.task;
 }
 
-/** The checkpoint the card waits at, with the task passing it starts. */
-function waiting(card: Card): { task: Task; next: Task } | undefined {
+/**
+ * A finished checkpoint the card does not wait at: the last task that ran is a checkpoint the user has not decided on,
+ * but its proposed plan edits leave no task to run, so the card waits for an ordinary review. Its work can still be
+ * tried before the user approves.
+ */
+export function finishedCheckpoint(card: Card): Task | undefined {
+  const last = undecidedCheckpoint(card);
+  return last && !waiting(card) ? last : undefined;
+}
+
+/** The last task that ran, while the card is in Needs review, when it is a finished checkpoint not yet decided on. */
+function undecidedCheckpoint(card: Card): Task | undefined {
   // A task waiting on answers to its questions comes first.
   if (card.column !== 'needs_review' || card.tasks.some((t) => t.status === 'asking')) return undefined;
   const last = [...card.tasks].reverse().find((t) => t.status === 'done' || t.status === 'failed');
   if (last?.status !== 'done' || last.checkpoint === undefined || last.checkpointPassed) return undefined;
+  return last;
+}
+
+/** The checkpoint the card waits at, with the task passing it starts. */
+function waiting(card: Card): { task: Task; next: Task } | undefined {
+  const last = undecidedCheckpoint(card);
+  if (!last) return undefined;
   const chain = card.proposal ? proposedChain(card) : card.tasks;
   const next = chain.find((t) => t.status === 'pending');
   return next ? { task: last, next } : undefined;
