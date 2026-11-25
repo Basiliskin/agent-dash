@@ -1,4 +1,5 @@
 {
   "tools": ["Bash", "Read", "Glob", "Grep", "TodoWrite", "WebFetch", "WebSearch"],
-  "checkpoint": true
+  "checkpoint": true,
+  "then": "continue"
 }

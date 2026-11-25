@@ -103,6 +103,23 @@ describe('finishTask', () => {
     });
   });
 
+  it('keeps earlier work on the branch past the stop of a plan-edit-added agent that continues', () => {
+    const rules: ChainRules = {
+      ...RULES,
+      isAgent: () => true,
+      checkpointOf: (agent) => (agent === 'architect' ? 'continue' : undefined),
+    };
+    const text = `${HANDOFF}\n\n## Plan edits\n- add architect after 1: Choose the approach. Reason: two ways.`;
+    const proposed = finishTask(runningCard(BUILD), succeeded(text), laterContext(), rules).card;
+    const designing = continueChain(proposed, WORKSPACE, laterContext()).card;
+    const [builder, architect, reviewer] = designing.tasks;
+    expect(architect).toMatchObject({ agent: 'architect', status: 'running', checkpoint: 'continue' });
+    expect(architect && baseBranch(designing, architect)).toBe(builder?.branch);
+    const stopped = finishTask(designing, succeeded(HANDOFF), context(), rules).card;
+    expect(stopped.column).toBe('needs_review');
+    expect(reviewer && baseBranch(stopped, reviewer)).toBe(architect?.branch);
+  });
+
   it('stops for review with the plan edits as a proposal', () => {
     const text = `${HANDOFF}\n\n## Plan edits\n- add builder after 1: Write the docs. Reason: the API changed.\n- cancel 2. Reason: nothing to review.`;
     const { card, events } = finishTask(runningCard(BUILD), succeeded(text), laterContext(), RULES);
