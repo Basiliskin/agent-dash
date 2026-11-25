@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { makeTestRepo } from '../test-support/test-repo.test.js';
@@ -110,6 +110,45 @@ describe(GitWorkspaces.name, () => {
     const { workspaces, spec } = planned(repo);
     await workspaces.prepare(spec);
     expect(existsSync(join(spec.worktreePath, 'node_modules', 'dep', 'package.json'))).toBe(true);
+  });
+
+  it('installs with the package manager the lock file names, and only notes one that is not installed', async () => {
+    const bin = mkdtempSync(join(tmpdir(), 'bin-'));
+    const workspaces = new GitWorkspaces(cache, bin);
+    const pnpmRepo = makeTestRepo({ 'package.json': '{}', 'pnpm-lock.yaml': '' });
+    const pnpmSpec = { repoPath: pnpmRepo, ...workspaces.plan({ repoPath: pnpmRepo, taskId: 't1' }) };
+    await expect(workspaces.prepare(pnpmSpec)).resolves.toEqual([
+      'pnpm-lock.yaml found but pnpm is not installed; dependencies were not installed.',
+    ]);
+    writeFileSync(join(bin, 'yarn'), '#!/bin/sh\necho "$@" > ran-yarn\n');
+    chmodSync(join(bin, 'yarn'), 0o755);
+    const yarnRepo = makeTestRepo({ 'package.json': '{}', 'yarn.lock': '' });
+    const yarnSpec = { repoPath: yarnRepo, ...workspaces.plan({ repoPath: yarnRepo, taskId: 't1' }) };
+    await expect(workspaces.prepare(yarnSpec)).resolves.toEqual([]);
+    expect(readFileSync(join(yarnSpec.worktreePath, 'ran-yarn'), 'utf8')).toBe('install\n');
+    writeFileSync(join(bin, 'bun'), '#!/bin/sh\nexit 3\n');
+    chmodSync(join(bin, 'bun'), 0o755);
+    for (const lock of ['bun.lock', 'bun.lockb']) {
+      const bunRepo = makeTestRepo({ 'package.json': '{}', [lock]: '' });
+      const bunSpec = { repoPath: bunRepo, ...workspaces.plan({ repoPath: bunRepo, taskId: 't1' }) };
+      await expect(workspaces.prepare(bunSpec)).rejects.toThrow();
+    }
+  });
+
+  it('copies the repo’s git-ignored .env files into the worktree, but none from node_modules', async () => {
+    const repo = makeTestRepo({ '.gitignore': '.env\n.env.local\nnode_modules/\n', '.env.example': 'A=example\n' });
+    writeFileSync(join(repo, '.env'), 'A=1\n');
+    mkdirSync(join(repo, 'packages', 'x'), { recursive: true });
+    writeFileSync(join(repo, 'packages', 'x', '.env.local'), 'B=2\n');
+    mkdirSync(join(repo, 'node_modules', 'dep'), { recursive: true });
+    writeFileSync(join(repo, 'node_modules', 'dep', '.env'), 'C=3\n');
+    const { workspaces, spec } = planned(repo);
+    await workspaces.prepare(spec);
+    expect(readFileSync(join(spec.worktreePath, '.env'), 'utf8')).toBe('A=1\n');
+    expect(readFileSync(join(spec.worktreePath, 'packages', 'x', '.env.local'), 'utf8')).toBe('B=2\n');
+    expect(readFileSync(join(spec.worktreePath, '.env.example'), 'utf8')).toBe('A=example\n');
+    expect(existsSync(join(spec.worktreePath, 'node_modules'))).toBe(false);
+    expect(execFileSync('git', ['status', '--porcelain'], { cwd: spec.worktreePath, encoding: 'utf8' })).toBe('');
   });
 
   it('keeps the settings of the npm that started the server out of the install', () => {

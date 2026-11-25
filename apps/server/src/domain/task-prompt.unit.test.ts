@@ -212,6 +212,18 @@ describe('buildTaskPrompt around a checkpoint', () => {
     expect(prompt(chainOf('fresh', true), 'b')).not.toContain('the card stops');
   });
 
+  it('asks a checkpoint agent that changes no files for options to pick from, not a Try it command', () => {
+    const c = chainOf('fresh', false);
+    const [first] = c.tasks;
+    if (!first) throw new Error('no tasks');
+    const readOnly = buildTaskPrompt({ card: c, task: first, role: 'Role', changesFiles: false });
+    expect(readOnly).toContain('the card stops so the user can pick from your options');
+    expect(readOnly).not.toContain('Try it: `<command>`');
+    expect(buildTaskPrompt({ card: c, task: first, role: 'Role', changesFiles: true })).toContain(
+      'Try it: `<command>`',
+    );
+  });
+
   it('gives the next task the user’s decision and, after a fresh checkpoint, the record branch to read', () => {
     const fresh = prompt(chainOf('fresh', true), 'b');
     expect(fresh).toContain('The user, at this checkpoint: Go with B');

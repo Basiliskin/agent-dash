@@ -123,8 +123,19 @@ function TryIt({ choice }: { readonly choice: CheckpointChoice }): ReactElement 
   );
 }
 
-/** The command that tries the work, or where the work is when the task did not say how to run it. */
+/**
+ * The command that tries the work, or where the work is when the task did not say how to run it. An agent that
+ * changes no files has nothing to run: the user picks one of its options instead.
+ */
 function WorkCommand({ work }: { readonly work: TryWork }): ReactElement {
+  if (work.readOnly) {
+    return (
+      <p>
+        This agent changes no files, so there is nothing to run: pick an option from the handoff note. It worked in{' '}
+        <code>{work.path}</code> <CopyCommand command={work.command} />.
+      </p>
+    );
+  }
   return work.runs ? (
     <p>
       Try it: <code>{work.command}</code> <CopyCommand command={work.command} />

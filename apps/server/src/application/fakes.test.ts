@@ -211,10 +211,12 @@ export class FakeWorkspaces extends Workspaces {
   plan(input: { repoPath: string; taskId: TaskId }): { worktreePath: string; branch: string } {
     return { worktreePath: `/wt/${input.taskId}`, branch: `task/${input.taskId}` };
   }
-  prepare(spec: WorktreeSpec): Promise<void> {
+  /** The setup notes `prepare` gives. */
+  notes: string[] = [];
+  prepare(spec: WorktreeSpec): Promise<string[]> {
     if (this.failPrepare) return Promise.reject(new Error('git worktree add failed'));
     this.prepared.push(spec);
-    return Promise.resolve();
+    return Promise.resolve([...this.notes]);
   }
   /** What `hasMerged` answers. */
   merged = true;

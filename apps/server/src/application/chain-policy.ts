@@ -87,8 +87,8 @@ export class ChainPolicy {
     return this.places.plan(card, task, this.cards.newId());
   }
 
-  /** Creates the task's worktree, or makes sure a general card's folder is there. */
-  prepare(card: Card, task: WorkedTask): Promise<void> {
+  /** Creates the task's worktree, or makes sure a general card's folder is there; resolves to notes on its setup. */
+  prepare(card: Card, task: WorkedTask): Promise<string[]> {
     return this.places.prepare(card, task);
   }
 

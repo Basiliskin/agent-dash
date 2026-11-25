@@ -128,6 +128,8 @@ export interface CheckpointWaitView {
   then: CheckpointThen;
   /** The task's command for trying its work, run from `worktreePath`, when its handoff note gave one. */
   tryIt?: string;
+  /** Present when the task's agent changes no files, such as an architect: there is nothing to run, only options. */
+  changesFiles?: false;
 }
 
 /**
@@ -140,6 +142,8 @@ export interface TryOutView {
   worktreePath: string;
   /** The task's command for trying its work, run from `worktreePath`, when its handoff note gave one. */
   tryIt?: string;
+  /** Present when the task's agent changes no files, such as an architect: there is nothing to run, only options. */
+  changesFiles?: false;
 }
 
 /**

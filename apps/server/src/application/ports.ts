@@ -109,9 +109,10 @@ export abstract class Workspaces {
   abstract plan(input: { repoPath: string; taskId: TaskId }): { worktreePath: string; branch: string };
   /**
    * Creates the planned worktree and branch, ready for the agent to work in. A task that runs again
-   * starts afresh: its old worktree goes and its branch restarts from `base`.
+   * starts afresh: its old worktree goes and its branch restarts from `base`. Resolves to notes on setup the agent
+   * should pass on, such as dependencies that could not be installed.
    */
-  abstract prepare(spec: WorktreeSpec): Promise<void>;
+  abstract prepare(spec: WorktreeSpec): Promise<string[]>;
   /** Removes the worktree. The branch stays. */
   abstract remove(spec: WorktreeSpec): Promise<void>;
   /** Whether `ref` is merged into the worktree's committed HEAD. */

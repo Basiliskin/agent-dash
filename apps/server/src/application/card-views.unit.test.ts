@@ -174,6 +174,22 @@ describe('reviewOf', () => {
     expect(toDetailView({ ...card, tasks: [allGot] }, []).tasks[0]).not.toHaveProperty('skippedToolServers');
   });
 
+  it('marks the work of a checkpoint whose agent changes no files, such as an architect', () => {
+    const note = { ...finished.handoffNote, done: 'Options\nTry it: `npm run dev`' };
+    const checkpoint = { ...finished, agent: 'architect', checkpoint: 'fresh', handoffNote: note } as const;
+    const waiting = { ...card, tasks: [checkpoint, pending] };
+    const readOnly = (agent: string) => agent !== 'architect';
+    const at = requested({ kind: 'checkpoint', taskId: 't2' });
+    expect(reviewOf(waiting, at, undefined, readOnly)?.checkpoint).toMatchObject({ changesFiles: false });
+    expect(reviewOf(waiting, at, undefined, () => true)?.checkpoint).not.toHaveProperty('changesFiles');
+    const edit = { kind: 'cancel_task', taskId: 't1' } as const;
+    const proposal = { taskId: 't2', agent: 'planner', edits: [{ eventId: 'e1', edit, reason: 'none' }] };
+    const reason = { kind: 'plan_edit' as const, taskId: 't2', planEditEventIds: ['e1'] };
+    expect(reviewOf({ ...waiting, proposal }, requested(reason), undefined, readOnly)?.tryOut).toMatchObject({
+      changesFiles: false,
+    });
+  });
+
   it('gives the work to try of a checkpoint whose plan edits cancel what was to run after it', () => {
     const note = { ...finished.handoffNote, done: 'Demo\nTry it: `open d.html`' };
     const checkpoint = { ...finished, checkpoint: 'fresh', handoffNote: note } as const;

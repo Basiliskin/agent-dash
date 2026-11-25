@@ -3,7 +3,7 @@ import type { ProjectFields, SkippedToolServer } from '@agent-board/events';
 import type { Card, Task, Workspace } from '../domain/card.js';
 import type { WorkedTask } from '../domain/review.js';
 import { buildTaskPrompt } from '../domain/task-prompt.js';
-import { Catalogs, ChainPolicy } from './chain-policy.js';
+import { Catalogs, ChainPolicy, changesFiles } from './chain-policy.js';
 import { AttachmentFiles, ProjectStore, TaskPorts, TaskRunner, type AgentProfile, type Template } from './ports.js';
 import { ToolServerCatalog, usesPort, type ToolServer } from './tool-server-ports.js';
 import { TaskSession } from './task-session.js';
@@ -70,8 +70,27 @@ export class TaskBriefs {
   prompt(card: Card, task: Task, kit: SessionKit): string {
     const port = kit.port === undefined ? {} : { port: kit.port };
     const templates = kit.templates === undefined ? {} : { cardTemplates: kit.templates };
-    return buildTaskPrompt({ card, task, role: kit.profile.role, ...port, ...templates, ...this.background.of(card) });
+    return buildTaskPrompt({
+      card,
+      task,
+      role: kit.profile.role,
+      changesFiles: changesFiles(kit.profile),
+      ...port,
+      ...templates,
+      ...this.background.of(card),
+    });
   }
+}
+
+/** What went wrong setting up the worktree, for the agent to tell the user. */
+function setupSection(notes: readonly string[]): string {
+  return [
+    '# Worktree setup',
+    '',
+    ...notes.map((n) => `- ${n}`),
+    '',
+    'Say this in the Left part of your handoff note.',
+  ].join('\n');
 }
 
 /**
@@ -107,10 +126,14 @@ export class TaskLauncher {
   async launch(card: Card, task: WorkedTask, note?: string): Promise<void> {
     try {
       await this.briefs.kit(card, task);
-      await this.policy.prepare(card, task);
+      const setup = await this.policy.prepare(card, task);
       if (!this.session.isRunning(card.id, task.id)) return;
       const kit = await this.briefs.kit(card, task);
-      const prompt = [this.briefs.prompt(card, task, kit), ...(note === undefined ? [] : [note])].join('\n\n');
+      const prompt = [
+        this.briefs.prompt(card, task, kit),
+        ...(setup.length === 0 ? [] : [setupSection(setup)]),
+        ...(note === undefined ? [] : [note]),
+      ].join('\n\n');
       this.start(card, task, kit, { prompt, resume: false });
     } catch (error) {
       await this.session.fail(card.id, `Could not start the task: ${String(error)}`);

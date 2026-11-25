@@ -21,14 +21,17 @@ export class WorkPlaces {
     return { sessionId, ...this.workspaces.plan({ repoPath: card.work.repoPath, taskId: task.id }) };
   }
 
-  /** Creates the task's worktree, or makes sure the card's folder is there; a rerun works on top of what is in it. */
-  async prepare(card: Card, task: WorkedTask): Promise<void> {
+  /**
+   * Creates the task's worktree, or makes sure the card's folder is there; a rerun works on top of what is in it.
+   * Resolves to notes on the worktree's setup for the agent to pass on.
+   */
+  async prepare(card: Card, task: WorkedTask): Promise<string[]> {
     if (card.work.kind === 'general') {
       await this.folders.create(card.id);
-      return;
+      return [];
     }
     const base = baseBranch(card, task);
-    await this.workspaces.prepare({
+    return this.workspaces.prepare({
       repoPath: card.work.repoPath,
       worktreePath: task.worktreePath,
       branch: branchOf(task),
