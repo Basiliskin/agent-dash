@@ -3,7 +3,7 @@
 import { useState, type ReactElement } from 'react';
 import type { CardDetailView } from '@agent-board/events';
 import { removePlaceholder } from '../lib/attachments';
-import { checkpointChoice, type CheckpointChoice } from '../lib/card-detail';
+import { checkpointChoice, tryOut, type CheckpointChoice, type TryWork } from '../lib/card-detail';
 import {
   AttachableTextarea,
   AttachmentPills,
@@ -96,22 +96,44 @@ function NoteBox({ note, setNote, draft, busy }: NoteBoxProps): ReactElement {
   );
 }
 
+/**
+ * A finished checkpoint's work the card does not wait at, because its plan edits cancel what was to run after it:
+ * where to try it before approving. Nothing otherwise. Approve and Send back stay as they are.
+ */
+export function TryOut({ card }: { readonly card: CardDetailView }): ReactElement | null {
+  const work = tryOut(card);
+  if (work === undefined) return null;
+  return (
+    <section className="checkpoint" aria-label="Try it">
+      <WorkCommand work={work} />
+      <p className="dim">
+        The plan edits cancel what was to run after this. Approving opens the pull request without it.
+      </p>
+    </section>
+  );
+}
+
 /** Where the checkpoint's work is, a command to go there, and what passing the checkpoint starts. */
 function TryIt({ choice }: { readonly choice: CheckpointChoice }): ReactElement {
   return (
     <>
-      {choice.runs ? (
-        <p>
-          Try it: <code>{choice.command}</code> <CopyCommand command={choice.command} />
-        </p>
-      ) : (
-        <p>
-          Try the work in <code>{choice.path}</code> <CopyCommand command={choice.command} />. The handoff note says how
-          to run it.
-        </p>
-      )}
+      <WorkCommand work={choice} />
       <p className="dim">{choice.next}</p>
     </>
+  );
+}
+
+/** The command that tries the work, or where the work is when the task did not say how to run it. */
+function WorkCommand({ work }: { readonly work: TryWork }): ReactElement {
+  return work.runs ? (
+    <p>
+      Try it: <code>{work.command}</code> <CopyCommand command={work.command} />
+    </p>
+  ) : (
+    <p>
+      Try the work in <code>{work.path}</code> <CopyCommand command={work.command} />. The handoff note says how to run
+      it.
+    </p>
   );
 }
 

@@ -12,6 +12,7 @@ import {
   costRoom,
   reviewActions,
   checkpointChoice,
+  tryOut,
   questionRound,
 } from './card-detail';
 
@@ -234,6 +235,32 @@ describe('failureText', () => {
     );
     expect(failureText({ kind: 'resume_failed', message: 'again' })).toBe('again');
     expect(failureText({ kind: 'plan_edit_invalid', message: 'bad edit' })).toBe('bad edit');
+  });
+});
+
+describe('tryOut', () => {
+  const stopped = (tryIt?: string, path = '/wt/p'): CardDetailView => ({
+    ...card,
+    column: 'needs_review',
+    review: {
+      reason: 'plan_edit',
+      summary: 's',
+      tryOut: { taskId: 'p', worktreePath: path, ...(tryIt === undefined ? {} : { tryIt }) },
+    },
+  });
+
+  it('goes to the work of a checkpoint the card does not wait at, and tries it when the task said how', () => {
+    expect(tryOut(stopped())).toEqual({ path: '/wt/p', command: "cd '/wt/p'", runs: false });
+    expect(tryOut(stopped('open d.html', "/it's here"))).toEqual({
+      path: "/it's here",
+      command: "cd '/it'\\''s here' && open d.html",
+      runs: true,
+    });
+  });
+
+  it('is nothing outside Needs review or without such work', () => {
+    expect(tryOut({ ...stopped(), column: 'done' })).toBeUndefined();
+    expect(tryOut({ ...card, column: 'needs_review' })).toBeUndefined();
   });
 });
 

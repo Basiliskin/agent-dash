@@ -174,6 +174,31 @@ describe('reviewOf', () => {
     expect(toDetailView({ ...card, tasks: [allGot] }, []).tasks[0]).not.toHaveProperty('skippedToolServers');
   });
 
+  it('gives the work to try of a checkpoint whose plan edits cancel what was to run after it', () => {
+    const note = { ...finished.handoffNote, done: 'Demo\nTry it: `open d.html`' };
+    const checkpoint = { ...finished, checkpoint: 'fresh', handoffNote: note } as const;
+    const edit = { kind: 'cancel_task', taskId: 't1' } as const;
+    const proposal = { taskId: 't2', agent: 'planner', edits: [{ eventId: 'e1', edit, reason: 'no code here' }] };
+    const reason = { kind: 'plan_edit' as const, taskId: 't2', planEditEventIds: ['e1'] };
+    const cancelling = { ...card, tasks: [checkpoint, pending], proposal };
+    const review = reviewOf(cancelling, requested(reason));
+    expect(review?.tryOut).toEqual({ taskId: 't2', worktreePath: '/wt', tryIt: 'open d.html' });
+    expect(review).not.toHaveProperty('checkpoint');
+    const waiting = reviewOf(
+      { ...card, tasks: [checkpoint, pending] },
+      requested({ kind: 'checkpoint', taskId: 't2' }),
+    );
+    expect(waiting?.checkpoint).toBeDefined();
+    expect(waiting).not.toHaveProperty('tryOut');
+    const plain = { ...checkpoint, handoffNote: finished.handoffNote };
+    expect(reviewOf({ ...cancelling, tasks: [plain, pending] }, requested(reason))?.tryOut).toEqual({
+      taskId: 't2',
+      worktreePath: '/wt',
+    });
+    const noPlace = { id: 't2', agent: 'builder', title: 'T', status: 'done', checkpoint: 'fresh' } as const;
+    expect(reviewOf({ ...cancelling, tasks: [noPlace, pending] }, requested(reason))).not.toHaveProperty('tryOut');
+  });
+
   it('is nothing outside Needs review, or without a review request', () => {
     expect(reviewOf({ ...card, column: 'done' }, requested({ kind: 'task_failed', taskId: 't2' }))).toBeUndefined();
     expect(reviewOf(card, [])).toBeUndefined();

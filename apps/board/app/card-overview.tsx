@@ -5,7 +5,7 @@ import { cardTone, reviewLabel } from '../lib/board';
 import { workPlace } from '../lib/card-detail';
 import { cardVersion } from '../lib/card-files';
 import { AttachmentList } from './attachments';
-import { CheckpointDecision } from './checkpoint-decision';
+import { CheckpointDecision, TryOut } from './checkpoint-decision';
 import { QuestionRound } from './question-round';
 import { SuggestedReplies } from './suggested-replies';
 import { TraceTable } from './trace-view';
@@ -32,6 +32,7 @@ export function CardOverview({
       <TicketSection card={card} />
       <SuggestedReplies card={card} />
       <CheckpointDecision card={card} />
+      <TryOut card={card} />
       <QuestionRound card={card} />
       <h2>Goal</h2>
       <p className="pre">{card.goal}</p>

@@ -107,6 +107,8 @@ export interface CardReviewView {
   rejectsTo?: AgentName;
   /** The card waits at a checkpoint: approving needs a note, and Stop here ends the card. */
   checkpoint?: CheckpointWaitView;
+  /** A finished checkpoint the card does not wait at, because its plan edits leave nothing to run: its work to try. */
+  tryOut?: TryOutView;
   /** A task failed in a way its agent can fix, so the user can ask it to without writing a comment. */
   fixable?: true;
   /** The questions the card waits on answers to, when it waits on a question round. */
@@ -124,6 +126,18 @@ export interface CheckpointWaitView {
   worktreePath: string;
   /** What the next task starts from once it is passed. */
   then: CheckpointThen;
+  /** The task's command for trying its work, run from `worktreePath`, when its handoff note gave one. */
+  tryIt?: string;
+}
+
+/**
+ * A finished checkpoint's work the card does not wait at: its plan edits leave nothing to run, so the card waits for an
+ * ordinary review, and approving opens the pull request without trying the work first.
+ */
+export interface TryOutView {
+  taskId: TaskId;
+  /** The checkpoint task's worktree, or the card's folder for general work: where to run the work. */
+  worktreePath: string;
   /** The task's command for trying its work, run from `worktreePath`, when its handoff note gave one. */
   tryIt?: string;
 }
