@@ -1,0 +1,9 @@
+{
+  "summary": "Choose the technical approach, then plan, build and review: for work where how to build it is the open question",
+  "tasks": [
+    { "agent": "architect", "title": "Choose the approach", "checkpoint": true },
+    { "agent": "planner", "title": "Plan from the chosen approach" },
+    { "agent": "builder", "title": "Build the change" },
+    { "agent": "reviewer", "title": "Review the change" }
+  ]
+}

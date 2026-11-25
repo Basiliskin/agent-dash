@@ -124,6 +124,7 @@ describe(FileAgentCatalog.name, () => {
     const catalog = new FileAgentCatalog(join(import.meta.dirname, '../../../../agents'));
     const agents = await catalog.list();
     expect(agents.map((a) => a.name)).toEqual([
+      'architect',
       'builder',
       'checker',
       'griller',
@@ -138,7 +139,7 @@ describe(FileAgentCatalog.name, () => {
     ]);
     expect(agents.map((a) => a.limits)).toEqual(agents.map(() => ({})));
     const web = agents.filter((a) => a.tools.includes('WebFetch')).map((a) => a.name);
-    expect(web).toEqual(['investigator', 'planner']);
+    expect(web).toEqual(['architect', 'investigator', 'planner']);
     expect(agents.filter((a) => a.mcp.length > 0).map((a) => [a.name, a.mcp])).toEqual([
       ['builder', ['nimvarya']],
       ['checker', ['playwright']],

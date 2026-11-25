@@ -38,6 +38,7 @@ A first card that changes no code, such as "List the npm scripts and what each d
 
 | Template | Chain | For |
 | --- | --- | --- |
+| architect | architect (checkpoint) → planner → builder → reviewer | Work where how to build it is the open question: it compares approaches and you pick one |
 | build | builder → reviewer | Work that is already clear |
 | build-check | builder → checker → reviewer | Changes to pages people look at |
 | full | investigator → planner → builder → reviewer | Work that needs understanding first |

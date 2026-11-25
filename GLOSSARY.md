@@ -14,6 +14,10 @@ _Avoid_: Bot, worker, persona
 A Claude Code skill folder (SKILL.md and any scripts or references beside it) kept inside an agent's folder at `agents/<name>/skills/<skill>/` and listed in its `agent.json`. Only that agent's sessions get it. An agent made from a skill on the Agents page gets the skill this way.
 _Avoid_: Plugin, tool (tools are what `tools` lists)
 
+**Architect agent**:
+The agent that reads the code base before a card is planned, prototyped or built, and recommends the technical approach and stack for it without changing files.
+_Avoid_: Tech planner, designer
+
 **Checker agent**:
 The agent that runs a card's app and looks at it in a browser, reporting what it saw without changing files.
 _Avoid_: Tester, QA agent
