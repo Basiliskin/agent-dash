@@ -1,4 +1,4 @@
-import type { BoardEvent, PlanEdit, ProposedCard, TaskFailureReason } from '@agent-board/events';
+import type { BoardEvent, CheckpointThen, PlanEdit, ProposedCard, TaskFailureReason } from '@agent-board/events';
 import {
   SERVER,
   failed,
@@ -28,6 +28,8 @@ import { proposeCards, readCards } from './ticket-cards.js';
 export interface ChainRules {
   /** Whether an agent with this name exists, for plan edits that add tasks. */
   readonly isAgent: (name: string) => boolean;
+  /** The checkpoint a task a plan edit adds for this agent gets; none for every agent when absent. */
+  readonly checkpointOf?: (agent: string) => CheckpointThen | undefined;
   /** Whether a chain template with this name exists, for the cards a task proposes; none does when absent. */
   readonly isTemplate?: (name: string) => boolean;
   /** Where the next task will work. Asked only when the chain moves on to it. */
@@ -103,6 +105,7 @@ function settle(card: Card, outcome: TaskOutcome, rules: ChainRules & { ctx: Eve
   const resolved = resolvePlanEdits(card, read.edits, {
     proposer: task.id,
     isAgent: rules.isAgent,
+    checkpointOf: rules.checkpointOf,
     nextId: ctx.nextId,
   });
   if (!resolved.ok) return fail({ kind: 'plan_edit_invalid', message: resolved.message });

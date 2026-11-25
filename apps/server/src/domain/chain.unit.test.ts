@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Card } from './card.js';
-import { baseBranch, finishTask } from './chain.js';
+import { baseBranch, finishTask, type ChainRules } from './chain.js';
+import { continueChain } from './review.js';
 import {
   BUILD,
   asked,
@@ -76,6 +77,30 @@ describe('finishTask', () => {
     expect(card.column).toBe('needs_review');
     expect(card.tasks.map((t) => t.status)).toEqual(['failed', 'pending']);
     expect(card.tasks[0]).toMatchObject({ failure: reason });
+  });
+
+  it('stops at a checkpoint after a task a plan edit added for an agent that stops by default', () => {
+    const rules: ChainRules = {
+      ...RULES,
+      isAgent: () => true,
+      checkpointOf: (agent) => (agent === 'prototyper' ? 'fresh' : undefined),
+    };
+    const text = `${HANDOFF}\n\n## Plan edits\n- add prototyper after 1: Try two variants. Reason: pick one first.`;
+    const proposed = finishTask(runningCard(BUILD), succeeded(text), laterContext(), rules).card;
+    expect(proposed.proposal?.edits[0]?.edit).toMatchObject({ task: { agent: 'prototyper', checkpoint: 'fresh' } });
+    const prototyping = continueChain(proposed, WORKSPACE, laterContext()).card;
+    expect(prototyping.tasks.map((t) => `${t.agent}:${t.status}`)).toEqual([
+      'builder:done',
+      'prototyper:running',
+      'reviewer:pending',
+    ]);
+    const { card, events } = finishTask(prototyping, succeeded(HANDOFF), context(), rules);
+    expect(card.column).toBe('needs_review');
+    expect(card.tasks.map((t) => t.status)).toEqual(['done', 'done', 'pending']);
+    expect(events.at(-1)).toMatchObject({
+      type: 'card.review_requested',
+      reason: { kind: 'checkpoint', taskId: prototyping.tasks[1]?.id },
+    });
   });
 
   it('stops for review with the plan edits as a proposal', () => {

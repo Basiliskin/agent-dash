@@ -1,3 +1,4 @@
 {
-  "tools": ["Bash", "Read", "Glob", "Grep", "TodoWrite"]
+  "tools": ["Bash", "Read", "Glob", "Grep", "TodoWrite"],
+  "checkpoint": true
 }

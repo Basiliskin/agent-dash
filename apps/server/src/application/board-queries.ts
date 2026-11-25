@@ -106,5 +106,6 @@ export function toAgentView(
     ...(profile.taskCostUsd === undefined ? {} : { taskCostUsd: profile.taskCostUsd }),
     servers: agentServerStatus(profile, servers),
     ...(profile.skills === undefined ? {} : { skills: [...profile.skills.names] }),
+    ...(profile.checkpoint === undefined ? {} : { checkpoint: profile.checkpoint }),
   };
 }

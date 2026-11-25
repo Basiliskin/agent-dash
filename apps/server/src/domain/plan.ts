@@ -1,4 +1,4 @@
-import type { BoardEvent, EventId, PlanEdit, TaskId } from '@agent-board/events';
+import type { BoardEvent, ChainStep, CheckpointThen, EventId, NewTask, PlanEdit, TaskId } from '@agent-board/events';
 import { DomainError, USER, type Card, type EventContext, type Proposal, type Task } from './card.js';
 import type { WrittenEdit } from './plan-edits.js';
 
@@ -19,6 +19,8 @@ export function resolvePlanEdits(
 interface ResolveRules {
   proposer: TaskId;
   isAgent: (name: string) => boolean;
+  /** The checkpoint a new task for the agent gets: set for an agent the card stops after by default. */
+  checkpointOf?: ((agent: string) => CheckpointThen | undefined) | undefined;
   nextId: () => string;
 }
 
@@ -38,7 +40,7 @@ function resolve(card: Card, edit: WrittenEdit, rules: ResolveRules): PlanEdit {
       return {
         kind: 'split_task',
         taskId: pending(edit.position),
-        into: edit.into.map((task) => ({ task, newTaskId: rules.nextId() })),
+        into: edit.into.map((task) => ({ task: withDefaultStop(task, rules), newTaskId: rules.nextId() })),
       };
     case 'reorder':
       if (new Set(edit.order).size !== edit.order.length) throw new DomainError('A reorder names a task twice');
@@ -54,7 +56,18 @@ function resolveAdd(card: Card, edit: Extract<WrittenEdit, { kind: 'add' }>, rul
   if (after && after.id !== rules.proposer && after.status !== 'pending') {
     throw new DomainError('A task can only be added after this task or one that has not started');
   }
-  return { kind: 'add_task', task: edit.task, newTaskId: rules.nextId(), ...(after ? { after: after.id } : {}) };
+  return {
+    kind: 'add_task',
+    task: withDefaultStop(edit.task, rules),
+    newTaskId: rules.nextId(),
+    ...(after ? { after: after.id } : {}),
+  };
+}
+
+/** The new task, a checkpoint when its agent stops by default. */
+function withDefaultStop(task: NewTask, rules: ResolveRules): ChainStep {
+  const checkpoint = rules.checkpointOf?.(task.agent);
+  return checkpoint === undefined ? task : { ...task, checkpoint };
 }
 
 function requireAgent(agent: string, rules: ResolveRules): void {

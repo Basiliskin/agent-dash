@@ -1,8 +1,9 @@
 // Checkpoints end to end: a template's checkpoint stops the card for the user although tasks remain; approving needs
-// a note and starts the next task from the default branch, and Stop here ends the card, cancelling the rest.
+// a note and starts the next task from the default branch, and Stop here ends the card, cancelling the rest. A task a
+// plan edit adds for an agent that stops by default is a checkpoint too.
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { CardDetailView, CardSummaryView, TraceEntryView } from '@agent-board/events';
@@ -107,5 +108,33 @@ describe('a card with a checkpoint', () => {
     const file = await fetch(`${booted.url}/cards/${card.id}/attachments/1`);
     expect(await file.text()).toBe('slow');
     expect((await send('POST', `/cards/${card.id}/stop`, { note: 'Again' })).status).toBe(409);
+  });
+});
+
+describe('a plan edit that adds a task for an agent that stops by default', () => {
+  it('makes the new task a checkpoint, so the card stops after it', async () => {
+    const file = join(booted.agentsDir, 'builder', 'agent.json');
+    const original = readFileSync(file, 'utf8');
+    writeFileSync(file, JSON.stringify({ ...(JSON.parse(original) as object), checkpoint: true }));
+    try {
+      vi.stubEnv('FAKE_CLAUDE_FIXTURE', 'plan-edits.jsonl');
+      const tasks = [
+        { agent: 'builder', title: 'Build it' },
+        { agent: 'reviewer', title: 'Review it' },
+      ];
+      const created = (await (await send('POST', '/cards', { title: 'Docs', goal: 'Add docs', tasks })).json()) as {
+        id: string;
+      };
+      await send('POST', `/cards/${created.id}/ready`);
+      await waitFor(created.id, (c) => c.proposal !== undefined);
+      vi.stubEnv('FAKE_CLAUDE_FIXTURE', 'success.jsonl');
+      await send('POST', `/cards/${created.id}/approve`);
+      const stopped = await waitFor(created.id, (c) => c.column === 'needs_review' && c.tasks[1]?.status === 'done');
+      expect(statuses(stopped)).toBe('done done pending');
+      expect(stopped.tasks[1]).toMatchObject({ title: 'Write the docs', checkpoint: 'fresh' });
+      expect(stopped.review).toMatchObject({ reason: 'checkpoint' });
+    } finally {
+      writeFileSync(file, original);
+    }
   });
 });

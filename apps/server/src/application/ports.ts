@@ -6,6 +6,7 @@ import type {
   BoardEvent,
   CardId,
   ChainStep,
+  CheckpointThen,
   ProjectEvent,
   ProjectId,
   CardWork,
@@ -251,6 +252,11 @@ export interface AgentFile {
   readonly limits: FileLimits;
   /** True when its tasks are told how to propose cards, which approving their card makes; absent for most agents. */
   readonly makesCards?: boolean;
+  /**
+   * Set when the card stops for the user after this agent's tasks by default, and how the next task starts: a task
+   * added for it in the composer, the chain editor or a plan edit gets this checkpoint. Absent for most agents.
+   */
+  readonly checkpoint?: CheckpointThen;
 }
 
 /** One agent with the limits its tasks run with now: its own settings, its file, or the defaults. */

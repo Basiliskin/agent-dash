@@ -42,6 +42,9 @@ const RUNNING: TaskView[] = [
   { id: 'r', agent: 'reviewer', title: 'Review it', status: 'pending' },
 ];
 
+/** The prototyper stops the card after its tasks by default; the others do not. */
+const AGENTS = [{ name: 'prototyper', checkpoint: 'fresh' as const }, { name: 'builder' }, { name: 'checker' }];
+
 const agents = (steps: readonly DraftStep[]) => steps.map((s) => s.agent);
 
 describe('chainEditRefusal', () => {
@@ -81,17 +84,44 @@ describe('chainDraft', () => {
 
 describe('insertStep', () => {
   it('puts the agent’s step at the place, titled as the templates title its task', () => {
-    const steps = insertStep(chainDraft({ tasks: PROTOTYPE }), 2, 'checker', TEMPLATES);
+    const steps = insertStep(chainDraft({ tasks: PROTOTYPE }), 2, 'checker', { templates: TEMPLATES, agents: AGENTS });
     expect(agents(steps)).toEqual(['prototyper', 'builder', 'checker', 'reviewer']);
     expect(steps[2]).toEqual({ key: 'new-4', agent: 'checker', title: 'Check it in a browser' });
   });
 
   it('never puts a step before a started task, and gives each new step its own key', () => {
-    const once = insertStep(chainDraft({ tasks: RUNNING }), 0, 'griller', TEMPLATES);
+    const once = insertStep(chainDraft({ tasks: RUNNING }), 0, 'griller', { templates: TEMPLATES, agents: AGENTS });
     expect(agents(once)).toEqual(['investigator', 'planner', 'griller', 'builder', 'reviewer']);
     expect(once[2]?.title).toBe('Work as the griller');
-    const twice = insertStep(removeAt(once, 3), 4, 'checker', TEMPLATES);
+    const twice = insertStep(removeAt(once, 3), 4, 'checker', { templates: TEMPLATES, agents: AGENTS });
     expect(new Set(twice.map((s) => s.key)).size).toBe(twice.length);
+  });
+});
+
+describe('insertStep with default stops', () => {
+  const BUILD: TaskView[] = [
+    { id: 'b', agent: 'builder', title: 'Build it', status: 'pending' },
+    { id: 'r', agent: 'reviewer', title: 'Review it', status: 'pending' },
+  ];
+
+  it('stops after a prototyper put in the middle', () => {
+    const steps = insertStep(chainDraft({ tasks: BUILD }), 0, 'prototyper', { templates: [], agents: AGENTS });
+    expect(steps.map((s) => s.checkpoint)).toEqual(['fresh', undefined, undefined]);
+  });
+
+  it('gives the waiting step a new last step follows its own default stop, and the new last step none', () => {
+    const tasks: TaskView[] = [
+      { id: 'b', agent: 'builder', title: 'Build it', status: 'pending' },
+      { id: 'p', agent: 'prototyper', title: 'Prototype it', status: 'pending' },
+    ];
+    const steps = insertStep(chainDraft({ tasks }), 2, 'prototyper', { templates: [], agents: AGENTS });
+    expect(steps.map((s) => s.checkpoint)).toEqual([undefined, 'fresh', undefined]);
+  });
+
+  it('leaves a started step it follows as it was', () => {
+    const tasks: TaskView[] = [{ id: 'p', agent: 'prototyper', title: 'Prototype it', status: 'done' }];
+    const steps = insertStep(chainDraft({ tasks }), 1, 'builder', { templates: [], agents: AGENTS });
+    expect(steps[0]).not.toHaveProperty('checkpoint');
   });
 });
 
@@ -120,15 +150,28 @@ describe('moveStep', () => {
 
 describe('swapAgent', () => {
   it('gives a waiting step another agent and its title, keeping its place and task', () => {
-    const steps = swapAgent(chainDraft({ tasks: PROTOTYPE }), 1, 'checker', TEMPLATES);
+    const steps = swapAgent(chainDraft({ tasks: PROTOTYPE }), 1, 'checker', { templates: TEMPLATES, agents: AGENTS });
     expect(steps[1]).toEqual({ key: 'b', taskId: 'b', agent: 'checker', title: 'Check it in a browser' });
   });
 
   it('leaves a started step, or one given the agent it has, as it is', () => {
     const running = chainDraft({ tasks: RUNNING });
-    expect(swapAgent(running, 0, 'checker', TEMPLATES)).toEqual(running);
+    expect(swapAgent(running, 0, 'checker', { templates: TEMPLATES, agents: AGENTS })).toEqual(running);
     const steps = chainDraft({ tasks: PROTOTYPE });
-    expect(swapAgent(steps, 1, 'builder', TEMPLATES)).toEqual(steps);
+    expect(swapAgent(steps, 1, 'builder', { templates: TEMPLATES, agents: AGENTS })).toEqual(steps);
+  });
+});
+
+describe('swapAgent with default stops', () => {
+  it('gives a step swapped to a prototyper its stop, and takes it from one swapped away', () => {
+    const steps = chainDraft({ tasks: PROTOTYPE });
+    expect(swapAgent(steps, 1, 'prototyper', { templates: [], agents: AGENTS })[1]?.checkpoint).toBe('fresh');
+    expect(swapAgent(steps, 0, 'builder', { templates: [], agents: AGENTS })[0]).not.toHaveProperty('checkpoint');
+  });
+
+  it('never makes the last step a stop', () => {
+    const steps = chainDraft({ tasks: PROTOTYPE });
+    expect(swapAgent(steps, 2, 'prototyper', { templates: [], agents: AGENTS })[2]).not.toHaveProperty('checkpoint');
   });
 });
 
@@ -163,7 +206,10 @@ describe('toggleStop', () => {
 
 describe('editedChain and chainChanged', () => {
   it('sends each step with the task it keeps, a new step without one', () => {
-    const steps = insertStep(chainDraft({ tasks: PROTOTYPE.slice(0, 2) }), 2, 'reviewer', []);
+    const steps = insertStep(chainDraft({ tasks: PROTOTYPE.slice(0, 2) }), 2, 'reviewer', {
+      templates: [],
+      agents: AGENTS,
+    });
     expect(editedChain(steps)).toEqual([
       { taskId: 'p', agent: 'prototyper', title: 'Prototype it', checkpoint: 'fresh' },
       { taskId: 'b', agent: 'builder', title: 'Build it' },

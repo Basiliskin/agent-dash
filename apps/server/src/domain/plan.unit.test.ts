@@ -61,6 +61,52 @@ describe('resolvePlanEdits', () => {
     });
   });
 
+  it('makes a new task a checkpoint when its agent stops by default', () => {
+    let n = 0;
+    const result = resolvePlanEdits(
+      card(),
+      [
+        { kind: 'add', task: { agent: 'prototyper', title: 'X' }, after: 2, reason: 'r' },
+        { kind: 'add', task: { agent: 'builder', title: 'Y' }, reason: 'r' },
+        {
+          kind: 'split',
+          position: 3,
+          into: [
+            { agent: 'prototyper', title: 'P' },
+            { agent: 'builder', title: 'Q' },
+          ],
+          reason: 'r',
+        },
+      ],
+      {
+        proposer: 'b',
+        isAgent: () => true,
+        checkpointOf: (agent) => (agent === 'prototyper' ? 'fresh' : undefined),
+        nextId: () => `new-${String(++n)}`,
+      },
+    );
+    expect(result).toEqual({
+      ok: true,
+      edits: [
+        {
+          kind: 'add_task',
+          task: { agent: 'prototyper', title: 'X', checkpoint: 'fresh' },
+          newTaskId: 'new-1',
+          after: 'b',
+        },
+        { kind: 'add_task', task: { agent: 'builder', title: 'Y' }, newTaskId: 'new-2' },
+        {
+          kind: 'split_task',
+          taskId: 'c1',
+          into: [
+            { task: { agent: 'prototyper', title: 'P', checkpoint: 'fresh' }, newTaskId: 'new-3' },
+            { task: { agent: 'builder', title: 'Q' }, newTaskId: 'new-4' },
+          ],
+        },
+      ],
+    });
+  });
+
   it.each<[WrittenEdit, string]>([
     [{ kind: 'cancel', position: 1, reason: 'r' }, 'Task 1 has already started'],
     [

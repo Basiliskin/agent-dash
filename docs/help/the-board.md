@@ -30,8 +30,8 @@ Until a card starts, you can change its title and goal: click **Edit** on the ca
 The same form edits the card's chain: the tasks that have not started yet. You can do this before the card starts, while it runs, and while it waits for you in Needs review, until it is Done:
 
 - **Move a task:** drag it onto a **+**, or use **‹** and **›**.
-- **Add an agent:** click the **+** where it should go and pick the agent. Its task gets the title the templates give that agent, such as "Check it in a browser".
-- **Give a task another agent:** click the agent's name and pick another one; the task you're changing is outlined while you pick. The task takes that agent's usual title.
+- **Add an agent:** click the **+** where it should go and pick the agent. Its task gets the title the templates give that agent, such as "Check it in a browser". An architect, prototyper or inventor gets **stop after** turned on, unless it is last.
+- **Give a task another agent:** click the agent's name and pick another one; the task you're changing is outlined while you pick. The task takes that agent's usual title, and its **stop after** is on only if the new agent stops by default.
 - **Remove a task:** click **✕**. A task that ran before you sent the card back stays in the list as cancelled, so its earlier run still shows on the card.
 - **Stop after:** when it's on, the button is filled in, and the card stops for you after that task, as at a [checkpoint](needs-you.md), and the next task starts fresh. The last task never has one, since the card stops there anyway.
 

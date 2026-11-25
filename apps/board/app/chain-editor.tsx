@@ -50,8 +50,8 @@ export function ChainEditor({ agents, templates, steps, onSteps }: ChainEditorPr
           onPick={(agent) => {
             change(
               'at' in picking
-                ? insertStep(steps, picking.at, agent, templates)
-                : swapAgent(steps, picking.swap, agent, templates),
+                ? insertStep(steps, picking.at, agent, { templates, agents })
+                : swapAgent(steps, picking.swap, agent, { templates, agents }),
             );
           }}
           onCancel={() => {

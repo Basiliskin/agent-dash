@@ -74,6 +74,13 @@ describe(ChainPolicy.name, () => {
     expect((await app.policy.rules(card)).isAgent('builder')).toBe(false);
   });
 
+  it('gives the checkpoint a plan edit’s new task gets from its agent’s default', async () => {
+    const { app, card } = cardWithTwoRuns();
+    app.agents.stops.add('investigator');
+    const rules = await app.policy.rules(card);
+    expect([rules.checkpointOf?.('investigator'), rules.checkpointOf?.('builder')]).toEqual(['fresh', undefined]);
+  });
+
   it('counts an agent with a writing tool as one that changes files', () => {
     const profile = { name: 'a', role: 'r', maxTurns: 1, timeLimitMinutes: 1, mcp: [] };
     expect(changesFiles({ ...profile, tools: ['Read', 'Write'] })).toBe(true);

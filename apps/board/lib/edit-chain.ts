@@ -1,5 +1,5 @@
 import type { CardDetailView, CheckpointThen, EditedChainStep, TaskStatus, TemplateView } from '@agent-board/events';
-import { stepTitle } from './chain-composer';
+import { agentStop, stepTitle, withAgentStop, type StopDefaults } from './chain-composer';
 
 /**
  * One task of the chain in a card's Edit form. A task that has started is locked: it stays where it is, as it is,
@@ -43,21 +43,33 @@ export function chainDraft(card: Pick<CardDetailView, 'tasks'>): DraftStep[] {
   return [...steps.filter((s) => s.started !== undefined), ...steps.filter((s) => s.started === undefined)];
 }
 
+/** Where a new step's title and default stop come from: the templates, and the agents. */
+export interface StepSources {
+  readonly templates: readonly TemplateView[];
+  readonly agents: StopDefaults;
+}
+
 /** The first place a waiting task can take: right after the last task that has started. */
 export function firstFree(steps: readonly DraftStep[]): number {
   return steps.filter((s) => s.started !== undefined).length;
 }
 
-/** Puts a new step for the agent at `at`, or right after the started tasks if `at` is before them. */
+/**
+ * Puts a new step for the agent at `at`, or right after the started tasks if `at` is before them. It stops the card
+ * when its agent stops by default; put at the end, the waiting step it follows gets its own agent's default stop.
+ */
 export function insertStep(
   steps: readonly DraftStep[],
   at: number,
   agent: string,
-  templates: readonly TemplateView[],
+  { templates, agents }: StepSources,
 ): DraftStep[] {
-  const added: DraftStep = { key: newKey(steps), agent, title: stepTitle(agent, templates) };
+  const added = withAgentStop<DraftStep>({ key: newKey(steps), agent, title: stepTitle(agent, templates) }, agents);
   const index = Math.max(at, firstFree(steps));
-  return settled([...steps.slice(0, index), added, ...steps.slice(index)]);
+  const before = steps.map((s, i) =>
+    index === steps.length && i === index - 1 && isWaiting(s) ? withAgentStop(s, agents) : s,
+  );
+  return settled([...before.slice(0, index), added, ...before.slice(index)]);
 }
 
 /**
@@ -74,17 +86,23 @@ export function moveStep(steps: readonly DraftStep[], from: number, slot: number
   return settled([...rest.slice(0, to), moved, ...rest.slice(to)]);
 }
 
-/** Gives a waiting step another agent, and that agent's usual title, such as "Check it in a browser". */
+/**
+ * Gives a waiting step another agent, that agent's usual title, such as "Check it in a browser", and its default
+ * stop: the step stops the card after it only when the new agent stops by default.
+ */
 export function swapAgent(
   steps: readonly DraftStep[],
   index: number,
   agent: string,
-  templates: readonly TemplateView[],
+  { templates, agents }: StepSources,
 ): DraftStep[] {
-  return steps.map((s, i) =>
-    i === index && s.started === undefined && s.agent !== agent
-      ? { ...s, agent, title: stepTitle(agent, templates) }
-      : s,
+  const checkpoint = agentStop(agent, agents);
+  return settled(
+    steps.map((s, i) => {
+      if (i !== index || s.started !== undefined || s.agent === agent) return s;
+      const swapped = { ...withoutStop(s), agent, title: stepTitle(agent, templates) };
+      return checkpoint === undefined ? swapped : { ...swapped, checkpoint };
+    }),
   );
 }
 

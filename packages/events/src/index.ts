@@ -394,11 +394,11 @@ export interface EditedChainStep extends ChainStep {
 
 /**
  * One plan edit. The chain runs its tasks in order, so a new task goes right after `after`, or at the
- * end without it. Only pending tasks can be split, reordered or cancelled.
+ * end without it. A new task is a checkpoint when its agent stops by default. Only pending tasks can be split, reordered or cancelled.
  */
 export type PlanEdit =
-  | { kind: 'add_task'; task: NewTask; newTaskId: TaskId; after?: TaskId }
-  | { kind: 'split_task'; taskId: TaskId; into: { task: NewTask; newTaskId: TaskId }[] }
+  | { kind: 'add_task'; task: ChainStep; newTaskId: TaskId; after?: TaskId }
+  | { kind: 'split_task'; taskId: TaskId; into: { task: ChainStep; newTaskId: TaskId }[] }
   /** `order` is the new order of all the chain's pending tasks. */
   | { kind: 'reorder'; order: TaskId[] }
   | { kind: 'cancel_task'; taskId: TaskId };
@@ -489,6 +489,7 @@ export type EventOfType<T extends BoardEventType> = Extract<BoardEvent, { type: 
 
 export type * from './projects.js';
 export type * from './triggers.js';
+export type * from './agent-views.js';
 export type * from './agents.js';
 export type * from './templates.js';
 export type * from './limits.js';

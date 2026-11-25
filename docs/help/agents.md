@@ -10,7 +10,7 @@ pages: agents
 An **agent** is a named role a task is given, such as investigator, planner, builder, reviewer or checker. Each one is a folder under `agents/` in the board's repo:
 
 - `role.md`: its instructions, in plain words.
-- `agent.json`: the tools it may use, its tool servers, and its limits if it has its own.
+- `agent.json`: the tools it may use, its tool servers, and its limits if it has its own. `"checkpoint": true` makes the card stop after this agent's tasks by default, as architect, prototyper and inventor do: a task added for it in a chain, by you or by a plan edit, is a checkpoint.
 - `skills/`: any Claude Code skills only this agent gets.
 
 The **Agents** page shows each agent with its role, tools, skills, limits and the tasks it ran. The board never edits these files by itself: you change them in your editor and commit them like any other file. The two exceptions are below, and both need you to click.
