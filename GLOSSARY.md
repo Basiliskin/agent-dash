@@ -73,7 +73,7 @@ A chain the user builds for a new card by clicking agents in order, in the New c
 _Avoid_: Custom chain, ad-hoc chain, one-off chain
 
 **Checkpoint**:
-A step in a template after which the card stops for the user's review although tasks remain. The next task either continues from the checkpoint's work or starts fresh, carrying forward only what was said.
+A step after which the card stops for the user's review although tasks remain: a step a template marks, or a task for an agent that stops by default (architect, prototyper, inventor), whether the user or a plan edit added it. The next task either continues from the checkpoint's work or starts fresh, carrying forward only what was said.
 _Avoid_: Gate, pause point, approval step
 
 **Attachment**:

@@ -99,12 +99,17 @@ export class ChainPolicy {
 
   /** The rules for ending one of the card's tasks. Agents that cannot be read count as missing. */
   async rules(card: Card): Promise<ChainRules> {
-    const names = new Set((await this.profiles()).map((p) => p.name));
+    const profiles = await this.profiles();
+    const names = new Set(profiles.map((p) => p.name));
+    const stops = new Map(
+      profiles.flatMap((p) => (p.checkpoint === undefined ? [] : [[p.name, p.checkpoint] as const])),
+    );
     const templates = new Set((await this.catalogs.templates.list().catch(() => [])).map((t) => t.name));
     const reportWritten = await this.places.reportWritten(card);
     const baseMerged = await this.places.baseMerged(card);
     return {
       isAgent: (name) => names.has(name),
+      checkpointOf: (name) => stops.get(name),
       isTemplate: (name) => templates.has(name),
       workspaceFor: (task) => this.workspace(card, task),
       reportWritten,

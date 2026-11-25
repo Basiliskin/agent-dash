@@ -19,7 +19,7 @@ A **card** is one piece of work you ask for. Its **chain** is the agents that wo
 
 ## Compose a chain
 
-The row above **Add** is the card's chain. Each agent in it has **stop after**, which makes it a checkpoint: the card stops for you when that task is done. The last agent has none, since the card stops there anyway. **✕** takes an agent out and **Clear** empties the chain. With no chain, builder works alone.
+The row above **Add** is the card's chain. Each agent in it has **stop after**, which makes it a checkpoint: the card stops for you when that task is done. The last agent has none, since the card stops there anyway. Some agents stop by default: adding architect, prototyper or inventor presses **stop after** for you once another agent follows it, so you see their options or prototype before the rest runs. Click it to turn it off. A task an agent's plan edit adds for one of them stops the card too. **✕** takes an agent out and **Clear** empties the chain. With no chain, builder works alone.
 
 Clicking a template copies its chain into the row, so you can change it from there. Below the templates the dialog says what the card gets:
 

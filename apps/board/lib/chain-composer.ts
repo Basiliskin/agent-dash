@@ -1,4 +1,4 @@
-import type { CheckpointThen, TemplateView } from '@agent-board/events';
+import type { AgentView, CheckpointThen, TemplateView } from '@agent-board/events';
 
 /**
  * One task of a chain composed in the New card dialog: its agent, what it does, and whether the card stops for the
@@ -31,13 +31,33 @@ export function stepTitle(agent: string, templates: readonly TemplateView[]): st
   return task?.title ?? `Work as the ${agent}`;
 }
 
-/** Adds the agent's step at the end. */
+/** The agents, as far as a new step needs them: whether the card stops after each one's tasks by default. */
+export type StopDefaults = readonly Pick<AgentView, 'name' | 'checkpoint'>[];
+
+/** The checkpoint a new step for the agent gets: its agent's default, such as the prototyper's; none for most. */
+export function agentStop(agent: string, agents: StopDefaults): CheckpointThen | undefined {
+  return agents.find((a) => a.name === agent)?.checkpoint;
+}
+
+/** The step, stopping after it when its agent stops by default and it does not stop already. */
+export function withAgentStop<S extends ComposedStep>(step: S, agents: StopDefaults): S {
+  const checkpoint = step.checkpoint ?? agentStop(step.agent, agents);
+  return checkpoint === undefined ? step : { ...step, checkpoint };
+}
+
+/**
+ * Adds the agent's step at the end. The step that was last could not stop the card, so it now gets its agent's
+ * default stop, as the new step does once another follows it.
+ */
 export function addStep(
   steps: readonly ComposedStep[],
   agent: string,
   templates: readonly TemplateView[],
+  agents: StopDefaults,
 ): ComposedStep[] {
-  return [...steps, { agent, title: stepTitle(agent, templates) }];
+  const added = withAgentStop({ agent, title: stepTitle(agent, templates) }, agents);
+  const before = steps.map((step, i) => (i === steps.length - 1 ? withAgentStop(step, agents) : step));
+  return lastIsNoStop([...before, added]);
 }
 
 /** Removes a step; the one left last stops being a checkpoint. */

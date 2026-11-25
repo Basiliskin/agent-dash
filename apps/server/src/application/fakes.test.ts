@@ -313,6 +313,8 @@ export class FakeAgents extends AgentCatalog {
   readonly taskCost = new Map<string, number>();
   /** The agents told how to propose cards; none unless a test adds one. */
   readonly makesCards = new Set<string>();
+  /** The agents the card stops after by default; none unless a test adds one. */
+  readonly stops = new Set<string>();
   failList = false;
   list(): Promise<AgentProfile[]> {
     if (this.failList) return Promise.reject(new Error('agents folder unreadable'));
@@ -328,6 +330,7 @@ export class FakeAgents extends AgentCatalog {
       timeLimitMinutes: 20,
       mcp: this.servers.get(agent) ?? [],
       ...(this.makesCards.has(agent) ? { makesCards: true } : {}),
+      ...(this.stops.has(agent) ? { checkpoint: 'fresh' as const } : {}),
       ...Object.fromEntries(
         [...this.taskCost].filter(([name]) => name === agent).map(([, usd]) => ['taskCostUsd', usd]),
       ),

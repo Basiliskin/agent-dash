@@ -61,6 +61,34 @@ describe(FileAgentCatalog.name, () => {
     await expect(catalog.file('odd')).rejects.toThrow('needs "makesCards" to be true or false, when given');
   });
 
+  it('reads whether the card stops after an agent by default, and how the next task starts', async () => {
+    const catalog = new FileAgentCatalog(
+      agentsDir({
+        'stopper/role.md': 'r',
+        'stopper/agent.json': settings({ checkpoint: true }),
+        'keeper/role.md': 'r',
+        'keeper/agent.json': settings({ checkpoint: true, then: 'continue' }),
+        'plain/role.md': 'r',
+        'plain/agent.json': settings({ checkpoint: false }),
+        'bare/role.md': 'r',
+        'bare/agent.json': settings(),
+        'odd/role.md': 'r',
+        'odd/agent.json': settings({ checkpoint: 'yes' }),
+        'loose/role.md': 'r',
+        'loose/agent.json': settings({ then: 'continue' }),
+        'wrong/role.md': 'r',
+        'wrong/agent.json': settings({ checkpoint: true, then: 'later' }),
+      }),
+    );
+    expect(await catalog.file('stopper')).toMatchObject({ checkpoint: 'fresh' });
+    expect(await catalog.file('keeper')).toMatchObject({ checkpoint: 'continue' });
+    expect(await catalog.file('plain')).not.toHaveProperty('checkpoint');
+    expect(await catalog.file('bare')).not.toHaveProperty('checkpoint');
+    await expect(catalog.file('odd')).rejects.toThrow('needs "checkpoint" to be true or false, when given');
+    await expect(catalog.file('loose')).rejects.toThrow('needs "then" to be "fresh" or "continue"');
+    await expect(catalog.file('wrong')).rejects.toThrow('needs "then" to be "fresh" or "continue"');
+  });
+
   it('leaves the limits an agent.json does not set to the defaults', async () => {
     const catalog = new FileAgentCatalog(agentsDir({ 'a/role.md': 'r', 'a/agent.json': '{"tools":[]}' }));
     expect((await catalog.file('a')).limits).toEqual({});

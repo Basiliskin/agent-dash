@@ -148,6 +148,11 @@ describe('toAgentView', () => {
     expect(toAgentView(profile)).not.toHaveProperty('skills');
   });
 
+  it('says when the card stops after the agent’s tasks by default', () => {
+    expect(toAgentView({ ...profile, checkpoint: 'fresh' }).checkpoint).toBe('fresh');
+    expect(toAgentView(profile)).not.toHaveProperty('checkpoint');
+  });
+
   it('leaves out a model that is not set, and copes with an empty role', () => {
     const view = toAgentView({ ...profile, role: '', tools: ['Read'] });
     expect(view).toMatchObject({ summary: '', web: false });

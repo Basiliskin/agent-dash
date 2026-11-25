@@ -50,7 +50,7 @@ export function ChainComposer(props: ChainComposerProps): ReactElement {
             type="button"
             title={a.summary}
             onClick={() => {
-              onSteps(addStep(steps, a.name, templates));
+              onSteps(addStep(steps, a.name, templates, agents));
             }}
           >
             + {a.name}
