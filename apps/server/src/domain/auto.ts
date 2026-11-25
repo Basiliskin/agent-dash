@@ -158,7 +158,9 @@ function replyTo(card: Card, at: { stop: EventId; reason: ReviewRequestReason },
     case 'questions':
       return answer(card, { stop, reason }, facts);
     case 'plan_edit':
-      return reply({ kind: 'approve' }, 'Apply the plan edits');
+      return cancelsATask(card)
+        ? hold('Plan edits that cancel a task stop for you, even with Auto on')
+        : reply({ kind: 'approve' }, 'Apply the plan edits');
     case 'checkpoint':
       return hold('Checkpoints stop for you, even with Auto on');
     case 'chain_finished':
@@ -170,6 +172,15 @@ function replyTo(card: Card, at: { stop: EventId; reason: ReviewRequestReason },
     case 'resume_failed':
       return sendBack(card, { stop, reason }, facts);
   }
+}
+
+/**
+ * A cancel skips an agent the user picked, so Auto leaves it to them. A checkpoint task cancelling
+ * every task after it is not at a checkpoint, so without this it would reach To merge unasked.
+ * A split cancels the task it replaces but puts tasks in its place, so it still applies.
+ */
+function cancelsATask(card: Card): boolean {
+  return card.proposal?.edits.some((p) => p.edit.kind === 'cancel_task') === true;
 }
 
 /** An asking task gets every answer its agent recommended. */

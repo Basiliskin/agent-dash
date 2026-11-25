@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { BoardEvent, ReviewRequestReason } from '@agent-board/events';
+import type { BoardEvent, PlanEdit, ReviewRequestReason } from '@agent-board/events';
 import {
   AUTO_SEND_BACKS,
   AUTO_WAIT_MS,
@@ -155,6 +155,32 @@ describe('decideAuto', () => {
     const edits = stop({ kind: 'plan_edit', taskId: 'b', planEditEventIds: [] });
     expect(decideAuto(atCheckpoint, facts([edits]))).toMatchObject({ kind: 'hold', why });
     expect(decideAuto(card(), facts([stop({ kind: 'checkpoint', taskId: 'b' })]))).toMatchObject({ why });
+  });
+
+  it('leaves plan edits that cancel a task to the user, and applies adds, splits and reorders', () => {
+    const pending = (id: string, agent: string): Task => ({ id, agent, title: id, status: 'pending' });
+    const edit = (e: PlanEdit, eventId = 'e') => ({ eventId, edit: e, reason: 'Not needed' });
+    const proposed = (tasks: Task[], edits: ReturnType<typeof edit>[]): Card =>
+      card({ tasks, proposal: { taskId: 'b', agent: 'builder', edits } });
+    const history = [stop({ kind: 'plan_edit', taskId: 'b', planEditEventIds: ['e'] })];
+    const why = 'Plan edits that cancel a task stop for you, even with Auto on';
+    const prototyper: Task = { ...BUILDER, checkpoint: 'fresh' };
+    const cancelsTheRest = proposed(
+      [prototyper, pending('p1', 'builder'), pending('p2', 'reviewer')],
+      [edit({ kind: 'cancel_task', taskId: 'p1' }, 'e1'), edit({ kind: 'cancel_task', taskId: 'p2' }, 'e2')],
+    );
+    expect(decideAuto(cancelsTheRest, facts(history))).toEqual({ kind: 'hold', stop: 'stop-1', why });
+    const cancelsOne = proposed([BUILDER, pending('p2', 'reviewer')], [edit({ kind: 'cancel_task', taskId: 'p2' })]);
+    expect(decideAuto(cancelsOne, facts(history))).toMatchObject({ kind: 'hold', why });
+    const reshapes = proposed(
+      [BUILDER, pending('p1', 'builder'), pending('p2', 'reviewer')],
+      [
+        edit({ kind: 'add_task', task: { agent: 'reviewer', title: 'Again' }, newTaskId: 'n1' }),
+        edit({ kind: 'split_task', taskId: 'p1', into: [{ task: { agent: 'builder', title: 'A' }, newTaskId: 'n2' }] }),
+        edit({ kind: 'reorder', order: ['p2', 'n2'] }),
+      ],
+    );
+    expect(decideAuto(reshapes, facts(history))).toMatchObject({ kind: 'reply', reply: { kind: 'approve' } });
   });
 
   it('sends a failed task back with its send-back draft once it is written', () => {
