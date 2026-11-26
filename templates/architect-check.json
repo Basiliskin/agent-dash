@@ -1,0 +1,10 @@
+{
+  "summary": "Choose the approach, plan, build, review, then check in a browser: for a page change where how to build it is the open question",
+  "tasks": [
+    { "agent": "architect", "title": "Choose the approach", "checkpoint": true },
+    { "agent": "planner", "title": "Plan from the chosen approach" },
+    { "agent": "builder", "title": "Build the change" },
+    { "agent": "reviewer", "title": "Review the change" },
+    { "agent": "checker", "title": "Check it in a browser" }
+  ]
+}

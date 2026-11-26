@@ -1,0 +1,9 @@
+{
+  "summary": "Prototype, try it, then build, review and check in a browser: for a page whose shape is not clear yet",
+  "tasks": [
+    { "agent": "prototyper", "title": "Prototype it", "checkpoint": true },
+    { "agent": "builder", "title": "Build what was decided" },
+    { "agent": "reviewer", "title": "Review the change" },
+    { "agent": "checker", "title": "Check it in a browser" }
+  ]
+}

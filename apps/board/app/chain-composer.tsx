@@ -74,7 +74,10 @@ interface TemplateTilesProps extends ChainComposerProps {
   readonly exact: TemplateView | undefined;
 }
 
-/** The templates that start like the chain; picking one loads its steps, and the one the chain is shows pressed. */
+/**
+ * The templates that start like the chain, one line each: name, agents (`*` where the card stops), what it is for.
+ * Picking one loads its steps, and the one the chain is shows pressed.
+ */
 function TemplateTiles({ tiles, exact, templates, onSteps }: TemplateTilesProps): ReactElement {
   if (tiles.length === 0) return <p className="hint new-card-none">No template starts like this.</p>;
   return (
@@ -91,7 +94,7 @@ function TemplateTiles({ tiles, exact, templates, onSteps }: TemplateTilesProps)
           }}
         >
           <span className="new-card-tile-name">{c.name}</span>
-          <span className="new-card-tile-agents">{c.agents.join(' → ')}</span>
+          <span className="new-card-tile-agents">{c.chain}</span>
           <span className="new-card-tile-when">{c.when}</span>
         </button>
       ))}

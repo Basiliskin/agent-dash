@@ -40,12 +40,16 @@ describe(BoardController.name, () => {
     const templates = (await (await fetch(`${booted.url}/templates`)).json()) as TemplateView[];
     expect(templates.map((t) => [t.name, t.tasks.map((task) => task.agent)])).toEqual([
       ['architect', ['architect', 'planner', 'builder', 'reviewer']],
+      ['architect-check', ['architect', 'planner', 'builder', 'reviewer', 'checker']],
+      ['architect-prototype', ['architect', 'prototyper', 'builder', 'reviewer', 'checker']],
       ['build', ['builder', 'reviewer']],
       ['build-check', ['builder', 'checker', 'reviewer']],
       ['full', ['investigator', 'planner', 'builder', 'reviewer']],
       ['grill-build', ['griller', 'planner', 'builder', 'reviewer']],
       ['invent', ['inventor', 'builder', 'reviewer']],
+      ['investigate-check', ['investigator', 'planner', 'builder', 'reviewer', 'checker']],
       ['prototype', ['prototyper', 'builder', 'reviewer']],
+      ['prototype-check', ['prototyper', 'builder', 'reviewer', 'checker']],
       ['spec-tickets', ['griller', 'spec-writer', 'ticket-writer']],
     ]);
   });

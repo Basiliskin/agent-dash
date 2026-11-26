@@ -1,0 +1,10 @@
+{
+  "summary": "Choose the approach, prototype it, then build, review and check in a browser: for a page change where both how to build it and how it looks are open",
+  "tasks": [
+    { "agent": "architect", "title": "Choose the approach", "checkpoint": true },
+    { "agent": "prototyper", "title": "Prototype it", "checkpoint": true },
+    { "agent": "builder", "title": "Build the change" },
+    { "agent": "reviewer", "title": "Review the change" },
+    { "agent": "checker", "title": "Check it in a browser" }
+  ]
+}

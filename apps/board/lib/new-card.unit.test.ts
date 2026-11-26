@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { chainChoices, needsProject, newCardInput, WORK_CHOICES } from './new-card';
 
 describe('chainChoices', () => {
-  it('offers each template as a tile of its agents, then each agent alone', () => {
+  it('offers each template as a tile of its agents, stops starred, then each agent alone', () => {
     const templates = [
       {
         name: 'build',
         summary: 'Build, then review: for work that is already clear',
         tasks: [
-          { agent: 'builder', title: 'Build' },
+          { agent: 'builder', title: 'Build', checkpoint: 'fresh' as const },
           { agent: 'reviewer', title: 'Review' },
         ],
       },
@@ -21,10 +21,18 @@ describe('chainChoices', () => {
           value: 'template:build',
           name: 'build',
           agents: ['builder', 'reviewer'],
+          chain: 'builder* → reviewer',
           when: 'for work that is already clear',
           summary: 'Build, then review: for work that is already clear',
         },
-        { value: 'template:solo', name: 'solo', agents: ['builder'], when: 'Just build', summary: 'Just build' },
+        {
+          value: 'template:solo',
+          name: 'solo',
+          agents: ['builder'],
+          chain: 'builder',
+          when: 'Just build',
+          summary: 'Just build',
+        },
       ],
       agents: [{ value: 'agent:builder', name: 'builder', summary: 'Builds' }],
     });

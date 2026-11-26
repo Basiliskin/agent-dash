@@ -1,0 +1,10 @@
+{
+  "summary": "Investigate, plan, build, review, then check in a browser: for a page bug that needs understanding first",
+  "tasks": [
+    { "agent": "investigator", "title": "Investigate the code and the problem" },
+    { "agent": "planner", "title": "Plan the change" },
+    { "agent": "builder", "title": "Build the change" },
+    { "agent": "reviewer", "title": "Review the change" },
+    { "agent": "checker", "title": "Check it in a browser" }
+  ]
+}
