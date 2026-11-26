@@ -1,0 +1,285 @@
+<!doctype html>
+<!--
+  PROTOTYPE, NOT PRODUCTION CODE. Throwaway.
+  Question: does the wide two-column New card dialog, with each template on one line, show every template
+  (8 today + 4 new) with no scrolling, and which one-line style reads best?
+  Open this file in a browser. Nothing here is used by the board.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>PROTOTYPE · New card dialog layout</title>
+<style>
+  :root {
+    --bg: #0f0f12; --panel: #18181d; --ink: #ececf1; --dim: #9a9aa6; --line: #2a2a32;
+    --accent: #818cf8; --accent-ink: #0f0f12; --quiet-bg: #22222a; --new: #4ade80;
+    --sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --mono: ui-monospace, monospace;
+  }
+  body.light {
+    --bg: #f6f6f8; --panel: #ffffff; --ink: #18181b; --dim: #6b6b76; --line: #e4e4e7;
+    --accent: #4f46e5; --accent-ink: #fff; --quiet-bg: #f0f0f3; --new: #15803d;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #050507; color: var(--ink); font: 14px/1.45 var(--sans); }
+  button { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
+  button:hover { border-color: var(--dim); }
+
+  /* Prototype controls, not part of the design */
+  .controls { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 14px; align-items: center;
+    padding: 10px 16px; background: #1d1d24; color: #ececf1; border-bottom: 2px dashed #f59e0b; font-size: 13px; }
+  .controls .tag { padding: 2px 8px; background: #f59e0b; color: #000; font-weight: 700; border-radius: 4px; }
+  .controls fieldset { display: flex; gap: 4px; align-items: center; margin: 0; padding: 0; border: 0; }
+  .controls button { padding: 3px 9px; font-size: 12px; background: #2a2a32; color: #ececf1; border-color: #3a3a44; }
+  .controls button.on { background: #818cf8; color: #0f0f12; border-color: #818cf8; font-weight: 600; }
+  .verdict { padding: 3px 10px; border-radius: 4px; font-weight: 700; }
+  .verdict.ok { background: #14532d; color: #4ade80; }
+  .verdict.bad { background: #450a0a; color: #f87171; }
+  .note { padding: 8px 16px; color: #9a9aa6; font-size: 12px; }
+
+  /* Simulated browser window */
+  .stage { padding: 12px 16px 40px; }
+  .screen-wrap { transform-origin: top left; }
+  .screen { position: relative; overflow: auto; background: var(--bg); border: 1px solid #444; }
+  .fake-board { padding: 14px; color: var(--dim); opacity: 0.35; font-size: 13px; }
+  .fake-board div { height: 70px; margin: 0 0 10px; width: 300px; border: 1px solid var(--line); border-radius: 8px; }
+  .backdrop { position: absolute; inset: 0; background: rgba(0,0,0,.35); }
+
+  /* ===== The dialog (what the builder would build) ===== */
+  .new-card { position: absolute; left: 0; right: 0; margin: 0 auto;
+    width: min(1080px, 94%); background: var(--panel); border: 1px solid var(--line);
+    border-radius: 12px; box-shadow: 0 20px 50px rgba(0,0,0,.25); }
+  .new-card.old { width: min(640px, 92%); }
+  .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); }
+  .narrow .cols, .new-card.old .cols { grid-template-columns: 1fr; }
+  .body { display: flex; flex-direction: column; gap: 6px; padding: 18px 20px 12px; }
+  .place { font-size: 12px; color: var(--dim); }
+  .place b { color: var(--ink); font-weight: 500; padding: 1px 6px; background: var(--quiet-bg); border-radius: 4px; }
+  .title { font-size: 20px; font-weight: 650; border: 0; outline: 0; background: none; color: var(--ink); padding: 4px 0; }
+  .goal { flex: 1; min-height: 110px; border: 0; outline: 0; resize: none; background: none; color: var(--ink); font: inherit; padding: 4px 0; }
+  .attach { align-self: flex-start; padding: 4px 10px; font-size: 13px; }
+  .chain { padding: 14px 20px; background: var(--bg); border-left: 1px solid var(--line); }
+  .narrow .chain, .new-card.old .chain { border-left: 0; border-top: 1px solid var(--line); }
+  .steps { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-height: 30px; margin: 0 0 10px; font-size: 13px; }
+  .steps.hint { color: var(--dim); }
+  .step { display: inline-flex; gap: 4px; align-items: center; font-family: var(--mono); }
+  .step button, .clear { padding: 1px 6px; font-size: 11px; border-radius: 999px; }
+  .step button.on { color: var(--accent); font-weight: 600; border-color: var(--accent); }
+  .add { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 12px; font-size: 12px; color: var(--dim); }
+  .add button { padding: 2px 8px; font-size: 12px; border-radius: 999px; }
+  .verdict-line { margin: 10px 0 0; font-size: 12px; color: var(--dim); }
+  .foot { display: flex; gap: 8px; align-items: center; padding: 10px 20px; border-top: 1px solid var(--line); }
+  .foot .primary { margin-left: auto; padding: 5px 14px; background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+  .foot label { font-size: 12px; color: var(--dim); }
+  .pressed { border-color: var(--accent) !important; box-shadow: 0 0 0 1px var(--accent); }
+  .badge-new { margin-left: 6px; font-size: 10px; color: var(--new); font-weight: 600; text-transform: none; }
+  .star { color: var(--accent); }
+
+  /* Variant A: one line — Name, chain */
+  .tpl-a { display: flex; flex-direction: column; gap: 4px; }
+  .tpl-a button { display: flex; gap: 10px; align-items: baseline; height: 28px; padding: 0 10px; text-align: left; white-space: nowrap; overflow: hidden; }
+  .tpl-a .name { flex: 0 0 150px; font-weight: 650; text-transform: capitalize; overflow: hidden; text-overflow: ellipsis; }
+  .tpl-a .agents { font-family: var(--mono); font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
+
+  /* Variant B: one line — Name, chain, faint "for …" cut off at the end */
+  .tpl-b { display: flex; flex-direction: column; gap: 4px; }
+  .tpl-b button { display: grid; grid-template-columns: 140px auto minmax(0, 1fr); gap: 10px; align-items: baseline; height: 28px; padding: 0 10px; text-align: left; white-space: nowrap; }
+  .tpl-b .name { font-weight: 650; text-transform: capitalize; overflow: hidden; text-overflow: ellipsis; }
+  .tpl-b .agents { font-family: var(--mono); font-size: 12px; }
+  .tpl-b .when { font-size: 12px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; }
+
+  /* Variant C: a table — one row per template, the chain as small agent chips, "for …" on a faint second line */
+  .tpl-c { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
+  .tpl-c button { display: grid; grid-template-columns: 130px minmax(0, 1fr); column-gap: 10px; padding: 4px 10px; text-align: left; border: 0; border-radius: 0; border-bottom: 1px solid var(--line); }
+  .tpl-c button:last-child { border-bottom: 0; }
+  .tpl-c .name { grid-row: span 2; align-self: center; font-weight: 650; text-transform: capitalize; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tpl-c .agents { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; font-family: var(--mono); font-size: 11px; }
+  .tpl-c .chip { padding: 0 5px; background: var(--quiet-bg); border-radius: 4px; }
+  .tpl-c .chip.stop { box-shadow: inset 0 -2px 0 var(--accent); }
+  .tpl-c .when { font-size: 11px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tpl-c .pressed { background: color-mix(in srgb, var(--accent) 15%, transparent); box-shadow: none; }
+
+  /* Old tiles, for comparison */
+  .tpl-old { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+  .tpl-old button { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; text-align: left; border-radius: 9px; }
+  .tpl-old .name { font-weight: 650; text-transform: capitalize; }
+  .tpl-old .agents { font-family: var(--mono); font-size: 12px; }
+  .tpl-old .when { font-size: 12px; color: var(--dim); line-height: 1.3; }
+  .none { margin: 0; font-size: 12px; color: var(--dim); }
+</style>
+</head>
+<body>
+<div class="controls">
+  <span class="tag">PROTOTYPE</span>
+  <fieldset id="variant"><b>Template list:</b></fieldset>
+  <fieldset id="size"><b>Window:</b></fieldset>
+  <fieldset id="extra"><b>Your saved templates:</b></fieldset>
+  <fieldset id="theme"><b>Theme:</b></fieldset>
+  <span id="fits" class="verdict"></span>
+</div>
+<p class="note" id="explain"></p>
+<div class="stage"><div class="screen-wrap" id="wrap"><div class="screen" id="screen"></div></div></div>
+
+<script>
+// ---------- data (agents with a default stop, the 8 templates today + the 4 new ones) ----------
+const AGENTS = ['architect','builder','checker','griller','guardrails-auditor','inventor','investigator','planner','prototyper','reviewer','spec-writer','ticket-writer'];
+const DEFAULT_STOP = new Set(['architect','inventor','prototyper']);
+const S = (agent, stop) => ({ agent, stop: !!stop });
+const BUILTIN = [
+  { name: 'architect', when: 'for work where how to build it is the open question', steps: [S('architect',1), S('planner'), S('builder'), S('reviewer')] },
+  { name: 'build', when: 'for work that is already clear', steps: [S('builder'), S('reviewer')] },
+  { name: 'build-check', when: 'for changes to pages people look at', steps: [S('builder'), S('checker'), S('reviewer')] },
+  { name: 'full', when: 'for work that needs understanding first', steps: [S('investigator'), S('planner'), S('builder'), S('reviewer')] },
+  { name: 'grill-build', when: 'for work whose goal is still vague', steps: [S('griller'), S('planner'), S('builder'), S('reviewer')] },
+  { name: 'invent', when: 'Find unwritten rules and repeat bugs, then build the checks you pick', steps: [S('inventor',1), S('builder'), S('reviewer')] },
+  { name: 'prototype', when: 'for work whose shape is not clear yet', steps: [S('prototyper',1), S('builder'), S('reviewer')] },
+  { name: 'spec-tickets', when: 'for a feature too big for one card', steps: [S('griller'), S('spec-writer'), S('ticket-writer')] },
+];
+const NEW = [
+  { name: 'architect-prototype', isNew: 1, when: 'for work where both the approach and the look are open: choose, try it, build, review, check', steps: [S('architect',1), S('prototyper',1), S('builder'), S('reviewer'), S('checker')] },
+  { name: 'architect-check', isNew: 1, when: 'for a page change where how to build it is the open question', steps: [S('architect',1), S('planner'), S('builder'), S('reviewer'), S('checker')] },
+  { name: 'prototype-check', isNew: 1, when: 'for a page whose shape is not clear yet: try it, then build, review and check', steps: [S('prototyper',1), S('builder'), S('reviewer'), S('checker')] },
+  { name: 'investigate-check', isNew: 1, when: 'for a page bug that needs understanding first', steps: [S('investigator'), S('planner'), S('builder'), S('reviewer'), S('checker')] },
+];
+const USER_EXTRA = [
+  { name: 'my-quick-fix-with-a-really-long-name-for-testing', when: 'for tiny fixes I do often', steps: [S('builder')] },
+  { name: 'audit', when: 'for checking the guardrails', steps: [S('guardrails-auditor',1), S('builder'), S('reviewer')] },
+  { name: 'spec-only', when: 'for writing a spec and nothing else', steps: [S('griller'), S('spec-writer')] },
+  { name: 'investigate', when: 'for a bug report', steps: [S('investigator',1)] },
+  { name: 'grill-prototype', when: 'for vague ideas that need a look', steps: [S('griller'), S('prototyper',1), S('builder'), S('reviewer'), S('checker')] },
+  { name: 'double-review', when: 'for risky changes', steps: [S('builder'), S('reviewer'), S('reviewer')] },
+];
+
+// ---------- prototype state (in memory) ----------
+const state = { variant: 'A', size: '1440x900', extra: 0, theme: 'dark', steps: [] };
+const VARIANTS = {
+  old: 'Today (tiles, 640px)',
+  A: 'A · Name + chain',
+  B: 'B · Name + chain + faint “for …”',
+  C: 'C · Rows with agent chips + “for …” below',
+};
+const EXPLAIN = {
+  old: 'What the dialog is today: 640px wide, templates as 170px tiles. Count the scrolling.',
+  A: 'Option 1 as the architect proposed it: wide dialog, card text left, chain right, each template one 28px line. “for …” only on hover (title tooltip).',
+  B: 'Same as A, but the “for …” text stays on the line, faint, and is cut off when there is no room. Same height as A.',
+  C: 'Same two columns, but each template is a two-line row: the chain as chips (underlined = stops for you) and the “for …” text below. Easier to read, about 1.6× taller than A.',
+};
+const SIZES = { '1440x900': [1440, 900], '1280x800': [1280, 800], '1440x760 (short laptop)': [1440, 760], '820x1100 (narrow)': [820, 1100] };
+
+function templates() { return [...BUILTIN, ...NEW, ...USER_EXTRA.slice(0, state.extra)].sort((a, b) => a.name.localeCompare(b.name)); }
+const startsLike = (t, steps) => steps.every((s, i) => t.steps[i] && t.steps[i].agent === s.agent);
+const exact = (ts, steps) => ts.find((t) => t.steps.length === steps.length && t.steps.every((s, i) => s.agent === steps[i].agent && s.stop === steps[i].stop));
+
+function addStep(agent) { state.steps = [...state.steps, S(agent, DEFAULT_STOP.has(agent))]; render(); }
+function pick(t) { state.steps = t.steps.map((s) => ({ ...s })); render(); }
+
+// ---------- render ----------
+const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function control(id, options, key) {
+  const el = document.getElementById(id);
+  el.querySelectorAll('button').forEach((b) => b.remove());
+  Object.entries(options).forEach(([value, label]) => {
+    const b = document.createElement('button');
+    b.textContent = label;
+    if (String(state[key]) === value) b.className = 'on';
+    b.onclick = () => { state[key] = key === 'extra' ? Number(value) : value; render(); };
+    el.appendChild(b);
+  });
+}
+
+function stepsHtml() {
+  if (!state.steps.length) return '<p class="steps hint">Pick a template below, or add agents in order. With none, builder works alone.</p>';
+  return '<div class="steps">' + state.steps.map((s, i) =>
+    `<span class="step">${i ? '<span>→</span>' : ''}<span>${s.agent}</span>` +
+    (i < state.steps.length - 1 ? `<button class="${s.stop ? 'on' : ''}" data-stop="${i}">stop after</button>` : '') +
+    `<button data-rm="${i}">✕</button></span>`).join('') +
+    '<button class="clear" data-clear>Clear</button></div>';
+}
+
+function tplHtml(list, ex) {
+  if (!list.length) return '<p class="none">No template starts like this.</p>';
+  const v = state.variant;
+  const cls = v === 'old' ? 'tpl-old' : 'tpl-' + v.toLowerCase();
+  const chain = (t) => t.steps.map((s) => s.agent + (s.stop ? '<span class="star">*</span>' : '')).join(' → ');
+  return `<div class="${cls}">` + list.map((t) => {
+    const p = ex && ex.name === t.name ? 'pressed' : '';
+    const badge = t.isNew ? '<span class="badge-new">new</span>' : '';
+    const title = `title="${esc(t.when)}"`;
+    if (v === 'C') {
+      const chips = t.steps.map((s) => `<span class="chip ${s.stop ? 'stop' : ''}">${s.agent}</span>`).join('<span>→</span>');
+      return `<button class="${p}" data-t="${t.name}" ${title}><span class="name">${t.name}${badge}</span><span class="agents">${chips}</span><span class="when">${esc(t.when)}</span></button>`;
+    }
+    if (v === 'B') return `<button class="${p}" data-t="${t.name}" ${title}><span class="name">${t.name}${badge}</span><span class="agents">${chain(t)}</span><span class="when">${esc(t.when)}</span></button>`;
+    if (v === 'A') return `<button class="${p}" data-t="${t.name}" ${title}><span class="name">${t.name}${badge}</span><span class="agents">${chain(t)}</span></button>`;
+    return `<button class="${p}" data-t="${t.name}" ${title}><span class="name">${t.name}${badge}</span><span class="agents">${t.steps.map((s) => s.agent).join(' → ')}</span><span class="when">${esc(t.when)}</span></button>`;
+  }).join('') + '</div>';
+}
+
+function render() {
+  control('variant', VARIANTS, 'variant');
+  control('size', Object.fromEntries(Object.keys(SIZES).map((k) => [k, k])), 'size');
+  control('extra', { 0: '0', 2: '+2', 6: '+6' }, 'extra');
+  control('theme', { dark: 'dark', light: 'light' }, 'theme');
+  document.body.className = state.theme === 'light' ? 'light' : '';
+  document.getElementById('explain').textContent = EXPLAIN[state.variant] + '  Click templates, + agents and “stop after” — it behaves like the real dialog. * = the card stops for you after this task.';
+
+  const [w, h] = SIZES[state.size];
+  const narrow = w < 900;
+  const ts = templates();
+  const list = ts.filter((t) => startsLike(t, state.steps));
+  const ex = exact(ts, state.steps);
+  const verdict = ex ? `This card gets the <b>${ex.name}</b> template.` :
+    state.steps.length ? `This card gets ${state.steps.length === 1 ? state.steps[0].agent + ' works alone' : 'this chain'}, for this card only. <button>Save as template…</button>` : '';
+
+  const screen = document.getElementById('screen');
+  screen.style.width = w + 'px';
+  screen.style.height = h + 'px';
+  screen.innerHTML = `
+    <div class="fake-board">${'<div></div>'.repeat(14)}</div>
+    <div class="backdrop"></div>
+    <div class="new-card ${state.variant === 'old' ? 'old' : ''} ${narrow ? 'narrow' : ''}" style="top:${Math.round(h * (state.variant === 'old' ? 0.09 : 0.05))}px">
+      <div class="cols">
+        <div class="body">
+          <div class="place">In <b>agent-dash ▾</b></div>
+          <input class="title" placeholder="Card title" value="Change UI of templates" />
+          <textarea class="goal" placeholder="What should the agents do? Paste or drop screenshots and files here.">I dont like scrolling down UIs!!</textarea>
+          <button class="attach">📎 Attach</button>
+        </div>
+        <div class="chain">
+          ${stepsHtml()}
+          <div class="add">Add: ${AGENTS.map((a) => `<button data-add="${a}">+ ${a}</button>`).join('')}</div>
+          ${tplHtml(list, ex)}
+          ${verdict ? `<p class="verdict-line">${verdict}</p>` : ''}
+        </div>
+      </div>
+      <div class="foot"><label><input type="checkbox" /> Merge when approved</label><button>Cancel</button><button class="primary">Add to Backlog</button></div>
+    </div>`;
+  // spacer so the screen scrolls if the dialog runs past the bottom, like a real page
+  const dlg = screen.querySelector('.new-card');
+  const bottom = dlg.offsetTop + dlg.offsetHeight;
+  const sp = document.createElement('div');
+  sp.style.cssText = `position:absolute;top:${bottom + 16}px;height:1px;width:1px`;
+  screen.appendChild(sp);
+
+  const fits = bottom + 8 <= h;
+  const f = document.getElementById('fits');
+  f.className = 'verdict ' + (fits ? 'ok' : 'bad');
+  f.textContent = fits ? `Fits: no scrolling (${list.length} templates, ${bottom}px of ${h}px)` : `Scrolls: dialog is ${bottom}px tall in a ${h}px window`;
+
+  screen.querySelectorAll('[data-add]').forEach((b) => (b.onclick = () => addStep(b.dataset.add)));
+  screen.querySelectorAll('[data-t]').forEach((b) => (b.onclick = () => pick(ts.find((t) => t.name === b.dataset.t))));
+  screen.querySelectorAll('[data-stop]').forEach((b) => (b.onclick = () => { const i = +b.dataset.stop; state.steps[i].stop = !state.steps[i].stop; render(); }));
+  screen.querySelectorAll('[data-rm]').forEach((b) => (b.onclick = () => { state.steps.splice(+b.dataset.rm, 1); render(); }));
+  screen.querySelectorAll('[data-clear]').forEach((b) => (b.onclick = () => { state.steps = []; render(); }));
+
+  // scale the simulated window to fit the real one
+  const wrap = document.getElementById('wrap');
+  const scale = Math.min(1, (window.innerWidth - 40) / w);
+  wrap.style.transform = `scale(${scale})`;
+  wrap.style.height = h * scale + 'px';
+}
+window.addEventListener('resize', render);
+render();
+</script>
+</body>
+</html>
