@@ -14,7 +14,7 @@ A **card** is one piece of work you ask for. Its **chain** is the agents that wo
 3. Pick where it works:
    - **Repo**: in a project's repo, on its own branch. The result is a change to the code.
    - **No repo**: in a folder of its own. The result is files and a report. See [General work](general-work.md).
-4. Pick its chain. Click a template to use it, or click agents under **Add** in the order they should work. As you add agents, only the templates that start the same way stay, so adding agents is also how you find a template. Hover a template to see what it is for, or an agent to see its role. See **Compose a chain** below.
+4. Pick its chain, on the right of the dialog. Click a template to use it, or click agents under **Add** in the order they should work. Each template is one line: its name, its agents, with `*` after each one the card stops after, and what it is for, cut off when it is long. Hover a template to read all of it, or an agent to see its role. As you add agents, only the templates that start the same way stay, so adding agents is also how you find a template. On a narrow window the chain moves below the goal. See **Compose a chain** below.
 5. Click **Add to Backlog**.
 
 ## Compose a chain
@@ -39,12 +39,16 @@ A first card that changes no code, such as "List the npm scripts and what each d
 | Template | Chain | For |
 | --- | --- | --- |
 | architect | architect (checkpoint) → planner → builder → reviewer | Work where how to build it is the open question: it compares approaches and you pick one |
+| architect-check | architect (checkpoint) → planner → builder → reviewer → checker | A page change where how to build it is the open question |
+| architect-prototype | architect (checkpoint) → prototyper (checkpoint) → builder → reviewer → checker | A page change where both how to build it and how it looks are open: you pick an approach, then try a prototype |
 | build | builder → reviewer | Work that is already clear |
 | build-check | builder → checker → reviewer | Changes to pages people look at |
 | full | investigator → planner → builder → reviewer | Work that needs understanding first |
 | grill-build | griller → planner → builder → reviewer | A goal that is still vague |
 | invent | inventor (checkpoint) → builder → reviewer | Finding unwritten rules and repeat bugs, and checks that guard them; you pick which to build |
+| investigate-check | investigator → planner → builder → reviewer → checker | A page bug that needs understanding first |
 | prototype | prototyper (checkpoint) → builder → reviewer | Work whose shape is not clear yet |
+| prototype-check | prototyper (checkpoint) → builder → reviewer → checker | A page whose shape is not clear yet |
 | spec-tickets | griller → spec-writer → ticket-writer | A feature too big for one card: it ends by making one card per ticket. See [Spec to cards](spec-to-cards.md) |
 
 You can save your own from the New card dialog or write one by hand; see [Agents and templates](agents.md).

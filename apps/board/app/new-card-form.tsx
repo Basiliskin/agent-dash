@@ -29,8 +29,9 @@ interface NewCardFormProps {
 }
 
 /**
- * A new card in Backlog, in a dialog over the board: its title and goal, its chain, and where it works. Repo work
- * needs an active project. Esc or a click outside closes it; ⌘/Ctrl+Enter adds the card.
+ * A new card in Backlog, in a dialog over the board: its title and goal on the left, its chain on the right (one
+ * column on a narrow window), and where it works. Repo work needs an active project. Esc or a click outside closes
+ * it; ⌘/Ctrl+Enter adds the card.
  */
 export function NewCardForm(props: NewCardFormProps): ReactElement {
   const { onCreate, onClose } = props;
@@ -59,18 +60,20 @@ export function NewCardForm(props: NewCardFormProps): ReactElement {
           }
         }}
       >
-        <div className="new-card-body">
-          <PlaceLine place={place} />
-          <CardText title={title} goal={goal} setTitle={setTitle} setGoal={setGoal} draft={draft} />
+        <div className="new-card-columns">
+          <div className="new-card-body">
+            <PlaceLine place={place} />
+            <CardText title={title} goal={goal} setTitle={setTitle} setGoal={setGoal} draft={draft} />
+          </div>
+          <ChainComposer
+            agents={props.agents}
+            templates={props.templates}
+            steps={steps}
+            onSteps={setSteps}
+            onSaveTemplate={props.onSaveTemplate}
+            busy={props.busy}
+          />
         </div>
-        <ChainComposer
-          agents={props.agents}
-          templates={props.templates}
-          steps={steps}
-          onSteps={setSteps}
-          onSaveTemplate={props.onSaveTemplate}
-          busy={props.busy}
-        />
         {props.error !== undefined && <p className="error new-card-error">{props.error}</p>}
         <FormFoot place={place} busy={props.busy} autoMerge={autoMerge} setAutoMerge={setAutoMerge} />
       </form>

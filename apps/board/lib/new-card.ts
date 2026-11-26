@@ -6,6 +6,8 @@ export interface ChainTile {
   readonly value: string;
   readonly name: string;
   readonly agents: readonly string[];
+  /** The agents in order, each the card stops after marked `*`, such as "architect* → builder → reviewer". */
+  readonly chain: string;
   /** The summary's words after its colon, such as "for work that is already clear"; all of it if it has none. */
   readonly when: string;
   readonly summary: string;
@@ -28,6 +30,7 @@ export function chainChoices(
       value: `template:${t.name}`,
       name: t.name,
       agents: t.tasks.map((task) => task.agent),
+      chain: t.tasks.map((task) => (task.checkpoint !== undefined ? `${task.agent}*` : task.agent)).join(' → '),
       when: t.summary.includes(':') ? t.summary.slice(t.summary.indexOf(':') + 1).trim() : t.summary,
       summary: t.summary,
     })),
