@@ -127,7 +127,10 @@
   border-left: 1px solid var(--line);
 }
 
-/* Each template on one line: name, chain, then what it is for, faint and cut off when there is no room. */
+/*
+ * Each template on one line: name, chain, then what it is for, faint. When the line is short the "for" text goes
+ * first, then the chain is cut off, so nothing runs past the button.
+ */
 .new-card-tiles {
   display: flex;
   flex-direction: column;
@@ -136,7 +139,7 @@
 
 .ui .new-card-tiles button {
   display: grid;
-  grid-template-columns: 130px auto minmax(0, 1fr);
+  grid-template-columns: 130px minmax(0, auto) minmax(0, 1fr);
   gap: 10px;
   align-items: baseline;
   padding: 4px 10px;
@@ -158,6 +161,8 @@
 }
 
 .new-card-tile-agents {
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 12px;
   font-family: ui-monospace, monospace;
 }

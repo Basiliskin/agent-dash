@@ -30,8 +30,8 @@ interface NewCardFormProps {
 
 /**
  * A new card in Backlog, in a dialog over the board: its title and goal on the left, its chain on the right (one
- * column on a narrow window), and where it works. Repo work
- * needs an active project. Esc or a click outside closes it; ⌘/Ctrl+Enter adds the card.
+ * column on a narrow window), and where it works. Repo work needs an active project. Esc or a click outside closes
+ * it; ⌘/Ctrl+Enter adds the card.
  */
 export function NewCardForm(props: NewCardFormProps): ReactElement {
   const { onCreate, onClose } = props;
