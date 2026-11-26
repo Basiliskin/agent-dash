@@ -11,7 +11,7 @@ A card stops in **Needs review** when an agent cannot go on without you. Open it
 | --- | --- |
 | **Questions** | Answer them and click **Send answers**. Each question has a recommended answer; take it or write your own. The task goes on with your answers |
 | **A plan edit** | An agent wants to change the card's chain, such as adding a task. **Approve plan edits** applies them; **Send back** drops them. When a checkpoint's own plan edits cancel everything after it, the card shows its **Try it** command so you can try the work before approving |
-| **A checkpoint** | A step in the chain where you try the work before the rest runs. **Pass checkpoint** with a note for the next task, or **Stop here**. After an agent that changes no files, such as architect or inventor, there is nothing to run: pick one of its options from the handoff note and say which in your note |
+| **A checkpoint** | A step in the chain where you try the work before the rest runs. **Pass checkpoint** with a note for the next task, or **Stop here**. After an agent that changes no files, such as architect or inventor, there is nothing to run or open, so the board gives no command to copy: pick one of its options from the handoff note and say which in your note |
 | **Finished work** | Read the handoff notes and the change. **Approve** it, or **Send back** with a comment. If the last agent proposed cards, approving makes them ([Spec to cards](spec-to-cards.md)) |
 | **A failed task** | See why it failed ([A task failed](task-failed.md)), then send it back with a comment, or stop |
 
