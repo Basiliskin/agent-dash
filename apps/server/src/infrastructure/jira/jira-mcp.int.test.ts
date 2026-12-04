@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { AUTHORIZATION, fakeJiraSite, ME, type FakeJiraSite } from './fake-jira.test.js';
-import { McpJiraApi, McpRefusedError } from './jira-mcp.js';
+import { McpJiraApi, McpRefusedError, JIRA_TOOLS } from './jira-mcp.js';
 
 let site: FakeJiraSite | undefined;
 afterEach(async () => {
@@ -26,5 +26,14 @@ describe(McpJiraApi.name, () => {
     await expect(api.connect()).rejects.toBeInstanceOf(McpRefusedError);
     site.mcpRefuses = false;
     await expect(api.connect()).resolves.toBeDefined();
+  });
+
+  it('rejects with McpRefusedError when the server takes the token but offers none of Jira’s tools', async () => {
+    site = await fakeJiraSite();
+    site.mcpWithoutJira = true;
+    const api = new McpJiraApi(`${site.url}/mcp`, { Authorization: AUTHORIZATION });
+    await expect(api.connect()).rejects.toThrow(
+      `Atlassian's MCP server refused the connection: with this token it offers no ${JIRA_TOOLS.join(', ')}`,
+    );
   });
 });

@@ -46,6 +46,10 @@ describe('toTileView', () => {
       kind: 'issue',
       label: '#5',
     });
+    expect(toTileView({ ...card, issue: { number: 5, key: 'SAM1-5', url: 'u' } }, facts).origin).toEqual({
+      kind: 'issue',
+      label: 'SAM1-5',
+    });
     const webhook = { ...card, webhook: { name: 'build-failed', calledAt: at }, pullRequestUrl: 'https://pr/1' };
     expect(toTileView(webhook, facts)).toMatchObject({
       origin: { kind: 'webhook', label: 'build-failed' },
@@ -323,6 +327,8 @@ describe('toDetailView of a scheduled card', () => {
   it('links the issue an issue card came from, without what the server tracks about it', () => {
     const fromIssue = { ...card, issue: { number: 12, url: 'https://gh/12', left: 'closed' as const } };
     expect(toDetailView(fromIssue, []).issue).toEqual({ number: 12, url: 'https://gh/12' });
+    const fromJira = { ...card, issue: { number: 7, key: 'SAM1-7', url: 'https://j/SAM1-7', commentUrl: 'c' } };
+    expect(toDetailView(fromJira, []).issue).toEqual({ number: 7, key: 'SAM1-7', url: 'https://j/SAM1-7' });
   });
 });
 

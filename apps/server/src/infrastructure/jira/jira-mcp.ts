@@ -3,7 +3,18 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import { searchPage, type JiraApi, type SearchPage } from './jira-api.js';
 import { ISSUE_FIELDS, SEARCH_FIELDS, type RawIssue } from './jira-issues.js';
 
-/** Atlassian's MCP server could not be reached with the token, so the board reads Jira's REST API instead. */
+/** The tools the board calls; with an API token, Atlassian's server may offer none of them. */
+export const JIRA_TOOLS = [
+  'searchJiraIssuesUsingJql',
+  'getJiraIssue',
+  'atlassianUserInfo',
+  'addOrEditJiraIssueComment',
+];
+
+/**
+ * Atlassian's MCP server would not take the token, or offers it none of the tools the board calls, so the board reads
+ * Jira's REST API instead.
+ */
 export class McpRefusedError extends Error {
   constructor(reason: string) {
     super(`Atlassian's MCP server refused the connection: ${reason}`);
@@ -68,6 +79,12 @@ export class McpJiraApi implements JiraApi {
     const client = new Client({ name: 'agent-board', version: '1.0.0' });
     const transport = new StreamableHTTPClientTransport(new URL(this.url), { requestInit: { headers: this.headers } });
     await client.connect(transport);
+    const { tools } = await client.listTools();
+    const missing = JIRA_TOOLS.filter((name) => !tools.some((tool) => tool.name === name));
+    if (missing.length > 0) {
+      await client.close();
+      throw new Error(`with this token it offers no ${missing.join(', ')}`);
+    }
     return client;
   }
 

@@ -6,6 +6,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 import type { RawHistory, RawIssue } from './jira-issues.js';
+import { JIRA_TOOLS } from './jira-mcp.js';
 
 /** A issue on the fake site. The REST API gives its description as a document tree, the MCP server as text. */
 export interface FakeJiraIssue {
@@ -30,6 +31,8 @@ export interface FakeJiraSite {
   searches: { jql: string; via: 'rest' | 'mcp' }[];
   /** Makes /mcp answer 401, as when the org has not allowed API tokens there. */
   mcpRefuses: boolean;
+  /** Makes /mcp take the token but offer none of Jira's tools, as Atlassian's server does for some API tokens. */
+  mcpWithoutJira: boolean;
   /** Issues per search page. */
   pageSize: number;
   close(): Promise<void>;
@@ -42,6 +45,7 @@ export async function fakeJiraSite(issues: FakeJiraIssue[] = []): Promise<FakeJi
     comments: [],
     searches: [],
     mcpRefuses: false,
+    mcpWithoutJira: false,
     pageSize: 100,
   };
   const server: Server = createServer((req, res) => {
@@ -139,7 +143,9 @@ async function mcp(
   body: unknown,
 ) {
   const server = new McpServer({ name: 'fake-atlassian', version: '1' }, { capabilities: { tools: {} } });
-  server.server.setRequestHandler(ListToolsRequestSchema, () => ({ tools: [] }));
+  const names = site.mcpWithoutJira ? ['getTeamworkGraphContext'] : [...JIRA_TOOLS, 'getTeamworkGraphContext'];
+  const tools = names.map((name) => ({ name, inputSchema: { type: 'object' as const } }));
+  server.server.setRequestHandler(ListToolsRequestSchema, () => ({ tools }));
   server.server.setRequestHandler(CallToolRequestSchema, (request) => {
     const args = (request.params.arguments ?? {}) as Record<string, string>;
     const data = tool(site, request.params.name, args);

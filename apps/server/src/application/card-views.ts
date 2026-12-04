@@ -9,6 +9,7 @@ import type {
   CardSummaryView,
   CardTileView,
   IsoTimestamp,
+  IssueLink,
   ProposalView,
   SessionLineView,
   TaskView,
@@ -67,7 +68,7 @@ function pullRequestOf(card: Card): Pick<CardTileView, 'pullRequestUrl' | 'pullR
 
 function originOf(card: Card): CardOriginView | undefined {
   if (card.schedule) return { kind: 'schedule', label: card.schedule.name };
-  if (card.issue) return { kind: 'issue', label: `#${String(card.issue.number)}` };
+  if (card.issue) return { kind: 'issue', label: card.issue.key ?? `#${String(card.issue.number)}` };
   if (card.webhook) return { kind: 'webhook', label: card.webhook.name };
   if (card.prevention) return { kind: 'prevention', label: card.prevention.key };
   if (card.rulesCheck) return { kind: 'rules_check', label: `${String(card.rulesCheck.merged.length)} merged` };
@@ -287,7 +288,7 @@ function sourceAndResult(
 ): Pick<CardDetailView, 'schedule' | 'issue' | 'webhook' | 'pullRequestUrl' | 'pullRequestMerged'> {
   return {
     ...(card.schedule ? { schedule: card.schedule.name } : {}),
-    ...(card.issue ? { issue: { number: card.issue.number, url: card.issue.url } } : {}),
+    ...(card.issue ? { issue: issueLink(card.issue) } : {}),
     ...(card.webhook ? { webhook: card.webhook.name } : {}),
     ...pullRequestOf(card),
   };
@@ -316,4 +317,9 @@ function toProposalView(card: Card, proposal: Proposal): ProposalView {
     agent: proposal.agent,
     edits: proposal.edits.map(({ edit, reason }) => ({ description: describePlanEdit(card, edit), reason })),
   };
+}
+
+/** The card's issue as the board links it: number, address, and a Jira issue's key. */
+function issueLink(issue: IssueLink): IssueLink {
+  return { number: issue.number, url: issue.url, ...(issue.key === undefined ? {} : { key: issue.key }) };
 }

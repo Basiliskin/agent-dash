@@ -32,7 +32,7 @@ A project can follow a Jira project instead of its repo's GitHub issues. Label a
 
 The file names the variables, never the token itself. It is also a tool server, so an agent whose `agent.json` names `atlassian` can read Jira issues while it works, using only the tools the file lists ([Agents](agents.md)).
 
-The board reads Jira through Atlassian's MCP server. Your Atlassian org admin must allow API tokens there; when they are not allowed, the board reads Jira's REST API with the same token instead, and the Schedules page says so.
+The board tries Atlassian's MCP server first. When the server refuses the token, or takes it but offers none of Jira's tools (as it does for an ordinary API token unless your org admin has set it up), the board reads Jira's REST API with the same token instead, and the Schedules page says so. Either way works the same.
 
 ## Pick the Jira project
 

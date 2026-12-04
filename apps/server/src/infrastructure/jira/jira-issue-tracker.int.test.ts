@@ -125,6 +125,14 @@ describe(JiraIssueTracker.name, () => {
     expect(await jira.comment(SHOP, 'SHOP-1', 'See https://pr/1')).toContain('focusedCommentId=100');
     expect(site.comments).toEqual([{ key: 'SHOP-1', text: 'See https://pr/1', via: 'rest' }]);
     expect(site.searches.map((s) => s.via)).toEqual(['rest']);
+
+    const without = await fakeJiraSite([jiraIssue(1)]);
+    without.mcpWithoutJira = true;
+    const tokenOnly = new JiraIssueTracker(new Files([atlassian(`${without.url}/mcp`)]), local(without));
+    expect(await tokenOnly.describe(SHOP)).toContain("through Jira's REST API: Atlassian's MCP server refused");
+    expect((await tokenOnly.labelled(SHOP)).map((i) => i.key)).toEqual(['SHOP-1']);
+    expect(without.searches.map((s) => s.via)).toEqual(['rest']);
+    await without.close();
   });
 
   it('says why when the token is wrong everywhere, or the file is missing, broken or not at a URL', async () => {
