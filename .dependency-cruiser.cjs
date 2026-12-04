@@ -57,10 +57,17 @@ module.exports = {
       to: { dependencyTypes: ['npm', 'core'], pathNot: 'packages/events/' },
     },
     {
-      name: 'apps-share-only-events',
-      comment: 'Server and board meet only through packages/events.',
+      name: 'mcp-lib-is-pure',
+      comment: 'What the Board MCP tools do is plain TypeScript: the protocol and fetch are wired in src/main.ts.',
       severity: 'error',
-      from: { path: '^apps/(server|board)/' },
+      from: { path: '^apps/mcp/lib/' },
+      to: { dependencyTypes: ['npm', 'core'], pathNot: 'packages/events/' },
+    },
+    {
+      name: 'apps-share-only-events',
+      comment: 'Server, board and Board MCP meet only through packages/events.',
+      severity: 'error',
+      from: { path: '^apps/(server|board|mcp)/' },
       to: { path: '^apps/', pathNot: '^apps/$1/' },
     },
     {
@@ -78,7 +85,7 @@ module.exports = {
     {
       name: 'no-io-in-core',
       severity: 'error',
-      from: { path: `${SERVER}(domain|application)/|^apps/board/lib/` },
+      from: { path: `${SERVER}(domain|application)/|^apps/(board|mcp)/lib/` },
       to: { path: NODE_BUILTINS_AND_IO },
     },
   ],

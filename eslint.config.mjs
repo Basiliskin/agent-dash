@@ -4,7 +4,12 @@ import tseslint from 'typescript-eslint';
 import globals from 'globals';
 
 /** Folders whose code must be pure: same input, same output, no I/O, no clock, no randomness. */
-const PURE_CORE = ['apps/server/src/domain/**/*.ts', 'apps/server/src/application/**/*.ts', 'apps/board/lib/**/*.ts'];
+const PURE_CORE = [
+  'apps/server/src/domain/**/*.ts',
+  'apps/server/src/application/**/*.ts',
+  'apps/board/lib/**/*.ts',
+  'apps/mcp/lib/**/*.ts',
+];
 
 /** Core code reads the time from a Clock port. */
 const NO_NEW_DATE = {

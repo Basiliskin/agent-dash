@@ -17,11 +17,11 @@ TypeScript throughout. NestJS server with `@nestjs/cqrs`, Next.js for the UI onl
 
 ## Layers and tests
 
-Server code lives in `apps/server/src/{domain,application,infrastructure,interface}`; `main.ts` and `*.module.ts` only wire things together. Board display logic lives in `apps/board/lib` as plain functions; components in `apps/board/app` stay thin. Why: `docs/adr/0003-pure-core-and-layer-rules.md`.
+Server code lives in `apps/server/src/{domain,application,infrastructure,interface}`; `main.ts` and `*.module.ts` only wire things together. Board display logic lives in `apps/board/lib` as plain functions; components in `apps/board/app` stay thin. The Board MCP's tools live in `apps/mcp/lib` the same way, and `apps/mcp/src/main.ts` only wires them to the MCP protocol. Why: `docs/adr/0003-pure-core-and-layer-rules.md`.
 
 | Code in | Test with | Coverage |
 | --- | --- | --- |
-| `domain/`, `application/`, `apps/board/lib/` | `*.unit.test.ts` next to the file, in-memory fakes for ports | 100% |
+| `domain/`, `application/`, `apps/board/lib/`, `apps/mcp/lib/` | `*.unit.test.ts` next to the file, in-memory fakes for ports | 100% |
 | `infrastructure/` | `*.int.test.ts` against real SQLite and the fake `claude` | 90% |
 | `interface/` | `*.e2e.test.ts` booting the app | 90% |
 

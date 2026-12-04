@@ -2,11 +2,17 @@ import swc from 'unplugin-swc';
 import { defineConfig } from 'vitest/config';
 
 // Pure core: every line and branch is tested by fast unit tests.
-const CORE = ['apps/server/src/domain/**', 'apps/server/src/application/**', 'apps/board/lib/**'];
+const CORE = ['apps/server/src/domain/**', 'apps/server/src/application/**', 'apps/board/lib/**', 'apps/mcp/lib/**'];
 // Adapters: tested against real SQLite and a fake `claude` by integration and e2e tests.
 const ADAPTERS = ['apps/server/src/infrastructure/**', 'apps/server/src/interface/**'];
 // Wiring only, no logic. Adding to this list is the user's decision.
-const WIRING = ['apps/server/src/main.ts', 'apps/server/src/**/*.module.ts', 'apps/board/app/**', 'packages/events/**'];
+const WIRING = [
+  'apps/server/src/main.ts',
+  'apps/server/src/**/*.module.ts',
+  'apps/board/app/**',
+  'apps/mcp/src/main.ts',
+  'packages/events/**',
+];
 
 const FULL = process.env['COVERAGE_SCOPE'] === 'full';
 const ALL = { lines: 100, branches: 100, functions: 100, statements: 100 };

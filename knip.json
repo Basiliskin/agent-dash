@@ -12,6 +12,9 @@
     "apps/board": {
       "project": ["**/*.{ts,tsx}"]
     },
+    "apps/mcp": {
+      "project": ["lib/**/*.ts", "src/**/*.ts"]
+    },
     "packages/events": {
       "project": ["src/**/*.ts"]
     }

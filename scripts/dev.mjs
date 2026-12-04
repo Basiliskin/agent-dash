@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Builds the server, then runs it and the board together, with each line prefixed by where it came from.
+// Builds the server and the Board MCP, then runs the server and the board together, with each line prefixed by where it came from.
 // Ctrl-C stops both; the server stops its sessions so they resume at the next start.
 //
 // Environment (everything else the server reads is in apps/server/src/infrastructure/config.ts):
@@ -13,6 +13,8 @@ const serverPort = process.env.PORT ?? '4311';
 const boardPort = process.env.BOARD_PORT ?? '4310';
 
 execFileSync('npm', ['run', 'build', '-w', 'apps/server'], { cwd: root, stdio: 'inherit' });
+// The Board MCP, which Claude starts on its own, runs from its build: keep it as fresh as the server.
+execFileSync('npm', ['run', 'build', '-w', 'apps/mcp'], { cwd: root, stdio: 'inherit' });
 
 const children = [
   start('server', 'node', ['apps/server/dist/main.js'], {

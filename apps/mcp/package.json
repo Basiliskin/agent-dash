@@ -1,0 +1,21 @@
+{
+  "name": "@agent-board/mcp",
+  "version": "1.0.0",
+  "description": "Board MCP: lets Claude Code or the Claude desktop app on this machine use the running board",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "agent-board-mcp": "dist/src/main.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@agent-board/events": "^0.0.0",
+    "@modelcontextprotocol/sdk": "^1.32.2"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6"
+  }
+}
