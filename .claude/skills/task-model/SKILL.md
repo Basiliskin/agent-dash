@@ -69,6 +69,7 @@ The user moves cards only from Backlog to Ready, and a schedule or webhook only 
 - They only touch `pending` tasks. A new task goes at the end, or right after the proposing task or a `pending` one.
 - The proposing task is `done` when the card stops; the edits wait as the card's **proposal** until the user decides. Approving applies them; rejecting drops them.
 - Approving edits that leave no `pending` task applies them and publishes, like any approve.
+- Checks again: when the edits put new work (a task whose agent changes files) last in the chain, behind the checks that followed the chain's last work (the tasks after it whose agents change no files, such as reviewer and checker), the server adds each of those checks again at the end, in order, as `add_task` edits in the same proposal, each its own `chain.plan_edit_proposed` with `byBoard: true`. None in general work, when the checks still follow the new work, or when the chain had no checks after its work. They apply or drop with the agent's edits.
 
 ## Checkpoints
 

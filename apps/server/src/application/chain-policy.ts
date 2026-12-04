@@ -107,8 +107,10 @@ export class ChainPolicy {
     const templates = new Set((await this.catalogs.templates.list().catch(() => [])).map((t) => t.name));
     const reportWritten = await this.places.reportWritten(card);
     const baseMerged = await this.places.baseMerged(card);
+    const editors = new Set(profiles.filter(changesFiles).map((p) => p.name));
     return {
       isAgent: (name) => names.has(name),
+      changesFiles: (name) => editors.has(name),
       checkpointOf: (name) => stops.get(name),
       isTemplate: (name) => templates.has(name),
       workspaceFor: (task) => this.workspace(card, task),

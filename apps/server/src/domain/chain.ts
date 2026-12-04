@@ -27,7 +27,7 @@ import { checkpointThen } from './checkpoint.js';
 import { requestFix } from './fix.js';
 import { parseHandoffNote } from './handoff-note.js';
 import { readPlanEdits } from './plan-edits.js';
-import { resolvePlanEdits } from './plan.js';
+import { CHECK_AGAIN_REASON, checksAgain, resolvePlanEdits } from './plan.js';
 import { askQuestions, readQuestions } from './questions.js';
 import { proposeCards, readCards } from './ticket-cards.js';
 
@@ -50,6 +50,11 @@ export interface ChainRules {
   readonly baseMerged?: boolean;
   /** How long the task's current run lasted, which a task that asks questions adds to its running time. */
   readonly runMs?: number;
+  /**
+   * Whether the agent can change files. Plan edits that add work behind the chain's checks get those checks again;
+   * no checks are added when absent.
+   */
+  readonly changesFiles?: (agent: string) => boolean;
 }
 
 /**
@@ -93,7 +98,7 @@ export function finishTask(card: Card, outcome: TaskOutcome, ctx: EventContext, 
 
 interface Ending {
   readonly settled: Settled;
-  readonly edits: readonly { edit: PlanEdit; reason: string }[];
+  readonly edits: readonly { edit: PlanEdit; reason: string; byBoard?: true }[];
   /** The cards a last task proposed; none for every other task. */
   readonly cards: readonly ProposedCard[];
 }
@@ -138,9 +143,27 @@ function settle(card: Card, outcome: TaskOutcome, rules: ChainRules & { ctx: Eve
         handoffNote: note.note,
       }),
     },
-    edits: resolved.edits.map((edit, i) => ({ edit, reason: String(read.edits[i]?.reason) })),
+    edits: [
+      ...resolved.edits.map((edit, i) => ({ edit, reason: String(read.edits[i]?.reason) })),
+      ...againChecks(card, resolved.edits, rules),
+    ],
     cards: proposed.cards,
   };
+}
+
+/** The chain's checks, added again by the board when the agent's edits put new work behind them. */
+function againChecks(
+  card: Card,
+  edits: readonly PlanEdit[],
+  rules: ChainRules & { ctx: EventContext },
+): Ending['edits'] {
+  if (!rules.changesFiles) return [];
+  const checks = checksAgain(card, edits, {
+    changesFiles: rules.changesFiles,
+    checkpointOf: rules.checkpointOf,
+    nextId: rules.ctx.nextId,
+  });
+  return checks.map((edit) => ({ edit, reason: CHECK_AGAIN_REASON, byBoard: true }));
 }
 
 /**
@@ -216,8 +239,8 @@ function stop(
 function propose(change: Change, task: Task, edits: Ending['edits'], ctx: EventContext): Change {
   const { card, events } = change;
   const actor = { kind: 'agent', agent: task.agent, taskId: task.id } as const;
-  const proposed = edits.map(({ edit, reason }) => ({ eventId: ctx.nextId(), edit, reason }));
-  const proposalEvents: BoardEvent[] = proposed.map(({ eventId, edit, reason }) => ({
+  const proposed = edits.map(({ edit, reason, byBoard }) => ({ eventId: ctx.nextId(), edit, reason, byBoard }));
+  const proposalEvents: BoardEvent[] = proposed.map(({ eventId, edit, reason, byBoard }) => ({
     id: eventId,
     type: 'chain.plan_edit_proposed',
     at: ctx.at,
@@ -225,8 +248,10 @@ function propose(change: Change, task: Task, edits: Ending['edits'], ctx: EventC
     actor,
     edit,
     reason,
+    ...(byBoard ? { byBoard } : {}),
   }));
-  const withProposal: Card = { ...card, proposal: { taskId: task.id, agent: task.agent, edits: proposed } };
+  const kept = proposed.map(({ eventId, edit, reason }) => ({ eventId, edit, reason }));
+  const withProposal: Card = { ...card, proposal: { taskId: task.id, agent: task.agent, edits: kept } };
   return stop(
     withProposal,
     [...events, ...proposalEvents],

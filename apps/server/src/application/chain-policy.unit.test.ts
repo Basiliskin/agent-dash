@@ -70,6 +70,7 @@ describe(ChainPolicy.name, () => {
     expect(rules.workspaceFor(workedTask(card.tasks[0] ?? ({} as Task))).branch).toMatch(/^task\//);
     const canChange = await app.policy.canChangeFiles();
     expect([canChange('builder'), canChange('reviewer')]).toEqual([true, false]);
+    expect([rules.changesFiles?.('builder'), rules.changesFiles?.('reviewer')]).toEqual([true, false]);
     app.agents.failList = true;
     expect((await app.policy.rules(card)).isAgent('builder')).toBe(false);
   });

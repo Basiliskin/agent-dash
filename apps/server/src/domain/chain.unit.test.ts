@@ -154,6 +154,28 @@ describe('finishTask', () => {
     ]);
   });
 
+  it('runs the review again after work a plan edit adds behind it, as part of the proposal', () => {
+    const rules: ChainRules = { ...RULES, changesFiles: (agent) => agent === 'builder' };
+    const reviewing = finishTask(runningCard(BUILD), succeeded(HANDOFF), laterContext(), rules).card;
+    const text = `${HANDOFF}\n\n## Plan edits\n- add builder after 2: Fix the price. Reason: cents are lost.`;
+    const { card, events } = finishTask(reviewing, succeeded(text), laterContext(), rules);
+    expect(card.proposal?.edits.map((e) => [e.edit.kind === 'add_task' && e.edit.task.agent, e.reason])).toEqual([
+      ['builder', 'cents are lost.'],
+      ['reviewer', 'Added by the board: new work runs the chain’s checks again'],
+    ]);
+    expect(events.filter((e) => e.type === 'chain.plan_edit_proposed')).toMatchObject([
+      { reason: 'cents are lost.' },
+      { byBoard: true },
+    ]);
+    const approved = continueChain(card, WORKSPACE, laterContext()).card;
+    expect(approved.tasks.map((t) => `${t.agent}:${t.status}`)).toEqual([
+      'builder:done',
+      'reviewer:done',
+      'builder:running',
+      'reviewer:pending',
+    ]);
+  });
+
   it('fails the task when its plan edits cannot be read or cannot apply', () => {
     const unreadable = finishTask(
       asked(runningCard(BUILD)),

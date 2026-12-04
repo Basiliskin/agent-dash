@@ -412,6 +412,11 @@ export type PlanEdit =
 export interface PlanEditProposed extends EventBase<'chain.plan_edit_proposed', AgentActor> {
   edit: PlanEdit;
   reason: string;
+  /**
+   * The board added this edit to the agent's proposal, not the agent: a check that runs again after work the
+   * agent's edits add behind the chain's checks. It applies or is dropped with the agent's edits.
+   */
+  byBoard?: true;
 }
 
 /** The chain's last task proposed cards; approving the card makes them. */

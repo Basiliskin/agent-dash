@@ -2,7 +2,15 @@ import { describe, expect, it } from 'vitest';
 import type { PlanEdit } from '@agent-board/events';
 import { withoutProposal, type Card, type Task } from './card.js';
 import type { WrittenEdit } from './plan-edits.js';
-import { applyProposal, describePlanEdit, proposedChain, requireProposal, resolvePlanEdits } from './plan.js';
+import {
+  applyProposal,
+  CHECK_AGAIN_REASON,
+  checksAgain,
+  describePlanEdit,
+  proposedChain,
+  requireProposal,
+  resolvePlanEdits,
+} from './plan.js';
 import { context } from './fixtures.test.js';
 
 const task = (id: string, status: Task['status'], agent = 'builder'): Task => ({ id, agent, title: `T${id}`, status });
@@ -219,5 +227,60 @@ describe('describePlanEdit', () => {
       'Run task 5 (reviewer: Te), then task 4 (builder: Td)',
     );
     expect(describePlanEdit(c, { kind: 'cancel_task', taskId: 'gone' })).toBe('Cancel a task');
+  });
+});
+
+describe('checksAgain', () => {
+  const add = (agent: string, after?: string): PlanEdit => ({
+    kind: 'add_task',
+    task: { agent, title: 'New' },
+    newTaskId: `n-${agent}`,
+    ...(after ? { after } : {}),
+  });
+  /** builder done, reviewer and checker ran after it; only the builder changes files. */
+  const checked: Card = {
+    ...card(),
+    tasks: [task('a', 'done'), task('r', 'done', 'reviewer'), task('k', 'running', 'checker')],
+  };
+  let n = 0;
+  const rules = {
+    changesFiles: (agent: string) => agent === 'builder',
+    checkpointOf: (agent: string) => (agent === 'checker' ? ('continue' as const) : undefined),
+    nextId: () => `again-${String(++n)}`,
+  };
+
+  it('runs every check after the last work again, in order, when new work lands behind them', () => {
+    n = 0;
+    expect(checksAgain(checked, [add('builder', 'k')], rules)).toEqual([
+      { kind: 'add_task', task: { agent: 'reviewer', title: 'Tr' }, newTaskId: 'again-1' },
+      { kind: 'add_task', task: { agent: 'checker', title: 'Tk', checkpoint: 'continue' }, newTaskId: 'again-2' },
+    ]);
+    expect(CHECK_AGAIN_REASON).toMatch(/checks again/);
+  });
+
+  it('adds nothing when the checks still follow the new work', () => {
+    const ahead: Card = { ...checked, tasks: [task('a', 'running'), task('r', 'pending', 'reviewer')] };
+    expect(checksAgain(ahead, [add('builder', 'a')], rules)).toEqual([]);
+  });
+
+  it('adds nothing when the edits add no work, or there are none', () => {
+    expect(checksAgain(checked, [add('reviewer')], rules)).toEqual([]);
+    expect(checksAgain(checked, [], rules)).toEqual([]);
+  });
+
+  it('adds nothing when the chain had no checks after its work, or no work at all', () => {
+    const unchecked: Card = { ...checked, tasks: [task('a', 'running')] };
+    expect(checksAgain(unchecked, [add('builder')], rules)).toEqual([]);
+    const onlyChecks: Card = { ...checked, tasks: [task('r', 'running', 'reviewer')] };
+    expect(checksAgain(onlyChecks, [add('builder')], rules)).toEqual([]);
+  });
+
+  it('skips cancelled tasks and general work', () => {
+    const withCancelled: Card = {
+      ...checked,
+      tasks: [...checked.tasks, task('x', 'cancelled')],
+    };
+    expect(checksAgain(withCancelled, [add('builder')], rules)).toHaveLength(2);
+    expect(checksAgain({ ...checked, work: { kind: 'general' } }, [add('builder')], rules)).toEqual([]);
   });
 });

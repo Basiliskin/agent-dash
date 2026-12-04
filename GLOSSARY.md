@@ -101,7 +101,7 @@ A pause in a task where its agent asks the user a few questions, each with a rec
 _Avoid_: Interview, clarification, prompt
 
 **Plan edit**:
-A change an agent proposes to its own card's chain, such as adding, splitting or cancelling a task. It applies only when the user approves it.
+A change an agent proposes to its own card's chain, such as adding, splitting or cancelling a task. It applies only when the user approves it. When it adds work after the chain's checks, such as a reviewer, the board adds those checks again after the new work.
 _Avoid_: Replan, chain mutation
 
 **Chain edit**:

@@ -65,7 +65,7 @@ function resolveAdd(card: Card, edit: Extract<WrittenEdit, { kind: 'add' }>, rul
 }
 
 /** The new task, a checkpoint when its agent stops by default. */
-function withDefaultStop(task: NewTask, rules: ResolveRules): ChainStep {
+function withDefaultStop(task: NewTask, rules: Pick<ResolveRules, 'checkpointOf'>): ChainStep {
   const checkpoint = rules.checkpointOf?.(task.agent);
   return checkpoint === undefined ? task : { ...task, checkpoint };
 }
@@ -79,6 +79,50 @@ function taskAt(card: Card, position: number): Task {
   if (!task)
     throw new DomainError(`The chain has no task ${String(position)}: number tasks as the chain was before your edits`);
   return task;
+}
+
+/** What the board needs to put the chain's checks back after new work. */
+export interface CheckRules {
+  /** Whether the agent can change files: its tasks are work; the others are checks. */
+  readonly changesFiles: (agent: string) => boolean;
+  readonly checkpointOf?: ((agent: string) => CheckpointThen | undefined) | undefined;
+  readonly nextId: () => string;
+}
+
+/**
+ * The checks to run again when plan edits add work behind them: the tasks after the chain's last work that change no
+ * files, such as a reviewer and a checker, in their order, added at the end of the chain. None when the edits add no
+ * work, when the checks still follow the new work, in general work (every task there may write), or when the chain
+ * has no checks after its work.
+ */
+export function checksAgain(card: Card, edits: readonly PlanEdit[], rules: CheckRules): PlanEdit[] {
+  if (card.work.kind === 'general' || edits.length === 0) return [];
+  const live = (tasks: readonly Task[]): Task[] => tasks.filter((t) => t.status !== 'cancelled');
+  const before = live(card.tasks);
+  const checks = before.slice(lastWork(before, rules) + 1);
+  const after = live(proposedChain({ ...card, proposal: { taskId: '', agent: '', edits: asProposed(edits) } }));
+  const work = lastWork(after, rules);
+  const known = new Set(card.tasks.map((t) => t.id));
+  const lastIsNew = work !== -1 && !known.has(String(after[work]?.id));
+  const behind = new Set(after.slice(work + 1).map((t) => t.agent));
+  if (checks.length === before.length || !lastIsNew || checks.every((c) => behind.has(c.agent))) return [];
+  return checks.map((check) => ({
+    kind: 'add_task',
+    task: withDefaultStop({ agent: check.agent, title: check.title }, rules),
+    newTaskId: rules.nextId(),
+  }));
+}
+
+/** The reason recorded with a check the board adds back. */
+export const CHECK_AGAIN_REASON = 'Added by the board: new work runs the chain’s checks again';
+
+/** Where the last task that changes files is in `tasks`, or -1 when none does. */
+function lastWork(tasks: readonly Task[], rules: CheckRules): number {
+  return tasks.map((t) => rules.changesFiles(t.agent)).lastIndexOf(true);
+}
+
+function asProposed(edits: readonly PlanEdit[]): Proposal['edits'] {
+  return edits.map((edit) => ({ eventId: '', edit, reason: '' }));
 }
 
 /**
