@@ -30,6 +30,26 @@ To try a change against real `claude` without touching the real board or the com
 
 To try lessons or "+ Agent from skill" with real `claude`, point `AGENT_BOARD_AGENTS_DIR` at a copy of `agents/` the same way, so accepting never touches the committed agents.
 
+### Trying the Board MCP
+
+How a user adds it is in [Use the board from Claude](help/board-mcp.md). To try a change to it:
+
+1. Rebuild it: Claude runs it from its build, `apps/mcp/dist/src/main.js`. `npm run build -w apps/mcp` does it alone; `npm run dev` does it too.
+2. Start a throwaway server that costs nothing: the built server alone, with the fake `claude` making a commit for each task, on a data folder and repo of its own:
+
+   ```sh
+   AGENT_BOARD_DATA_DIR=<temp>/data AGENT_BOARD_REPO=<temp>/repo PORT=4501 \
+     CLAUDE_BIN=$PWD/apps/server/src/test-support/fake-claude.mjs FAKE_CLAUDE_COMMIT=1 \
+     node apps/server/dist/main.js
+   ```
+
+3. Drive it over the real protocol with `AGENT_BOARD_URL=http://localhost:4501`, either way:
+   - A short script, run from the repo root so it finds the MCP library: connect a `Client` (`@modelcontextprotocol/sdk/client/index.js`) through a `StdioClientTransport` that runs `node apps/mcp/dist/src/main.js`, then `listTools()` and `callTool({ name, arguments })`.
+   - Real Claude Code, about $0.02 a question: write `{"mcpServers":{"agent-board":{"command":"node","args":["<repo>/apps/mcp/dist/src/main.js"],"env":{"AGENT_BOARD_URL":"http://localhost:4501"}}}}` to `<temp>/mcp.json`, then `claude -p "What needs me on the board?" --mcp-config <temp>/mcp.json --strict-mcp-config --allowedTools "mcp__agent-board__needs_you" < /dev/null`. Without `< /dev/null` it waits 3 s for input first.
+4. A tool that answers "The board is not running at …" could not reach the server: check the port in `AGENT_BOARD_URL`.
+
+The unit tests (`apps/mcp/lib/*.unit.test.ts`, and `apps/mcp/src/main.unit.test.ts` over an in-memory connection) need neither a server nor a build.
+
 ## How the background sessions run
 
 These run outside the slots and the card's budget. What the user sees of them is in the help articles linked.
