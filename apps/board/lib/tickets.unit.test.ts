@@ -19,6 +19,14 @@ describe('ticketSection', () => {
     expect(section?.source).toBeUndefined();
   });
 
+  it('says a finding nothing blocks waits in Backlog', () => {
+    const section = ticketSection({
+      proposedCards: [{ title: 'Check the owner', goal: 'Refuse others', template: 'build', blockedBy: [] }],
+      proposedCardsWait: true,
+    });
+    expect(section?.proposed[0]?.facts).toBe('build · waits in Backlog');
+  });
+
   it('links a ticket card to the card it came from, and lists its blockers and the cards made', () => {
     const section = ticketSection({
       ticket: { cardId: 'src', title: 'Dark mode', number: 2 },

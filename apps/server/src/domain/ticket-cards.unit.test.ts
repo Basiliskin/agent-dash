@@ -8,6 +8,9 @@ import {
   isCleared,
   makeTicketCards,
   MAX_CARDS,
+  MAX_FINDINGS,
+  maxCards,
+  openCardLines,
   proposeCards,
   readCards,
   ticketSpec,
@@ -101,6 +104,11 @@ describe('readCards', () => {
       message: `Propose at most ${String(MAX_CARDS)} cards, not ${String(MAX_CARDS + 1)}`,
     });
   });
+
+  it(`reads at most ${String(MAX_FINDINGS)} findings when told so`, () => {
+    expect([maxCards('tickets'), maxCards('findings')]).toEqual([MAX_CARDS, MAX_FINDINGS]);
+    expect(readCards(CARDS, TEMPLATES, 1)).toEqual({ ok: false, message: 'Propose at most 1 cards, not 2' });
+  });
 });
 
 describe('cardInstructions', () => {
@@ -108,6 +116,30 @@ describe('cardInstructions', () => {
     const lines = cardInstructions([{ name: 'build', summary: 'Build, then review' }]);
     expect(lines[0]).toContain('"## Cards" section');
     expect(lines.at(-1)).toBe('- build: Build, then review');
+    expect(lines.join(' ')).toContain('At most 20 cards. A card nothing blocks goes to Ready at once');
+  });
+
+  it('tells an agent proposing findings that there are fewer and that every one waits in Backlog', () => {
+    const lines = cardInstructions([], 'findings').join(' ');
+    expect(lines).toContain('At most 5 cards. Every card waits in Backlog until the user moves it.');
+  });
+});
+
+describe('openCardLines', () => {
+  it('lists the cards not yet Done on one line each, a long goal cut short', () => {
+    const lines = openCardLines([
+      { title: 'Check the owner', goal: 'Refuse  another\nuser.' },
+      { title: 'Long', goal: 'x'.repeat(300) },
+    ]);
+    expect(lines.slice(0, 4)).toEqual([
+      "# The project's cards not yet Done",
+      '',
+      'Leave out any finding one of these already covers.',
+      '',
+    ]);
+    expect(lines[4]).toBe('- Check the owner: Refuse another user.');
+    expect(lines[5]).toBe(`- Long: ${'x'.repeat(199)}…`);
+    expect(openCardLines([]).at(-1)).toBe('None.');
   });
 });
 
@@ -176,7 +208,7 @@ describe('a task proposing cards', () => {
     const base = runningCard();
     const [task] = base.tasks;
     if (!task) throw new Error('no task');
-    const change = proposeCards(base, task, [card()], context());
+    const change = proposeCards(base, task, { cards: [card()] }, context());
     expect(change.events[0]).toMatchObject({
       type: 'chain.cards_proposed',
       actor: { kind: 'agent', agent: 'builder', taskId: task.id },
@@ -219,6 +251,20 @@ describe('makeTicketCards', () => {
     expect(() => makeTicketCards(lastTaskProposes(), [], context())).toThrow();
     const general: Card = { ...lastTaskProposes(), work: { kind: 'general' } };
     expect(makeTicketCards(general, CHAINS, context())[0]?.card.projectId).toBeUndefined();
+  });
+
+  it('makes every card from findings wait in Backlog, even one nothing blocks', () => {
+    const findings = finishTask(
+      asked(runningCard()),
+      { kind: 'succeeded', resultText: `${HANDOFF}\n${CARDS}` },
+      laterContext(),
+      { ...RULES, isTemplate: TEMPLATES, cardsKind: () => 'findings' },
+    );
+    expect(findings.card.cardsProposal?.wait).toBe(true);
+    expect(findings.events.find((e) => e.type === 'chain.cards_proposed')).toMatchObject({ wait: true });
+    const made = makeTicketCards(findings.card, CHAINS, laterContext());
+    expect(made.map((m) => m.card.column)).toEqual(['backlog', 'backlog']);
+    expect(made[0]?.events.map((e) => e.type)).toEqual(['card.created']);
   });
 
   it('notes the made cards on the approval', () => {

@@ -1,0 +1,4 @@
+{
+  "summary": "Audit the whole project for bugs, security holes, weak designs and copied code: each proven problem becomes a Backlog card",
+  "tasks": [{ "agent": "auditor", "title": "Audit the project" }]
+}

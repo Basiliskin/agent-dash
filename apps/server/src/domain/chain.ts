@@ -29,7 +29,7 @@ import { parseHandoffNote } from './handoff-note.js';
 import { readPlanEdits } from './plan-edits.js';
 import { CHECK_AGAIN_REASON, checksAgain, resolvePlanEdits } from './plan.js';
 import { askQuestions, readQuestions } from './questions.js';
-import { proposeCards, readCards } from './ticket-cards.js';
+import { maxCards, proposeCards, readCards, type CardsKind } from './ticket-cards.js';
 
 /** What the chain asks of the world outside the domain when a task ends. */
 export interface ChainRules {
@@ -55,6 +55,8 @@ export interface ChainRules {
    * no checks are added when absent.
    */
   readonly changesFiles?: (agent: string) => boolean;
+  /** What the agent's proposed cards are: findings, which are fewer and wait in Backlog, or tickets when absent. */
+  readonly cardsKind?: (agent: string) => CardsKind;
 }
 
 /**
@@ -86,7 +88,7 @@ export function finishTask(card: Card, outcome: TaskOutcome, ctx: EventContext, 
     return stop({ ...card, tasks }, events, { kind: 'blocking_findings', taskId: task.id }, ctx);
   }
   const next = tasks.find((t) => t.status === 'pending');
-  if (!next) return endChain({ card: { ...card, tasks }, events }, task, ending.cards, ctx);
+  if (!next) return endChain({ card: { ...card, tasks }, events }, task, ending.cards, { ctx, rules });
   if (task.checkpoint !== undefined)
     return stop({ ...card, tasks }, events, { kind: 'checkpoint', taskId: task.id }, ctx);
   const workspace = rules.workspaceFor(next);
@@ -110,7 +112,7 @@ function settle(card: Card, outcome: TaskOutcome, rules: ChainRules & { ctx: Eve
   if (outcome.kind === 'failed') return fail(outcome.reason);
   const asking = asked(task, outcome.resultText, rules.runMs);
   if (asking) return asking;
-  const proposed = readCards(outcome.resultText, rules.isTemplate ?? (() => false));
+  const proposed = proposedCards(outcome.resultText, task, rules);
   if (!proposed.ok) return fail({ kind: 'cards_invalid', message: proposed.message });
   const read = readPlanEdits(proposed.rest);
   if (!read.ok) return fail({ kind: 'plan_edit_invalid', message: read.message });
@@ -164,6 +166,12 @@ function againChecks(
     nextId: rules.ctx.nextId,
   });
   return checks.map((edit) => ({ edit, reason: CHECK_AGAIN_REASON, byBoard: true }));
+}
+
+/** The cards the task's final message proposes, as many as its agent's kind of cards allows. */
+function proposedCards(text: string, task: Task, rules: ChainRules): ReturnType<typeof readCards> {
+  const kind = rules.cardsKind?.(task.agent) ?? 'tickets';
+  return readCards(text, rules.isTemplate ?? (() => false), maxCards(kind));
 }
 
 /**
@@ -221,8 +229,14 @@ function endsChain(card: Card, task: Task, edits: number): boolean {
 }
 
 /** The chain's last task finished: the card stops for review, with any cards the task proposed waiting on it. */
-function endChain(change: Change, task: Task, cards: Ending['cards'], ctx: EventContext): Change {
-  const proposed = cards.length > 0 ? proposeCards(change.card, task, cards, ctx) : undefined;
+function endChain(
+  change: Change,
+  task: Task,
+  cards: Ending['cards'],
+  { ctx, rules }: { ctx: EventContext; rules: ChainRules },
+): Change {
+  const kind = rules.cardsKind?.(task.agent) ?? 'tickets';
+  const proposed = cards.length > 0 ? proposeCards(change.card, task, { cards, kind }, ctx) : undefined;
   const events = [...change.events, ...(proposed?.events ?? [])];
   return stop(proposed?.card ?? change.card, events, { kind: 'chain_finished', lastTaskId: task.id }, ctx);
 }

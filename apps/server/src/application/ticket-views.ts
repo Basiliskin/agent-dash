@@ -9,12 +9,13 @@ import { isCleared } from '../domain/ticket-cards.js';
 export function ticketsOf(
   card: Card,
   cards: ReadonlyMap<string, Card>,
-): Pick<CardDetailView, 'proposedCards' | 'ticket' | 'blockedBy' | 'madeCards'> {
+): Pick<CardDetailView, 'proposedCards' | 'proposedCardsWait' | 'ticket' | 'blockedBy' | 'madeCards'> {
   const source = card.ticket && shown(cards.get(card.ticket.cardId));
   const blockers = (card.blockedBy ?? []).flatMap((id) => listed(cards.get(id)));
   const made = [...cards.values()].filter((c) => c.ticket?.cardId === card.id).flatMap(listed);
   return {
     ...(card.cardsProposal ? { proposedCards: [...card.cardsProposal.cards] } : {}),
+    ...(card.cardsProposal?.wait ? { proposedCardsWait: true as const } : {}),
     ...(card.ticket && source
       ? { ticket: { cardId: source.id, title: source.title, number: card.ticket.number } }
       : {}),
@@ -44,7 +45,8 @@ function listed(card: Card | undefined): TicketCardView[] {
 /** The trace line of the cards a task proposed. */
 export function proposedCardsLine(event: Extract<BoardEvent, { type: 'chain.cards_proposed' }>): string {
   const titles = event.cards.map((c, i) => `${String(i + 1)}. ${c.title}`).join('; ');
-  return `Proposed ${String(event.cards.length)} card(s), made when you approve: ${titles}`;
+  const where = event.wait ? ' in Backlog' : '';
+  return `Proposed ${String(event.cards.length)} card(s), made${where} when you approve: ${titles}`;
 }
 
 /** The trace line of an approval: the pull request it opened, and the ticket cards it made. */

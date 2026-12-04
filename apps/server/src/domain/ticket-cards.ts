@@ -7,17 +7,57 @@ import { createCard, moveCardToReady, SERVER, type Card, type Change, type Event
 /** At most this many cards come from one list, so a list stays one the user can review. */
 export const MAX_CARDS = 20;
 
+/** At most this many cards come from an agent's findings, most serious first, so a weekly list stays one to read. */
+export const MAX_FINDINGS = 5;
+
+/**
+ * How an agent's proposed cards are made: tickets (from a spec) start when nothing blocks them; findings (from an
+ * audit) all wait in Backlog for the user, and are fewer.
+ */
+export type CardsKind = 'tickets' | 'findings';
+
+/** The most cards one list of this kind may hold. */
+export function maxCards(kind: CardsKind): number {
+  return kind === 'findings' ? MAX_FINDINGS : MAX_CARDS;
+}
+
 /** How an agent proposes cards, for its prompt, with the templates it may pick from. Kept next to the parser. */
-export function cardInstructions(templates: readonly Pick<TemplateView, 'name' | 'summary'>[]): string[] {
+export function cardInstructions(
+  templates: readonly Pick<TemplateView, 'name' | 'summary'>[],
+  kind: CardsKind = 'tickets',
+): string[] {
+  const start =
+    kind === 'findings'
+      ? ['Every card waits in Backlog until the user moves it.']
+      : ['A card nothing blocks goes to Ready at once; the others wait until', 'each card blocking them is merged.'];
   return [
     'You may end your final message with a "## Cards" section after your handoff note: cards the board makes when',
     'the user approves this card. Only the last task of a chain may, and not together with plan edits. Each card',
     'starts with a "### <number>. <title>" heading, numbered from 1, then a "Template:" line, a "Blocked by:" line',
     'naming earlier cards of the list by number ("none" when nothing blocks it), then its goal, in as many lines as',
-    `it needs. At most ${String(MAX_CARDS)} cards. A card nothing blocks goes to Ready at once; the others wait until`,
-    'each card blocking them is merged. The templates:',
+    `it needs. At most ${String(maxCards(kind))} cards.`,
+    ...start,
+    'The templates:',
     ...templates.map((t) => `- ${t.name}: ${t.summary}`),
   ];
+}
+
+/** The project's cards that are not Done, for an agent proposing findings: one a card already covers is left out. */
+export function openCardLines(cards: readonly { title: string; goal: string }[]): string[] {
+  const listed = cards.map((c) => `- ${c.title}: ${oneLine(c.goal)}`);
+  return [
+    "# The project's cards not yet Done",
+    '',
+    'Leave out any finding one of these already covers.',
+    '',
+    ...(listed.length === 0 ? ['None.'] : listed),
+  ];
+}
+
+/** Text on one line, cut at 200 characters, so a long goal does not crowd the prompt. */
+function oneLine(text: string): string {
+  const flat = text.replace(/\s+/g, ' ').trim();
+  return flat.length > 200 ? `${flat.slice(0, 199)}…` : flat;
 }
 
 export type CardsRead = { ok: true; cards: ProposedCard[]; rest: string } | { ok: false; message: string };
@@ -35,7 +75,7 @@ const BLOCKED_BY = FIELD('blocked by');
  * to the next heading of level 1 or 2. A message without it, or with "None" in it, proposes nothing. A card
  * without a title, goal or known template, numbered out of order, or blocked by a card not before it cannot be read.
  */
-export function readCards(text: string, isTemplate: (name: string) => boolean): CardsRead {
+export function readCards(text: string, isTemplate: (name: string) => boolean, max = MAX_CARDS): CardsRead {
   const lines = text.split('\n');
   const start = lines.findIndex((line) => SECTION.test(line));
   if (start === -1) return { ok: true, cards: [], rest: text };
@@ -45,8 +85,8 @@ export function readCards(text: string, isTemplate: (name: string) => boolean): 
   const rest = [...lines.slice(0, start), ...after.slice(body.length)].join('\n');
   const blocks = cardBlocks(body);
   if (!blocks.ok) return blocks;
-  if (blocks.cards.length > MAX_CARDS) {
-    return { ok: false, message: `Propose at most ${String(MAX_CARDS)} cards, not ${String(blocks.cards.length)}` };
+  if (blocks.cards.length > max) {
+    return { ok: false, message: `Propose at most ${String(max)} cards, not ${String(blocks.cards.length)}` };
   }
   const cards: ProposedCard[] = [];
   for (const [i, block] of blocks.cards.entries()) {
@@ -120,8 +160,17 @@ function readBlockers(text: string): number[] | undefined {
   return [...new Set(numbers.map(Number))];
 }
 
-/** The card stops for review with the cards its last task proposed, recorded as one event. */
-export function proposeCards(card: Card, task: Task, cards: readonly ProposedCard[], ctx: EventContext): Change {
+/**
+ * The card stops for review with the cards its last task proposed, recorded as one event. Findings are marked so
+ * that every card made from them waits in Backlog.
+ */
+export function proposeCards(
+  card: Card,
+  task: Task,
+  { cards, kind = 'tickets' }: { cards: readonly ProposedCard[]; kind?: CardsKind },
+  ctx: EventContext,
+): Change {
+  const wait = kind === 'findings' ? { wait: true as const } : {};
   const eventId = ctx.nextId();
   const event: BoardEvent = {
     id: eventId,
@@ -131,8 +180,10 @@ export function proposeCards(card: Card, task: Task, cards: readonly ProposedCar
     actor: { kind: 'agent', agent: task.agent, taskId: task.id },
     taskId: task.id,
     cards: [...cards],
+    ...wait,
   };
-  return { card: { ...card, cardsProposal: { taskId: task.id, agent: task.agent, eventId, cards } }, events: [event] };
+  const proposal = { taskId: task.id, agent: task.agent, eventId, cards, ...wait };
+  return { card: { ...card, cardsProposal: proposal }, events: [event] };
 }
 
 /** The file every ticket card gets: the card's goal and each finished task's handoff note, in chain order. */
@@ -166,7 +217,8 @@ export function ticketSpec(card: Card): string {
 
 /**
  * Makes the cards of the card's proposal, in its order, in the card's project and kind of work, each with the chain
- * of its template. A card nothing blocks moves to Ready in the same change; the rest wait in Backlog.
+ * of its template. A card nothing blocks moves to Ready in the same change; the rest, and every card made from
+ * findings, wait in Backlog.
  */
 export function makeTicketCards(card: Card, chains: readonly (readonly ChainStep[])[], ctx: EventContext): Change[] {
   const proposal = card.cardsProposal;
@@ -188,7 +240,7 @@ export function makeTicketCards(card: Card, chains: readonly (readonly ChainStep
       ctx,
     );
     ids.push(made.card.id);
-    if (blockedBy.length > 0) return made;
+    if (blockedBy.length > 0 || proposal.wait === true) return made;
     const ready = moveCardToReady(made.card, ctx, SERVER);
     return { card: ready.card, events: [...made.events, ...ready.events] };
   });

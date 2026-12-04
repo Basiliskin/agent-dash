@@ -423,6 +423,8 @@ export interface PlanEditProposed extends EventBase<'chain.plan_edit_proposed', 
 export interface CardsProposed extends EventBase<'chain.cards_proposed', AgentActor> {
   taskId: TaskId;
   cards: ProposedCard[];
+  /** Findings, not tickets: every card made from them waits in Backlog for the user. */
+  wait?: true;
 }
 
 export type ChainEvent = PlanEditProposed | CardsProposed;

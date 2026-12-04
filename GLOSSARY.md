@@ -35,7 +35,7 @@ The agent that checks a card's work before the user's review. A blocking finding
 _Avoid_: Review (that word is reserved for the user's decision)
 
 **Auditor agent**:
-The agent that reviews a whole project, not one card's work, for bugs, weak designs and copied code, and proposes a card for each finding it can prove. It changes no files.
+The agent that reviews a whole project, not one card's work, for bugs, weak designs and copied code, and proposes a card for each finding it can prove, at most five a run. Its cards wait in Backlog until the user moves them. It changes no files.
 _Avoid_: Scanner, linter, guardrails auditor (that one looks only for unchecked rules)
 
 **Blocking finding**:

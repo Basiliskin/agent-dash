@@ -12,6 +12,11 @@ describe('ticketsOf and waitsOn', () => {
       createCard({ title: 'T', goal: 'G', work: { kind: 'general' }, tasks: CUT }, app.cards.context()),
     );
     expect(ticketsOf(card, new Map())).toEqual({});
+    const findings = { taskId: 't', agent: 'auditor', eventId: 'e', cards: [], wait: true as const };
+    expect(ticketsOf({ ...card, cardsProposal: findings }, new Map())).toEqual({
+      proposedCards: [],
+      proposedCardsWait: true,
+    });
     expect(waitsOn({ ...card, column: 'ready', blockedBy: ['x'] }, new Map())).toEqual([]);
     expect(waitsOn({ ...card, blockedBy: ['gone'] }, new Map())).toEqual([]);
     const deleted: Card = { ...card, id: 'del', away: { kind: 'deleted', at: 't' } };
@@ -42,6 +47,9 @@ describe('ticketsOf and waitsOn', () => {
     const actor = { kind: 'agent', agent: 'x', taskId: 't' } as const;
     expect(proposedCardsLine({ ...base, type: 'chain.cards_proposed', actor, taskId: 't', cards })).toBe(
       'Proposed 1 card(s), made when you approve: 1. A',
+    );
+    expect(proposedCardsLine({ ...base, type: 'chain.cards_proposed', actor, taskId: 't', cards, wait: true })).toBe(
+      'Proposed 1 card(s), made in Backlog when you approve: 1. A',
     );
     const ticket = { cardId: 's', taskId: 't', number: 1 };
     const created = { ...base, type: 'card.created', actor: { kind: 'server' }, title: 'A', goal: 'G', tasks: [] };

@@ -11,7 +11,7 @@ interface TicketLink {
 interface ProposedRow {
   number: number;
   title: string;
-  /** "build · blocked by 1, 2" or "build · starts at once". */
+  /** "build · blocked by 1, 2", "build · starts at once", or for findings "build · waits in Backlog". */
   facts: string;
   goal: string;
 }
@@ -42,12 +42,16 @@ function row(card: TicketCardView): TicketRow {
 
 /** The card's ticket parts; nothing when it has none. */
 export function ticketSection(
-  card: Pick<CardDetailView, 'proposedCards' | 'ticket' | 'blockedBy' | 'madeCards'>,
+  card: Pick<CardDetailView, 'proposedCards' | 'proposedCardsWait' | 'ticket' | 'blockedBy' | 'madeCards'>,
 ): TicketSection | undefined {
+  const start = (blockedBy: readonly number[]): string => {
+    if (blockedBy.length > 0) return `blocked by ${blockedBy.join(', ')}`;
+    return card.proposedCardsWait ? 'waits in Backlog' : 'starts at once';
+  };
   const proposed = (card.proposedCards ?? []).map((p, i) => ({
     number: i + 1,
     title: p.title,
-    facts: `${p.template} · ${p.blockedBy.length === 0 ? 'starts at once' : `blocked by ${p.blockedBy.join(', ')}`}`,
+    facts: `${p.template} · ${start(p.blockedBy)}`,
     goal: p.goal,
   }));
   const blockers = (card.blockedBy ?? []).map(row);

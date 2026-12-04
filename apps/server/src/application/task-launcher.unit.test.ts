@@ -256,7 +256,7 @@ describe('a task whose agent has tool servers', () => {
 describe(CardBackground.name, () => {
   it('tells every task where the card’s files are kept, and the card’s project when it has one', () => {
     const app = fakeApp();
-    const background = new CardBackground(app.projectStore, app.attachmentFiles);
+    const background = new CardBackground(app.projectStore, app.attachmentFiles, app.store);
     const card = createCard(
       { title: 'T', goal: 'G', work: { kind: 'general' }, tasks: [{ agent: 'builder', title: 'T' }] },
       app.cards.context(),

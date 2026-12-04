@@ -162,7 +162,7 @@ describe(TaskBriefs.name, () => {
     app.agents.makesCards.add('investigator');
     const briefs = new TaskBriefs(
       new Catalogs(app.agents, app.templates),
-      new CardBackground(app.projectStore, app.attachmentFiles),
+      new CardBackground(app.projectStore, app.attachmentFiles, app.store),
       app.toolServers,
       app.ports,
     );
@@ -174,5 +174,44 @@ describe(TaskBriefs.name, () => {
     expect(briefs.prompt(card, task, kit)).toContain('- build: Build, then review');
     app.agents.makesCards.clear();
     expect(briefs.prompt(card, task, await briefs.kit(card, task))).not.toContain('## Cards');
+  });
+
+  it('tells an agent proposing findings the cards of its project not yet Done, so it repeats none', async () => {
+    const app = fakeApp();
+    app.agents.findings.add('investigator');
+    const briefs = new TaskBriefs(
+      new Catalogs(app.agents, app.templates),
+      new CardBackground(app.projectStore, app.attachmentFiles, app.store),
+      app.toolServers,
+      app.ports,
+    );
+    const make = (title: string, projectId?: string): Card =>
+      app.cards.save(
+        createCard(
+          {
+            title,
+            goal: `Goal of ${title}`,
+            work: { kind: 'general' },
+            tasks: CUT,
+            ...(projectId ? { projectId } : {}),
+          },
+          app.cards.context(),
+        ),
+      );
+    const audit = make('Audit', 'p1');
+    make('Check the owner', 'p1');
+    make('Elsewhere', 'p2');
+    app.store.save({ card: { ...make('Shipped', 'p1'), column: 'done' }, events: [] });
+    app.store.save({
+      card: { ...make('Deleted', 'p1'), away: { kind: 'deleted', at: '2026-12-04T00:00:00.000Z' } },
+      events: [],
+    });
+    const task = nextTask(audit);
+    const prompt = briefs.prompt(audit, task, await briefs.kit(audit, task));
+    expect(prompt).toContain('At most 5 cards.\nEvery card waits in Backlog until the user moves it.');
+    expect(prompt).toContain(
+      "# The project's cards not yet Done\n\nLeave out any finding one of these already covers.\n\n- Check the owner: Goal of Check the owner",
+    );
+    for (const left of ['Elsewhere', 'Shipped', 'Deleted', '- Audit:']) expect(prompt).not.toContain(left);
   });
 });

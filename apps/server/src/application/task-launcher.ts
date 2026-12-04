@@ -1,10 +1,19 @@
 import { Injectable } from '@nestjs/common';
 import type { ProjectFields, SkippedToolServer } from '@agent-board/events';
 import type { Card, Task, Workspace } from '../domain/card.js';
+import type { CardsKind } from '../domain/ticket-cards.js';
 import type { WorkedTask } from '../domain/review.js';
 import { buildTaskPrompt } from '../domain/task-prompt.js';
 import { Catalogs, ChainPolicy, changesFiles } from './chain-policy.js';
-import { AttachmentFiles, ProjectStore, TaskPorts, TaskRunner, type AgentProfile, type Template } from './ports.js';
+import {
+  AttachmentFiles,
+  CardStore,
+  ProjectStore,
+  TaskPorts,
+  TaskRunner,
+  type AgentProfile,
+  type Template,
+} from './ports.js';
 import { ToolServerCatalog, usesPort, type ToolServer } from './tool-server-ports.js';
 import { TaskSession } from './task-session.js';
 import { agentServers } from './tool-servers.js';
@@ -20,6 +29,14 @@ export interface SessionKit {
   readonly port?: number;
   /** The templates a card may take, for an agent that proposes cards. */
   readonly templates?: readonly Pick<Template, 'name' | 'summary'>[];
+  /** For an agent that proposes findings: that kind, and the project's cards not yet Done, which it must not repeat. */
+  readonly findings?: { readonly kind: CardsKind; readonly openCards: readonly OpenCard[] };
+}
+
+/** A card an agent proposing findings is told about, so it does not propose the same work again. */
+export interface OpenCard {
+  readonly title: string;
+  readonly goal: string;
 }
 
 /** What every task of a card is told about it beyond the card itself: its project, and where its files are kept. */
@@ -28,7 +45,16 @@ export class CardBackground {
   constructor(
     private readonly projects: ProjectStore,
     private readonly attachments: AttachmentFiles,
+    private readonly cards: CardStore,
   ) {}
+
+  /** The other cards in the card's project, or with no project when it has none, that are not Done nor gone. */
+  openCards(card: Card): OpenCard[] {
+    return this.cards
+      .list()
+      .filter((c) => c.id !== card.id && c.projectId === card.projectId && c.away === undefined && c.column !== 'done')
+      .map((c) => ({ title: c.title, goal: c.goal }));
+  }
 
   of(card: Card): { project?: ProjectFields; attachmentsFolder: string } {
     const project = card.projectId === undefined ? undefined : this.projects.get(card.projectId);
@@ -60,16 +86,22 @@ export class TaskBriefs {
    */
   async kit(card: Card, task: Task): Promise<SessionKit> {
     const profile = await this.catalogs.agents.profile(task.agent);
-    const templates = profile.makesCards === true ? { templates: await this.catalogs.templates.list() } : {};
-    if (profile.mcp.length === 0) return { profile, servers: [], skipped: [], ...templates };
+    const templates = profile.makesCards === undefined ? {} : { templates: await this.catalogs.templates.list() };
+    const findings =
+      profile.makesCards === 'findings'
+        ? { findings: { kind: 'findings' as const, openCards: this.background.openCards(card) } }
+        : {};
+    if (profile.mcp.length === 0) return { profile, servers: [], skipped: [], ...templates, ...findings };
     const picked = agentServers(profile, await this.toolServers.list(), this.background.toolServers(card));
-    if (!picked.servers.some(usesPort)) return { profile, ...picked, ...templates };
-    return { profile, ...picked, port: await this.ports.portFor(task.id), ...templates };
+    if (!picked.servers.some(usesPort)) return { profile, ...picked, ...templates, ...findings };
+    return { profile, ...picked, port: await this.ports.portFor(task.id), ...templates, ...findings };
   }
 
   prompt(card: Card, task: Task, kit: SessionKit): string {
     const port = kit.port === undefined ? {} : { port: kit.port };
     const templates = kit.templates === undefined ? {} : { cardTemplates: kit.templates };
+    const findings =
+      kit.findings === undefined ? {} : { cardsKind: kit.findings.kind, openCards: kit.findings.openCards };
     return buildTaskPrompt({
       card,
       task,
@@ -77,6 +109,7 @@ export class TaskBriefs {
       changesFiles: changesFiles(kit.profile),
       ...port,
       ...templates,
+      ...findings,
       ...this.background.of(card),
     });
   }

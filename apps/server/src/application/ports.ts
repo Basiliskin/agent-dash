@@ -251,8 +251,11 @@ export interface AgentFile {
   /** The skills its sessions get, kept in `<folder>/skills/<name>/`; absent for an agent without any. */
   readonly skills?: { readonly folder: string; readonly names: readonly string[] };
   readonly limits: FileLimits;
-  /** True when its tasks are told how to propose cards, which approving their card makes; absent for most agents. */
-  readonly makesCards?: boolean;
+  /**
+   * Set when its tasks are told how to propose cards, which approving their card makes: true for tickets, which start
+   * when nothing blocks them, or "findings", at most five that all wait in Backlog. Absent for most agents.
+   */
+  readonly makesCards?: true | 'findings';
   /**
    * Set when the card stops for the user after this agent's tasks by default, and how the next task starts: a task
    * added for it in the composer, the chain editor or a plan edit gets this checkpoint. Absent for most agents.

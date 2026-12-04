@@ -67,6 +67,8 @@ export interface CardsProposal {
   /** The `chain.cards_proposed` event that recorded them. */
   readonly eventId: EventId;
   readonly cards: readonly ProposedCard[];
+  /** Findings, not tickets: every card made from them waits in Backlog for the user. */
+  readonly wait?: true;
 }
 
 /** What a new card is made from: its chain, and what made it when the server rather than the user did. */

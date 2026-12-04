@@ -5,7 +5,7 @@ import { checkpointThen } from './checkpoint.js';
 import { whatToFix, type FixableFailure } from './fix.js';
 import { PLAN_EDIT_INSTRUCTIONS } from './plan-edits.js';
 import { QUESTION_INSTRUCTIONS } from './questions.js';
-import { cardInstructions } from './ticket-cards.js';
+import { cardInstructions, openCardLines, type CardsKind } from './ticket-cards.js';
 
 /**
  * The prompt a task's session starts with: the agent's role, the card's goal, the chain with this task's
@@ -22,6 +22,10 @@ export function buildTaskPrompt(input: {
   attachmentsFolder?: string;
   /** The templates a proposed card may take, for an agent that proposes cards; absent for every other agent. */
   cardTemplates?: readonly Pick<TemplateView, 'name' | 'summary'>[];
+  /** What those cards are: tickets when absent. */
+  cardsKind?: CardsKind;
+  /** For an agent proposing findings: the project's cards not yet Done, which it must not propose again. */
+  openCards?: readonly { title: string; goal: string }[];
   /** Whether the agent can change files; one that cannot has nothing to run, so it gives no Try it. True when absent. */
   changesFiles?: boolean;
 }): string {
@@ -49,7 +53,8 @@ export function buildTaskPrompt(input: {
     '',
     ...REPLY_INSTRUCTIONS,
     ...(card.tasks.length > 1 ? ['', ...PLAN_EDIT_INSTRUCTIONS] : []),
-    ...(cardTemplates === undefined ? [] : ['', ...cardInstructions(cardTemplates)]),
+    ...(cardTemplates === undefined ? [] : ['', ...cardInstructions(cardTemplates, input.cardsKind)]),
+    ...(input.openCards === undefined ? [] : ['', ...openCardLines(input.openCards)]),
   ].join('\n');
 }
 

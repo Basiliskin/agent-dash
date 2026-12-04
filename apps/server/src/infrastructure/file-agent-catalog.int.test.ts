@@ -45,11 +45,13 @@ describe(FileAgentCatalog.name, () => {
     expect(await catalog.file('b')).not.toHaveProperty('skills');
   });
 
-  it('reads whether an agent proposes cards, and refuses a value that is not true or false', async () => {
+  it('reads whether an agent proposes cards or findings, and refuses any other value', async () => {
     const catalog = new FileAgentCatalog(
       agentsDir({
         'cutter/role.md': 'You cut.',
         'cutter/agent.json': settings({ makesCards: true }),
+        'finder/role.md': 'You audit.',
+        'finder/agent.json': settings({ makesCards: 'findings' }),
         'plain/role.md': 'You build.',
         'plain/agent.json': settings({ makesCards: false }),
         'odd/role.md': 'r',
@@ -57,8 +59,9 @@ describe(FileAgentCatalog.name, () => {
       }),
     );
     expect(await catalog.file('cutter')).toMatchObject({ makesCards: true });
+    expect(await catalog.file('finder')).toMatchObject({ makesCards: 'findings' });
     expect(await catalog.file('plain')).not.toHaveProperty('makesCards');
-    await expect(catalog.file('odd')).rejects.toThrow('needs "makesCards" to be true or false, when given');
+    await expect(catalog.file('odd')).rejects.toThrow('needs "makesCards" to be true, false or "findings", when given');
   });
 
   it('reads whether the card stops after an agent by default, and how the next task starts', async () => {
@@ -153,6 +156,7 @@ describe(FileAgentCatalog.name, () => {
     const agents = await catalog.list();
     expect(agents.map((a) => a.name)).toEqual([
       'architect',
+      'auditor',
       'builder',
       'checker',
       'griller',

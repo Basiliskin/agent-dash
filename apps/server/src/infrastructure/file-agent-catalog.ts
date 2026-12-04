@@ -8,7 +8,7 @@ import { AGENT_NAME, SKILL_FILE } from '../domain/new-agent.js';
  * agent.json holds `tools` (a list) and, optionally, `model`, `mcp` (the names of the tool servers under `tools/` its
  * sessions get), `maxTurns` and `timeLimitMinutes` (positive numbers; the default limits apply when left out), and
  * `skills`: the names of the skill folders under `agents/<name>/skills/`, each with its SKILL.md, that its sessions get,
- * `makesCards`: true when its tasks are told how to propose cards, and `checkpoint`: true when the card stops after its
+ * `makesCards`: true when its tasks are told how to propose cards ("findings" for an audit's, which all wait in Backlog), and `checkpoint`: true when the card stops after its
  * tasks by default, with `then` ("fresh", the default, or "continue") for how the next task starts.
  */
 export class FileAgentCatalog extends AgentFiles {
@@ -88,7 +88,9 @@ function readSettings(
 /** Whether the agent's tasks are told how to propose cards; left out, they are not. */
 function optionalMakesCards(makesCards: unknown, problem: (what: string) => Error): Pick<AgentFile, 'makesCards'> {
   if (makesCards === undefined || makesCards === false) return {};
-  if (makesCards !== true) throw problem('"makesCards" to be true or false, when given');
+  if (makesCards !== true && makesCards !== 'findings') {
+    throw problem('"makesCards" to be true, false or "findings", when given');
+  }
   return { makesCards };
 }
 

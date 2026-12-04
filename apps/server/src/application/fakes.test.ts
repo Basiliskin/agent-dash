@@ -315,6 +315,8 @@ export class FakeAgents extends AgentCatalog {
   readonly taskCost = new Map<string, number>();
   /** The agents told how to propose cards; none unless a test adds one. */
   readonly makesCards = new Set<string>();
+  /** The agents told how to propose findings, which wait in Backlog; none unless a test adds one. */
+  readonly findings = new Set<string>();
   /** The agents the card stops after by default; none unless a test adds one. */
   readonly stops = new Set<string>();
   failList = false;
@@ -332,6 +334,7 @@ export class FakeAgents extends AgentCatalog {
       timeLimitMinutes: 20,
       mcp: this.servers.get(agent) ?? [],
       ...(this.makesCards.has(agent) ? { makesCards: true } : {}),
+      ...(this.findings.has(agent) ? { makesCards: 'findings' as const } : {}),
       ...(this.stops.has(agent) ? { checkpoint: 'fresh' as const } : {}),
       ...Object.fromEntries(
         [...this.taskCost].filter(([name]) => name === agent).map(([, usd]) => ['taskCostUsd', usd]),
@@ -723,7 +726,7 @@ export function fakeApp(): FakeApp {
   const attachmentFiles = new FakeAttachmentFiles();
   const attachments = new Attachments(attachmentFiles);
   const catalogs = new Catalogs(agents, templates);
-  const briefs = new TaskBriefs(catalogs, new CardBackground(projectStore, attachmentFiles), toolServers, ports);
+  const briefs = new TaskBriefs(catalogs, new CardBackground(projectStore, attachmentFiles, store), toolServers, ports);
   const launcher = new TaskLauncher(policy, briefs, runner, session);
   const scheduler = new TaskScheduler(cards, log, launcher, new SchedulingSettings(2, 0.8));
   const watch = new TaskWatch(cards, log, new StuckSettings(5, 3), cost);

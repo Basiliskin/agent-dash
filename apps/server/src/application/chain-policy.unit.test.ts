@@ -71,6 +71,9 @@ describe(ChainPolicy.name, () => {
     const canChange = await app.policy.canChangeFiles();
     expect([canChange('builder'), canChange('reviewer')]).toEqual([true, false]);
     expect([rules.changesFiles?.('builder'), rules.changesFiles?.('reviewer')]).toEqual([true, false]);
+    app.agents.findings.add('reviewer');
+    const finding = await app.policy.rules(card);
+    expect([finding.cardsKind?.('reviewer'), finding.cardsKind?.('builder')]).toEqual(['findings', 'tickets']);
     app.agents.failList = true;
     expect((await app.policy.rules(card)).isAgent('builder')).toBe(false);
   });

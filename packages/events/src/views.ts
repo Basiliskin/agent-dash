@@ -275,6 +275,8 @@ export interface CardDetailView extends CardSummaryView {
   preventions?: PreventionView[];
   /** The cards the last task proposed, made when the user approves the card. */
   proposedCards?: ProposedCard[];
+  /** The proposed cards are findings: every one made waits in Backlog until the user moves it. */
+  proposedCardsWait?: true;
   /** For a ticket card: the card it was made from, and its number in that card's list. */
   ticket?: { cardId: CardId; title: string; number: number };
   /** For a ticket card: the cards that block it, and whether each is cleared yet. */
