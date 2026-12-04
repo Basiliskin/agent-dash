@@ -245,6 +245,13 @@ describe('parseProjectIssuesBody', () => {
     expect(() => parseProjectIssuesBody({ on: 'no', chain: 'build' })).toThrow('on must be true or false');
     expect(() => parseProjectIssuesBody({ on: true })).toThrow('chain is required');
   });
+
+  it('takes the Jira project to follow, or none when it is null', () => {
+    const jira = { site: 'acme.atlassian.net', key: 'SHOP' };
+    expect(parseProjectIssuesBody({ on: true, chain: 'build', jira })).toEqual({ on: true, chain: 'build', jira });
+    expect(parseProjectIssuesBody({ on: true, chain: 'build', jira: null })).toEqual({ on: true, chain: 'build' });
+    expect(() => parseProjectIssuesBody({ on: true, chain: 'build', jira: { site: 'a' } })).toThrow('key is required');
+  });
 });
 
 describe('parseTriggerBody and parseScheduleBody', () => {

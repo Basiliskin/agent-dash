@@ -282,7 +282,10 @@ function rulesCheckOf(event: Extract<CardEvent, { type: 'card.pull_request_merge
 /** Who made the card, when the server did. */
 function madeBy(event: Extract<BoardEvent, { type: 'card.created' }>): string {
   if (event.scheduledRun) return ` by schedule ${event.scheduledRun.schedule}`;
-  if (event.issue) return ` from issue #${String(event.issue.number)}`;
+  if (event.issue)
+    return event.issue.key === undefined
+      ? ` from issue #${String(event.issue.number)}`
+      : ` from Jira issue ${event.issue.key}`;
   if (event.webhookCall) return ` by webhook ${event.webhookCall.webhook}`;
   if (event.prevention) return ` by a failure analysis of card ${event.prevention.cardId} (${event.prevention.key})`;
   if (event.ticket) return ticketMadeBy({ ...event, ticket: event.ticket });

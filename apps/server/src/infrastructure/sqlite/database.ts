@@ -128,6 +128,7 @@ const ADDED_COLUMNS: readonly { table: string; column: string; definition: strin
   { table: 'tasks', column: 'held_start', definition: 'TEXT' },
   { table: 'projects', column: 'color', definition: 'TEXT' },
   { table: 'tasks', column: 'bumped', definition: 'INTEGER NOT NULL DEFAULT 0' },
+  { table: 'projects', column: 'issues_jira', definition: 'TEXT' },
 ];
 
 function addMissingColumns(db: DatabaseSync): void {

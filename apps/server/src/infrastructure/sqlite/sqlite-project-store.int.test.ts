@@ -57,6 +57,18 @@ describe(SqliteProjectStore.name, () => {
     ]);
   });
 
+  it('keeps the Jira project a project follows, and forgets it once it follows GitHub again', () => {
+    const store = new SqliteProjectStore(openDatabase(':memory:'));
+    const made = createProject({ name: 'shop', description: '', folder: '/code/shop' }, context());
+    store.save(made);
+    const jira = { site: 'acme.atlassian.net', key: 'SHOP' };
+    const followed = setProjectIssues(made.project, { on: true, chain: 'build', jira }, context());
+    store.save(followed);
+    expect(store.get(made.project.id)?.issues).toEqual({ on: true, chain: 'build', jira });
+    store.save(setProjectIssues(followed.project, { on: true, chain: 'build' }, context()));
+    expect(store.get(made.project.id)?.issues).toEqual({ on: true, chain: 'build' });
+  });
+
   it('writes a card’s project with the card, beside the card’s own events', () => {
     const db = openDatabase(':memory:');
     const cards = new SqliteCardStore(db);

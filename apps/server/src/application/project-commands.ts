@@ -26,7 +26,7 @@ export class ArchiveProjectCommand {
   ) {}
 }
 
-/** The user turns a project's GitHub issues sync on or off, or picks the chain its issue cards take. */
+/** The user turns a project's issue sync on or off, picks the chain its issue cards take, or picks a Jira project. */
 export class SetProjectIssuesCommand {
   constructor(
     readonly projectId: ProjectId,

@@ -123,6 +123,19 @@ describe('setProjectIssues', () => {
       'The issue settings are already so',
     );
   });
+
+  it('follows a Jira Cloud project, tidying its site and key, and refuses any other site or key', () => {
+    const { project } = createProject(FIELDS, context());
+    const jira = { site: ' https://Acme.atlassian.net/jira/ ', key: 'shop ' };
+    const { project: followed } = setProjectIssues(project, { on: true, chain: 'build', jira }, laterContext());
+    expect(followed.issues).toEqual({ on: true, chain: 'build', jira: { site: 'acme.atlassian.net', key: 'SHOP' } });
+    const set = (site: string, key: string) => () =>
+      setProjectIssues(project, { on: true, chain: 'build', jira: { site, key } }, laterContext());
+    expect(set('jira.acme.com', 'SHOP')).toThrow('The Jira site must be a Jira Cloud one');
+    expect(set('acme.atlassian.net', 'S')).toThrow('The Jira project key must be letters and digits');
+    const back = setProjectIssues(followed, { on: true, chain: 'build' }, laterContext());
+    expect(back.project.issues).toEqual({ on: true, chain: 'build' });
+  });
 });
 
 describe('setProjectToolServers', () => {

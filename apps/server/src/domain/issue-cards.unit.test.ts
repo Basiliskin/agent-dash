@@ -6,6 +6,7 @@ import {
   issueCommentText,
   issueCommented,
   issueGoal,
+  issueKey,
   DEFAULT_ISSUE_TEMPLATE,
   ISSUE_LABEL,
   issueLeft,
@@ -48,6 +49,13 @@ describe('issueGoal', () => {
   it('uses the issue’s text, or its title when the text is empty, and says where it came from', () => {
     expect(issueGoal({ title: 'T', body: '  Steps\n', url: 'u' })).toBe('Steps\n\nFrom GitHub issue u');
     expect(issueGoal({ title: 'T', body: ' ', url: 'u' })).toBe('T\n\nFrom GitHub issue u');
+    expect(issueGoal({ title: 'T', body: 'Do it', url: 'u', key: 'SHOP-1' })).toBe('Do it\n\nFrom Jira issue u');
+  });
+});
+
+describe('issueKey', () => {
+  it('tells a GitHub issue by its number and a Jira issue by its key', () => {
+    expect([issueKey({ number: 12 }), issueKey({ number: 12, key: 'SHOP-12' })]).toEqual(['#12', 'SHOP-12']);
   });
 });
 

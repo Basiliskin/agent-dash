@@ -26,9 +26,15 @@ export function issuePick(labels: readonly string[]): IssuePick {
 }
 
 /** The card's goal: the issue's text, or its title when it has none, and where it came from. */
-export function issueGoal(issue: { title: string; body: string; url: string }): string {
+export function issueGoal(issue: { title: string; body: string; url: string; key?: string }): string {
   const text = issue.body.trim() === '' ? issue.title : issue.body.trim();
-  return `${text}\n\nFrom GitHub issue ${issue.url}`;
+  const from = issue.key === undefined ? 'GitHub issue' : 'Jira issue';
+  return `${text}\n\nFrom ${from} ${issue.url}`;
+}
+
+/** What tells an issue apart within its project: a Jira issue's key, or "#" and a GitHub issue's number. */
+export function issueKey(issue: { number: number; key?: string }): string {
+  return issue.key ?? `#${String(issue.number)}`;
 }
 
 function issueOf(card: Card): CardIssue {

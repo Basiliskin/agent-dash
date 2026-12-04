@@ -3,6 +3,7 @@ import type {
   Attachment,
   BoardEvent,
   CardId,
+  JiraProject,
   LiveItem,
   ProjectEvent,
   ScheduleFields,
@@ -51,6 +52,7 @@ import {
   TaskPorts,
   ScheduleCatalog,
   IssueTracker,
+  JiraTracker,
   NotOnGitHubError,
   WebhookCatalog,
   TriggerLog,
@@ -641,6 +643,36 @@ export class FakeIssues extends IssueTracker {
   }
 }
 
+/** Jira issues in memory, for every Jira project: set `issues`, `states` and `mine`; `comments` records posts. */
+export class FakeJira extends JiraTracker {
+  issues: TrackedIssue[] = [];
+  /** Issues no longer listed, by key: Done, or not Done with these labels. */
+  readonly states = new Map<string, { open: boolean; labels: string[] }>();
+  /** Issues whose label the token's own account added. */
+  readonly mine = new Set<string>();
+  readonly comments: { project: JiraProject; key: string; body: string }[] = [];
+  /** Makes `describe` fail with this message, as when the token is refused. */
+  unavailable: string | undefined;
+
+  describe(project: JiraProject): Promise<string> {
+    if (this.unavailable !== undefined) return Promise.reject(new Error(this.unavailable));
+    return Promise.resolve(`${project.key} on ${project.site}`);
+  }
+  labelled(): Promise<TrackedIssue[]> {
+    return Promise.resolve(this.issues);
+  }
+  state(_project: JiraProject, key: string): Promise<{ open: boolean; labels: string[] }> {
+    return Promise.resolve(this.states.get(key) ?? { open: true, labels: ['agent-board'] });
+  }
+  labelledByMe(_project: JiraProject, key: string): Promise<boolean> {
+    return Promise.resolve(this.mine.has(key));
+  }
+  comment(project: JiraProject, key: string, body: string): Promise<string> {
+    this.comments.push({ project, key, body });
+    return Promise.resolve(`https://${project.site}/browse/${key}?focusedCommentId=1`);
+  }
+}
+
 export class FakeTemplates extends TemplateCatalog {
   readonly templates: Template[] = [
     {
@@ -690,6 +722,7 @@ export interface FakeApp {
   readonly newCards: NewCards;
   readonly scheduleRunner: ScheduleRunner;
   readonly issues: FakeIssues;
+  readonly jira: FakeJira;
   readonly issueSync: IssueSync;
   readonly projectStore: InMemoryProjectStore;
   readonly repos: FakeRepoCheck;
@@ -739,7 +772,9 @@ export function fakeApp(): FakeApp {
   const tickets = new TicketCards(cards, chains, attachments, scheduler);
   const scheduleRunner = new ScheduleRunner(schedules, newCards, cards, scheduler);
   const issues = new FakeIssues();
-  const issueSync = new IssueSync(new IssueSources(issues, newCards, cards), projectStore, new IssueSyncSettings(5));
+  const jira = new FakeJira();
+  const issueSources = new IssueSources(issues, jira, newCards, cards);
+  const issueSync = new IssueSync(issueSources, projectStore, new IssueSyncSettings(5));
   return {
     ...{ store, log, clock, feed, runner, workspaces, publisher, cards, session, launcher },
     ...{ agents, templates, policy, scheduler, watch, drafter, drafting, instructions, folders },
@@ -748,6 +783,7 @@ export function fakeApp(): FakeApp {
       newCards,
       scheduleRunner,
       issues,
+      jira,
       issueSync,
       projectStore,
       repos,

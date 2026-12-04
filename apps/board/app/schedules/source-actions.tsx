@@ -2,7 +2,8 @@
 
 import { useState, type ReactElement } from 'react';
 import { ConfirmButton } from '../confirm-button';
-import type { Source } from '../../lib/schedules';
+import { changedIssueSettings, type Source } from '../../lib/schedules';
+import type { JiraProject } from '@agent-board/events';
 import type { TriggerForm } from '../../lib/trigger-form';
 import { serverApi } from '../server-api';
 import { useCopy } from '../toast';
@@ -69,14 +70,18 @@ function CopyButton({ text }: { readonly text: string }): ReactElement {
   );
 }
 
-/** Whether the sync reads this project's issues, and the chain their cards take unless a label picks another. */
+/**
+ * Whether the sync reads this project's issues, the chain their cards take unless a label picks another, and whether
+ * they come from the repo's GitHub Issues or a Jira project.
+ */
 function IssueSettings(props: { readonly sync: NonNullable<Source['sync']>; readonly onChanged: () => void }) {
   const { sync, onChanged } = props;
   const [on, setOn] = useState(sync.on);
   const [chain, setChain] = useState(sync.chain);
+  const [jira, setJira] = useState(sync.jira);
   const chains = useChains();
   const { error, busy, run } = useRun();
-  const changed = on !== sync.on || chain !== sync.chain;
+  const next = changedIssueSettings(sync, { on, chain, ...(jira ? { jira } : {}) });
   return (
     <div className="trigger-bar">
       <label className="trigger-check">
@@ -93,17 +98,51 @@ function IssueSettings(props: { readonly sync: NonNullable<Source['sync']>; read
         Usual chain
         <ChainSelect value={chain} choices={chains} onChange={setChain} bare />
       </label>
+      <JiraFields jira={jira} onChange={setJira} />
       <button
         type="button"
         className="primary"
-        disabled={busy || !changed}
+        disabled={busy || next === undefined}
         onClick={() => {
-          run(() => serverApi.setProjectIssues(sync.projectId, { on, chain }), onChanged);
+          if (next) run(() => serverApi.setProjectIssues(sync.projectId, next), onChanged);
         }}
       >
         Save
       </button>
       {error && <p className="error">{error}</p>}
     </div>
+  );
+}
+
+/** Where a project's issues come from: GitHub, or a Jira project's site and key. */
+function JiraFields(props: { readonly jira: JiraProject | undefined; readonly onChange: (j?: JiraProject) => void }) {
+  const { jira, onChange } = props;
+  const text = (name: 'site' | 'key', label: string, placeholder: string) => (
+    <input
+      aria-label={label}
+      placeholder={placeholder}
+      value={jira?.[name] ?? ''}
+      onChange={(e) => {
+        onChange({ site: jira?.site ?? '', key: jira?.key ?? '', [name]: e.target.value });
+      }}
+    />
+  );
+  return (
+    <>
+      <label className="trigger-check">
+        From
+        <select
+          value={jira ? 'jira' : 'github'}
+          onChange={(e) => {
+            onChange(e.target.value === 'jira' ? { site: '', key: '' } : undefined);
+          }}
+        >
+          <option value="github">GitHub issues</option>
+          <option value="jira">a Jira project</option>
+        </select>
+      </label>
+      {jira && text('site', 'Jira site', 'acme.atlassian.net')}
+      {jira && text('key', 'Jira project key', 'SHOP')}
+    </>
   );
 }

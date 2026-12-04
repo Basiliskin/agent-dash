@@ -7,6 +7,7 @@ import {
   issueCommentText,
   issueCommented,
   issueGoal,
+  issueKey,
   issueLeft,
   issuePick,
   needsIssueComment,
@@ -15,13 +16,11 @@ import type { Project } from '../domain/project.js';
 import { CardAccess } from './card-access.js';
 import { madeCards } from './made-cards.js';
 import { NewCards } from './new-cards.js';
-import { IssueTracker, NotOnGitHubError, type TrackedIssue } from './ports.js';
+import { IssueTracker, JiraTracker, NotOnGitHubError, type TrackedIssue } from './ports.js';
+import { projectTracker, type ProjectTracker } from './project-tracker.js';
 
 /** Why a labelled issue whose card the user deleted makes no card: each issue makes one. */
 export const CARD_DELETED = 'card deleted';
-
-const UNTRUSTED =
-  'The agent-board label was not added by an account with write access to the repo, so it makes no card';
 
 type IssueCard = Card & { readonly issue: CardIssue };
 
@@ -30,28 +29,34 @@ type IssueCard = Card & { readonly issue: CardIssue };
 export class IssueSources {
   constructor(
     readonly tracker: IssueTracker,
+    readonly jira: JiraTracker,
     readonly newCards: NewCards,
     readonly cards: CardAccess,
   ) {}
 }
 
 /**
- * One project's GitHub Issues, kept in step with its issue cards: posts the comments approved cards are owed, reads
- * the labelled issues when due, makes cards for new ones, lets Backlog cards follow their issue, and records an issue
- * that was closed or lost its label. An issue whose card was deleted makes no other and is not followed. A project
- * whose repo is not on GitHub has nothing to sync.
+ * One project's issues, kept in step with its issue cards: posts the comments approved cards are owed, reads the
+ * labelled issues when due, makes cards for new ones, lets Backlog cards follow their issue, and records an issue that
+ * was closed or lost its label. The issues are its repo's GitHub Issues, or the Jira project it picked instead; only
+ * the cards made from the tracker it follows now are kept in step. An issue whose card was deleted makes no other and
+ * is not followed. A project following GitHub whose repo is not on GitHub has nothing to sync.
  */
 export class ProjectIssues {
   private repo: string | undefined;
   private error: string | undefined;
   private lastSyncAt: string | undefined;
-  private onGitHub = false;
-  /** Issues the last sync made no card from, by number. */
-  private skipped = new Map<number, IssueProblemView>();
-  /** Comments that failed, by issue number, until one is posted. */
-  private readonly commentFailures = new Map<number, IssueProblemView>();
-  /** Issues found to be labelled by a writer; the answer cannot change back, so it is asked once. */
-  private readonly trusted = new Set<number>();
+  private tracked = false;
+  /** The tracker the last tick read, so a project that picks another reads it at once and forgets the old one's. */
+  private readFrom: string | undefined;
+  /** The last read found the repo not on GitHub, so the project follows no tracker unless it picks Jira. */
+  private offGitHub = false;
+  /** Issues the last sync made no card from, by key. */
+  private skipped = new Map<string, IssueProblemView>();
+  /** Comments that failed, by issue key, until one is posted. */
+  private readonly commentFailures = new Map<string, IssueProblemView>();
+  /** Issues found to be labelled by someone whose label counts; the answer cannot change back, so it is asked once. */
+  private readonly trusted = new Set<string>();
 
   constructor(
     private readonly sources: IssueSources,
@@ -64,9 +69,12 @@ export class ProjectIssues {
    */
   async tick(project: Project, everyMs: number): Promise<void> {
     this.project = project;
+    if (this.readFrom !== trackerOf(project)) this.forget();
+    this.readFrom = trackerOf(project);
     try {
-      this.repo = await this.sources.tracker.repo(project.folder);
-      this.onGitHub = true;
+      this.repo = await this.tracker().name();
+      this.tracked = true;
+      this.offGitHub = false;
       await this.postComments();
       const at = this.sources.cards.context().at;
       const due = this.lastSyncAt === undefined || Date.parse(at) - Date.parse(this.lastSyncAt) >= everyMs;
@@ -76,43 +84,80 @@ export class ProjectIssues {
       }
       this.error = undefined;
     } catch (error) {
-      this.onGitHub = !(error instanceof NotOnGitHubError);
-      this.error = this.onGitHub ? (error as Error).message : undefined;
+      this.offGitHub = error instanceof NotOnGitHubError;
+      this.tracked = !this.offGitHub;
+      this.error = this.tracked ? (error as Error).message : undefined;
     }
   }
 
-  /** How the sync stands, for an active project on GitHub, or one whose repo could not be read. */
+  /** Drops what the old tracker's reads found: its name, its error, when it was read, and its issues' problems. */
+  private forget(): void {
+    this.repo = undefined;
+    this.error = undefined;
+    this.lastSyncAt = undefined;
+    this.skipped = new Map();
+    this.commentFailures.clear();
+  }
+
+  private tracker(): ProjectTracker {
+    return projectTracker(this.sources.tracker, this.sources.jira, this.project);
+  }
+
+  /**
+   * How the sync stands for an active project: with its tracker, or why that could not be read, or marked as following
+   * none, so a project whose repo is not on GitHub can still pick a Jira project.
+   */
   view(project: Project, everyMinutes: number): IssueSyncView | undefined {
     this.project = project;
-    if (!this.onGitHub || this.project.archived) return undefined;
+    const untracked = this.offGitHub && !project.issues.jira;
+    if (this.project.archived || !(this.tracked || untracked || project.issues.jira)) return undefined;
     return {
+      ...(untracked ? { untracked: true as const } : {}),
       project: this.project.name,
       projectId: this.project.id,
       on: this.project.issues.on,
       chain: this.project.issues.chain,
-      ...(this.repo === undefined ? {} : { repo: this.repo }),
-      ...(this.error === undefined ? {} : { error: this.error }),
-      ...(this.lastSyncAt === undefined ? {} : { lastSyncAt: this.lastSyncAt }),
+      ...(this.project.issues.jira ? { jira: this.project.issues.jira } : {}),
+      ...this.lastRead(),
       everyMinutes,
-      problems: [...this.skipped.values(), ...this.commentFailures.values()].sort((a, b) => a.number - b.number),
+      problems: this.readFrom === trackerOf(this.project) ? this.problems() : [],
       cards: madeCards(this.issueCards(), (id) => this.sources.cards.history(id)),
     };
   }
 
+  private problems(): IssueProblemView[] {
+    return [...this.skipped.values(), ...this.commentFailures.values()].sort(byKey);
+  }
+
+  /** What the last read of the tracker followed now found: its name, why it failed, and when it read issues. */
+  private lastRead(): Pick<IssueSyncView, 'repo' | 'error' | 'lastSyncAt'> {
+    if (this.readFrom !== trackerOf(this.project)) return {};
+    return {
+      ...(this.repo === undefined ? {} : { repo: this.repo }),
+      ...(this.error === undefined ? {} : { error: this.error }),
+      ...(this.lastSyncAt === undefined ? {} : { lastSyncAt: this.lastSyncAt }),
+    };
+  }
+
+  /** The project's cards made from the tracker it follows now: Jira issues carry a key, GitHub issues none. */
   private issueCards(): IssueCard[] {
+    const jira = this.project.issues.jira !== undefined;
     return this.sources.cards
       .all()
-      .filter((card): card is IssueCard => card.issue !== undefined && card.projectId === this.project.id);
+      .filter(
+        (card): card is IssueCard =>
+          card.issue !== undefined && card.projectId === this.project.id && (card.issue.key !== undefined) === jira,
+      );
   }
 
   private async sync(): Promise<void> {
-    const issues = await this.sources.tracker.labelled(this.project.folder);
-    const byNumber = new Map(this.issueCards().map((card) => [card.issue.number, card]));
-    const skipped = new Map<number, IssueProblemView>();
+    const issues = await this.tracker().labelled();
+    const byKey = new Map(this.issueCards().map((card) => [issueKey(card.issue), card]));
+    const skipped = new Map<string, IssueProblemView>();
     for (const issue of issues) {
-      const card = byNumber.get(issue.number);
+      const card = byKey.get(issueKey(issue));
       if (card?.away?.kind === 'deleted') {
-        skipped.set(issue.number, { ...link(issue), problem: CARD_DELETED });
+        skipped.set(issueKey(issue), { ...link(issue), problem: CARD_DELETED });
         continue;
       }
       if (card) {
@@ -120,10 +165,10 @@ export class ProjectIssues {
         continue;
       }
       const problem = await this.make(issue);
-      if (problem !== undefined) skipped.set(issue.number, { ...link(issue), problem });
+      if (problem !== undefined) skipped.set(issueKey(issue), { ...link(issue), problem });
     }
     this.skipped = skipped;
-    await this.recordLeft(new Set(issues.map((issue) => issue.number)));
+    await this.recordLeft(new Set(issues.map(issueKey)));
   }
 
   private follow(card: IssueCard, issue: TrackedIssue): void {
@@ -134,7 +179,8 @@ export class ProjectIssues {
 
   /** Makes the issue's card in this project, or says why it makes none. */
   private async make(issue: TrackedIssue): Promise<string | undefined> {
-    if (!(await this.isTrusted(issue.number))) return UNTRUSTED;
+    const tracker = this.tracker();
+    if (!(await this.isTrusted(tracker, issue))) return tracker.untrusted;
     const { newCards, cards } = this.sources;
     const pick = issuePick(issue.labels);
     try {
@@ -144,7 +190,7 @@ export class ProjectIssues {
         : { kind: 'repo' as const, repoPath: this.project.folder };
       const change = await newCards.change(
         { title: issue.title, goal: issueGoal(issue), work, projectId: this.project.id, ...chain },
-        { issue: { number: issue.number, url: issue.url } },
+        { issue: { number: issue.number, url: issue.url, ...(issue.key === undefined ? {} : { key: issue.key }) } },
       );
       cards.save(change);
       return undefined;
@@ -153,26 +199,25 @@ export class ProjectIssues {
     }
   }
 
-  private async isTrusted(issue: number): Promise<boolean> {
-    const { tracker } = this.sources;
-    if (!this.trusted.has(issue) && (await tracker.labelledByWriter(this.project.folder, issue))) {
-      this.trusted.add(issue);
-    }
-    return this.trusted.has(issue);
+  private async isTrusted(tracker: ProjectTracker, issue: TrackedIssue): Promise<boolean> {
+    const key = issueKey(issue);
+    if (!this.trusted.has(key) && (await tracker.trusted(issue))) this.trusted.add(key);
+    return this.trusted.has(key);
   }
 
   /** An issue card not yet Done nor deleted whose issue is no longer listed: closed, or its label was taken off. */
-  private async recordLeft(listed: ReadonlySet<number>): Promise<void> {
-    const { tracker, cards } = this.sources;
+  private async recordLeft(listed: ReadonlySet<string>): Promise<void> {
+    const { cards } = this.sources;
+    const tracker = this.tracker();
     const gone = this.issueCards().filter(
       (card) =>
         card.column !== 'done' &&
         card.away?.kind !== 'deleted' &&
         card.issue.left === undefined &&
-        !listed.has(card.issue.number),
+        !listed.has(issueKey(card.issue)),
     );
     for (const card of gone) {
-      const state = await tracker.state(this.project.folder, card.issue.number);
+      const state = await tracker.state(card.issue);
       const reason = !state.open ? 'closed' : state.labels.includes(ISSUE_LABEL) ? undefined : 'unlabelled';
       const change = reason && issueLeft(card, reason, cards.context());
       if (change) cards.save(change);
@@ -180,21 +225,38 @@ export class ProjectIssues {
   }
 
   private async postComments(): Promise<void> {
-    const { tracker, cards } = this.sources;
+    const { cards } = this.sources;
+    const tracker = this.tracker();
     for (const card of this.issueCards().filter(needsIssueComment)) {
-      const { number } = card.issue;
+      const key = issueKey(card.issue);
       try {
-        const url = await tracker.comment(this.project.folder, number, issueCommentText(card.pullRequestUrl));
+        const url = await tracker.comment(card.issue, issueCommentText(card.pullRequestUrl));
         cards.save(issueCommented(cards.load(card.id), url, cards.context()));
-        this.commentFailures.delete(number);
+        this.commentFailures.delete(key);
       } catch (error) {
         const problem = `Could not comment on the issue: ${(error as Error).message}`;
-        this.commentFailures.set(number, { number, title: card.title, url: card.issue.url, problem });
+        this.commentFailures.set(key, { ...link({ ...card.issue, title: card.title }), problem });
       }
     }
   }
 }
 
-function link(issue: TrackedIssue): Omit<IssueProblemView, 'problem'> {
-  return { number: issue.number, title: issue.title, url: issue.url };
+function link(issue: { number: number; key?: string; title: string; url: string }): Omit<IssueProblemView, 'problem'> {
+  return {
+    number: issue.number,
+    ...(issue.key === undefined ? {} : { key: issue.key }),
+    title: issue.title,
+    url: issue.url,
+  };
+}
+
+/** By key, counting the numbers in it as numbers, so #2 comes before #10. */
+function byKey(a: IssueProblemView, b: IssueProblemView): number {
+  return issueKey(a).localeCompare(issueKey(b), 'en', { numeric: true });
+}
+
+/** Which tracker a project follows, as a string to compare. */
+function trackerOf(project: Project): string {
+  const { jira } = project.issues;
+  return jira ? `jira:${jira.site}/${jira.key}` : 'github';
 }

@@ -146,10 +146,13 @@ export interface CardAttachment extends Attachment {
   taskId?: TaskId;
 }
 
-/** A GitHub issue on the board's repo, as a card points at it. */
+/** A GitHub issue on the project's repo, or a Jira issue, as a card points at it. */
 export interface IssueLink {
+  /** The issue's number, or the number in a Jira issue's key. */
   number: number;
   url: string;
+  /** A Jira issue's key, such as "SHOP-12"; absent for a GitHub issue. */
+  key?: string;
 }
 
 /** What follows a checkpoint: the next task starts from the default branch, or builds on the checkpoint's work. */

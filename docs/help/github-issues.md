@@ -5,7 +5,7 @@ order: 160
 pages: schedules
 ---
 
-Label an issue `agent-board` on GitHub and the board makes a Backlog card from it, in the project whose repo it is on.
+Label an issue `agent-board` on GitHub and the board makes a Backlog card from it, in the project whose repo it is on. A project can follow a Jira project instead ([Jira](jira.md)).
 
 ## What you need
 
@@ -29,4 +29,4 @@ After you approve the card, the board posts one comment on the issue with the pu
 
 ## On the Schedules page
 
-Each such project has a **GitHub issues** entry. It shows the repo, when issues were last read, and each labelled issue that made no card, with why. There you can turn the sync off for that project, or pick its usual chain. A failed comment shows there too, and is tried again each minute.
+Each project has an entry under **Issues**. It shows the repo, when issues were last read, and each labelled issue that made no card, with why. There you can turn the sync off for that project, pick its usual chain, or have it follow a Jira project instead. A failed comment shows there too, and is tried again each minute.

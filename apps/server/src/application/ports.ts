@@ -11,6 +11,7 @@ import type {
   ProjectId,
   CardWork,
   IsoTimestamp,
+  JiraProject,
   LiveItem,
   PullRequestView,
   ScheduleFields,
@@ -402,16 +403,18 @@ export abstract class TriggerLog {
   abstract append(event: TriggerEvent | AgentEvent | TemplateEvent): void;
 }
 
-/** An open GitHub issue carrying the `agent-board` label. */
+/** An open GitHub issue, or a Jira issue not Done, carrying the `agent-board` label. */
 export interface TrackedIssue {
+  /** The issue's number, or the number in a Jira issue's key. */
   readonly number: number;
+  /** A Jira issue's key, such as "SHOP-12"; absent for a GitHub issue. */
+  readonly key?: string;
   readonly title: string;
   readonly body: string;
   readonly url: string;
   readonly labels: readonly string[];
 }
 
-/** GitHub Issues on the board's repo. The board reads issues and only ever adds a comment. */
 /** The folder's repo has no GitHub `origin`, so it has no issues to sync. */
 export class NotOnGitHubError extends Error {
   constructor(folder: string) {
@@ -435,6 +438,23 @@ export abstract class IssueTracker {
   abstract labelledByWriter(folder: string, issue: number): Promise<boolean>;
   /** Comments on the issue, and returns the comment's link. */
   abstract comment(folder: string, issue: number, body: string): Promise<string>;
+}
+
+/**
+ * Issues in a Jira Cloud project, through the token the board was given. The board reads issues and only ever adds
+ * a comment; it never changes an issue's status. Every call names the project and its site.
+ */
+export abstract class JiraTracker {
+  /** How the project's issues are read, such as "SHOP on acme.atlassian.net"; it rejects when they cannot be. */
+  abstract describe(project: JiraProject): Promise<string>;
+  /** Every issue with the `agent-board` label that is not Done. */
+  abstract labelled(project: JiraProject): Promise<TrackedIssue[]>;
+  /** Whether an issue is not Done yet, and its labels now. */
+  abstract state(project: JiraProject, key: string): Promise<{ open: boolean; labels: string[] }>;
+  /** Whether the account the token belongs to is the one that last added the `agent-board` label. */
+  abstract labelledByMe(project: JiraProject, key: string): Promise<boolean>;
+  /** Comments on the issue, and returns the comment's link. */
+  abstract comment(project: JiraProject, key: string, body: string): Promise<string>;
 }
 
 /**

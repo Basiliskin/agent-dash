@@ -18,6 +18,14 @@ export interface ProjectIssueSettings {
   on: boolean;
   /** A template or an agent, used when no `agent-board:<name>` label picks one. */
   chain: string;
+  /** The Jira project the project follows instead of its repo's GitHub Issues; absent to follow GitHub. */
+  jira?: JiraProject;
+}
+
+/** A project in Jira Cloud: its site, such as "acme.atlassian.net", and its key, such as "SHOP". */
+export interface JiraProject {
+  site: string;
+  key: string;
 }
 
 /** Fields every project event carries. The user makes and changes projects; the server makes the first one. */

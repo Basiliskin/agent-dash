@@ -69,3 +69,19 @@ describe('GitHub issues', () => {
     expect(trace[0]?.text).toBe('Created from issue #5 with template build: builder → reviewer');
   });
 });
+
+describe('a project that follows Jira', () => {
+  it('shows the Jira project at once, cleaned up, and no longer the GitHub issue cards or repo', async () => {
+    const [before] = await get<IssueSyncView[]>('/issues');
+    const jira = { site: 'Acme.atlassian.net', key: 'shop' };
+    const put = await fetch(`${booted.url}/projects/${before?.projectId ?? ''}/issues`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ on: true, chain: 'build', jira }),
+    });
+    expect(put.status).toBeLessThan(300);
+    const [view] = await get<IssueSyncView[]>('/issues');
+    expect(view).toMatchObject({ jira: { site: 'acme.atlassian.net', key: 'SHOP' }, cards: [], problems: [] });
+    expect(view).not.toHaveProperty('repo');
+  });
+});

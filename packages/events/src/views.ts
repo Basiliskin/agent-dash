@@ -20,7 +20,7 @@ import type {
   Attachment,
   CardAttachment,
 } from './base.js';
-import type { ProjectId } from './projects.js';
+import type { JiraProject, ProjectId } from './projects.js';
 import type { SessionLineSummary } from './session.js';
 import type { PreventionOriginView, PreventionView } from './prevention.js';
 import type { SendBackDraft } from './send-back-draft.js';
@@ -392,12 +392,14 @@ export interface ScheduleView {
 /** An issue the sync did not make a card from, or whose comment failed, and why. */
 export interface IssueProblemView {
   number: number;
+  /** A Jira issue's key; absent for a GitHub issue. */
+  key?: string;
   title: string;
   url: string;
   problem: string;
 }
 
-/** How the GitHub Issues sync stands: whether it runs, when it last did, and issues it could not handle. */
+/** How a project's issue sync stands: whether it runs, when it last did, and issues it could not handle. */
 export interface IssueSyncView {
   /** The project whose repo is read; absent on the one line that says nothing is synced. */
   project?: string;
@@ -405,8 +407,12 @@ export interface IssueSyncView {
   projectId?: ProjectId;
   on?: boolean;
   chain?: string;
-  /** "owner/name"; absent when issues are not synced. */
+  /** The Jira project followed instead of GitHub Issues. */
+  jira?: JiraProject;
+  /** "owner/name", or for Jira "SHOP on acme.atlassian.net"; absent when issues are not synced. */
   repo?: string;
+  /** The project follows no tracker: its repo is not on GitHub and it picked no Jira project. */
+  untracked?: true;
   /** Why issues are not synced, or why the last sync failed. */
   error?: string;
   lastSyncAt?: IsoTimestamp;

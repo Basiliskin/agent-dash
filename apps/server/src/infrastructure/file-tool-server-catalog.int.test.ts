@@ -103,6 +103,30 @@ describe(FileToolServerCatalog.name, () => {
     ]);
   });
 
+  it('sends an email and token named by two variables as a Basic Authorization header', async () => {
+    const dir = folder({
+      'atlassian.json': JSON.stringify({
+        url: 'https://mcp.atlassian.com/v1/mcp',
+        type: 'http',
+        basicAuth: { user: 'JIRA_EMAIL', token: 'JIRA_API_TOKEN' },
+        tools: ['getJiraIssue'],
+      }),
+      'bad.json': JSON.stringify({
+        url: 'https://x.dev',
+        type: 'http',
+        basicAuth: { user: 'JIRA_EMAIL' },
+        tools: ['a'],
+      }),
+    });
+    const env = { JIRA_EMAIL: 'me@acme.com', JIRA_API_TOKEN: 's3cret' };
+    const [atlassian, bad] = await new FileToolServerCatalog(dir, '/board', env).list();
+    const basic = `Basic ${Buffer.from('me@acme.com:s3cret').toString('base64')}`;
+    expect(atlassian).toMatchObject({ server: { headers: { Authorization: basic } } });
+    expect(bad).toMatchObject({
+      problem: '"basicAuth" must name the variables holding its "user" and its "token", and nothing else',
+    });
+  });
+
   it('lists a remote server it cannot use with why, still saying when it is per-project', async () => {
     const remote = (fields: object) =>
       JSON.stringify({ url: 'https://x.dev/mcp', type: 'sse', tools: ['a'], ...fields });

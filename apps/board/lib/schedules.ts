@@ -1,4 +1,11 @@
-import type { IssueSyncView, MadeCardView, ScheduleView, WebhookView } from '@agent-board/events';
+import type {
+  IssueSyncView,
+  JiraProject,
+  MadeCardView,
+  ProjectIssueSettings,
+  ScheduleView,
+  WebhookView,
+} from '@agent-board/events';
 import { cronWords } from './cron-words';
 import { triggerForm, type TriggerForm } from './trigger-form';
 
@@ -66,7 +73,13 @@ export interface Source {
   /** A webhook whose secret the board keeps, so the page can make it a new one. */
   readonly ownSecret?: boolean;
   /** A project's issue sync settings, which the page can change. */
-  readonly sync?: { readonly projectId: string; readonly on: boolean; readonly chain: string };
+  readonly sync?: {
+    readonly projectId: string;
+    readonly on: boolean;
+    readonly chain: string;
+    /** The Jira project followed instead of GitHub Issues. */
+    readonly jira?: JiraProject;
+  };
 }
 
 interface SourceProblem {
@@ -107,8 +120,8 @@ export const KINDS: readonly Kind[] = [
   },
   {
     kind: 'issues',
-    title: 'GitHub issues',
-    how: 'On a project whose repo is on GitHub, add the label agent-board to an issue, from an account with write access. It becomes a Backlog card with the build template; a second label such as agent-board:build-check picks another chain, and agent-board:general makes it work outside the repo. Each project’s line here turns its sync off or picks its usual chain.',
+    title: 'Issues',
+    how: 'On a project whose repo is on GitHub, add the label agent-board to an issue, from an account with write access. A project can follow a Jira project instead: pick it on the project’s line here, and add the label agent-board to an issue there from your own account. Either becomes a Backlog card with the build template; a second label such as agent-board:build-check picks another chain, and agent-board:general makes it work outside the repo. Each project’s line here turns its sync off or picks its usual chain.',
   },
 ];
 
@@ -150,34 +163,64 @@ function webhookSource(view: WebhookView, serverUrl: string): Source {
 }
 
 function issueSource(view: IssueSyncView): Source {
-  const issues = view.problems.map((p) => ({ text: `#${String(p.number)} ${p.title}: ${p.problem}`, url: p.url }));
+  const issues = view.problems.map(issueProblem);
   const runs = view.everyMinutes > 0 && view.on !== false;
   const chain = view.chain ?? 'build';
   return {
     kind: 'issues',
     key: view.project === undefined ? 'issues' : `issues:${view.project}`,
-    name: view.project ?? 'GitHub issues',
+    name: view.project ?? 'Issues',
     ...projectOf(view.project),
     when: issueWhen(view),
-    makes: `a card for each new issue labelled agent-board, ${chain} unless a second label picks the chain, ${view.project === undefined ? 'this repo' : `project ${view.project}`}`,
+    makes: issueMakes(view, chain),
     nextRuns: [],
     // Turned off is a setting, not a problem: the page says Off.
     problems: [...problemsOf(runs ? view.error : undefined), ...issues],
     cards: view.cards,
-    ...(view.repo === undefined ? {} : { detail: issueSyncLine(view) }),
-    ...(view.projectId === undefined ? {} : { sync: { projectId: view.projectId, on: view.on !== false, chain } }),
+    ...(view.repo === undefined && !view.untracked ? {} : { detail: issueSyncLine(view) }),
+    ...(view.projectId === undefined ? {} : { sync: syncOf(view, view.projectId, chain) }),
   };
+}
+
+/**
+ * The settings to save from the form on a project's issue line: whether it is read, its usual chain, and the Jira
+ * project when one is picked; nothing when they are as saved.
+ */
+export function changedIssueSettings(
+  saved: NonNullable<Source['sync']>,
+  form: { on: boolean; chain: string; jira?: JiraProject },
+): ProjectIssueSettings | undefined {
+  const next = { on: form.on, chain: form.chain, ...(form.jira ? { jira: form.jira } : {}) };
+  const was = { on: saved.on, chain: saved.chain, ...(saved.jira ? { jira: saved.jira } : {}) };
+  return JSON.stringify(next) === JSON.stringify(was) ? undefined : next;
+}
+
+function issueMakes(view: IssueSyncView, chain: string): string {
+  const what = view.jira ? `Jira issue labelled agent-board in project ${view.jira.key}` : 'issue labelled agent-board';
+  const where = view.project === undefined ? 'this repo' : `project ${view.project}`;
+  return `a card for each new ${what}, ${chain} unless a second label picks the chain, ${where}`;
+}
+
+function issueProblem(p: IssueSyncView['problems'][number]): SourceProblem {
+  return { text: `${p.key ?? `#${String(p.number)}`} ${p.title}: ${p.problem}`, url: p.url };
+}
+
+function syncOf(view: IssueSyncView, projectId: string, chain: string): NonNullable<Source['sync']> {
+  return { projectId, on: view.on !== false, chain, ...(view.jira ? { jira: view.jira } : {}) };
 }
 
 function issueWhen(view: IssueSyncView): string {
   if (view.everyMinutes <= 0) return 'Off';
+  if (view.untracked) return 'Not followed';
   return view.on === false ? 'Off for this project' : `Every ${String(view.everyMinutes)} minutes`;
 }
 
-/** One line on where the issue sync reads from and when it last did. */
+/** One line on where the issue sync reads from and when it last did, or why it reads nothing. */
 export function issueSyncLine(view: IssueSyncView): string {
+  if (view.untracked) return 'Its repo is not on GitHub. Pick a Jira project to follow its issues instead.';
   if (view.repo === undefined || view.lastSyncAt === undefined) return 'Not synced yet';
-  return `Issues labelled agent-board on ${view.repo}, last read ${formatRunTime(view.lastSyncAt)}`;
+  const what = view.jira ? 'Jira issues labelled agent-board in' : 'Issues labelled agent-board on';
+  return `${what} ${view.repo}, last read ${formatRunTime(view.lastSyncAt)}`;
 }
 
 /**

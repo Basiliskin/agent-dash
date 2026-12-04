@@ -11,6 +11,8 @@ type Editable = TextEditable & Pick<CardDetailView, 'tasks' | 'proposal'>;
 export function textEditRefusal(card: TextEditable): string | undefined {
   if (card.column !== 'backlog' && card.column !== 'ready')
     return 'Title and goal can change only before the card starts';
+  if (card.issue?.key !== undefined)
+    return 'This card follows its Jira issue: edit the issue to change its title and goal';
   if (card.issue) return 'This card follows its GitHub issue: edit the issue to change its title and goal';
   return undefined;
 }

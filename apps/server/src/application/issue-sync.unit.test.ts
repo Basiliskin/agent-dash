@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BoardEvent, IssueSyncView } from '@agent-board/events';
 import type { Card } from '../domain/card.js';
-import { fakeApp, type FakeApp } from './fakes.test.js';
+import { fakeApp, InMemoryProjectStore, type FakeApp } from './fakes.test.js';
 import { IssueSync, IssueSyncSettings } from './issue-sync.js';
 import { IssueSources } from './project-issues.js';
 import { DeleteCardCommand, DeleteCardHandler } from './archive-card.js';
@@ -191,11 +191,15 @@ describe(IssueSync.name, () => {
     const local = syncApp();
     local.issues.offGitHub.add('/repo');
     await local.issueSync.tick();
-    expect(local.issueSync.views()).toEqual([
-      { error: 'No project’s repo has a GitHub origin', everyMinutes: 5, problems: [], cards: [] },
-    ]);
+    expect(local.issueSync.views()).toEqual([expect.objectContaining({ project: 'repo', untracked: true })]);
+    const none = new IssueSync(
+      new IssueSources(app.issues, app.jira, app.newCards, app.cards),
+      new InMemoryProjectStore(),
+      new IssueSyncSettings(5),
+    );
+    expect(none.views()).toEqual([{ error: 'No project yet', everyMinutes: 5, problems: [], cards: [] }]);
 
-    const sources = new IssueSources(app.issues, app.newCards, app.cards);
+    const sources = new IssueSources(app.issues, app.jira, app.newCards, app.cards);
     const off = new IssueSync(sources, app.projectStore, new IssueSyncSettings(0));
     await off.tick();
     expect(off.views()).toEqual([expect.objectContaining({ error: expect.stringContaining('off') as unknown })]);
@@ -217,9 +221,10 @@ describe(IssueSync.name, () => {
       ['Issue 1', app.projectStore.list()[0]?.id, { kind: 'repo', repoPath: '/repo' }],
       ['Shop issue', shop.id, { kind: 'repo', repoPath: '/code/shop' }],
     ]);
-    expect(app.issueSync.views().map((v) => [v.project, v.repo, v.cards.length])).toEqual([
-      ['repo', 'owner/repo', 1],
-      ['shop', 'owner/code/shop', 1],
+    expect(app.issueSync.views().map((v) => [v.project, v.repo, v.untracked, v.cards.length])).toEqual([
+      ['repo', 'owner/repo', undefined, 1],
+      ['shop', 'owner/code/shop', undefined, 1],
+      ['docs', undefined, true, 0],
     ]);
     expect(docs.id).toBeDefined();
 
@@ -229,7 +234,7 @@ describe(IssueSync.name, () => {
     later(app, 5);
     await app.issueSync.tick();
     expect(app.store.list()).toHaveLength(2);
-    expect(app.issueSync.views().map((v) => v.project)).toEqual(['repo']);
+    expect(app.issueSync.views().map((v) => v.project)).toEqual(['repo', 'docs']);
   });
 
   it('shows a project’s new issue settings at once, before the next read', async () => {

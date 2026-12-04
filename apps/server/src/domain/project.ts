@@ -1,4 +1,11 @@
-import type { BoardEvent, ProjectEvent, ProjectFields, ProjectId, ProjectIssueSettings } from '@agent-board/events';
+import type {
+  BoardEvent,
+  JiraProject,
+  ProjectEvent,
+  ProjectFields,
+  ProjectId,
+  ProjectIssueSettings,
+} from '@agent-board/events';
 import { DomainError, SERVER, USER, type Card, type Change, type EventContext } from './card.js';
 import { DEFAULT_ISSUE_TEMPLATE } from './issue-cards.js';
 
@@ -79,11 +86,32 @@ export function archiveProject(project: Project, archived: boolean, ctx: EventCo
   };
 }
 
-/** The user turns the project's issue sync on or off, or picks the chain its issue cards take. */
+const JIRA_SITE = /^[a-z0-9][a-z0-9-]*\.atlassian\.net$/;
+const JIRA_KEY = /^[A-Z][A-Z0-9_]+$/;
+
+function jiraProject(input: JiraProject): JiraProject {
+  const site = input.site
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//, '')
+    .replace(/\/.*$/, '');
+  const key = input.key.trim().toUpperCase();
+  if (!JIRA_SITE.test(site))
+    throw new DomainError('The Jira site must be a Jira Cloud one, such as acme.atlassian.net');
+  if (!JIRA_KEY.test(key)) throw new DomainError('The Jira project key must be letters and digits, such as SHOP');
+  return { site, key };
+}
+
+/**
+ * The user turns the project's issue sync on or off, picks the chain its issue cards take, or picks a Jira project to
+ * follow instead of the repo's GitHub Issues. The site is a Jira Cloud one, such as "acme.atlassian.net"; the key is
+ * upper-cased.
+ */
 export function setProjectIssues(project: Project, input: ProjectIssueSettings, ctx: EventContext): ProjectChange {
-  const issues = { on: input.on, chain: input.chain.trim() };
+  const jira = input.jira && jiraProject(input.jira);
+  const issues: ProjectIssueSettings = { on: input.on, chain: input.chain.trim(), ...(jira ? { jira } : {}) };
   if (issues.chain === '') throw new DomainError('Issue cards need a template or an agent');
-  if (issues.on === project.issues.on && issues.chain === project.issues.chain) {
+  if (JSON.stringify(issues) === JSON.stringify(project.issues)) {
     throw new DomainError('The issue settings are already so');
   }
   return {

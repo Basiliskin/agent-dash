@@ -11,8 +11,9 @@ export class IssueSyncSettings {
 const MINUTE_MS = 60_000;
 
 /**
- * Keeps issue cards in step with GitHub Issues, one project at a time: every project's repo on GitHub is read every
- * few minutes, and comments approved cards are owed are posted every minute.
+ * Keeps issue cards in step with each project's issue tracker, one project at a time: the Jira project it follows, or
+ * else its repo's GitHub Issues, is read every few minutes, and comments approved cards are owed are posted every
+ * minute.
  */
 @Injectable()
 export class IssueSync {
@@ -26,14 +27,14 @@ export class IssueSync {
     private readonly settings: IssueSyncSettings,
   ) {}
 
-  /** Each active project on GitHub, or one line saying why nothing is synced. */
+  /** Each active project with an issue tracker, or one line saying why nothing is synced. */
   views(): IssueSyncView[] {
     if (this.settings.everyMinutes <= 0) return [idle('Issue sync is off: AGENT_BOARD_ISSUE_SYNC_MINUTES is 0', 0)];
     // The stored project, not the one read at the last tick, so a change to its settings shows at once.
     const views = this.projects
       .list()
       .flatMap((project) => this.byProject.get(project.id)?.view(project, this.settings.everyMinutes) ?? []);
-    return views.length > 0 ? views : [idle('No project’s repo has a GitHub origin', this.settings.everyMinutes)];
+    return views.length > 0 ? views : [idle('No project yet', this.settings.everyMinutes)];
   }
 
   tick(): Promise<void> {

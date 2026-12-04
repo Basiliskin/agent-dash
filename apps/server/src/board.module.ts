@@ -39,7 +39,6 @@ import {
   SessionLog,
   TaskRunner,
   ScheduleCatalog,
-  IssueTracker,
   TaskPorts,
   WebhookCatalog,
   TemplateCatalog,
@@ -65,10 +64,8 @@ import { SqliteProjectStore } from './infrastructure/sqlite/sqlite-project-store
 import { ProjectsController } from './interface/http/projects.controller.js';
 import { GetSchedulesHandler } from './application/schedule-queries.js';
 import { ScheduleRunner } from './application/schedule-runner.js';
-import { GetIssueSyncHandler } from './application/issue-queries.js';
-import { IssueSync, IssueSyncSettings } from './application/issue-sync.js';
-import { IssueSources } from './application/project-issues.js';
-import { GhIssueTracker } from './infrastructure/gh-issue-tracker.js';
+import { IssueSync } from './application/issue-sync.js';
+import { issueProviders } from './issues.module.js';
 import { CallWebhookHandler, GetWebhooksHandler } from './application/webhook-calls.js';
 import { FileTaskPorts } from './infrastructure/file-task-ports.js';
 import { FileToolServerCatalog } from './infrastructure/file-tool-server-catalog.js';
@@ -229,19 +226,7 @@ const DATABASE = Symbol('DATABASE');
       useFactory: (s: TaskScheduler, r: ScheduleRunner, i: IssueSync) => new SchedulerTimer(s, r, i),
       inject: [TaskScheduler, ScheduleRunner, IssueSync],
     },
-    {
-      provide: IssueTracker,
-      useFactory: (c: ServerConfig) => new GhIssueTracker(c.ghBin),
-      inject: [CONFIG],
-    },
-    {
-      provide: IssueSyncSettings,
-      useFactory: (c: ServerConfig) => new IssueSyncSettings(c.issueSyncMinutes),
-      inject: [CONFIG],
-    },
-    IssueSync,
-    IssueSources,
-    GetIssueSyncHandler,
+    ...issueProviders(CONFIG),
     {
       provide: WebhookCatalog,
       useFactory: (c: ServerConfig) =>

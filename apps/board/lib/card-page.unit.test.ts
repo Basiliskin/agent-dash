@@ -84,6 +84,7 @@ describe('task tabs', () => {
 describe('originText', () => {
   it('names the issue, schedule or webhook that made the card', () => {
     expect(originText({ issue: { number: 42, url: 'u' } })).toBe('Issue #42');
+    expect(originText({ issue: { number: 7, key: 'SHOP-7', url: 'u' } })).toBe('Jira issue SHOP-7');
     expect(originText({ schedule: 'nightly' })).toBe('Schedule nightly');
     expect(originText({ webhook: 'build-failed' })).toBe('Webhook build-failed');
     expect(originText({ prevention: { cardId: 'c1', cardTitle: 'Check the board', taskId: 't1', key: 'k' } })).toBe(

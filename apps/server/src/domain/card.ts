@@ -86,7 +86,7 @@ export interface Card {
   readonly proposal?: Proposal;
   /** The schedule run that made the card, for a scheduled card. */
   readonly schedule?: CardSchedule;
-  /** The GitHub issue the card was made from, for an issue card. */
+  /** The GitHub issue or Jira ticket the card was made from, for an issue card. */
   readonly issue?: CardIssue;
   /** The webhook whose call made the card, and when. */
   readonly webhook?: { readonly name: string; readonly calledAt: IsoTimestamp };
@@ -237,7 +237,7 @@ function origin(input: NewCard): {
     const schedule = { name: scheduledRun.schedule, dueAt: scheduledRun.dueAt };
     return { card: { schedule }, event: { scheduledRun }, actor: SERVER };
   }
-  if (issue) return { card: { issue: { number: issue.number, url: issue.url } }, event: { issue }, actor: SERVER };
+  if (issue) return { card: { issue: { ...issue } }, event: { issue }, actor: SERVER };
   if (webhookCall) {
     return {
       card: { webhook: { name: webhookCall.webhook, calledAt: webhookCall.calledAt } },

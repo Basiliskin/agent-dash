@@ -8,7 +8,7 @@ const issue = { number: 7, title: 'Fix it', body: '', url: 'https://github.com/o
 async function setup() {
   const app = fakeApp();
   const project = await app.projects.create({ name: 'shop', description: '', folder: '/code/shop' });
-  const issues = new ProjectIssues(new IssueSources(app.issues, app.newCards, app.cards), project);
+  const issues = new ProjectIssues(new IssueSources(app.issues, app.jira, app.newCards, app.cards), project);
   return { app, project, issues };
 }
 
@@ -47,11 +47,20 @@ describe(ProjectIssues.name, () => {
     });
   });
 
-  it('shows nothing for a repo not on GitHub, nor for an archived project, which is not read', async () => {
+  it('marks a project whose repo is not on GitHub as following none, and shows nothing for an archived one', async () => {
     const { app, project, issues } = await setup();
     app.issues.offGitHub.add('/code/shop');
     await issues.tick(project, 60_000);
-    expect(issues.view(project, 5)).toBeUndefined();
+    expect(issues.view(project, 5)).toEqual({
+      untracked: true,
+      project: 'shop',
+      projectId: project.id,
+      on: true,
+      chain: 'build',
+      everyMinutes: 5,
+      problems: [],
+      cards: [],
+    });
 
     app.issues.offGitHub.delete('/code/shop');
     app.issues.byFolder.set('/code/shop', [issue]);
@@ -74,3 +83,95 @@ describe(ProjectIssues.name, () => {
     expect(app.store.list()[0]?.tasks.map((t) => t.agent)).toEqual(['reviewer']);
   });
 });
+
+describe('a project following Jira', () => {
+  const jira = { site: 'acme.atlassian.net', key: 'SHOP' };
+  const jiraIssue = (n: number) => ({
+    number: n,
+    key: `SHOP-${String(n)}`,
+    title: `Jira issue ${String(n)}`,
+    body: 'Do it',
+    url: `https://acme.atlassian.net/browse/SHOP-${String(n)}`,
+    labels: ['agent-board'],
+  });
+
+  it('makes cards from the issues the token’s own account labelled, and lists the others', async () => {
+    const { app, project, issues } = await setup();
+    const followed = { ...project, issues: { on: true, chain: 'build', jira } };
+    app.jira.issues = [jiraIssue(3), jiraIssue(4)];
+    app.jira.mine.add('SHOP-3');
+    app.issues.byFolder.set('/code/shop', [issue]);
+    app.issues.writers.add(7);
+
+    await issues.tick(followed, 60_000);
+
+    expect(app.store.list().map((c) => c.issue)).toEqual([{ number: 3, key: 'SHOP-3', url: jiraIssue(3).url }]);
+    expect(app.store.list()[0]?.goal).toBe(`Do it\n\nFrom Jira issue ${jiraIssue(3).url}`);
+    expect(issues.view(followed, 5)).toMatchObject({ jira, repo: 'SHOP on acme.atlassian.net' });
+    expect(issues.view(followed, 5)?.problems).toEqual([
+      { ...link(jiraIssue(4)), problem: expect.stringContaining('the account whose token the board uses') as unknown },
+    ]);
+  });
+
+  it('reads a newly picked Jira project at once, forgetting what GitHub’s last read found', async () => {
+    const { app, project, issues } = await setup();
+    app.issues.byFolder.set('/code/shop', [issue]);
+    await issues.tick(project, 60_000);
+    expect(issues.view(project, 5)?.problems).toHaveLength(1);
+    const followed = { ...project, issues: { on: true, chain: 'build', jira } };
+    expect(issues.view(followed, 5)).toMatchObject({ problems: [] });
+    expect(issues.view(followed, 5)).not.toHaveProperty('repo');
+
+    app.jira.issues = [jiraIssue(3)];
+    app.jira.mine.add('SHOP-3');
+    await issues.tick(followed, 60 * 60_000);
+
+    expect(app.store.list().map((c) => c.issue?.key)).toEqual(['SHOP-3']);
+    expect(issues.view(followed, 5)).toMatchObject({ repo: 'SHOP on acme.atlassian.net', problems: [] });
+  });
+
+  it('comments on the issue once its card is approved, and records an issue that was Done', async () => {
+    const { app, project, issues } = await setup();
+    const followed = { ...project, issues: { on: true, chain: 'build', jira } };
+    app.jira.issues = [jiraIssue(3), jiraIssue(5)];
+    app.jira.mine.add('SHOP-3').add('SHOP-5');
+    await issues.tick(followed, 60_000);
+    const [approved, other] = app.store.list();
+    if (!approved || !other) throw new Error('no cards');
+    app.store.save({ card: { ...approved, column: 'done', pullRequestUrl: 'https://pr/1' }, events: [] });
+    app.jira.issues = [jiraIssue(3)];
+    app.jira.states.set('SHOP-5', { open: false, labels: ['agent-board'] });
+
+    await issues.tick(followed, 0);
+
+    expect(app.jira.comments).toEqual([
+      { project: jira, key: 'SHOP-3', body: expect.stringContaining('https://pr/1') as unknown },
+    ]);
+    expect(app.cards.load(approved.id).issue?.commentUrl).toContain('SHOP-3');
+    expect(app.cards.load(other.id).issue?.left).toBe('closed');
+  });
+
+  it('leaves the GitHub issue cards alone once the project follows Jira, and shows why Jira cannot be read', async () => {
+    const { app, project, issues } = await setup();
+    app.issues.byFolder.set('/code/shop', [issue]);
+    app.issues.writers.add(7);
+    await issues.tick(project, 60_000);
+    const [card] = app.store.list();
+    if (!card) throw new Error('no card');
+    app.store.save({ card: { ...card, column: 'done', pullRequestUrl: 'https://pr/1' }, events: [] });
+    app.issues.byFolder.set('/code/shop', []);
+    const followed = { ...project, issues: { on: true, chain: 'build', jira } };
+
+    await issues.tick(followed, 0);
+    expect(app.issues.comments).toEqual([]);
+    expect(app.cards.load(card.id).issue?.left).toBeUndefined();
+
+    app.jira.unavailable = 'Jira refused the token';
+    await issues.tick(followed, 0);
+    expect(issues.view(followed, 5)).toMatchObject({ jira, error: 'Jira refused the token' });
+  });
+});
+
+function link(t: { number: number; key: string; title: string; url: string }) {
+  return { number: t.number, key: t.key, title: t.title, url: t.url };
+}

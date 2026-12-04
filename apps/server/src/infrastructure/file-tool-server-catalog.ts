@@ -14,7 +14,8 @@ import { AGENT_NAME } from '../domain/new-agent.js';
  * relative to the board's folder, or a command on the PATH), its `args` and, in `env`, the environment variables it
  * gets, each named by the server environment variable that holds its value, as a webhook names its secret. A remote
  * server's file holds its `url`, its `type` (`http` or `sse`) and, in `headers`, the headers it is sent, named the
- * same way. Every file lists the `tools` agents may call, and `"perProject": true` makes the server off until a
+ * same way; `basicAuth`, `{ "user": "<variable>", "token": "<variable>" }`, sends the two as a Basic `Authorization`
+ * header, as Atlassian's server takes an email and API token. Every file lists the `tools` agents may call, and `"perProject": true` makes the server off until a
  * project ticks it on. A file that cannot be read, or whose variable is not set, is listed with the reason. The
  * network is never checked.
  */
@@ -78,13 +79,24 @@ export class FileToolServerCatalog extends ToolServerCatalog {
     base: Pick<ToolServer, 'name' | 'tools' | 'perProject'>,
     fields: Record<string, unknown>,
   ): RemoteToolServer {
-    const { url, type, headers = {} } = fields;
+    const { url, type, headers = {}, basicAuth } = fields;
     if (typeof url !== 'string' || !isWebAddress(url)) throw new Error('"url" must be an http or https address');
     if (type !== 'http' && type !== 'sse') throw new Error('"type" must be "http" or "sse" for a server at a URL');
     if (fields['args'] !== undefined || fields['env'] !== undefined) {
       throw new Error('"args" and "env" are for a server run here, not one at a URL');
     }
-    return { ...base, kind: 'remote', type, url, headers: this.secrets('headers', 'header', headers) };
+    const sent = this.secrets('headers', 'header', headers);
+    const auth = basicAuth === undefined ? {} : { Authorization: this.basic(basicAuth) };
+    return { ...base, kind: 'remote', type, url, headers: { ...sent, ...auth } };
+  }
+
+  /** `Basic` and the user and token, each read from the variable the file names, joined by a colon in base64. */
+  private basic(fields: unknown): string {
+    const { user, token, ...rest } = this.secrets('basicAuth', 'part', fields);
+    if (user === undefined || token === undefined || Object.keys(rest).length > 0) {
+      throw new Error('"basicAuth" must name the variables holding its "user" and its "token", and nothing else');
+    }
+    return `Basic ${Buffer.from(`${user}:${token}`).toString('base64')}`;
   }
 
   /** A command with a folder in it is a path from the board's folder; a bare name is looked up on the PATH. */

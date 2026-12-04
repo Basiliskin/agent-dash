@@ -22,7 +22,8 @@ AGENT_BOARD_MAX_RUNNING=5 npm run dev
 | `AGENT_BOARD_TIME_LIMIT_MINUTES` | 45 | The time limit until you set one on the Settings page |
 | `AGENT_BOARD_STUCK_QUIET_MINUTES` | 5 | A running task looks stuck after this long without output |
 | `AGENT_BOARD_STUCK_REPEATS` | 5 | A running task looks stuck after this many identical tool calls in a row |
-| `AGENT_BOARD_ISSUE_SYNC_MINUTES` | 5 | How often GitHub issues are read; 0 turns it off |
+| `AGENT_BOARD_ISSUE_SYNC_MINUTES` | 5 | How often GitHub and Jira issues are read; 0 turns it off |
+| `JIRA_EMAIL`, `JIRA_API_TOKEN` | none | Your Atlassian account's email and API token, named by `tools/atlassian.json` ([Jira](jira.md)) |
 | `AGENT_BOARD_DATA_DIR` | `.agent-board/` | Where the board keeps its data |
 | `AGENT_BOARD_AGENTS_DIR` | `agents/` | Where agents are read from |
 | `AGENT_BOARD_TEMPLATES_DIR` | `templates/` | Where templates are read from |

@@ -581,6 +581,19 @@ const EVENTS: [BoardEvent, string][] = [
     'Created from issue #12 with builder',
   ],
   [
+    {
+      ...base,
+      at: '27',
+      type: 'card.created',
+      actor: server,
+      title: 'T',
+      goal: 'G',
+      tasks: [{ taskId: 'b', agent: 'builder', title: 'x' }],
+      issue: { number: 7, key: 'SHOP-7', url: 'https://acme.atlassian.net/browse/SHOP-7' },
+    },
+    'Created from Jira issue SHOP-7 with builder',
+  ],
+  [
     { ...base, at: '28', type: 'card.issue_changed', actor: server, title: 'Fix sign-in', goal: 'G2' },
     "Took the issue's new title and text: Fix sign-in",
   ],

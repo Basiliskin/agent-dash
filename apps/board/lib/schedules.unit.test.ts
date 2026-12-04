@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { IssueSyncView, MadeCardView, ScheduleView, WebhookView } from '@agent-board/events';
 import {
   KINDS,
+  changedIssueSettings,
   OUTCOME_LABEL,
   formatRunTime,
   issueSyncLine,
@@ -112,7 +113,7 @@ describe('sources', () => {
       ownSecret: false,
     });
     expect(hook?.detail).toContain('http://s/webhooks/build-failed');
-    expect(sync).toMatchObject({ key: 'issues', name: 'GitHub issues', when: 'Every 5 minutes', problems: [] });
+    expect(sync).toMatchObject({ key: 'issues', name: 'Issues', when: 'Every 5 minutes', problems: [] });
     expect(sync?.detail).toBeUndefined();
   });
 
@@ -175,6 +176,29 @@ describe('sources', () => {
     expect(on).toMatchObject({ when: 'Every 5 minutes', sync: { on: true, chain: 'build-check' } });
   });
 
+  it('shows a project following Jira with its issues, and one following nothing with why', () => {
+    const jira = { site: 'acme.atlassian.net', key: 'SHOP' };
+    const followed: IssueSyncView = {
+      ...issues,
+      project: 'shop',
+      projectId: 'p1',
+      jira,
+      repo: 'SHOP on acme.atlassian.net',
+      problems: [{ number: 4, key: 'SHOP-4', title: 'Fix', url: 'u', problem: 'not yours' }],
+    };
+    const [sync] = sources([], [], [followed], 'http://s');
+    expect(sync).toMatchObject({
+      sync: { projectId: 'p1', jira },
+      problems: [{ text: 'SHOP-4 Fix: not yours', url: 'u' }],
+    });
+    expect(sync?.makes).toContain('Jira issue labelled agent-board in project SHOP');
+    const [none] = sources([], [], [{ ...issues, project: 'docs', projectId: 'p2', untracked: true }], 'http://s');
+    expect(none).toMatchObject({
+      when: 'Not followed',
+      detail: expect.stringContaining('Pick a Jira project') as unknown,
+    });
+  });
+
   it('opens on the first, or the one picked while it is still there', () => {
     const all = sources([schedule], [webhook], [issues], 'http://s');
     expect(pickedSource(all, undefined)?.key).toBe('schedule:nightly');
@@ -186,10 +210,28 @@ describe('sources', () => {
   });
 });
 
+describe('changedIssueSettings', () => {
+  it('gives the settings to save, with the Jira project when one is picked, or nothing when unchanged', () => {
+    const saved = { projectId: 'p1', on: true, chain: 'build' };
+    const jira = { site: 'acme.atlassian.net', key: 'SHOP' };
+    expect(changedIssueSettings(saved, { on: true, chain: 'build' })).toBeUndefined();
+    expect(changedIssueSettings(saved, { on: true, chain: 'build', jira })).toEqual({ on: true, chain: 'build', jira });
+    expect(changedIssueSettings({ ...saved, jira }, { on: true, chain: 'build' })).toEqual({
+      on: true,
+      chain: 'build',
+    });
+    expect(changedIssueSettings({ ...saved, jira }, { on: true, chain: 'build', jira })).toBeUndefined();
+  });
+});
+
 describe('issueSyncLine', () => {
   it('says which repo was read and when, or that it has not run yet', () => {
     expect(issueSyncLine({ ...issues, repo: 'o/r' })).toBe('Not synced yet');
     expect(issueSyncLine(issues)).toBe('Not synced yet');
+    const read = { ...issues, repo: 'SHOP on acme.atlassian.net', lastSyncAt: '2026-11-16T09:05:00.000Z' };
+    expect(issueSyncLine({ ...read, jira: { site: 'acme.atlassian.net', key: 'SHOP' } })).toMatch(
+      /^Jira issues labelled agent-board in SHOP on acme\.atlassian\.net, last read /,
+    );
   });
 });
 

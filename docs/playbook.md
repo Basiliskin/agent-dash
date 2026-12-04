@@ -50,6 +50,19 @@ How a user adds it is in [Use the board from Claude](help/board-mcp.md). To try 
 
 The unit tests (`apps/mcp/lib/*.unit.test.ts`, and `apps/mcp/src/main.unit.test.ts` over an in-memory connection) need neither a server nor a build.
 
+### Trying the Jira sync
+
+How a user sets it up is in [Jira](help/jira.md). The board reaches Jira in one of two ways, both in `apps/server/src/infrastructure/jira/`: Atlassian's MCP server (`jira-mcp.ts`), or Jira's REST API with the same token when the MCP server refuses it (`jira-api.ts`). Which one it uses is worked out once for each content of `tools/atlassian.json`.
+
+- **Without Jira:** the integration tests use a fake Jira site on a local port (`fake-jira.test.ts`). It serves the REST API and the four MCP tools the board calls, from the same issues. Set `mcpRefuses` to make the board use the REST API instead, and `pageSize` to make searches return several pages. Run them with `npx vitest run --project int apps/server/src/infrastructure/jira`.
+- **With real Jira:** use a throwaway board and a test Jira project, never one with real work in it. The board only adds comments, but a labelled issue still becomes a card, and approving that card posts a comment.
+  1. Make a tools folder with only `atlassian.json` in it, as in the help article. Set `JIRA_EMAIL` and `JIRA_API_TOKEN` in the shell that starts the board.
+  2. Start with `AGENT_BOARD_DATA_DIR=<temp>/data AGENT_BOARD_AGENTS_DIR=<temp>/agents AGENT_BOARD_TOOLS_DIR=<temp>/tools PORT=4401 BOARD_PORT=4400 npm run dev`.
+  3. Make a project on the throwaway board. On the Schedules page, set its **From** to the test Jira project.
+  4. In Jira, make one issue in the test project and label it `agent-board` from the token's own account. It becomes a Backlog card at the next read, within 5 minutes; add `AGENT_BOARD_ISSUE_SYNC_MINUTES=1` in step 2 to make that a minute. To see the refusal, have another account add the label; the issue then shows on the Schedules page with why.
+  5. Delete the test issue afterwards.
+- **When it goes wrong:** the project's line on the Schedules page shows what the last read hit. A missing or broken `tools/atlassian.json`, an unset variable, or Jira's own answer such as "Jira answered 401: …" all appear there. "(through Jira's REST API: …)" after the project's name means the MCP server refused the token, and gives its reason.
+
 ## How the background sessions run
 
 These run outside the slots and the card's budget. What the user sees of them is in the help articles linked.

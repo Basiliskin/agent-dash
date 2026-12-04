@@ -145,11 +145,18 @@ export function parseDeleteBranchesBody(body: unknown): { names: string[]; confi
   return { names: names as string[], confirm };
 }
 
-/** Checks the body of `PUT /projects/:id/issues`: whether the sync is on, and the chain issue cards take. */
+/**
+ * Checks the body of `PUT /projects/:id/issues`: whether the sync is on, the chain issue cards take, and `jira`, the
+ * Jira project `{ site, key }` to follow instead of GitHub Issues, or absent or null to follow GitHub.
+ */
 export function parseProjectIssuesBody(body: unknown): ProjectIssueSettings {
   const value = asObject(body);
   if (typeof value['on'] !== 'boolean') throw new BadRequestException('on must be true or false');
-  return { on: value['on'], chain: requiredText(value, 'chain') };
+  const settings = { on: value['on'], chain: requiredText(value, 'chain') };
+  const jira = value['jira'];
+  if (jira === undefined || jira === null) return settings;
+  const fields = asObject(jira);
+  return { ...settings, jira: { site: requiredText(fields, 'site'), key: requiredText(fields, 'key') } };
 }
 
 /** The per-project tool servers the Projects page ticked on: `{ toolServers: string[] }`. */

@@ -69,13 +69,14 @@ export function initialTab(task: Pick<TaskView, 'status'>): TaskTab {
 }
 
 /**
- * Where the card came from, in words: "Issue #42", "Schedule nightly-deps", "Webhook build-failed", or
+ * Where the card came from, in words: "Issue #42", "Jira issue SHOP-7", "Schedule nightly-deps", "Webhook build-failed", or
  * "Prevention for <failed card>".
  */
 export function originText(
   card: Pick<CardDetailView, 'issue' | 'schedule' | 'webhook' | 'prevention'>,
 ): string | undefined {
-  if (card.issue) return `Issue #${String(card.issue.number)}`;
+  if (card.issue)
+    return card.issue.key === undefined ? `Issue #${String(card.issue.number)}` : `Jira issue ${card.issue.key}`;
   if (card.schedule !== undefined) return `Schedule ${card.schedule}`;
   if (card.webhook !== undefined) return `Webhook ${card.webhook}`;
   return preventionOrigin(card)?.text;

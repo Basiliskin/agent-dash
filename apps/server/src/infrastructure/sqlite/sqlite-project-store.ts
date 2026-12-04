@@ -1,5 +1,5 @@
 import type { DatabaseSync, SQLOutputValue } from 'node:sqlite';
-import type { ProjectEvent, ProjectId } from '@agent-board/events';
+import type { JiraProject, ProjectEvent, ProjectId } from '@agent-board/events';
 import { ProjectStore } from '../../application/ports.js';
 import type { Project, ProjectChange } from '../../domain/project.js';
 import { inTransaction } from './database.js';
@@ -27,12 +27,12 @@ export class SqliteProjectStore extends ProjectStore {
     inTransaction(this.db, () => {
       this.db
         .prepare(
-          `INSERT INTO projects (id, name, description, folder, archived, issues_on, issues_chain, tool_servers,
-             color, created_seq)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COUNT(*) FROM projects))
+          `INSERT INTO projects (id, name, description, folder, archived, issues_on, issues_chain, issues_jira,
+             tool_servers, color, created_seq)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COUNT(*) FROM projects))
            ON CONFLICT(id) DO UPDATE SET name = excluded.name, description = excluded.description,
              folder = excluded.folder, archived = excluded.archived, issues_on = excluded.issues_on,
-             issues_chain = excluded.issues_chain, tool_servers = excluded.tool_servers,
+             issues_chain = excluded.issues_chain, issues_jira = excluded.issues_jira, tool_servers = excluded.tool_servers,
              color = excluded.color`,
         )
         .run(
@@ -43,6 +43,7 @@ export class SqliteProjectStore extends ProjectStore {
           project.archived ? 1 : 0,
           project.issues.on ? 1 : 0,
           project.issues.chain,
+          project.issues.jira ? JSON.stringify(project.issues.jira) : null,
           JSON.stringify(project.toolServers),
           project.color ?? null,
         );
@@ -67,7 +68,11 @@ function toProject(row: Record<string, SQLOutputValue>): Project {
     description: String(row['description']),
     folder: String(row['folder']),
     archived: row['archived'] === 1,
-    issues: { on: row['issues_on'] === 1, chain: String(row['issues_chain']) },
+    issues: {
+      on: row['issues_on'] === 1,
+      chain: String(row['issues_chain']),
+      ...(typeof row['issues_jira'] === 'string' ? { jira: JSON.parse(row['issues_jira']) as JiraProject } : {}),
+    },
     toolServers: JSON.parse(String(row['tool_servers'])) as string[],
     ...(typeof row['color'] === 'string' ? { color: row['color'] } : {}),
   };

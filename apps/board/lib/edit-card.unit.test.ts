@@ -18,6 +18,9 @@ describe('textEditRefusal', () => {
     expect(textEditRefusal({ column: 'backlog', issue })).toBe(
       'This card follows its GitHub issue: edit the issue to change its title and goal',
     );
+    expect(textEditRefusal({ column: 'backlog', issue: { ...issue, key: 'SHOP-7' } })).toBe(
+      'This card follows its Jira issue: edit the issue to change its title and goal',
+    );
   });
 });
 
