@@ -11,6 +11,10 @@ Most settings are on the **Settings** page. A few are set when you start the boa
 AGENT_BOARD_MAX_RUNNING=5 npm run dev
 ```
 
+Or keep them in the board's env file, `~/.config/agent-board/env`, one `NAME=value` per line, read each time the board starts. A variable set when you start the board wins over the file. `AGENT_BOARD_ENV_FILE` points the board at another file.
+
+Keep secrets, such as `JIRA_API_TOKEN` or a webhook's `secretEnv`, in the env file. Agents run with the variables the board was started with, so a secret set that way can be read by any agent. The env file is read by the board alone, and it sits outside your repos, so it is never copied into a task's folder.
+
 | Variable | Default | What it does |
 | --- | --- | --- |
 | `PORT`, `BOARD_PORT` | 4311, 4310 | The server's and the board's ports |
@@ -23,7 +27,8 @@ AGENT_BOARD_MAX_RUNNING=5 npm run dev
 | `AGENT_BOARD_STUCK_QUIET_MINUTES` | 5 | A running task looks stuck after this long without output |
 | `AGENT_BOARD_STUCK_REPEATS` | 5 | A running task looks stuck after this many identical tool calls in a row |
 | `AGENT_BOARD_ISSUE_SYNC_MINUTES` | 5 | How often GitHub and Jira issues are read; 0 turns it off |
-| `JIRA_EMAIL`, `JIRA_API_TOKEN` | none | Your Atlassian account's email and API token, named by `tools/atlassian.json` ([Jira](jira.md)) |
+| `JIRA_EMAIL`, `JIRA_API_TOKEN` | none | Your Atlassian account's email and API token, named by `tools/atlassian.json` ([Jira](jira.md)). Keep them in the env file |
+| `AGENT_BOARD_ENV_FILE` | `~/.config/agent-board/env` | The board's env file. The default may be missing; a file named here must be there |
 | `AGENT_BOARD_DATA_DIR` | `.agent-board/` | Where the board keeps its data |
 | `AGENT_BOARD_AGENTS_DIR` | `agents/` | Where agents are read from |
 | `AGENT_BOARD_TEMPLATES_DIR` | `templates/` | Where templates are read from |

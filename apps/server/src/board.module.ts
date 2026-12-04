@@ -1,6 +1,7 @@
 import { AnswerQuestionsHandler } from './application/answer-questions.js';
 import { Module } from '@nestjs/common';
 import { CqrsModule } from '@nestjs/cqrs';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { CardAccess } from './application/card-access.js';
@@ -98,6 +99,7 @@ import { AcceptLessonHandler, DiscardLessonHandler, RedraftLessonHandler } from 
 import { SchedulerTimer } from './infrastructure/scheduler-timer.js';
 import { ClaudeCliRunner } from './infrastructure/claude/claude-cli-runner.js';
 import { loadConfig, type ServerConfig } from './infrastructure/config.js';
+import { boardEnv } from './infrastructure/env-file.js';
 import { FileAgentCatalog } from './infrastructure/file-agent-catalog.js';
 import { FileAgentInstructions } from './infrastructure/file-agent-instructions.js';
 import { DataDirWorkFolders } from './infrastructure/data-dir-work-folders.js';
@@ -115,6 +117,8 @@ import { CardsController, DEFAULT_REPO_PATH } from './interface/http/cards.contr
 import { LessonsController } from './interface/http/lessons.controller.js';
 
 export const CONFIG = Symbol('CONFIG');
+/** The variables set at start, with the board's env file under them; sessions never get it. */
+const BOARD_ENV = Symbol('BOARD_ENV');
 const DATABASE = Symbol('DATABASE');
 
 /** Wires the board's ports to their adapters. Configuration comes from the environment at boot. */
@@ -135,7 +139,8 @@ const DATABASE = Symbol('DATABASE');
     StatsController,
   ],
   providers: [
-    { provide: CONFIG, useFactory: (): ServerConfig => loadConfig(process.env) },
+    { provide: BOARD_ENV, useFactory: () => boardEnv(process.env, homedir()) },
+    { provide: CONFIG, useFactory: (env: Record<string, string | undefined>) => loadConfig(env), inject: [BOARD_ENV] },
     { provide: DATABASE, useFactory: (c: ServerConfig) => openDatabase(c.databasePath), inject: [CONFIG] },
     { provide: DEFAULT_REPO_PATH, useFactory: (c: ServerConfig) => c.defaultRepoPath, inject: [CONFIG] },
     { provide: CardStore, useFactory: (db: DatabaseSync) => new SqliteCardStore(db), inject: [DATABASE] },
@@ -229,14 +234,15 @@ const DATABASE = Symbol('DATABASE');
     ...issueProviders(CONFIG),
     {
       provide: WebhookCatalog,
-      useFactory: (c: ServerConfig) =>
-        new FileWebhookCatalog(c.webhooksDir, c.defaultRepoPath, process.env, join(c.dataDir, 'webhook-secrets')),
-      inject: [CONFIG],
+      useFactory: (c: ServerConfig, env: Record<string, string | undefined>) =>
+        new FileWebhookCatalog(c.webhooksDir, c.defaultRepoPath, env, join(c.dataDir, 'webhook-secrets')),
+      inject: [CONFIG, BOARD_ENV],
     },
     {
       provide: ToolServerCatalog,
-      useFactory: (c: ServerConfig) => new FileToolServerCatalog(c.toolsDir, c.boardDir, process.env),
-      inject: [CONFIG],
+      useFactory: (c: ServerConfig, env: Record<string, string | undefined>) =>
+        new FileToolServerCatalog(c.toolsDir, c.boardDir, env),
+      inject: [CONFIG, BOARD_ENV],
     },
     { provide: TaskPorts, useFactory: (c: ServerConfig) => new FileTaskPorts(c.dataDir), inject: [CONFIG] },
     CallWebhookHandler,

@@ -4,7 +4,7 @@ import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import type { INestApplication } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { cpSync, mkdtempSync } from 'node:fs';
+import { cpSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { AppModule } from '../../app.module.js';
@@ -17,6 +17,12 @@ export interface BootedApp {
   readonly repo: string;
   readonly dataDir: string;
   readonly agentsDir: string;
+}
+
+function emptyEnvFile(): string {
+  const file = join(mkdtempSync(join(tmpdir(), 'board-env-')), 'env');
+  writeFileSync(file, '');
+  return file;
 }
 
 const REPO_AGENTS = join(import.meta.dirname, '../../../../../agents');
@@ -39,6 +45,8 @@ export async function bootApp(
     // An empty folder, so no test picks up schedule files; a test that wants schedules passes its own.
     AGENT_BOARD_SCHEDULES_DIR: mkdtempSync(join(tmpdir(), 'board-schedules-')),
     AGENT_BOARD_WEBHOOKS_DIR: mkdtempSync(join(tmpdir(), 'board-webhooks-')),
+    // An empty env file, so no test reads the one in this machine's home folder.
+    AGENT_BOARD_ENV_FILE: emptyEnvFile(),
     CLAUDE_BIN: join(import.meta.dirname, '../../test-support/fake-claude.mjs'),
     GH_BIN: join(import.meta.dirname, '../../test-support/fake-gh.mjs'),
     ...fakeEnv,

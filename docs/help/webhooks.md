@@ -37,4 +37,4 @@ curl -X POST -H "x-agent-board-secret: $BUILD_HOOK_SECRET" -H 'content-type: app
 | 404 | No webhook has that name |
 | 422 | The webhook's file, secret or project has a problem; the Schedules page says which |
 
-A new or changed file needs no restart. A new `secretEnv` variable needs the board restarted with it set.
+A new or changed file needs no restart. A new `secretEnv` variable needs the board restarted with it set; keep it in the board's env file, which agents never get ([Server settings](server-settings.md)).

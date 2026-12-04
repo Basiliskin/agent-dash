@@ -11,7 +11,14 @@ A project can follow a Jira project instead of its repo's GitHub issues. Label a
 
 - A Jira Cloud site, such as `acme.atlassian.net`. Jira on your own server is not supported.
 - An Atlassian API token for your account, made at id.atlassian.com under **Security → API tokens**.
-- Two environment variables set when the board starts: `JIRA_EMAIL`, your Atlassian account's email, and `JIRA_API_TOKEN`, the token ([Server settings](server-settings.md)).
+- Your email and the token in the board's env file, `~/.config/agent-board/env`, read when the board starts ([Server settings](server-settings.md)):
+
+  ```sh
+  JIRA_EMAIL=you@example.com
+  JIRA_API_TOKEN=your-token
+  ```
+
+  Keep the token there rather than setting it before `npm run dev`: agents get the variables the board was started with, but never the env file's. Make the file readable by you alone with `chmod 600 ~/.config/agent-board/env`.
 - The file `tools/atlassian.json`, which tells the board how to reach Atlassian:
 
 ```json

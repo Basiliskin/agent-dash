@@ -12,7 +12,7 @@ What `.agent-board/` holds, for debugging: `board.db`, per-task `settings/`, `po
 
 ## Run
 
-`npm run dev` builds the server, then runs it and the board together. Every setting is an environment variable; the user-facing ones are in [Server settings](help/server-settings.md), and the full list with defaults is `loadConfig` in `apps/server/src/infrastructure/config.ts` (for example `AGENT_BOARD_DB`, the database file).
+`npm run dev` builds the server, then runs it and the board together. Every setting is an environment variable, or a line in the board's env file (`~/.config/agent-board/env`, which only the server reads, never its sessions); the user-facing ones are in [Server settings](help/server-settings.md), and the full list with defaults is `loadConfig` in `apps/server/src/infrastructure/config.ts` (for example `AGENT_BOARD_DB`, the database file).
 
 `npm run status` prints every card (column, chain with each task's status, failures, proposed plan edits, pull request) and the capacity line from a running server. Point it elsewhere with `SERVER_URL=http://localhost:4401`.
 
@@ -56,7 +56,7 @@ How a user sets it up is in [Jira](help/jira.md). The board reaches Jira in one 
 
 - **Without Jira:** the integration tests use a fake Jira site on a local port (`fake-jira.test.ts`). It serves the REST API and the four MCP tools the board calls, from the same issues. Set `mcpRefuses` to make the board use the REST API instead, and `pageSize` to make searches return several pages. Run them with `npx vitest run --project int apps/server/src/infrastructure/jira`.
 - **With real Jira:** use a throwaway board and a test Jira project, never one with real work in it. The board only adds comments, but a labelled issue still becomes a card, and approving that card posts a comment.
-  1. Make a tools folder with only `atlassian.json` in it, as in the help article. Set `JIRA_EMAIL` and `JIRA_API_TOKEN` in the shell that starts the board.
+  1. Make a tools folder with only `atlassian.json` in it, as in the help article. Put `JIRA_EMAIL` and `JIRA_API_TOKEN` in an env file, and add `AGENT_BOARD_ENV_FILE=<that file>` in step 2, or use the default `~/.config/agent-board/env`.
   2. Start with `AGENT_BOARD_DATA_DIR=<temp>/data AGENT_BOARD_AGENTS_DIR=<temp>/agents AGENT_BOARD_TOOLS_DIR=<temp>/tools PORT=4401 BOARD_PORT=4400 npm run dev`.
   3. Make a project on the throwaway board. On the Schedules page, set its **From** to the test Jira project.
   4. In Jira, make one issue in the test project and label it `agent-board` from the token's own account. It becomes a Backlog card at the next read, within 5 minutes; add `AGENT_BOARD_ISSUE_SYNC_MINUTES=1` in step 2 to make that a minute. To see the refusal, have another account add the label; the issue then shows on the Schedules page with why.
