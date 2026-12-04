@@ -23,12 +23,24 @@ The agent that runs a card's app and looks at it in a browser, reporting what it
 _Avoid_: Tester, QA agent
 
 **Tool server**:
-An MCP server the user lets chosen agents use, such as a headless browser. Agents get none unless their files name it. One runs on this machine (`command`) or is reached at a URL (`url`, a remote server). A per-project one (`"perProject": true`) is off until a project ticks it on; the others are board-wide, on for every card.
+An MCP server the user lets chosen agents use, such as a headless browser. Agents get none unless their files name it. The board itself also uses one to follow a project's issue tracker. One runs on this machine (`command`) or is reached at a URL (`url`, a remote server). A per-project one (`"perProject": true`) is off until a project ticks it on; the others are board-wide, on for every card.
 _Avoid_: Plugin, integration, connector
 
+**Board MCP**:
+The MCP server that lets the user drive the board from Claude on their own machine: look at cards, make one, move it to Ready, answer a card that needs you, approve. It never merges or deletes.
+_Avoid_: Tool server (that one the board gives to agents), remote control
+
 **Reviewer agent**:
-The agent that checks a card's work before the user's review.
+The agent that checks a card's work before the user's review. A blocking finding fails its task; other findings are only reported.
 _Avoid_: Review (that word is reserved for the user's decision)
+
+**Auditor agent**:
+The agent that reviews a whole project, not one card's work, for bugs, weak designs and copied code, and proposes a card for each finding it can prove. It changes no files.
+_Avoid_: Scanner, linter, guardrails auditor (that one looks only for unchecked rules)
+
+**Blocking finding**:
+A problem the reviewer agent finds that must be fixed before the user's review: a bug, a security hole or a broken project rule. Style and taste are never blocking.
+_Avoid_: Critical issue, error
 
 ### Work
 
@@ -241,11 +253,15 @@ A named way for a program on the user's machine to ask for a card, by calling th
 _Avoid_: Hook (Claude Code hooks are something else), endpoint
 
 **Trigger**:
-A schedule or a webhook: a file the user keeps that makes cards without them. The user makes, changes and deletes triggers on the Schedules page or by hand. The issue sync is not a trigger; it follows the repo's issues.
+A schedule or a webhook: a file the user keeps that makes cards without them. The user makes, changes and deletes triggers on the Schedules page or by hand. The issue sync is not a trigger; it follows an issue tracker.
 _Avoid_: Automation, rule
 
+**Issue tracker**:
+A service outside the board where the user's issues live: GitHub Issues, Jira or Linear. A project follows at most one.
+_Avoid_: Integration, connector, provider
+
 **Issue card**:
-A card made from a GitHub issue on the board's repo that carries the `agent-board` label. The issue stays the user's; the board only reads it and, on approve, comments once with the pull request.
+A card made from an issue in an issue tracker that carries the `agent-board` label. The issue stays the user's; the board only reads it and, on approve, comments once with the pull request.
 _Avoid_: Ticket, imported issue
 
 **Help article**:
