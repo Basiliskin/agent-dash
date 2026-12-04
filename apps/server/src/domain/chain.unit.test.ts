@@ -178,6 +178,42 @@ describe('finishTask', () => {
     expect(started.card.column).toBe('needs_review');
   });
 
+  it('stops the chain for review when a note has blocking findings, even with tasks left', () => {
+    const blocking = `${HANDOFF}\n## Blocking\n- The route skips the owner check. Proof: curl returned 204`;
+    const { card, events } = finishTask(runningCard(BUILD), succeeded(blocking), laterContext(), RULES);
+    expect(card.column).toBe('needs_review');
+    expect(card.tasks.map((t) => t.status)).toEqual(['done', 'pending']);
+    expect(card.tasks[0]?.handoffNote?.blocking).toEqual(['The route skips the owner check. Proof: curl returned 204']);
+    expect(events).toMatchObject([
+      { type: 'task.finished', to: 'done' },
+      { type: 'card.review_requested', reason: { kind: 'blocking_findings', taskId: 'id-2' } },
+    ]);
+  });
+
+  it('fails a task whose blocking findings come with plan edits or cards', () => {
+    const blocking = `${HANDOFF}\n## Blocking\n- A bug`;
+    const edits = finishTask(
+      asked(runningCard(BUILD)),
+      succeeded(`${blocking}\n## Plan edits\n- cancel 2. Reason: x`),
+      context(),
+      RULES,
+    );
+    expect(edits.card.tasks[0]?.failure).toEqual({
+      kind: 'plan_edit_invalid',
+      message: 'Blocking findings go alone: leave the plan edits out until the findings are fixed',
+    });
+    const cards = finishTask(
+      asked(runningCard()),
+      succeeded(`${blocking}\n## Cards\n### 1. A\nTemplate: build\nBlocked by: none\nGo`),
+      context(),
+      { ...RULES, isTemplate: () => true },
+    );
+    expect(cards.card.tasks[0]?.failure).toEqual({
+      kind: 'cards_invalid',
+      message: 'Blocking findings go alone: leave the cards out until the findings are fixed',
+    });
+  });
+
   it('refuses a card that is not Running', () => {
     expect(() => finishTask(backlogCard(), succeeded(HANDOFF), context(), RULES)).toThrow(
       'Cannot finish a task of card',

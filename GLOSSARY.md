@@ -31,7 +31,7 @@ The MCP server that lets the user drive the board from Claude on their own machi
 _Avoid_: Tool server (that one the board gives to agents), remote control
 
 **Reviewer agent**:
-The agent that checks a card's work before the user's review. A blocking finding fails its task; other findings are only reported.
+The agent that checks a card's work before the user's review. A blocking finding stops the card so the work goes back to the agent that made it; other findings are only reported.
 _Avoid_: Review (that word is reserved for the user's decision)
 
 **Auditor agent**:
@@ -39,7 +39,7 @@ The agent that reviews a whole project, not one card's work, for bugs, weak desi
 _Avoid_: Scanner, linter, guardrails auditor (that one looks only for unchecked rules)
 
 **Blocking finding**:
-A problem the reviewer agent finds that must be fixed before the user's review: a bug, a security hole or a broken project rule. Style and taste are never blocking.
+A problem the reviewer agent finds and can prove (a failing command, a test, a rule quoted) that must be fixed before the user's review: a bug, a security hole or a broken project rule. Style, taste and anything unproven are never blocking.
 _Avoid_: Critical issue, error
 
 ### Work

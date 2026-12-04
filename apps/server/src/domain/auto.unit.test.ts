@@ -8,6 +8,7 @@ import {
   autoReplyFailed,
   byAuto,
   decideAuto,
+  findingsComment,
   hasOpenPullRequest,
   saveAutoSetting,
   setCardAuto,
@@ -90,6 +91,14 @@ describe('Auto’s limits', () => {
   it('waits five seconds with Undo, and sends a failed task back twice', () => {
     expect(AUTO_WAIT_MS).toBe(5000);
     expect(AUTO_SEND_BACKS).toBe(2);
+  });
+});
+
+describe('findingsComment', () => {
+  it('numbers the findings under one line naming the agent that found them', () => {
+    expect(findingsComment('checker', ['Spills at 820 px', 'Hint unreadable\nin dark mode'])).toBe(
+      'The checker found problems that must be fixed before review:\n\n1. Spills at 820 px\n2. Hint unreadable\nin dark mode',
+    );
   });
 });
 
@@ -229,6 +238,41 @@ describe('decideAuto', () => {
     expect(decideAuto(failedCard(), gone)).toMatchObject({ why: 'You stopped this task' });
     expect(decideAuto(failedCard(), facts([FAILED_STOP], { overCostLimit: true }))).toMatchObject({
       why: 'Over its cost limit, so the server refuses a send-back',
+    });
+  });
+
+  it('sends the work back with the blocking findings as the comment, so many times for the same task', () => {
+    const note = { done: 'Reviewed', found: '-', left: '-', risks: '-', blocking: ['No owner check', 'No event'] };
+    const blocked = card({ tasks: [BUILDER, { ...REVIEWER, handoffNote: note }] });
+    const findingsStop = stop({ kind: 'blocking_findings', taskId: 'r' });
+    const comment = 'The reviewer found problems that must be fixed before review:\n\n1. No owner check\n2. No event';
+    expect(decideAuto(blocked, facts([findingsStop]))).toEqual({
+      kind: 'reply',
+      stop: 'stop-1',
+      reply: { kind: 'send_back', comment },
+      words: `Send the work back for reviewer’s blocking findings (1 of ${String(AUTO_SEND_BACKS)})`,
+    });
+    // Only Auto's send-backs at this task's findings count: not one at a failure, nor the user's own.
+    const earlier = [findingsStop, autoRejection('b'), FAILED_STOP, autoRejection('b'), findingsStop];
+    const second = decideAuto(blocked, facts([...earlier, autoRejection('b', false), findingsStop]));
+    expect(second.kind === 'reply' && second.words).toContain('(2 of 2)');
+    const twice = [findingsStop, autoRejection('b'), findingsStop, autoRejection('b'), findingsStop];
+    expect(decideAuto(blocked, facts(twice))).toMatchObject({
+      kind: 'hold',
+      why: `Auto sent the work back for reviewer’s blocking findings ${String(AUTO_SEND_BACKS)} times already`,
+    });
+    expect(decideAuto(blocked, facts([findingsStop], { overCostLimit: true }))).toMatchObject({
+      why: 'Over its cost limit, so the server refuses a send-back',
+    });
+    expect(decideAuto(card(), facts([findingsStop]))).toMatchObject({ why: 'The blocking findings are gone' });
+    const atCheckpoint = card({
+      tasks: [
+        { ...REVIEWER, handoffNote: note, checkpoint: 'fresh' },
+        { ...BUILDER, status: 'pending' },
+      ],
+    });
+    expect(decideAuto(atCheckpoint, facts([findingsStop]))).toMatchObject({
+      why: 'Checkpoints stop for you, even with Auto on',
     });
   });
 

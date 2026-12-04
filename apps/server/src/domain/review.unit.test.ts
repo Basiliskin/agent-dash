@@ -21,6 +21,7 @@ import {
   runningCard,
 } from './fixtures.test.js';
 import {
+  blockingStop,
   branchOf,
   approveCard,
   continueChain,
@@ -236,6 +237,49 @@ describe('approving plan edits', () => {
     expect(() => approveCard(before, {}, context())).toThrow('continues its chain');
     expect(taskToContinueWith(reviewCard())).toBeUndefined();
     expect(() => taskToContinueWith(runningCard())).toThrow('Cannot approve card');
+  });
+});
+
+describe('reviewing blocking findings', () => {
+  const BLOCKING = `${HANDOFF}\n## Blocking\n1. No owner check. Proof: curl returned 204`;
+  const CHECKED = [...BUILD, { agent: 'checker', title: 'Check it' }];
+
+  it('sends the findings back to the task that made the work, then reviews again', () => {
+    const card = finished(finished(runningCard(BUILD)), BLOCKING);
+    expect(blockingStop(card)?.agent).toBe('reviewer');
+    expect(taskToContinueWith(card)).toBeUndefined();
+    const { card: after, events } = rejectCard(card, 'Fix them', context(), canChangeFiles);
+    expect(after.tasks.map((t) => [t.agent, t.status])).toEqual([
+      ['builder', 'running'],
+      ['reviewer', 'pending'],
+    ]);
+    expect(events[0]).toMatchObject({ type: 'card.rejected', returnedToTaskId: card.tasks[0]?.id });
+    expect(blockingStop(after)).toBeUndefined();
+  });
+
+  it('publishes the work when the user approves it anyway at the end of the chain', () => {
+    const card = finished(finished(runningCard(BUILD)), BLOCKING);
+    expect(approveCard(card, {}, context()).card.column).toBe('done');
+  });
+
+  it('goes on to the next task when the user approves it anyway with tasks left', () => {
+    const card = finished(finished(runningCard(CHECKED)), BLOCKING);
+    expect(card.column).toBe('needs_review');
+    expect(taskToContinueWith(card)?.agent).toBe('checker');
+    const { card: after, events } = continueChain(card, WORKSPACE, laterContext());
+    expect(after.column).toBe('running');
+    expect(after.tasks.map((t) => t.status)).toEqual(['done', 'done', 'running']);
+    expect(events).toMatchObject([
+      { type: 'card.chain_continued', appliedPlanEditEventIds: [], nextTaskId: after.tasks[2]?.id },
+      { type: 'task.started', taskId: after.tasks[2]?.id },
+    ]);
+    expect(() => approveCard(card, {}, context())).toThrow('continues its chain');
+  });
+
+  it('is no stop while the card runs, after a failure, or without findings', () => {
+    expect(blockingStop(runningCard(BUILD))).toBeUndefined();
+    expect(blockingStop(finishedChain())).toBeUndefined();
+    expect(blockingStop(reviewCard('no note'))).toBeUndefined();
   });
 });
 

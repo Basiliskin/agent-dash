@@ -101,8 +101,9 @@ export interface CardOriginView {
 
 /** Why a card waits for review. */
 export interface CardReviewView {
-  reason: 'chain_finished' | 'plan_edit' | 'task_failed' | 'resume_failed' | 'checkpoint' | 'questions';
-  /** One line: the last handoff note's "done", the failure, or the proposed plan edit. */
+  reason:
+    'chain_finished' | 'plan_edit' | 'task_failed' | 'resume_failed' | 'checkpoint' | 'questions' | 'blocking_findings';
+  /** One line: the last handoff note's "done", the failure, the proposed plan edit, or the blocking findings. */
   summary: string;
   rejectsTo?: AgentName;
   /** The card waits at a checkpoint: approving needs a note, and Stop here ends the card. */
@@ -117,6 +118,15 @@ export interface CardReviewView {
   replies?: SuggestedReply[];
   /** When the card waits on a failed task: the send-back comment the server is writing or wrote for it. */
   sendBackDraft?: SendBackDraft;
+  /** When the card waits on blocking findings: each finding, and the send-back comment that carries them all. */
+  blocking?: BlockingView;
+}
+
+/** Blocking findings a card waits on, and the comment a send-back for them sends: the one Auto sends. */
+export interface BlockingView {
+  agent: AgentName;
+  findings: string[];
+  comment: string;
 }
 
 /** A checkpoint the card waits at: whose work to try and where it is. */

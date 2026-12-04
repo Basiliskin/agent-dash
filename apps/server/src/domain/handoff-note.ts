@@ -1,6 +1,9 @@
 import type { HandoffNote, ReplyAction, SuggestedReply } from '@agent-board/events';
 
-type Part = Exclude<keyof HandoffNote, 'replies'>;
+type Part = Exclude<keyof HandoffNote, 'replies' | 'blocking'>;
+
+/** The optional sections after the four parts. */
+type Extra = 'replies' | 'blocking';
 
 const PARTS: readonly Part[] = ['done', 'found', 'left', 'risks'];
 
@@ -16,6 +19,13 @@ const HEADING = /^\s*(?:#{1,6}\s*)?(?:\*\*)?\s*(done|found|left|risks)\s*(?:\*\*
  */
 const REPLIES_HEADING =
   /^\s*(?:#{1,6}\s*(?:\*\*)?\s*replies\s*:?\s*(?:\*\*)?|\*\*\s*replies\s*:?\s*\*\*|replies\s*:)\s*:?\s*$/i;
+
+/** The optional Blocking heading, alone on its line, as strict as the Replies one. */
+const BLOCKING_HEADING =
+  /^\s*(?:#{1,6}\s*(?:\*\*)?\s*blocking\s*:?\s*(?:\*\*)?|\*\*\s*blocking\s*:?\s*\*\*|blocking\s*:)\s*:?\s*$/i;
+
+/** The start of one item in a list: "- ", "* ", "1. " or "2) ". */
+const ITEM = /^\s*(?:[-*]|\d+[.)])\s+(.*)$/;
 
 /** One suggested reply: "- send back: Cap the retries at 5", "1. **Approve:** Fine as is". */
 const REPLY =
@@ -34,33 +44,61 @@ export type HandoffNoteParse = { ok: true; note: HandoffNote } | { ok: false; mi
  * replies are optional: lines that do not read as one are left out, and the note stands without them.
  */
 export function parseHandoffNote(text: string): HandoffNoteParse {
-  const { replies, ...sections } = collectSections(text);
+  const { replies, blocking, ...sections } = collectSections(text);
   if (!isComplete(sections)) return { ok: false, missing: PARTS.filter((part) => !sections[part]) };
   const read = readReplies(replies ?? '');
-  return { ok: true, note: read.length === 0 ? sections : { ...sections, replies: read } };
+  const findings = readItems(blocking ?? '');
+  return {
+    ok: true,
+    note: {
+      ...sections,
+      ...(read.length === 0 ? {} : { replies: read }),
+      ...(findings.length === 0 ? {} : { blocking: findings }),
+    },
+  };
 }
 
 function isComplete(sections: Partial<Record<Part, string>>): sections is Record<Part, string> {
   return PARTS.every((part) => sections[part]);
 }
 
-function collectSections(text: string): Partial<Record<Part | 'replies', string>> {
-  const bodies = new Map<Part | 'replies', string[]>();
-  let current: Part | 'replies' | undefined;
+function collectSections(text: string): Partial<Record<Part | Extra, string>> {
+  const bodies = new Map<Part | Extra, string[]>();
+  let current: Part | Extra | undefined;
   for (const line of text.split('\n')) {
     const heading = HEADING.exec(line);
-    if (REPLIES_HEADING.test(line)) {
-      current = 'replies';
+    const extra = extraHeading(line);
+    if (extra) {
+      current = extra;
       bodies.set(current, []);
     } else if (heading) {
       // Both groups always match when the regex does.
-      current = String(heading[1]).toLowerCase() as Part | 'replies';
+      current = String(heading[1]).toLowerCase() as Part;
       bodies.set(current, [String(heading[2])]);
     } else if (current) {
       bodies.get(current)?.push(line);
     }
   }
   return Object.fromEntries([...bodies].map(([part, body]) => [part, body.join('\n').trim()]));
+}
+
+function extraHeading(line: string): Extra | undefined {
+  if (REPLIES_HEADING.test(line)) return 'replies';
+  return BLOCKING_HEADING.test(line) ? 'blocking' : undefined;
+}
+
+/**
+ * The items of a list, each with the lines that follow it until the next item, such as a finding and its proof on
+ * the line below. Text before the first item is left out.
+ */
+function readItems(body: string): string[] {
+  const items: string[][] = [];
+  for (const line of body.split('\n')) {
+    const item = ITEM.exec(line);
+    if (item) items.push([String(item[1])]);
+    else items.at(-1)?.push(line);
+  }
+  return items.map((lines) => lines.join('\n').trim()).filter((item) => item !== '');
 }
 
 function readReplies(body: string): SuggestedReply[] {

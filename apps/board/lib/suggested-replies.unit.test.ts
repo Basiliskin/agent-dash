@@ -98,6 +98,25 @@ describe('suggestedReplies', () => {
     ]);
   });
 
+  it('sends blocking findings back first, with the comment that carries them, or approves anyway', () => {
+    const blocking: CardReviewView = {
+      reason: 'blocking_findings',
+      summary: 's',
+      rejectsTo: 'builder',
+      blocking: { agent: 'reviewer', findings: ['Bug'], comment: 'The reviewer found problems:\n\n1. Bug' },
+    };
+    const list = replies(blocking);
+    expect(short(list)).toEqual([
+      'board Send back: The reviewer found problems:\n\n1. Bug',
+      'board Approve anyway: The findings are not blocking: go on as is',
+    ]);
+    expect(list[0]).toMatchObject({ recommended: true, toast: 'Sent back to builder' });
+    expect(list[1]).toMatchObject({ call: { kind: 'approve' }, toast: 'Approved despite the findings' });
+    expect(short(replies({ reason: 'blocking_findings', summary: 's' }))).toEqual([
+      'board Approve anyway: The findings are not blocking: go on as is',
+    ]);
+  });
+
   it('answers one question with its recommended answer, another the agent gave, or leaves it to the agent', () => {
     const review: CardReviewView = {
       reason: 'questions',

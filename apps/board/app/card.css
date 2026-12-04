@@ -328,6 +328,15 @@
   color: var(--warn);
 }
 
+.handoff .blocking dd {
+  color: var(--bad);
+}
+
+.handoff .blocking ol {
+  margin: 0;
+  padding-left: 18px;
+}
+
 .details {
   display: grid;
   grid-template-columns: 90px 1fr;

@@ -16,6 +16,7 @@ import type {
 } from '@agent-board/events';
 import type { Card, Proposal, Task } from '../domain/card.js';
 import { atCheckpoint, checkpointThen, finishedCheckpoint, tryItCommand } from '../domain/checkpoint.js';
+import { findingsComment } from '../domain/auto.js';
 import { describePlanEdit } from '../domain/plan.js';
 import { describeFailure } from './card-trace.js';
 
@@ -87,23 +88,28 @@ export function reviewOf(
     .at(-1);
   if (!requested) return undefined;
   const { reason } = requested;
-  const summary =
-    reason.kind === 'chain_finished' || reason.kind === 'checkpoint'
-      ? finishedSummary(card)
-      : reason.kind === 'plan_edit'
-        ? planSummary(card, card.proposal)
-        : reason.kind === 'questions'
-          ? questionsSummary(card.tasks.find((t) => t.id === reason.taskId))
-          : failedSummary(card.tasks.find((t) => t.id === reason.taskId));
   return {
     reason: reason.kind,
-    summary,
+    summary: reviewSummary(card, reason),
     ...(rejectsTo === undefined ? {} : { rejectsTo }),
     ...checkpointWork(card, canChangeFiles),
     ...(fixableTask(card) === undefined ? {} : { fixable: true as const }),
     ...suggestionSources(card, reason),
     ...sendBackDraftOf(card, reason),
+    ...blockingOf(card, reason),
   };
+}
+
+/** The blocking findings the card waits on, with the send-back comment for them. */
+function blockingOf(
+  card: Card,
+  reason: Extract<BoardEvent, { type: 'card.review_requested' }>['reason'],
+): Pick<CardReviewView, 'blocking'> {
+  if (reason.kind !== 'blocking_findings') return {};
+  const task = card.tasks.find((t) => t.id === reason.taskId);
+  const findings = task?.handoffNote?.blocking;
+  if (task === undefined || findings === undefined) return {};
+  return { blocking: { agent: task.agent, findings: [...findings], comment: findingsComment(task.agent, findings) } };
 }
 
 /** The send-back comment the server is writing or wrote for the failed task the card waits on. */
@@ -193,6 +199,32 @@ function planSummary(card: Card, proposal: Proposal | undefined): string {
 function questionsSummary(task: Task | undefined): string {
   const count = task?.questions?.length ?? 0;
   return `${task?.agent ?? 'The agent'} asks ${String(count)} question${count === 1 ? '' : 's'}`;
+}
+
+/** One line saying why the card waits: the last note's "done", the plan edit, the questions, findings or failure. */
+function reviewSummary(card: Card, reason: Extract<BoardEvent, { type: 'card.review_requested' }>['reason']): string {
+  switch (reason.kind) {
+    case 'chain_finished':
+    case 'checkpoint':
+      return finishedSummary(card);
+    case 'plan_edit':
+      return planSummary(card, card.proposal);
+    case 'questions':
+      return questionsSummary(card.tasks.find((t) => t.id === reason.taskId));
+    case 'blocking_findings':
+      return blockingSummary(card.tasks.find((t) => t.id === reason.taskId));
+    case 'task_failed':
+    case 'resume_failed':
+      return failedSummary(card.tasks.find((t) => t.id === reason.taskId));
+  }
+}
+
+function blockingSummary(task: Task | undefined): string {
+  const findings = task?.handoffNote?.blocking ?? [];
+  const count = findings.length;
+  const more = count > 1 ? ` (+${String(count - 1)} more)` : '';
+  const problems = `${String(count)} blocking problem${count === 1 ? '' : 's'}`;
+  return `${task?.agent ?? 'The agent'} found ${problems}: ${firstLine(findings[0] ?? '')}${more}`;
 }
 
 function failedSummary(task: Task | undefined): string {

@@ -12,6 +12,7 @@ pages: settings, board
 - Questions: it sends the recommended answers.
 - Plan edits: it applies them, unless one cancels a task.
 - A failed task: it sends it back with the suggested comment, twice at most per task.
+- Blocking findings: it sends the work back with the findings, twice at most for the same review, then leaves the card to you.
 - Finished work: it approves it, which opens the pull request.
 - A pull request that conflicts: it clicks **Update from main**.
 

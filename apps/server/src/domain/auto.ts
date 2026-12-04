@@ -1,4 +1,4 @@
-import type { AutoSettingSaved, BoardEvent, EventId, ReviewRequestReason } from '@agent-board/events';
+import type { AutoSettingSaved, BoardEvent, EventId, ReviewRequestReason, TaskId } from '@agent-board/events';
 import { SERVER, USER, type Card, type Change, type EventContext, type Task } from './card.js';
 import { atCheckpoint } from './checkpoint.js';
 import { DomainError } from './domain-error.js';
@@ -69,7 +69,9 @@ export function decideAuto(card: Card, facts: AutoFacts): AutoDecision {
     if (facts.overCostLimit) return hold('Over its cost limit, so the server refuses a task to resolve the conflicts');
     return { kind: 'reply', stop: stop.id, reply: { kind: 'update_from_main' }, words: 'Update from main' };
   }
-  return replyTo(card, { stop: stop.id, reason: stop.reason }, facts);
+  const { reason } = stop;
+  if (reason.kind === 'blocking_findings') return sendFindingsBack(card, stop.id, reason.taskId, facts);
+  return replyTo(card, { stop: stop.id, reason }, facts);
 }
 
 /** The stop the card waits at: its newest review request, or a Done card's pull request that conflicts. */
@@ -149,7 +151,11 @@ export function autoMergeStopped(card: Card, history: readonly BoardEvent[]): st
   return message;
 }
 
-function replyTo(card: Card, at: { stop: EventId; reason: ReviewRequestReason }, facts: AutoFacts): AutoDecision {
+function replyTo(
+  card: Card,
+  at: { stop: EventId; reason: Exclude<ReviewRequestReason, { kind: 'blocking_findings' }> },
+  facts: AutoFacts,
+): AutoDecision {
   const { stop, reason } = at;
   const hold = (why: string): AutoDecision => ({ kind: 'hold', stop, why });
   const reply = (r: AutoReply, words: string): AutoDecision => ({ kind: 'reply', stop, reply: r, words });
@@ -172,6 +178,51 @@ function replyTo(card: Card, at: { stop: EventId; reason: ReviewRequestReason },
     case 'resume_failed':
       return sendBack(card, { stop, reason }, facts);
   }
+}
+
+/**
+ * Blocking findings go back as a send-back, with the findings as the comment, a few times at most for the same task:
+ * the work goes to the agent that made it, and the task that found them checks again after it.
+ */
+function sendFindingsBack(card: Card, stop: EventId, taskId: TaskId, facts: AutoFacts): AutoDecision {
+  const task = card.tasks.find((t) => t.id === taskId);
+  const findings = task?.handoffNote?.blocking;
+  if (task === undefined || findings === undefined)
+    return { kind: 'hold', stop, why: 'The blocking findings are gone' };
+  const sent = findingsSentBack(facts.history, task);
+  const why = findingsLeftToUser(card, task.agent, sent, facts.overCostLimit);
+  if (why !== undefined) return { kind: 'hold', stop, why };
+  const reply: AutoReply = { kind: 'send_back', comment: findingsComment(task.agent, findings) };
+  const words = `Send the work back for ${task.agent}’s blocking findings (${String(sent + 1)} of ${String(AUTO_SEND_BACKS)})`;
+  return { kind: 'reply', stop, reply, words };
+}
+
+/** Why Auto leaves blocking findings to the user: a checkpoint, the cost limit, or sent back enough already. */
+function findingsLeftToUser(card: Card, agent: string, sent: number, over: boolean): string | undefined {
+  if (atCheckpoint(card)) return 'Checkpoints stop for you, even with Auto on';
+  if (over) return 'Over its cost limit, so the server refuses a send-back';
+  if (sent < AUTO_SEND_BACKS) return undefined;
+  return `Auto sent the work back for ${agent}’s blocking findings ${String(sent)} times already`;
+}
+
+/** The send-back comment for a task's blocking findings, numbered as the agent wrote them. */
+export function findingsComment(agent: string, findings: readonly string[]): string {
+  const list = findings.map((finding, i) => `${String(i + 1)}. ${finding}`);
+  return [`The ${agent} found problems that must be fixed before review:`, '', ...list].join('\n');
+}
+
+/** How many times Auto sent the work back for this task's blocking findings: rejections answering its stops. */
+function findingsSentBack(history: readonly BoardEvent[], task: Task): number {
+  let stopOnTask = false;
+  let sent = 0;
+  for (const event of history) {
+    if (event.type === 'card.review_requested') {
+      stopOnTask = event.reason.kind === 'blocking_findings' && event.reason.taskId === task.id;
+    } else if (event.type === 'card.rejected' && event.auto === true && stopOnTask) {
+      sent += 1;
+    }
+  }
+  return sent;
 }
 
 /**

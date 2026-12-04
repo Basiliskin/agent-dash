@@ -15,7 +15,7 @@ import {
   type Workspace,
 } from './card.js';
 import { atCheckpoint, wallIndex } from './checkpoint.js';
-import { applyProposal, proposedChain, requireProposal } from './plan.js';
+import { applyProposal, proposedChain } from './plan.js';
 
 /** A task that ran, with the workspace it ran in. */
 export type WorkedTask = Task & { readonly sessionId: string; readonly worktreePath: string };
@@ -54,21 +54,34 @@ export function taskToApprove(card: Card): WorkedTask {
 }
 
 /**
- * The task approving the card starts, when the card holds plan edits that leave a task to run.
- * Otherwise approving publishes the work and the card is done.
+ * The task approving the card starts, when the card holds plan edits that leave a task to run, or stopped on blocking
+ * findings with tasks left: the user approves the work anyway. Otherwise approving publishes the work and the card
+ * is done.
  */
 export function taskToContinueWith(card: Card): Task | undefined {
   requireColumn(card, 'needs_review', 'approve');
-  if (!card.proposal) return undefined;
-  return proposedChain(card).find((t) => t.status === 'pending');
+  if (card.proposal) return proposedChain(card).find((t) => t.status === 'pending');
+  return blockingStop(card) ? card.tasks.find((t) => t.status === 'pending') : undefined;
 }
 
-/** Needs review → Running: applies the proposed plan edits and starts the next task in `workspace`. */
+/**
+ * The task whose blocking findings the card waits on: the last task that ran finished with some in its note. None
+ * while a task waits on answers.
+ */
+export function blockingStop(card: Card): Task | undefined {
+  if (card.column !== 'needs_review' || waitsOnAnswers(card)) return undefined;
+  const last = [...card.tasks].reverse().find((t) => t.status === 'done' || t.status === 'failed');
+  return last?.status === 'done' && last.handoffNote?.blocking !== undefined ? last : undefined;
+}
+
+/**
+ * Needs review → Running: applies the proposed plan edits, if any, and starts the next task in `workspace`.
+ */
 export function continueChain(card: Card, workspace: Workspace, ctx: EventContext): Change {
   const next = taskToContinueWith(card);
   if (!next) throw new DomainError(`Approving card ${card.id} does not continue its chain`);
-  const proposal = requireProposal(card);
-  const applied = applyProposal(card, ctx);
+  const proposal = card.proposal ?? { edits: [] };
+  const applied = card.proposal ? applyProposal(card, ctx) : { tasks: card.tasks, events: [] };
   const tasks = replaceTask(applied.tasks, { ...next, status: 'running', ...workspace });
   const rest = withoutProposal(card);
   return {

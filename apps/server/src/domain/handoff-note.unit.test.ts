@@ -91,4 +91,38 @@ describe('parseHandoffNote', () => {
   it('treats text with no headings as all parts missing', () => {
     expect(parseHandoffNote('All good')).toEqual({ ok: false, missing: ['done', 'found', 'left', 'risks'] });
   });
+
+  it('reads blocking findings as list items, each with the lines under it, before or after the replies', () => {
+    const text = [
+      '## Done\nX\n## Found\nY\n## Left\nZ\n## Risks\nW',
+      '## Blocking',
+      'Two problems:',
+      '1. DELETE /cards/:id skips the owner check',
+      '   Proof: curl returned 204 for another card',
+      '2) **Events** are not written',
+      '',
+      '**Replies**',
+      '- send back: Fix both',
+    ].join('\n');
+    expect(parseHandoffNote(text)).toEqual({
+      ok: true,
+      note: {
+        ...{ done: 'X', found: 'Y', left: 'Z', risks: 'W' },
+        replies: [{ action: 'send_back', text: 'Fix both' }],
+        blocking: [
+          'DELETE /cards/:id skips the owner check\n   Proof: curl returned 204 for another card',
+          '**Events** are not written',
+        ],
+      },
+    });
+  });
+
+  it('leaves blocking out when its section holds no item, and keeps a sentence starting with "Blocking" in its part', () => {
+    const parts = '## Done\nX\n## Found\nBlocking calls are gone.\n## Left\nZ\n## Risks\nW';
+    expect(parseHandoffNote(`${parts}\nBlocking:\nnone\n- \n`)).toEqual({
+      ok: true,
+      note: { done: 'X', found: 'Blocking calls are gone.', left: 'Z', risks: 'W' },
+    });
+    expect(parseHandoffNote(`${parts}\n### **Blocking:**\n* one`)).toMatchObject({ note: { blocking: ['one'] } });
+  });
 });

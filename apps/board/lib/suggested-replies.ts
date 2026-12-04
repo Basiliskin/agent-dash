@@ -58,6 +58,8 @@ const BOARD_REPLIES: Record<Exclude<CardReviewView['reason'], 'questions'>, read
     { action: 'send_back', text: 'Start again from what is already in the worktree' },
     { action: 'send_back', text: 'Keep going from where you stopped' },
   ],
+  // The send-back with the findings comes first, from the card's own findings; see `suggestedReplies`.
+  blocking_findings: [{ action: 'approve', text: 'The findings are not blocking: go on as is' }],
 };
 
 /**
@@ -73,6 +75,7 @@ export function suggestedReplies(card: ReplyCard): Reply[] {
       ? questionReplies(review.questions ?? [])
       : [
           ...(review.replies ?? []).map((r) => noteReply(card, review, r, 'agent')),
+          ...findingsReply(card, review),
           ...BOARD_REPLIES[review.reason].map((r) => noteReply(card, review, r, 'board')),
         ];
   const { over } = costRoom(card);
@@ -156,9 +159,16 @@ function noteReply(card: ReplyCard, review: CardReviewView, reply: SuggestedRepl
   return { ...base, ...done, tag: failed && reply.action !== 'send_back' ? '' : done.tag };
 }
 
-/** What approving says it does: applies plan edits, or publishes the work. */
+/** At blocking findings: the send-back that carries them all, the one Auto sends. */
+function findingsReply(card: ReplyCard, review: CardReviewView): Reply[] {
+  if (review.blocking === undefined) return [];
+  return [noteReply(card, review, { action: 'send_back', text: review.blocking.comment }, 'board')];
+}
+
+/** What approving says it does: applies plan edits, goes on past blocking findings, or publishes the work. */
 function approveWords(card: ReplyCard, review: CardReviewView): { tag: string; toast: string } {
   if (review.reason === 'plan_edit') return { tag: 'Approve plan edits', toast: 'Plan edits applied' };
+  if (review.reason === 'blocking_findings') return { tag: 'Approve anyway', toast: 'Approved despite the findings' };
   if (card.pullRequestUrl !== undefined) return { tag: 'Approve & update PR', toast: 'Pull request updated' };
   return card.work === 'repo'
     ? { tag: 'Approve & open PR', toast: 'Pull request opened' }

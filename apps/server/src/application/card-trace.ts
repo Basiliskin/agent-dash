@@ -339,22 +339,16 @@ function firstLine(text: string): string {
   return line.replace(/^\s*(?:[-*]|\d+[.)])\s+/, '').trim();
 }
 
-function reviewReason(reason: ReviewRequestReason): string {
-  switch (reason.kind) {
-    case 'chain_finished':
-      return 'the chain finished';
-    case 'plan_edit':
-      return 'plan edits to approve';
-    case 'task_failed':
-      return 'a task failed';
-    case 'resume_failed':
-      return 'a task failed after its resume';
-    case 'checkpoint':
-      return 'a checkpoint: try the work, then pass it or stop here';
-    case 'questions':
-      return 'questions for you to answer';
-  }
-}
+const REVIEW_REASONS: Record<ReviewRequestReason['kind'], string> = {
+  chain_finished: 'the chain finished',
+  plan_edit: 'plan edits to approve',
+  task_failed: 'a task failed',
+  resume_failed: 'a task failed after its resume',
+  checkpoint: 'a checkpoint: try the work, then pass it or stop here',
+  questions: 'questions for you to answer',
+  blocking_findings: 'blocking findings to send back',
+};
+const reviewReason = (reason: ReviewRequestReason): string => REVIEW_REASONS[reason.kind];
 
 /** Where a card was deleted from, when it was not the Board's Done list. */
 function deletedFrom(event: Extract<CardEvent, { type: 'card.deleted' }>): string {

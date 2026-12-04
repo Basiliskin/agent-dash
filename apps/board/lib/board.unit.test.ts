@@ -151,6 +151,8 @@ describe('moveSelection', () => {
 describe('a card’s look', () => {
   it('labels and colours why a card waits for review', () => {
     expect(reviewLabel(review('plan_edit'))).toBe('Plan change proposed');
+    expect(reviewLabel(review('blocking_findings'))).toBe('Blocking findings');
+    expect(cardTone(tile('x', 'needs_review', { review: review('blocking_findings') }))).toBe('bad');
     expect(cardTone(tile('x', 'needs_review', { review: review('task_failed') }))).toBe('bad');
     expect(cardTone(tile('x', 'running', { flag: 'paused' }))).toBe('warn');
     expect(cardTone(tile('x', 'backlog'))).toBeUndefined();

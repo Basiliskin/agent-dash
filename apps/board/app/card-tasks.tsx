@@ -103,7 +103,7 @@ export function TaskPane({ card, task, trace }: TaskPaneProps): ReactElement {
   );
 }
 
-/** What the task handed on: done, found, left and risks; or why it failed. */
+/** What the task handed on: its blocking findings first, then done, found, left and risks; or why it failed. */
 function Handoff({ task }: { task: TaskView }): ReactElement {
   const note = task.handoffNote;
   return (
@@ -116,6 +116,20 @@ function Handoff({ task }: { task: TaskView }): ReactElement {
       ))}
       {note ? (
         <dl className="handoff">
+          {note.blocking && (
+            <div className="blocking">
+              <dt>blocking</dt>
+              <dd>
+                <ol>
+                  {note.blocking.map((finding, i) => (
+                    <li key={i} className="pre">
+                      {finding}
+                    </li>
+                  ))}
+                </ol>
+              </dd>
+            </div>
+          )}
           {(['done', 'found', 'left', 'risks'] as const).map((part) => (
             <div key={part} className={part}>
               <dt>{part}</dt>

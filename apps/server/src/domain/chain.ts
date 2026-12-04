@@ -1,4 +1,11 @@
-import type { BoardEvent, CheckpointThen, PlanEdit, ProposedCard, TaskFailureReason } from '@agent-board/events';
+import type {
+  BoardEvent,
+  CheckpointThen,
+  HandoffNote,
+  PlanEdit,
+  ProposedCard,
+  TaskFailureReason,
+} from '@agent-board/events';
 import {
   SERVER,
   failed,
@@ -49,7 +56,8 @@ export interface ChainRules {
  * Ends the card's running task. A task whose agent asked questions waits on the user's answers, and the card stops
  * for them. A failed task stops the card for review, unless its agent can fix the failure and
  * has not been asked to yet in this run: then the task keeps running and the server asks it to. A finished task with plan edits
- * stops it too, with the edits as a proposal, and so does a finished checkpoint. A last task that proposed cards ends
+ * stops it too, with the edits as a proposal, and so does a task whose note has blocking findings, and a finished
+ * checkpoint. A last task that proposed cards ends
  * the chain with them waiting on the card. Otherwise the next pending task
  * starts, or, at the end of the chain, the card goes to Needs review.
  */
@@ -69,6 +77,9 @@ export function finishTask(card: Card, outcome: TaskOutcome, ctx: EventContext, 
     return stop({ ...card, tasks }, events, { kind: 'questions', taskId: task.id }, ctx);
   }
   if (ending.edits.length > 0) return propose({ card: { ...card, tasks }, events }, settled.task, ending.edits, ctx);
+  if (settled.task.handoffNote?.blocking !== undefined) {
+    return stop({ ...card, tasks }, events, { kind: 'blocking_findings', taskId: task.id }, ctx);
+  }
   const next = tasks.find((t) => t.status === 'pending');
   if (!next) return endChain({ card: { ...card, tasks }, events }, task, ending.cards, ctx);
   if (task.checkpoint !== undefined)
@@ -100,8 +111,8 @@ function settle(card: Card, outcome: TaskOutcome, rules: ChainRules & { ctx: Eve
   if (!read.ok) return fail({ kind: 'plan_edit_invalid', message: read.message });
   const misplaced = misplacedCards(card, task, proposed.cards.length, read.edits.length);
   if (misplaced) return fail({ kind: 'cards_invalid', message: misplaced });
-  const note = parseHandoffNote(read.rest);
-  if (!note.ok) return fail({ kind: 'handoff_note_incomplete', missing: note.missing });
+  const note = readNote(read.rest, proposed.cards.length, read.edits.length);
+  if (!note.ok) return fail(note.reason);
   const resolved = resolvePlanEdits(card, read.edits, {
     proposer: task.id,
     isAgent: rules.isAgent,
@@ -130,6 +141,22 @@ function settle(card: Card, outcome: TaskOutcome, rules: ChainRules & { ctx: Eve
     edits: resolved.edits.map((edit, i) => ({ edit, reason: String(read.edits[i]?.reason) })),
     cards: proposed.cards,
   };
+}
+
+/**
+ * The task's handoff note, or why it fails. Blocking findings send the work back, so a task with any may not also
+ * propose cards or plan edits: it would be unclear which comes first.
+ */
+function readNote(
+  text: string,
+  cards: number,
+  edits: number,
+): { ok: true; note: HandoffNote } | { ok: false; reason: TaskFailureReason } {
+  const note = parseHandoffNote(text);
+  if (!note.ok) return { ok: false, reason: { kind: 'handoff_note_incomplete', missing: note.missing } };
+  if (note.note.blocking === undefined || cards + edits === 0) return note;
+  const message = `Blocking findings go alone: leave the ${cards > 0 ? 'cards' : 'plan edits'} out until the findings are fixed`;
+  return { ok: false, reason: { kind: cards > 0 ? 'cards_invalid' : 'plan_edit_invalid', message } };
 }
 
 /** Why a task may not propose its cards: only the chain's last task may, and not with plan edits. */

@@ -130,6 +130,30 @@ describe('reviewOf', () => {
     expect(reviewed).not.toHaveProperty('sendBackDraft');
   });
 
+  it('carries the blocking findings the card waits on, with the send-back comment for them', () => {
+    const blocking = ['No owner check\nProof: 204', 'No event'];
+    const reviewer = { ...finished, agent: 'reviewer', handoffNote: { ...finished.handoffNote, blocking } };
+    const blocked = { ...card, tasks: [pending, reviewer] };
+    const review = reviewOf(blocked, requested({ kind: 'blocking_findings', taskId: 't2' }));
+    expect(review).toMatchObject({
+      reason: 'blocking_findings',
+      summary: 'reviewer found 2 blocking problems: No owner check (+1 more)',
+      blocking: {
+        agent: 'reviewer',
+        findings: blocking,
+        comment: `The reviewer found problems that must be fixed before review:\n\n1. No owner check\nProof: 204\n2. No event`,
+      },
+    });
+    const one = { ...card, tasks: [{ ...reviewer, handoffNote: { ...finished.handoffNote, blocking: ['Bug'] } }] };
+    expect(reviewOf(one, requested({ kind: 'blocking_findings', taskId: 't2' }))?.summary).toBe(
+      'reviewer found 1 blocking problem: Bug',
+    );
+    const gone = reviewOf(card, requested({ kind: 'blocking_findings', taskId: 'nobody' }));
+    expect(gone).toMatchObject({ summary: 'The agent found 0 blocking problems: ' });
+    expect(gone).not.toHaveProperty('blocking');
+    expect(reviewOf(blocked, requested({ kind: 'chain_finished', lastTaskId: 't2' }))).not.toHaveProperty('blocking');
+  });
+
   it('describes the first proposed plan edit with its reason', () => {
     const edit = { kind: 'cancel_task', taskId: 't1' } as const;
     const proposal = { taskId: 't2', agent: 'planner', edits: [{ eventId: 'e1', edit, reason: 'not needed' }] };

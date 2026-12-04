@@ -63,6 +63,11 @@ export interface HandoffNote {
   risks: string;
   /** Replies the agent suggests the user might give when the card stops for review after it; at most three. */
   replies?: SuggestedReply[];
+  /**
+   * Blocking findings: problems, each with its proof, that must be fixed before the user's review. A note with any
+   * stops the card so the work goes back to the agent that made it.
+   */
+  blocking?: string[];
 }
 
 /**
