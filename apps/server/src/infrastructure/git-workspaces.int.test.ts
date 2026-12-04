@@ -112,6 +112,22 @@ describe(GitWorkspaces.name, () => {
     expect(existsSync(join(spec.worktreePath, 'node_modules', 'dep', 'package.json'))).toBe(true);
   });
 
+  it('runs the install without the server variables that hold secrets', async () => {
+    const bin = mkdtempSync(join(tmpdir(), 'bin-'));
+    writeFileSync(join(bin, 'yarn'), '#!/bin/sh\n/usr/bin/env > seen-env\n');
+    chmodSync(join(bin, 'yarn'), 0o755);
+    vi.stubEnv('BOARD_SECRET', 't0k');
+    vi.stubEnv('BOARD_PLAIN', 'kept');
+    const workspaces = new GitWorkspaces(cache, bin, () => Promise.resolve(new Set(['BOARD_SECRET'])));
+    const repo = makeTestRepo({ 'package.json': '{}', 'yarn.lock': '' });
+    const spec = { repoPath: repo, ...workspaces.plan({ repoPath: repo, taskId: 't1' }) };
+    await workspaces.prepare(spec);
+    const seen = readFileSync(join(spec.worktreePath, 'seen-env'), 'utf8');
+    expect(seen).toContain('BOARD_PLAIN=kept');
+    expect(seen).not.toContain('BOARD_SECRET');
+    vi.unstubAllEnvs();
+  });
+
   it('installs with the package manager the lock file names, and only notes one that is not installed', async () => {
     const bin = mkdtempSync(join(tmpdir(), 'bin-'));
     const workspaces = new GitWorkspaces(cache, bin);

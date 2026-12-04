@@ -100,6 +100,7 @@ import { SchedulerTimer } from './infrastructure/scheduler-timer.js';
 import { ClaudeCliRunner } from './infrastructure/claude/claude-cli-runner.js';
 import { loadConfig, type ServerConfig } from './infrastructure/config.js';
 import { boardEnv } from './infrastructure/env-file.js';
+import { secretVariables } from './infrastructure/secret-variables.js';
 import { FileAgentCatalog } from './infrastructure/file-agent-catalog.js';
 import { FileAgentInstructions } from './infrastructure/file-agent-instructions.js';
 import { DataDirWorkFolders } from './infrastructure/data-dir-work-folders.js';
@@ -169,7 +170,8 @@ const DATABASE = Symbol('DATABASE');
     { provide: LiveFeed, useClass: InMemoryLiveFeed },
     {
       provide: Workspaces,
-      useFactory: (c: ServerConfig) => new GitWorkspaces(join(c.dataDir, 'npm-cache')),
+      useFactory: (c: ServerConfig) =>
+        new GitWorkspaces(join(c.dataDir, 'npm-cache'), undefined, secretVariables(c.toolsDir, c.webhooksDir)),
       inject: [CONFIG],
     },
     { provide: Publisher, useFactory: (c: ServerConfig) => new GitHubPublisher(c.ghBin), inject: [CONFIG] },
@@ -203,7 +205,12 @@ const DATABASE = Symbol('DATABASE');
     },
     {
       provide: TaskRunner,
-      useFactory: (c: ServerConfig) => new ClaudeCliRunner({ claudeBin: c.claudeBin, dataDir: c.dataDir }),
+      useFactory: (c: ServerConfig) =>
+        new ClaudeCliRunner({
+          claudeBin: c.claudeBin,
+          dataDir: c.dataDir,
+          secrets: secretVariables(c.toolsDir, c.webhooksDir),
+        }),
       inject: [CONFIG],
     },
     {

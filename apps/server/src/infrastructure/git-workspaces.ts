@@ -5,6 +5,7 @@ import { basename, dirname, join } from 'node:path';
 import { promisify } from 'node:util';
 import type { TaskId } from '@agent-board/events';
 import { Workspaces, type WorktreeSpec } from '../application/ports.js';
+import { withoutSecrets, type SecretVariables } from './secret-variables.js';
 
 const run = promisify(execFile);
 
@@ -38,6 +39,8 @@ export class GitWorkspaces extends Workspaces {
     private readonly npmCache: string,
     /** Where installs look for their package manager, in place of the server's own PATH. */
     private readonly installPath?: string,
+    /** The server variables holding secrets, which an install, running the project's own scripts, never gets. */
+    private readonly secrets?: SecretVariables,
   ) {
     super();
   }
@@ -70,7 +73,7 @@ export class GitWorkspaces extends Workspaces {
   private async install(worktreePath: string, conflicted: readonly string[]): Promise<string[]> {
     const found = INSTALLS.find(({ lock }) => existsSync(join(worktreePath, lock)));
     if (!found || conflicted.includes(found.lock)) return [];
-    const env = withoutNpmSettings(process.env);
+    const env = withoutNpmSettings(withoutSecrets(process.env, (await this.secrets?.()) ?? new Set()));
     try {
       await run(found.tool, found.args(this.npmCache), {
         cwd: worktreePath,

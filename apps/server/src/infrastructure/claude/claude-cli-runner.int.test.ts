@@ -71,6 +71,22 @@ describe(ClaudeCliRunner.name, () => {
     expect(exit).toEqual({ code: 0 });
   });
 
+  it('gives the session none of the server variables that hold secrets', async () => {
+    const record = join(mkdtempSync(join(tmpdir(), 'rec-')), 'record.json');
+    vi.stubEnv('FAKE_CLAUDE_RECORD', record);
+    vi.stubEnv('FAKE_SECRET_TOKEN', 't0k');
+    vi.stubEnv('FAKE_SECRET_OTHER', 'kept');
+    const { spec, dataDir } = await setup();
+    const secrets = () => Promise.resolve(new Set(['FAKE_SECRET_TOKEN']));
+    const runner = new ClaudeCliRunner({ claudeBin: FAKE_CLAUDE, dataDir, afterResultMs: 300, secrets });
+    await new Promise<SessionExit>((resolve) => {
+      runner.start(spec, { onLine: () => undefined, onExit: resolve });
+    });
+    const seen = JSON.parse(readFileSync(record, 'utf8')) as { env: Record<string, string> };
+    expect(seen.env).not.toHaveProperty('FAKE_SECRET_TOKEN');
+    expect(seen.env).toMatchObject({ FAKE_SECRET_OTHER: 'kept' });
+  });
+
   it('starts claude in the worktree with the isolation flags, a settings file and the agent’s git identity', async () => {
     const record = join(mkdtempSync(join(tmpdir(), 'rec-')), 'record.json');
     vi.stubEnv('FAKE_CLAUDE_RECORD', record);

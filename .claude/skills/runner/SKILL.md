@@ -65,6 +65,8 @@ The sandbox covers Bash only; Read, Write and Edit run outside it. So the profil
 
 A tool server is `tools/<name>.json`: `command`, `args`, `tools` (the only ones allowed) and `env` (each variable named by the server environment variable holding its value). The runner writes the task's MCP file with `{{port}}` and `{{outputDir}}` (`<dataDir>/tool-output/<taskId>`) filled in, and adds `mcp__<name>__<tool>` to `permissions.allow` for each listed tool; nothing else from the server is allowed under dontAsk.
 
+A session, and the dependency install run when its worktree is made, get the server's environment minus every variable a tool server file (`env`, `headers`, `basicAuth`) or webhook file (`secretEnv`) names, read afresh each time (`infrastructure/secret-variables.ts`). The board's env file (`~/.config/agent-board/env`) is never in that environment at all: only the board's settings and catalogs read it.
+
 - The MCP server runs outside the sandbox, as a child of `claude`. Treat a tool server as trusted code and keep tools that run arbitrary code (Playwright's `browser_run_code_unsafe`) out of its `tools`.
 - Playwright's `--allowed-origins` keeps the browser on the task's port, but it is not a security boundary and does not cover redirects.
 - A task whose servers use `{{port}}` gets a free port, kept in `<dataDir>/ports/<taskId>` across resumes, and named in its prompt. An app the agent starts there outlives the session and the sandbox will not let the agent kill it, so when the session ends (exit, kill, pause) the runner stops every process listening on that port.

@@ -10,6 +10,7 @@ import type { SessionExit } from '../../domain/task-outcome.js';
 import { stopListeners } from '../file-task-ports.js';
 import { NO_SERVERS, agentEnv, mcpConfig, sessionArgs, sessionSettings, sessionTools } from './session-settings.js';
 import { attachmentFolder } from '../data-dir-attachment-files.js';
+import { withoutSecrets, type SecretVariables } from '../secret-variables.js';
 
 export interface ClaudeCliRunnerOptions {
   /** The `claude` executable; tests point this at the fake. */
@@ -20,6 +21,8 @@ export interface ClaudeCliRunnerOptions {
   readonly minuteMs?: number;
   /** How long a session may keep running after its `result` before it is stopped; default 5 seconds. */
   readonly afterResultMs?: number;
+  /** The server variables holding secrets, which a session never gets. */
+  readonly secrets?: SecretVariables;
 }
 
 /** A running session, and whether its exit should be reported. */
@@ -94,6 +97,7 @@ export class ClaudeCliRunner extends TaskRunner implements OnApplicationShutdown
       ),
     );
     const mcp = await this.mcpFile(spec);
+    const env = await this.sessionEnv(agentEnv(name, folders));
     if (this.stopping) return;
     const options = {
       ...{ settingsPath, mcpConfig: mcp, tools, maxTurns },
@@ -103,7 +107,7 @@ export class ClaudeCliRunner extends TaskRunner implements OnApplicationShutdown
     const args = sessionArgs({ ...spec, ...options });
     const child = spawn(this.options.claudeBin, args, {
       cwd: spec.worktreePath,
-      env: { ...process.env, ...agentEnv(name, folders) },
+      env,
       detached: true,
       stdio: ['ignore', 'pipe', 'ignore'],
     });
@@ -120,6 +124,12 @@ export class ClaudeCliRunner extends TaskRunner implements OnApplicationShutdown
     this.sessions.set(spec.taskId, session);
     const limitMs = spec.profile.timeLimitMinutes * (this.options.minuteMs ?? 60_000);
     this.report(spec.taskId, session, listener, { limitMs, usedMs: spec.usedMs ?? 0 });
+  }
+
+  /** The server's environment without its secrets, with the agent's own variables over it. */
+  private async sessionEnv(own: Record<string, string>): Promise<NodeJS.ProcessEnv> {
+    const secrets = (await this.options.secrets?.()) ?? new Set<string>();
+    return { ...withoutSecrets(process.env, secrets), ...own };
   }
 
   private report(

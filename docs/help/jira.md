@@ -18,7 +18,7 @@ A project can follow a Jira project instead of its repo's GitHub issues. Label a
   JIRA_API_TOKEN=your-token
   ```
 
-  Keep the token there rather than setting it before `npm run dev`: agents get the variables the board was started with, but never the env file's. Make the file readable by you alone with `chmod 600 ~/.config/agent-board/env`.
+  Make the file readable by you alone with `chmod 600 ~/.config/agent-board/env`. Setting the two before `npm run dev` works too; agents get neither either way, since `tools/atlassian.json` names them as secrets.
 - The file `tools/atlassian.json`, which tells the board how to reach Atlassian:
 
 ```json
