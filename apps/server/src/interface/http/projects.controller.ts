@@ -10,6 +10,7 @@ import {
   SetProjectColorCommand,
   SetProjectIssuesCommand,
   SetProjectToolServersCommand,
+  SetProjectToolchainsCommand,
 } from '../../application/project-commands.js';
 import { BoardErrorFilter } from './board-error.filter.js';
 import {
@@ -18,6 +19,7 @@ import {
   parseProjectColorBody,
   parseProjectIssuesBody,
   parseProjectToolServersBody,
+  parseProjectToolchainsBody,
 } from './request-bodies.js';
 
 /** The projects cards work on: made, changed and archived from the board. */
@@ -72,6 +74,15 @@ export class ProjectsController {
   @Put(':id/tool-servers')
   setToolServers(@Param('id') id: string, @Body() body: unknown): Promise<ProjectView> {
     return this.commands.execute(new SetProjectToolServersCommand(id, parseProjectToolServersBody(body)));
+  }
+
+  /**
+   * Turns the project's toolchains on, `{ toolchains, buildPerTask }`. Refused for a name that is not a file in
+   * `toolchains/`. Sessions already running keep what they started with.
+   */
+  @Put(':id/toolchains')
+  setToolchains(@Param('id') id: string, @Body() body: unknown): Promise<ProjectView> {
+    return this.commands.execute(new SetProjectToolchainsCommand(id, parseProjectToolchainsBody(body)));
   }
 
   /** Picks the project's colour, `{ color: "#rrggbb" }`, or `{ color: null }` for the one worked out from its id. */

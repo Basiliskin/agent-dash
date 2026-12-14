@@ -28,12 +28,12 @@ export class SqliteProjectStore extends ProjectStore {
       this.db
         .prepare(
           `INSERT INTO projects (id, name, description, folder, archived, issues_on, issues_chain, issues_jira,
-             tool_servers, color, created_seq)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COUNT(*) FROM projects))
+             tool_servers, toolchains, build_per_task, color, created_seq)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COUNT(*) FROM projects))
            ON CONFLICT(id) DO UPDATE SET name = excluded.name, description = excluded.description,
              folder = excluded.folder, archived = excluded.archived, issues_on = excluded.issues_on,
              issues_chain = excluded.issues_chain, issues_jira = excluded.issues_jira, tool_servers = excluded.tool_servers,
-             color = excluded.color`,
+             toolchains = excluded.toolchains, build_per_task = excluded.build_per_task, color = excluded.color`,
         )
         .run(
           project.id,
@@ -45,6 +45,8 @@ export class SqliteProjectStore extends ProjectStore {
           project.issues.chain,
           project.issues.jira ? JSON.stringify(project.issues.jira) : null,
           JSON.stringify(project.toolServers),
+          JSON.stringify(project.toolchains),
+          project.buildPerTask ? 1 : 0,
           project.color ?? null,
         );
       this.db
@@ -74,6 +76,8 @@ function toProject(row: Record<string, SQLOutputValue>): Project {
       ...(typeof row['issues_jira'] === 'string' ? { jira: JSON.parse(row['issues_jira']) as JiraProject } : {}),
     },
     toolServers: JSON.parse(String(row['tool_servers'])) as string[],
+    toolchains: JSON.parse(String(row['toolchains'])) as string[],
+    buildPerTask: row['build_per_task'] === 1,
     ...(typeof row['color'] === 'string' ? { color: row['color'] } : {}),
   };
 }

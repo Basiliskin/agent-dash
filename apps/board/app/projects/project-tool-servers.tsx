@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactElement } from 'react';
 import type { ProjectView } from '@agent-board/events';
 import { tickRow, ticksToSave, toolServerRows, type ToolServerRow } from '../../lib/tool-servers';
 import { serverApi } from '../server-api';
-import { useSave } from './project-pane';
+import { TickBox, useSave } from './project-pane';
 
 interface Props {
   readonly project: ProjectView;
@@ -66,16 +66,9 @@ function ToolServerLine({ row, onTick }: { row: ToolServerRow; onTick: (on: bool
   return (
     <li className={row.kind}>
       {row.kind === 'tick' ? (
-        <label>
-          <input
-            type="checkbox"
-            checked={row.ticked}
-            onChange={(e) => {
-              onTick(e.target.checked);
-            }}
-          />
+        <TickBox on={row.ticked} onTick={onTick}>
           {row.name}
-        </label>
+        </TickBox>
       ) : (
         <span>{row.name}</span>
       )}

@@ -27,6 +27,7 @@ describe('loadConfig', () => {
       schedulesDir: join(config.defaultRepoPath, 'schedules'),
       webhooksDir: join(config.defaultRepoPath, 'webhooks'),
       toolsDir: join(config.defaultRepoPath, 'tools'),
+      toolchainsDir: join(config.defaultRepoPath, 'toolchains'),
       helpDir: join(config.defaultRepoPath, 'docs', 'help'),
       boardDir: config.defaultRepoPath,
       dataDir: join(config.defaultRepoPath, '.agent-board'),
@@ -57,6 +58,7 @@ describe('loadConfig', () => {
         AGENT_BOARD_STUCK_REPEATS: '3',
         AGENT_BOARD_ISSUE_SYNC_MINUTES: '10',
         AGENT_BOARD_TOOLS_DIR: '/tools',
+        AGENT_BOARD_TOOLCHAINS_DIR: '/toolchains',
         AGENT_BOARD_HELP_DIR: '/help',
       }),
     ).toEqual({
@@ -69,6 +71,7 @@ describe('loadConfig', () => {
       schedulesDir: '/s',
       webhooksDir: '/w',
       toolsDir: '/tools',
+      toolchainsDir: '/toolchains',
       helpDir: '/help',
       boardDir: expect.any(String) as string,
       claudeBin: '/fake',

@@ -151,6 +151,38 @@ describe(GitWorkspaces.name, () => {
     }
   });
 
+  it('runs each toolchain’s install whose lock file is there, with its variables, after the npm one', async () => {
+    const bin = mkdtempSync(join(tmpdir(), 'bin-'));
+    writeFileSync(join(bin, 'cargo'), '#!/bin/sh\necho "$@ $RUST_FLAG" > ran-cargo\n');
+    writeFileSync(join(bin, 'uv'), '#!/bin/sh\necho "lock is broken" >&2\nexit 2\n');
+    chmodSync(join(bin, 'cargo'), 0o755);
+    chmodSync(join(bin, 'uv'), 0o755);
+    const workspaces = new GitWorkspaces(cache, bin);
+    const repo = makeTestRepo({ 'Cargo.lock': '', 'uv.lock': '' });
+    const step = (toolchain: string, lock: string, command: string, env: Record<string, string> = {}) => ({
+      toolchain,
+      lock,
+      command,
+      args: ['fetch'],
+      env,
+    });
+    const spec = {
+      repoPath: repo,
+      ...workspaces.plan({ repoPath: repo, taskId: 't1' }),
+      installs: [
+        step('rust', 'Cargo.lock', 'cargo', { RUST_FLAG: 'on' }),
+        step('python-uv', 'uv.lock', 'uv'),
+        step('go', 'go.sum', 'go'),
+        step('dart', 'Cargo.lock', 'dart-not-here'),
+      ],
+    };
+    await expect(workspaces.prepare(spec)).resolves.toEqual([
+      "`uv fetch` failed, so uv.lock's dependencies may be missing: lock is broken",
+      "Cargo.lock found but dart-not-here is not installed; the dart toolchain's install did not run.",
+    ]);
+    expect(readFileSync(join(spec.worktreePath, 'ran-cargo'), 'utf8')).toBe('fetch on\n');
+  });
+
   it('copies the repo’s git-ignored .env files into the worktree, but none from node_modules', async () => {
     const repo = makeTestRepo({ '.gitignore': '.env\n.env.local\nnode_modules/\n', '.env.example': 'A=example\n' });
     writeFileSync(join(repo, '.env'), 'A=1\n');

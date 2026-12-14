@@ -17,6 +17,10 @@ import {
   SetProjectToolServersHandler,
   GetToolServersHandler,
   GetToolServersQuery,
+  GetToolchainsHandler,
+  GetToolchainsQuery,
+  SetProjectToolchainsCommand,
+  SetProjectToolchainsHandler,
 } from './project-commands.js';
 
 const SHOP = { name: 'tiny-shop', description: '', folder: '/code/shop' };
@@ -31,6 +35,8 @@ describe('project commands', () => {
       archived: false,
       issues: { on: true, chain: 'build' },
       toolServers: [],
+      toolchains: [],
+      buildPerTask: false,
       cards: 0,
       openCards: 0,
     });
@@ -74,6 +80,29 @@ describe('project commands', () => {
       'tools/playwright.json is not a per-project tool server',
     );
     expect(app.projects.get(made.id).toolServers).toEqual(['db']);
+  });
+
+  it('lists the toolchain files and turns a project’s toolchains on, refusing a name with no file', async () => {
+    const app = fakeApp();
+    const made = await app.projects.create(SHOP);
+    app.toolchains.files = [
+      { name: 'rust', toolchain: { name: 'rust', read: [], write: [], websites: [], env: {} } },
+      { name: 'broken', problem: 'it is not JSON' },
+    ];
+    expect(new GetToolchainsQuery()).toBeInstanceOf(GetToolchainsQuery);
+    expect(await new GetToolchainsHandler(app.toolchains).execute()).toEqual([
+      { name: 'rust' },
+      { name: 'broken', problem: 'it is not JSON' },
+    ]);
+    const handler = new SetProjectToolchainsHandler(app.projects, app.toolchains);
+    const set = await handler.execute(
+      new SetProjectToolchainsCommand(made.id, { toolchains: ['rust'], buildPerTask: true }),
+    );
+    expect(set).toMatchObject({ toolchains: ['rust'], buildPerTask: true });
+    await expect(
+      handler.execute(new SetProjectToolchainsCommand(made.id, { toolchains: ['go'], buildPerTask: true })),
+    ).rejects.toThrow('There is no toolchain file toolchains/go.json');
+    expect(app.projects.get(made.id)).toMatchObject({ toolchains: ['rust'], buildPerTask: true });
   });
 
   it('picks a project’s colour and goes back to the worked-out one', async () => {

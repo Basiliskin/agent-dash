@@ -18,6 +18,7 @@ import { LimitsController } from './interface/http/limits.controller.js';
 import { WorkPlaces } from './application/work-places.js';
 import { archiveProviders } from './archive.module.js';
 import { sessionProviders } from './sessions.module.js';
+import { toolchainProviders } from './toolchains.module.js';
 import { GetBoardHandler, GetCardHandler, GetCardTraceHandler } from './application/card-queries.js';
 import { ListCardFilesHandler, ReadCardFileHandler } from './application/card-files.js';
 import { KillTaskHandler, PauseTaskHandler, ResumeTaskHandler } from './application/control-task.js';
@@ -183,6 +184,7 @@ const DATABASE = Symbol('DATABASE');
     ...archiveProviders(),
     ...reviewProviders(),
     ...sessionProviders(CONFIG),
+    ...toolchainProviders(CONFIG),
     {
       provide: WorkFolders,
       useFactory: (c: ServerConfig) => new DataDirWorkFolders(join(c.dataDir, 'work')),

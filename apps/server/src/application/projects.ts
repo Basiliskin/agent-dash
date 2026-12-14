@@ -9,6 +9,7 @@ import {
   setProjectColor,
   setProjectIssues,
   setProjectToolServers,
+  setProjectToolchains,
   type Project,
   type ProjectChange,
 } from '../domain/project.js';
@@ -93,7 +94,8 @@ export class Projects implements OnModuleInit {
     // A card deleted for good no longer counts; an archived one still does.
     const own = this.cards.all().filter((c) => c.projectId === project.id && c.away?.kind !== 'deleted');
     const openCards = own.filter((c) => c.column !== 'done').length;
-    return { ...project, toolServers: [...project.toolServers], cards: own.length, openCards };
+    const lists = { toolServers: [...project.toolServers], toolchains: [...project.toolchains] };
+    return { ...project, ...lists, cards: own.length, openCards };
   }
 
   async create(fields: ProjectFields): Promise<Project> {
@@ -127,6 +129,17 @@ export class Projects implements OnModuleInit {
   /** Ticks the project's per-project tool servers on; `perProject` names those in `tools/` now. */
   setToolServers(id: ProjectId, ticked: readonly string[], perProject: readonly string[]): Project {
     const change = setProjectToolServers(this.get(id), ticked, perProject, this.cards.context());
+    this.store.save(change);
+    return change.project;
+  }
+
+  /** Turns the project's toolchains on or off; `known` names those in `toolchains/` now. */
+  setToolchains(
+    id: ProjectId,
+    input: { readonly toolchains: readonly string[]; readonly buildPerTask: boolean },
+    known: readonly string[],
+  ): Project {
+    const change = setProjectToolchains(this.get(id), input, known, this.cards.context());
     this.store.save(change);
     return change.project;
   }

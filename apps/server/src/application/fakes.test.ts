@@ -42,6 +42,7 @@ import type {
   Template,
   WorktreeSpec,
 } from './ports.js';
+import { ToolchainCatalog, type ToolchainFile } from './toolchain-ports.js';
 import { ToolServerCatalog, type ToolServerFile } from './tool-server-ports.js';
 import { NOTHING_SAVED, type LimitsChange, type SavedLimits } from '../domain/limits.js';
 import {
@@ -381,6 +382,14 @@ export class InMemoryLimitStore extends LimitStore {
 export class FakeToolServers extends ToolServerCatalog {
   files: ToolServerFile[] = [];
   list(): Promise<ToolServerFile[]> {
+    return Promise.resolve(this.files);
+  }
+}
+
+/** Toolchain files, none until a test adds them. */
+export class FakeToolchains extends ToolchainCatalog {
+  files: ToolchainFile[] = [];
+  list(): Promise<ToolchainFile[]> {
     return Promise.resolve(this.files);
   }
 }
@@ -728,6 +737,7 @@ export interface FakeApp {
   readonly repos: FakeRepoCheck;
   readonly projects: Projects;
   readonly toolServers: FakeToolServers;
+  readonly toolchains: FakeToolchains;
   readonly ports: FakeTaskPorts;
   readonly chains: ChainPicker;
   readonly attachmentFiles: FakeAttachmentFiles;
@@ -755,11 +765,17 @@ export function fakeApp(): FakeApp {
   const repos = new FakeRepoCheck();
   const projects = new Projects(projectStore, cards, repos, new StartRepo('/repo'));
   const toolServers = new FakeToolServers();
+  const toolchains = new FakeToolchains();
   const ports = new FakeTaskPorts();
   const attachmentFiles = new FakeAttachmentFiles();
   const attachments = new Attachments(attachmentFiles);
   const catalogs = new Catalogs(agents, templates);
-  const briefs = new TaskBriefs(catalogs, new CardBackground(projectStore, attachmentFiles, store), toolServers, ports);
+  const briefs = new TaskBriefs(
+    catalogs,
+    new CardBackground(projectStore, attachmentFiles, store, toolchains),
+    toolServers,
+    ports,
+  );
   const launcher = new TaskLauncher(policy, briefs, runner, session);
   const scheduler = new TaskScheduler(cards, log, launcher, new SchedulingSettings(2, 0.8));
   const watch = new TaskWatch(cards, log, new StuckSettings(5, 3), cost);
@@ -789,6 +805,7 @@ export function fakeApp(): FakeApp {
       repos,
       projects,
       toolServers,
+      toolchains,
       ports,
       chains,
       attachmentFiles,

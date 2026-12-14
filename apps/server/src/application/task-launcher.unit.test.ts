@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createCard, moveCardToReady, nextTask, startCard, type Card } from '../domain/card.js';
 import { workedTask } from '../domain/review.js';
 import { fakeApp, type FakeApp } from './fakes.test.js';
+import type { Toolchain } from './toolchain-ports.js';
 import type { ToolServer } from './tool-server-ports.js';
 import { CardBackground, TaskBriefs, TaskLauncher } from './task-launcher.js';
 
@@ -253,10 +254,81 @@ describe('a task whose agent has tool servers', () => {
   });
 });
 
+describe('a task whose project turned toolchains on', () => {
+  const rust: Toolchain = {
+    name: 'rust',
+    read: ['/home/me/.cargo/bin'],
+    write: ['/home/me/.cargo/registry'],
+    websites: ['crates.io'],
+    env: { RUST_BACKTRACE: '1' },
+    install: { lock: 'Cargo.lock', command: 'cargo', args: ['fetch'] },
+    buildFolder: { variable: 'CARGO_TARGET_DIR', shared: '/home/me/.cache/cargo-target', perTask: 'target' },
+  };
+
+  async function projectCard(app: FakeApp, buildPerTask: boolean): Promise<Card> {
+    app.toolchains.files = [{ name: 'rust', toolchain: rust }];
+    const project = await app.projects.create({ name: 'shop', description: '', folder: '/repo' });
+    app.projects.setToolchains(project.id, { toolchains: ['rust'], buildPerTask }, ['rust']);
+    return { ...runningCard(app), projectId: project.id };
+  }
+
+  it('installs before the session, which may use the toolchain’s folders, websites and shared build folder', async () => {
+    const app = fakeApp();
+    const card = await projectCard(app, false);
+    const task = workedTask(card.tasks[0] ?? nextTask(card));
+    await app.launcher.launch(card, task);
+    expect(app.workspaces.prepared[0]?.installs).toEqual([
+      { lock: 'Cargo.lock', command: 'cargo', args: ['fetch'], toolchain: 'rust', env: { RUST_BACKTRACE: '1' } },
+    ]);
+    const access = {
+      read: ['/home/me/.cargo/bin'],
+      write: ['/home/me/.cargo/registry', '/home/me/.cache/cargo-target'],
+      websites: ['crates.io'],
+      env: { RUST_BACKTRACE: '1', CARGO_TARGET_DIR: '/home/me/.cache/cargo-target' },
+    };
+    expect(app.runner.started[0]?.spec.toolchain).toEqual(access);
+    await app.launcher.resume(card, task, 'Go on');
+    expect(app.runner.started[1]?.spec.toolchain).toEqual(access);
+  });
+
+  it('builds inside the task’s worktree when the project builds per task', async () => {
+    const app = fakeApp();
+    const card = await projectCard(app, true);
+    const task = workedTask(card.tasks[0] ?? nextTask(card));
+    await app.launcher.launch(card, task);
+    expect(app.runner.started[0]?.spec.toolchain?.env).toEqual({
+      RUST_BACKTRACE: '1',
+      CARGO_TARGET_DIR: `${task.worktreePath}/target`,
+    });
+  });
+
+  it('does not start when a toolchain the project turned on cannot be used, and says why', async () => {
+    const app = fakeApp();
+    const card = await projectCard(app, false);
+    app.toolchains.files = [{ name: 'rust', problem: 'it is not JSON' }];
+    await app.launcher.launch(card, workedTask(card.tasks[0] ?? nextTask(card)));
+    expect(app.runner.started).toEqual([]);
+    expect(app.workspaces.prepared).toEqual([]);
+    expect(app.store.get(card.id)?.tasks[0]?.failure).toEqual({
+      kind: 'session_error',
+      message: "Could not start the task: Error: The project's toolchain rust cannot be used: it is not JSON",
+    });
+  });
+
+  it('opens nothing and installs nothing for a project with no toolchains', async () => {
+    const app = fakeApp();
+    const project = await app.projects.create({ name: 'shop', description: '', folder: '/repo' });
+    const card = { ...runningCard(app), projectId: project.id };
+    await app.launcher.launch(card, workedTask(card.tasks[0] ?? nextTask(card)));
+    expect(app.workspaces.prepared[0]).not.toHaveProperty('installs');
+    expect(app.runner.started[0]?.spec).not.toHaveProperty('toolchain');
+  });
+});
+
 describe(CardBackground.name, () => {
   it('tells every task where the card’s files are kept, and the card’s project when it has one', () => {
     const app = fakeApp();
-    const background = new CardBackground(app.projectStore, app.attachmentFiles, app.store);
+    const background = new CardBackground(app.projectStore, app.attachmentFiles, app.store, app.toolchains);
     const card = createCard(
       { title: 'T', goal: 'G', work: { kind: 'general' }, tasks: [{ agent: 'builder', title: 'T' }] },
       app.cards.context(),

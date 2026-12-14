@@ -8,6 +8,7 @@ import {
   setProjectColor,
   setProjectIssues,
   setProjectToolServers,
+  setProjectToolchains,
 } from '../../domain/project.js';
 import { openDatabase } from './database.js';
 import { SqliteCardStore } from './sqlite-card-store.js';
@@ -55,6 +56,20 @@ describe(SqliteProjectStore.name, () => {
       'project.color_set',
       'project.color_set',
     ]);
+  });
+
+  it('keeps the toolchains a project turned on and its build folder choice, with their event', () => {
+    const store = new SqliteProjectStore(openDatabase(':memory:'));
+    const made = createProject(SHOP, context());
+    store.save(made);
+    expect(store.get(made.project.id)).toMatchObject({ toolchains: [], buildPerTask: false });
+    store.save(setProjectToolchains(made.project, { toolchains: ['rust'], buildPerTask: true }, ['rust'], context()));
+    expect(store.get(made.project.id)).toMatchObject({ toolchains: ['rust'], buildPerTask: true });
+    expect(store.history(made.project.id).at(-1)).toMatchObject({
+      type: 'project.toolchains_set',
+      toolchains: ['rust'],
+      buildPerTask: true,
+    });
   });
 
   it('keeps the Jira project a project follows, and forgets it once it follows GitHub again', () => {

@@ -1,0 +1,14 @@
+{
+  "description": "Rust with cargo and rustup. Agents run your cargo and use your crate cache; they cannot change cargo itself or read your crates.io token.",
+  "read": ["~/.cargo/bin", "~/.cargo/config.toml", "~/.cargo/env", "~/.rustup"],
+  "write": [
+    "~/.cargo/registry",
+    "~/.cargo/git",
+    "~/.cargo/.package-cache",
+    "~/.cargo/.package-cache-mutate",
+    "~/.cargo/.global-cache"
+  ],
+  "websites": ["crates.io", "index.crates.io", "static.crates.io"],
+  "install": { "lock": "Cargo.lock", "command": ["cargo", "fetch", "--locked"] },
+  "buildFolder": { "variable": "CARGO_TARGET_DIR", "shared": "~/.cache/cargo-target", "perTask": "target" }
+}

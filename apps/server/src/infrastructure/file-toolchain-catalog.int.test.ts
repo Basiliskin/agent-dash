@@ -1,0 +1,93 @@
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { FileToolchainCatalog } from './file-toolchain-catalog.js';
+
+function folder(files: Record<string, string>): string {
+  const dir = mkdtempSync(join(tmpdir(), 'toolchains-'));
+  for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text);
+  return dir;
+}
+
+const HOME = '/Users/me';
+const file = (fields: object) => JSON.stringify(fields);
+
+async function problemOf(fields: unknown): Promise<string | undefined> {
+  const [listed] = await new FileToolchainCatalog(folder({ 't.json': JSON.stringify(fields) }), HOME).list();
+  return listed && 'problem' in listed ? listed.problem : undefined;
+}
+
+describe(FileToolchainCatalog.name, () => {
+  it('reads each toolchain with ~/ as the home folder, sorted by name, skipping other files', async () => {
+    const dir = folder({
+      'rust.json': file({
+        description: 'Rust',
+        read: ['~/.cargo/bin', '/opt/rust/'],
+        write: ['~/.cargo/registry'],
+        websites: ['crates.io'],
+        env: { RUST_BACKTRACE: '1' },
+        install: { lock: 'Cargo.lock', command: ['cargo', 'fetch', '--locked'] },
+        buildFolder: { variable: 'CARGO_TARGET_DIR', shared: '~/.cache/cargo-target', perTask: 'target' },
+      }),
+      'bare.json': file({}),
+      'notes.txt': 'not a toolchain',
+      'Bad Name.json': file({}),
+    });
+    expect(await new FileToolchainCatalog(dir, HOME).list()).toEqual([
+      { name: 'bare', toolchain: { name: 'bare', read: [], write: [], websites: [], env: {} } },
+      {
+        name: 'rust',
+        toolchain: {
+          name: 'rust',
+          description: 'Rust',
+          read: ['/Users/me/.cargo/bin', '/opt/rust'],
+          write: ['/Users/me/.cargo/registry'],
+          websites: ['crates.io'],
+          env: { RUST_BACKTRACE: '1' },
+          install: { lock: 'Cargo.lock', command: 'cargo', args: ['fetch', '--locked'] },
+          buildFolder: { variable: 'CARGO_TARGET_DIR', shared: '/Users/me/.cache/cargo-target', perTask: 'target' },
+        },
+      },
+    ]);
+  });
+
+  it('lists a file it cannot use with the reason, and nothing for a missing folder', async () => {
+    expect(await new FileToolchainCatalog(folder({ 'x.json': '{' }), HOME).list()).toMatchObject([
+      { name: 'x', problem: expect.stringContaining('it is not JSON') as string },
+    ]);
+    expect(await new FileToolchainCatalog('/no/such/folder', HOME).list()).toEqual([]);
+    expect(await problemOf([])).toBe('it must be an object');
+    expect(await problemOf({ description: 3 })).toBe('"description" must be text');
+    expect(await problemOf({ read: 'x' })).toBe('"read" must be a list of folders');
+    expect(await problemOf({ write: ['cache'] })).toBe('"write" has cache: a folder must be absolute or start with ~/');
+    expect(await problemOf({ websites: ['https://crates.io'] })).toContain('"websites" must be a list of host names');
+    expect(await problemOf({ env: { 'NOT A NAME': 'x' } })).toBe('"env" must map each variable name to its text');
+    expect(await problemOf({ env: [] })).toBe('"env" must be an object');
+  });
+
+  it('refuses a folder that holds the whole home folder: a toolchain names what it opens', async () => {
+    for (const path of ['~/', '~/.', '/Users', '/', '/Users/me/']) {
+      expect(await problemOf({ read: [path] })).toContain('which holds the whole home folder');
+    }
+    expect(await problemOf({ read: ['/Users/meow'] })).toBeUndefined();
+  });
+
+  it('refuses an install or build folder it cannot run or place', async () => {
+    const lock = 'the lock file at the top of the repo';
+    expect(await problemOf({ install: { lock: 'ui/package-lock.json', command: ['npm'] } })).toContain(lock);
+    expect(await problemOf({ install: { lock: 'Cargo.lock', command: [] } })).toContain('"install" needs "command"');
+    expect(await problemOf({ install: { lock: 'Cargo.lock', command: [''] } })).toContain('"install" needs "command"');
+    const build = { variable: 'CARGO_TARGET_DIR', shared: '~/.cache/t', perTask: 'target' };
+    expect(await problemOf({ buildFolder: { ...build, variable: '1X' } })).toContain('needs "variable"');
+    expect(await problemOf({ buildFolder: { ...build, shared: 3 } })).toContain('needs "shared"');
+    for (const perTask of ['', '/tmp/t', '../t', 3]) {
+      expect(await problemOf({ buildFolder: { ...build, perTask } })).toContain('needs "perTask"');
+    }
+  });
+
+  it('reads the board’s own toolchains without a problem', async () => {
+    const files = await new FileToolchainCatalog(resolve(import.meta.dirname, '../../../../toolchains'), HOME).list();
+    expect(files.map((f) => ('problem' in f ? f.problem : f.name))).toEqual(['python-uv', 'rust']);
+  });
+});

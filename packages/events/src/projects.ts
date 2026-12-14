@@ -63,6 +63,16 @@ export interface ProjectToolServersSet extends ProjectEventBase<'project.tool_se
 }
 
 /**
+ * The user turned the project's toolchains on or off on the Projects page (`toolchains/<name>.json`): the language
+ * tools its cards' agents may use. `buildPerTask` gives each task its own build folder instead of the toolchain's
+ * shared one.
+ */
+export interface ProjectToolchainsSet extends ProjectEventBase<'project.toolchains_set'> {
+  toolchains: string[];
+  buildPerTask: boolean;
+}
+
+/**
  * The user picked the project's colour on the Projects page, `#rrggbb`, or `null` to go back to the colour the board
  * works out from the project's id. The colour marks the project's cards and its place in the sidebar.
  */
@@ -91,6 +101,7 @@ export type ProjectEvent =
   | ProjectRestored
   | ProjectIssuesSet
   | ProjectToolServersSet
+  | ProjectToolchainsSet
   | ProjectColorSet
   | ProjectBranchesDeleted;
 
@@ -101,6 +112,10 @@ export interface ProjectView extends ProjectFields {
   issues: ProjectIssueSettings;
   /** The per-project tool servers ticked on, by name; a name whose file is gone or is no longer per-project stays until the next save. */
   toolServers: string[];
+  /** The toolchains turned on, by name; a name whose file is gone stays until the next save. */
+  toolchains: string[];
+  /** Each task builds in its own folder instead of the toolchain's shared one. */
+  buildPerTask: boolean;
   /** The colour the user picked, `#rrggbb`; absent while the board works one out from the id. */
   color?: string;
   /** How many cards the project has, Done included. */
@@ -116,6 +131,15 @@ export interface ToolServerView {
   perProject: boolean;
   /** Reached at a URL rather than run on this machine. */
   remote?: true;
+  /** Why the file cannot be used. */
+  problem?: string;
+}
+
+/** One file in `toolchains/`, as the Projects page's picker lists it. */
+export interface ToolchainView {
+  name: string;
+  /** What the toolchain is for, from its file. */
+  description?: string;
   /** Why the file cannot be used. */
   problem?: string;
 }

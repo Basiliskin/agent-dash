@@ -35,5 +35,6 @@ Keep secrets, such as `JIRA_API_TOKEN` or a webhook's `secretEnv`, in the env fi
 | `AGENT_BOARD_SCHEDULES_DIR` | `schedules/` | Where schedules are read from |
 | `AGENT_BOARD_WEBHOOKS_DIR` | `webhooks/` | Where webhooks are read from |
 | `AGENT_BOARD_TOOLS_DIR` | `tools/` | Where tool servers are read from. A variable a tool server's file names must be set here too, or the board shows a problem with that tool server |
+| `AGENT_BOARD_TOOLCHAINS_DIR` | `toolchains/` | Where toolchains are read from |
 | `AGENT_BOARD_HELP_DIR` | `docs/help/` | Where these help articles are read from |
 | `CLAUDE_BIN`, `GH_BIN` | `claude`, `gh` | The CLIs the board calls |

@@ -15,6 +15,7 @@ import {
   parseProjectBody,
   parseProjectIssuesBody,
   parseProjectToolServersBody,
+  parseProjectToolchainsBody,
   parseProjectColorBody,
   parseRejectCardBody,
   parseScheduleBody,
@@ -236,6 +237,19 @@ describe('parseProjectToolServersBody', () => {
     expect(parseProjectToolServersBody({ toolServers: [] })).toEqual([]);
     expect(() => parseProjectToolServersBody({ toolServers: [1] })).toThrow('toolServers must be a list');
     expect(() => parseProjectToolServersBody({})).toThrow('toolServers must be a list');
+  });
+});
+
+describe('parseProjectToolchainsBody', () => {
+  it('takes the toolchain names and the build folder choice, refusing anything else', () => {
+    expect(parseProjectToolchainsBody({ toolchains: ['rust'], buildPerTask: true })).toEqual({
+      toolchains: ['rust'],
+      buildPerTask: true,
+    });
+    expect(() => parseProjectToolchainsBody({ toolchains: [1], buildPerTask: false })).toThrow(
+      'toolchains must be a list',
+    );
+    expect(() => parseProjectToolchainsBody({ toolchains: [] })).toThrow('buildPerTask must be true or false');
   });
 });
 

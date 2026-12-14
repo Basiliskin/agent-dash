@@ -36,6 +36,8 @@ function project(id: string, name: string, more: Partial<ProjectView> = {}): Pro
     archived: false,
     issues: { on: false, chain: 'build' },
     toolServers: [],
+    toolchains: [],
+    buildPerTask: false,
     cards: 0,
     openCards: 0,
     ...more,

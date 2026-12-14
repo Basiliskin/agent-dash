@@ -162,7 +162,7 @@ describe(TaskBriefs.name, () => {
     app.agents.makesCards.add('investigator');
     const briefs = new TaskBriefs(
       new Catalogs(app.agents, app.templates),
-      new CardBackground(app.projectStore, app.attachmentFiles, app.store),
+      new CardBackground(app.projectStore, app.attachmentFiles, app.store, app.toolchains),
       app.toolServers,
       app.ports,
     );
@@ -181,7 +181,7 @@ describe(TaskBriefs.name, () => {
     app.agents.findings.add('investigator');
     const briefs = new TaskBriefs(
       new Catalogs(app.agents, app.templates),
-      new CardBackground(app.projectStore, app.attachmentFiles, app.store),
+      new CardBackground(app.projectStore, app.attachmentFiles, app.store, app.toolchains),
       app.toolServers,
       app.ports,
     );

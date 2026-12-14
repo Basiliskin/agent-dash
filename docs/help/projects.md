@@ -29,6 +29,21 @@ Projects are archived, never deleted, so the cards that worked in them keep thei
 
 Some tool servers are meant for one project only, such as a database. Those are off until you tick them on in the project's **Tool servers** section. Every other tool server is on for every card whose agent uses it. See [Agents and templates](agents.md).
 
+## Toolchains
+
+A card's agents work in a sandbox that keeps them out of your home folder. To build and test a project in another language, such as Rust or Python, tick its toolchain in the project's **Toolchains** section and save. Each toolchain is a file in `toolchains/` that names what its agents need:
+
+- the folders where the language's programs live, which they may read but never change, such as `~/.cargo/bin`;
+- the download caches and build folder they may write, such as `~/.cargo/registry`;
+- the websites they may reach to download packages, such as crates.io;
+- the install the board runs in each new worktree before the agent starts, such as `cargo fetch` when the repo has a `Cargo.lock`. It runs outside the sandbox, like `npm ci`. When the program is missing or the install fails, the task still starts and its first event says why.
+
+The board ships `rust` and `python-uv`. Every other folder in your home folder, such as `~/.ssh` or `~/.npmrc`, stays closed whatever you tick. A toolchain the board cannot read shows its problem, and a task whose project ticked it does not start until you fix the file.
+
+**Build folder per task:** by default, every task of a project builds in one shared folder, such as Rust's `~/.cache/cargo-target`, to save disk space. Tick this to give each task its own build folder inside its worktree: cards that run at once no longer wait on each other, but each takes its own disk space.
+
+A change applies from each task's next session.
+
 ## Branches
 
 Each project's **Branches** table lists the branches tasks left behind and lets you delete the safe ones. See [Cleaning up](cleaning-up.md).

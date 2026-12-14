@@ -5,6 +5,7 @@ import { basename, dirname, join } from 'node:path';
 import { promisify } from 'node:util';
 import type { TaskId } from '@agent-board/events';
 import { Workspaces, type WorktreeSpec } from '../application/ports.js';
+import type { InstallStep } from '../application/toolchain-ports.js';
 import { withoutSecrets, type SecretVariables } from './secret-variables.js';
 
 const run = promisify(execFile);
@@ -32,7 +33,8 @@ const INSTALLS: readonly { lock: string; tool: string; args: (npmCache: string) 
  * One git worktree per task, on its own `task/<taskId>` branch from the previous task's branch, or the
  * repo's current HEAD for a chain's first task.
  * The repo's git-ignored `.env*` files are copied in, and Node projects get their dependencies installed with the
- * package manager their lock file names, npm from the shared npm cache, before the agent starts.
+ * package manager their lock file names, npm from the shared npm cache, before the agent starts. Then each install
+ * of the project's toolchains runs whose lock file is there, such as `cargo fetch` for `Cargo.lock`.
  */
 export class GitWorkspaces extends Workspaces {
   constructor(
@@ -63,7 +65,40 @@ export class GitWorkspaces extends Workspaces {
     ]);
     const conflicted = spec.merge === undefined ? [] : await startMerge(spec.worktreePath, spec.merge);
     await copyEnvFiles(spec.repoPath, spec.worktreePath);
-    return this.install(spec.worktreePath, conflicted);
+    const notes = await this.install(spec.worktreePath, conflicted);
+    for (const step of spec.installs ?? [])
+      notes.push(...(await this.toolchainInstall(spec.worktreePath, step, conflicted)));
+    return notes;
+  }
+
+  /**
+   * Runs one toolchain's install, with its variables, when its lock file is in the worktree and has no conflict.
+   * It never fails the task: the agent is told what went wrong, as it cannot install from inside the sandbox.
+   */
+  private async toolchainInstall(
+    worktreePath: string,
+    step: InstallStep,
+    conflicted: readonly string[],
+  ): Promise<string[]> {
+    if (!existsSync(join(worktreePath, step.lock)) || conflicted.includes(step.lock)) return [];
+    const shown = [step.command, ...step.args].join(' ');
+    try {
+      await run(step.command, [...step.args], { cwd: worktreePath, env: { ...(await this.env()), ...step.env } });
+      return [];
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+        return [
+          `${step.lock} found but ${step.command} is not installed; the ${step.toolchain} toolchain's install did not run.`,
+        ];
+      }
+      return [`\`${shown}\` failed, so ${step.lock}'s dependencies may be missing: ${lastLines(error)}`];
+    }
+  }
+
+  /** The server's environment for an install: no secrets, no npm settings, and the install PATH when one is set. */
+  private async env(): Promise<NodeJS.ProcessEnv> {
+    const env = withoutNpmSettings(withoutSecrets(process.env, (await this.secrets?.()) ?? new Set()));
+    return this.installPath === undefined ? env : { ...env, PATH: this.installPath };
   }
 
   /**
@@ -73,12 +108,8 @@ export class GitWorkspaces extends Workspaces {
   private async install(worktreePath: string, conflicted: readonly string[]): Promise<string[]> {
     const found = INSTALLS.find(({ lock }) => existsSync(join(worktreePath, lock)));
     if (!found || conflicted.includes(found.lock)) return [];
-    const env = withoutNpmSettings(withoutSecrets(process.env, (await this.secrets?.()) ?? new Set()));
     try {
-      await run(found.tool, found.args(this.npmCache), {
-        cwd: worktreePath,
-        env: this.installPath === undefined ? env : { ...env, PATH: this.installPath },
-      });
+      await run(found.tool, found.args(this.npmCache), { cwd: worktreePath, env: await this.env() });
       return [];
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
@@ -142,4 +173,11 @@ async function startMerge(worktreePath: string, ref: string): Promise<string[]> 
  */
 export function withoutNpmSettings(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   return Object.fromEntries(Object.entries(env).filter(([key]) => !/^npm_/i.test(key)));
+}
+
+/** The last few lines a failed command wrote, or its message: enough for the agent to say what went wrong. */
+function lastLines(error: unknown): string {
+  const { stderr, message } = error as { stderr?: string; message: string };
+  const text = typeof stderr === 'string' && stderr.trim() !== '' ? stderr : message;
+  return text.trim().split('\n').slice(-3).join(' / ');
 }

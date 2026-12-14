@@ -118,7 +118,8 @@
 }
 
 .project-color,
-.project-tool-servers {
+.project-tool-servers,
+.project-toolchains {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -128,17 +129,20 @@
 }
 
 .project-color h2,
-.project-tool-servers h2 {
+.project-tool-servers h2,
+.project-toolchains h2 {
   margin: 0;
   font-size: 16px;
 }
 
 .project-color p,
-.project-tool-servers p {
+.project-tool-servers p,
+.project-toolchains p {
   margin: 0;
 }
 
-.project-tool-servers ul {
+.project-tool-servers ul,
+.project-toolchains ul {
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -147,13 +151,15 @@
   list-style: none;
 }
 
-.project-tool-servers li {
+.project-tool-servers li,
+.project-toolchains li {
   display: flex;
   align-items: baseline;
   gap: 10px;
 }
 
-.project-tool-servers li.gone > span {
+.project-tool-servers li.gone > span,
+.project-toolchains li.gone > span {
   text-decoration: line-through;
 }
 

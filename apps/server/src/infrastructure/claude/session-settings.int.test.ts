@@ -40,6 +40,29 @@ describe('sessionSettings', () => {
     expect(settings.permissions.allow).toContain('Edit(//wt/**)');
   });
 
+  it('opens the folders and websites the project’s toolchains name, and writes only where they say', () => {
+    const toolchain = {
+      read: ['/home/me/.cargo/bin'],
+      write: ['/home/me/.cargo/registry'],
+      websites: ['crates.io'],
+      env: { CARGO_TARGET_DIR: '/x' },
+    };
+    const settings = sessionSettings({ ...base, tools: ['Bash', 'Read'], toolchain }) as {
+      sandbox: {
+        network: { allowedDomains: string[] };
+        filesystem: { denyRead: string[]; allowRead: string[]; allowWrite: string[] };
+      };
+      permissions: { allow: string[] };
+    };
+    expect(settings.sandbox.network.allowedDomains).toEqual(['registry.npmjs.org', 'crates.io']);
+    expect(settings.sandbox.filesystem).toEqual({
+      denyRead: ['~/'],
+      allowRead: ['/wt', '/r/.git', '/cache', '/config', '/home/me/.cargo/bin', '/home/me/.cargo/registry'],
+      allowWrite: ['/r/.git', '/cache', '/home/me/.cargo/registry'],
+    });
+    expect(settings.permissions.allow).toContain('Read(//home/me/.cargo/bin/**)');
+  });
+
   it('lets the session read the agent’s skills folder, with Bash and the read tools, but never write it', () => {
     const settings = sessionSettings({ ...base, tools: ['Bash', 'Read', 'Skill'], skills: '/agents/pdf/skills' }) as {
       sandbox: { filesystem: { allowRead: string[]; allowWrite: string[] } };

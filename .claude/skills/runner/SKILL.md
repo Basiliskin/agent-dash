@@ -45,11 +45,11 @@ Environment, set by the runner and never inherited from the agent's choices:
   "sandbox": {
     "enabled": true, "failIfUnavailable": true,
     "allowUnsandboxedCommands": false, "autoAllowBashIfSandboxed": true,
-    "network": { "allowedDomains": ["registry.npmjs.org"], "allowLocalBinding": true },
+    "network": { "allowedDomains": ["registry.npmjs.org", "<toolchain websites>"], "allowLocalBinding": true },
     "filesystem": {
       "denyRead": ["~/"],
-      "allowRead": ["<worktree>", "<repo>/.git", "<npm cache>", "<card's attachment folder>"],
-      "allowWrite": ["<repo>/.git", "<npm cache>"]
+      "allowRead": ["<worktree>", "<repo>/.git", "<npm cache>", "<card's attachment folder>", "<toolchain read and write folders>"],
+      "allowWrite": ["<repo>/.git", "<npm cache>", "<toolchain write folders>"]
     }
   },
   "permissions": {
@@ -60,6 +60,12 @@ Environment, set by the runner and never inherited from the agent's choices:
 ```
 
 The sandbox covers Bash only; Read, Write and Edit run outside it. So the profile's file tools (Edit, Write, MultiEdit, NotebookEdit) become one `Edit(//<worktree>/**)` rule, which covers them all, and `dontAsk` denies a write anywhere else. Likewise Read, Glob and Grep become one `Read(//<folder>/**)` rule for each `allowRead` folder, so they read no more than Bash may. A bare `"Write"` or `"Read"` in `allow` let those tools reach anywhere the user can. Trials on 2026-11-14 showed reads and writes outside denied, and Glob, Grep, Read, Write and Edit working inside, for general and repo work. For general work, `allowRead` and `allowWrite` hold the card's folder instead of the worktree and `<repo>/.git`, and `Write` and `Edit` join `allow` and `--tools` whatever the profile says. `<repo>/.git` must be writable, or `git commit` fails from a worktree. The card's attachment folder, `<dataDir>/attachments/<cardId>`, is in `allowRead` (so it gets a `Read` rule too) and never in `allowWrite`: agents open the user's files there and cannot change them. Agents whose profile allows the web get `WebFetch` and `WebSearch` in `allow` and `--tools`. Their Bash network stays limited to the registry. `allowLocalBinding` lets a task's tests start a server on 127.0.0.1; without it `listen` fails with `EPERM` (checked with real `claude` on 2026-11-14, after a trial card stopped on it).
+
+## Toolchains
+
+A toolchain is `toolchains/<name>.json`, turned on per project (`project.toolchains_set`): `read` (program folders), `write` (download caches), `websites`, `env`, `install` (`{lock, command: [program, ...args]}`) and `buildFolder` (`{variable, shared, perTask}`). `~/` is the home folder; a path that holds the home folder, or a folder above it, is refused, so a toolchain only ever opens named folders. `read` folders join `allowRead`, `write` folders join `allowRead` and `allowWrite`, `websites` join `allowedDomains`, and `env` joins the session's environment under the agent's git identity. The build folder's variable points at `shared` (added to `allowWrite`), or at `<worktree>/<perTask>` when the project builds per task. The install runs in the new worktree after the npm one, outside the sandbox, with the server's environment minus secrets plus the toolchain's `env`; a missing lock skips it, a missing program or a failure becomes a note and never stops the task. A turned-on toolchain whose file is broken or gone fails the task before its worktree is made.
+
+Verified with real `claude` (haiku) on 2026-12-14: Rust needs `~/.cargo/bin`, `~/.cargo/config.toml`, `~/.cargo/env` and `~/.rustup` readable and the registry, git and package-cache files of `~/.cargo` writable; `~/.cargo/bin` stayed unwritable and `~/.zsh_history` unreadable. uv needs `UV_PYTHON_PREFERENCE=only-managed`, or it picks a conda Python the sandbox denies. Flutter writes into its SDK and `~/.dart-tool`, so it has no toolchain yet.
 
 ## Tool servers
 

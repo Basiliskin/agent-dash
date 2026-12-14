@@ -69,12 +69,8 @@ How hard a project's review steps hold a card: Light (only proven bugs and secur
 _Avoid_: Review level, severity, gate mode
 
 **Toolchain**:
-The programs, folders and websites a project's agents may use beyond what every project gets, such as cargo and crates.io for a Rust project.
-_Avoid_: Environment, dependencies, allowlist
-
-**Shared toolchain**:
-The toolchain every project gets. A card's agents may use the shared toolchain plus its own project's toolchain.
-_Avoid_: Global toolchain, defaults
+What a project's agents need to use one language's tools, such as Rust: the programs they may run, the download caches and build folder they may write, the websites they may reach, and the install the board runs before a task starts. Each is a file kept with the board; a project turns on the toolchains it uses. It only ever adds named folders: everything else in the user's home folder stays closed.
+_Avoid_: Environment, dependencies, allowlist, trusted project
 
 **Card**:
 One piece of work the user asked for, shown as a single item on the board.

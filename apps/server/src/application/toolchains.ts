@@ -1,0 +1,55 @@
+import type { ToolchainView } from '@agent-board/events';
+import type { InstallStep, Toolchain, ToolchainAccess, ToolchainFile } from './toolchain-ports.js';
+
+/**
+ * The toolchains a project turned on, from the files in `toolchains/`. Throws when one of them cannot be used, so
+ * its task does not start without the tools it expects.
+ */
+export function projectToolchains(files: readonly ToolchainFile[], turnedOn: readonly string[]): Toolchain[] {
+  return turnedOn.map((name) => {
+    const file = files.find((f) => f.name === name);
+    if (file && 'toolchain' in file) return file.toolchain;
+    const problem = file ? file.problem : `there is no toolchain file toolchains/${name}.json`;
+    throw new Error(`The project's toolchain ${name} cannot be used: ${problem}`);
+  });
+}
+
+/**
+ * What a session may use from its toolchains: every folder each one names, its websites and its variables. A
+ * toolchain's build folder is the shared one, or with `buildPerTask` one inside the task's worktree, which the
+ * session may write already.
+ */
+export function toolchainAccess(
+  toolchains: readonly Toolchain[],
+  buildPerTask: boolean,
+  worktreePath: string,
+): ToolchainAccess {
+  const builds = toolchains.flatMap((t) => (t.buildFolder ? [t.buildFolder] : []));
+  const buildEnv = Object.fromEntries(
+    builds.map((b) => [b.variable, buildPerTask ? `${worktreePath}/${b.perTask}` : b.shared]),
+  );
+  return {
+    read: unique(toolchains.flatMap((t) => t.read)),
+    write: unique([...toolchains.flatMap((t) => t.write), ...(buildPerTask ? [] : builds.map((b) => b.shared))]),
+    websites: unique(toolchains.flatMap((t) => t.websites)),
+    env: { ...Object.fromEntries(toolchains.flatMap((t) => Object.entries(t.env))), ...buildEnv },
+  };
+}
+
+/** The installs to run before a task starts, one for each toolchain that has one, in the order they were turned on. */
+export function installSteps(toolchains: readonly Toolchain[]): InstallStep[] {
+  return toolchains.flatMap((t) => (t.install ? [{ ...t.install, toolchain: t.name, env: t.env }] : []));
+}
+
+/** Every file in `toolchains/`, as the Projects page's picker lists them. */
+export function toolchainViews(files: readonly ToolchainFile[]): ToolchainView[] {
+  return files.map((file) => {
+    if ('problem' in file) return { name: file.name, problem: file.problem };
+    const { description } = file.toolchain;
+    return { name: file.name, ...(description === undefined ? {} : { description }) };
+  });
+}
+
+function unique(values: readonly string[]): string[] {
+  return [...new Set(values)];
+}

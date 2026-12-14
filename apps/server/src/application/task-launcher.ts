@@ -14,6 +14,8 @@ import {
   type AgentProfile,
   type Template,
 } from './ports.js';
+import { ToolchainCatalog, type InstallStep, type Toolchain } from './toolchain-ports.js';
+import { installSteps, projectToolchains, toolchainAccess } from './toolchains.js';
 import { ToolServerCatalog, usesPort, type ToolServer } from './tool-server-ports.js';
 import { TaskSession } from './task-session.js';
 import { agentServers } from './tool-servers.js';
@@ -31,6 +33,14 @@ export interface SessionKit {
   readonly templates?: readonly Pick<Template, 'name' | 'summary'>[];
   /** For an agent that proposes findings: that kind, and the project's cards not yet Done, which it must not repeat. */
   readonly findings?: { readonly kind: CardsKind; readonly openCards: readonly OpenCard[] };
+  /** The toolchains the card's project turned on, when it has any. */
+  readonly toolchains?: ProjectToolchains;
+}
+
+/** A project's toolchains, read from their files, and whether each task builds in its own folder. */
+export interface ProjectToolchains {
+  readonly list: readonly Toolchain[];
+  readonly buildPerTask: boolean;
 }
 
 /** A card an agent proposing findings is told about, so it does not propose the same work again. */
@@ -46,6 +56,7 @@ export class CardBackground {
     private readonly projects: ProjectStore,
     private readonly attachments: AttachmentFiles,
     private readonly cards: CardStore,
+    private readonly toolchainFiles: ToolchainCatalog,
   ) {}
 
   /** The other cards in the card's project, or with no project when it has none, that are not Done nor gone. */
@@ -65,6 +76,17 @@ export class CardBackground {
   toolServers(card: Card): readonly string[] | undefined {
     return card.projectId === undefined ? undefined : this.projects.get(card.projectId)?.toolServers;
   }
+
+  /**
+   * The toolchains the card's project turned on, read from their files now, and its build folder choice; nothing,
+   * at once, when it has none. Rejects when one cannot be used.
+   */
+  toolchains(card: Card): Promise<ProjectToolchains> | undefined {
+    const project = card.projectId === undefined ? undefined : this.projects.get(card.projectId);
+    if (!project || project.toolchains.length === 0) return undefined;
+    const { toolchains, buildPerTask } = project;
+    return this.toolchainFiles.list().then((files) => ({ list: projectToolchains(files, toolchains), buildPerTask }));
+  }
 }
 
 /**
@@ -81,8 +103,9 @@ export class TaskBriefs {
   ) {}
 
   /**
-   * Rejects when a tool server the agent names cannot be used, so its task does not start without it. A per-project
-   * server the card's project has not ticked on is skipped instead; the ticks are read each time a session starts.
+   * Rejects when a tool server the agent names, or a toolchain the card's project turned on, cannot be used, so its
+   * task does not start without it. A per-project server the card's project has not ticked on is skipped instead;
+   * the ticks and toolchains are read each time a session starts.
    */
   async kit(card: Card, task: Task): Promise<SessionKit> {
     const profile = await this.catalogs.agents.profile(task.agent);
@@ -91,10 +114,13 @@ export class TaskBriefs {
       profile.makesCards === 'findings'
         ? { findings: { kind: 'findings' as const, openCards: this.background.openCards(card) } }
         : {};
-    if (profile.mcp.length === 0) return { profile, servers: [], skipped: [], ...templates, ...findings };
+    const chains = this.background.toolchains(card);
+    const toolchains = chains === undefined ? {} : { toolchains: await chains };
+    const extra = { ...templates, ...findings, ...toolchains };
+    if (profile.mcp.length === 0) return { profile, servers: [], skipped: [], ...extra };
     const picked = agentServers(profile, await this.toolServers.list(), this.background.toolServers(card));
-    if (!picked.servers.some(usesPort)) return { profile, ...picked, ...templates, ...findings };
-    return { profile, ...picked, port: await this.ports.portFor(task.id), ...templates, ...findings };
+    if (!picked.servers.some(usesPort)) return { profile, ...picked, ...extra };
+    return { profile, ...picked, port: await this.ports.portFor(task.id), ...extra };
   }
 
   prompt(card: Card, task: Task, kit: SessionKit): string {
@@ -113,6 +139,11 @@ export class TaskBriefs {
       ...this.background.of(card),
     });
   }
+}
+
+/** The installs the session's toolchains run before it starts. */
+function installsOf(kit: SessionKit): InstallStep[] {
+  return kit.toolchains === undefined ? [] : installSteps(kit.toolchains.list);
 }
 
 /** What went wrong setting up the worktree, for the agent to tell the user. */
@@ -158,8 +189,8 @@ export class TaskLauncher {
    */
   async launch(card: Card, task: WorkedTask, note?: string): Promise<void> {
     try {
-      await this.briefs.kit(card, task);
-      const setup = await this.policy.prepare(card, task);
+      const first = await this.briefs.kit(card, task);
+      const setup = await this.policy.prepare(card, task, installsOf(first));
       if (!this.session.isRunning(card.id, task.id)) return;
       const kit = await this.briefs.kit(card, task);
       const prompt = [
@@ -202,6 +233,10 @@ export class TaskLauncher {
     }
     const used = ranMs === undefined ? {} : { usedMs: ranMs };
     const port = kit.port === undefined ? {} : { port: kit.port };
+    const toolchain =
+      kit.toolchains === undefined
+        ? {}
+        : { toolchain: toolchainAccess(kit.toolchains.list, kit.toolchains.buildPerTask, worktreePath) };
     this.runner.start(
       {
         cardId: card.id,
@@ -215,6 +250,7 @@ export class TaskLauncher {
         ...used,
         ...(servers.length === 0 ? {} : { servers }),
         ...port,
+        ...toolchain,
       },
       this.session.listener(card.id, task.id, profile.maxTurns),
     );

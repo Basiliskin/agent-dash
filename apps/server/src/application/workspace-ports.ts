@@ -1,0 +1,33 @@
+// Where repo work happens: one git worktree per task.
+import type { TaskId } from '@agent-board/events';
+import type { InstallStep } from './toolchain-ports.js';
+
+export interface WorktreeSpec {
+  readonly repoPath: string;
+  readonly worktreePath: string;
+  readonly branch: string;
+  /** The branch the new one starts from: the previous task's in a chain. The repo's HEAD when absent. */
+  readonly base?: string;
+  /**
+   * A ref to merge into the new branch before the agent starts, such as "origin/main". Conflicts are left in the
+   * worktree for the agent to resolve.
+   */
+  readonly merge?: string;
+  /** The installs of the project's toolchains, each run when its lock file is in the worktree. */
+  readonly installs?: readonly InstallStep[];
+}
+
+export abstract class Workspaces {
+  /** Where the task's worktree and branch will be. Nothing is created yet. */
+  abstract plan(input: { repoPath: string; taskId: TaskId }): { worktreePath: string; branch: string };
+  /**
+   * Creates the planned worktree and branch, ready for the agent to work in. A task that runs again
+   * starts afresh: its old worktree goes and its branch restarts from `base`. Resolves to notes on setup the agent
+   * should pass on, such as dependencies that could not be installed.
+   */
+  abstract prepare(spec: WorktreeSpec): Promise<string[]>;
+  /** Removes the worktree. The branch stays. */
+  abstract remove(spec: WorktreeSpec): Promise<void>;
+  /** Whether `ref` is merged into the worktree's committed HEAD. */
+  abstract hasMerged(worktreePath: string, ref: string): Promise<boolean>;
+}

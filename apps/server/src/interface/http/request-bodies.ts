@@ -168,6 +168,16 @@ export function parseProjectToolServersBody(body: unknown): string[] {
   return toolServers as string[];
 }
 
+/** The toolchains the Projects page turned on, and the build folder choice: `{ toolchains: string[], buildPerTask }`. */
+export function parseProjectToolchainsBody(body: unknown): { toolchains: string[]; buildPerTask: boolean } {
+  const { toolchains, buildPerTask } = asObject(body);
+  if (!Array.isArray(toolchains) || toolchains.some((n) => typeof n !== 'string')) {
+    throw new BadRequestException('toolchains must be a list of toolchain names');
+  }
+  if (typeof buildPerTask !== 'boolean') throw new BadRequestException('buildPerTask must be true or false');
+  return { toolchains: toolchains as string[], buildPerTask };
+}
+
 /** Checks the body of `PUT /projects/:id/color`: `{ color }`, a colour such as "#db2777", or null for the worked-out one. */
 export function parseProjectColorBody(body: unknown): string | undefined {
   const { color } = asObject(body);

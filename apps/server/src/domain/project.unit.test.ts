@@ -11,6 +11,7 @@ import {
   setProjectColor,
   setProjectIssues,
   setProjectToolServers,
+  setProjectToolchains,
 } from './project.js';
 
 const FIELDS = { name: ' tiny-shop ', description: ' A cart service. ', folder: ' /code/tiny-shop ' };
@@ -38,6 +39,8 @@ describe('createProject', () => {
       archived: false,
       issues: DEFAULT_ISSUE_SETTINGS,
       toolServers: [],
+      toolchains: [],
+      buildPerTask: false,
     });
     expect(DEFAULT_ISSUE_SETTINGS).toEqual({ on: true, chain: 'build' });
     expect(event).toEqual({
@@ -135,6 +138,43 @@ describe('setProjectIssues', () => {
     expect(set('acme.atlassian.net', 'S')).toThrow('The Jira project key must be letters and digits');
     const back = setProjectIssues(followed, { on: true, chain: 'build' }, laterContext());
     expect(back.project.issues).toEqual({ on: true, chain: 'build' });
+  });
+});
+
+describe('setProjectToolchains', () => {
+  it('turns toolchains on, sorted, and the build folder choice, refusing an unknown file and a change to nothing', () => {
+    const { project } = createProject(FIELDS, context());
+    const known = ['python-uv', 'rust'];
+    const { project: set, event } = setProjectToolchains(
+      project,
+      { toolchains: ['rust', 'python-uv', 'rust'], buildPerTask: false },
+      known,
+      laterContext(),
+    );
+    expect(set).toMatchObject({ toolchains: ['python-uv', 'rust'], buildPerTask: false });
+    expect(event).toMatchObject({
+      type: 'project.toolchains_set',
+      actor: { kind: 'user' },
+      toolchains: ['python-uv', 'rust'],
+      buildPerTask: false,
+    });
+    expect(() =>
+      setProjectToolchains(project, { toolchains: ['go'], buildPerTask: false }, known, laterContext()),
+    ).toThrow('There is no toolchain file toolchains/go.json');
+    const same = { toolchains: ['rust', 'python-uv'], buildPerTask: false };
+    expect(() => setProjectToolchains(set, same, known, laterContext())).toThrow('The toolchains are already so');
+  });
+
+  it('saves a change to the build folder alone', () => {
+    const { project } = createProject(FIELDS, context());
+    const { project: set, event } = setProjectToolchains(
+      project,
+      { toolchains: [], buildPerTask: true },
+      [],
+      laterContext(),
+    );
+    expect(set.buildPerTask).toBe(true);
+    expect(event).toMatchObject({ toolchains: [], buildPerTask: true });
   });
 });
 

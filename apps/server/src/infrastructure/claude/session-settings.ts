@@ -1,4 +1,5 @@
 import { join } from 'node:path';
+import type { ToolchainAccess } from '../../application/toolchain-ports.js';
 import type { ToolServer } from '../../application/tool-server-ports.js';
 
 export interface SessionSettingsInput {
@@ -15,6 +16,8 @@ export interface SessionSettingsInput {
   readonly attachments?: string;
   /** The agent's own skills folder, which its sessions may read (to run a skill's scripts) but not write. */
   readonly skills?: string;
+  /** The folders and websites the project's toolchains open, beside the sandbox's own. */
+  readonly toolchain?: ToolchainAccess;
 }
 
 const WEB_TOOLS = ['WebFetch', 'WebSearch'];
@@ -56,18 +59,19 @@ export function sessionSettings(input: SessionSettingsInput): object {
   const writable = input.repoPath === undefined ? input.worktreePath : join(input.repoPath, '.git');
   const ownFolders = input.repoPath === undefined ? [input.worktreePath] : [input.worktreePath, writable];
   const extra = [input.attachments, input.skills].filter((path) => path !== undefined);
-  const readable = [...ownFolders, input.npmCache, input.configHome, ...extra];
+  const toolchain = input.toolchain ?? { read: [], write: [], websites: [] };
+  const readable = [...ownFolders, input.npmCache, input.configHome, ...extra, ...toolchain.read, ...toolchain.write];
   return {
     sandbox: {
       enabled: true,
       failIfUnavailable: true,
       allowUnsandboxedCommands: false,
       autoAllowBashIfSandboxed: true,
-      network: { allowedDomains: ['registry.npmjs.org'], allowLocalBinding: true },
+      network: { allowedDomains: ['registry.npmjs.org', ...toolchain.websites], allowLocalBinding: true },
       filesystem: {
         denyRead: ['~/'],
         allowRead: readable,
-        allowWrite: [writable, input.npmCache],
+        allowWrite: [writable, input.npmCache, ...toolchain.write],
       },
     },
     permissions: {

@@ -225,6 +225,28 @@ describe(ClaudeCliRunner.name, () => {
     expect(settings.sandbox.filesystem.allowRead).toContain('/agents/pdf-forms/skills');
   });
 
+  it('gives a task the variables, folders and websites of its project’s toolchains, its git identity winning', async () => {
+    const record = join(mkdtempSync(join(tmpdir(), 'rec-')), 'record.json');
+    vi.stubEnv('FAKE_CLAUDE_RECORD', record);
+    const { runner, spec } = await setup();
+    const toolchain = {
+      read: ['/home/me/.cargo/bin'],
+      write: ['/home/me/.cargo/registry'],
+      websites: ['crates.io'],
+      env: { FAKE_SECRET_TARGET: '/home/me/.cache/cargo-target', GIT_AUTHOR_NAME: 'someone' },
+    };
+    await new Promise<SessionExit>((resolve) => {
+      runner.start({ ...spec, toolchain }, { onLine: () => undefined, onExit: resolve });
+    });
+    const { args, env } = JSON.parse(readFileSync(record, 'utf8')) as { args: string[]; env: Record<string, string> };
+    expect(env).toMatchObject({ FAKE_SECRET_TARGET: '/home/me/.cache/cargo-target', GIT_AUTHOR_NAME: 'builder' });
+    const settings = JSON.parse(readFileSync(args[args.indexOf('--settings') + 1] ?? '', 'utf8')) as {
+      sandbox: { network: { allowedDomains: string[] }; filesystem: { allowWrite: string[] } };
+    };
+    expect(settings.sandbox.network.allowedDomains).toContain('crates.io');
+    expect(settings.sandbox.filesystem.allowWrite).toContain('/home/me/.cargo/registry');
+  });
+
   it('continues the task’s session when resuming', async () => {
     const record = join(mkdtempSync(join(tmpdir(), 'rec-')), 'record.json');
     vi.stubEnv('FAKE_CLAUDE_RECORD', record);

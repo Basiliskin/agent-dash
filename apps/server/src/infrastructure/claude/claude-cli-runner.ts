@@ -82,22 +82,9 @@ export class ClaudeCliRunner extends TaskRunner implements OnApplicationShutdown
     const { name, maxTurns, model, skills } = spec.profile;
     const tools = sessionTools(spec.profile.tools, spec.work, skills !== undefined);
     const folders = await this.folders();
-    const settingsPath = join(this.options.dataDir, 'settings', `${spec.taskId}.json`);
-    const repo = spec.work === 'repo' ? { repoPath: await gitCommonRepo(spec.worktreePath) } : {};
-    const servers = spec.servers ?? [];
-    await mkdir(dirname(settingsPath), { recursive: true });
-    await writeFile(
-      settingsPath,
-      JSON.stringify(
-        sessionSettings({
-          ...{ ...repo, worktreePath: spec.worktreePath, tools, servers, ...folders },
-          attachments: attachmentFolder(this.options.dataDir, spec.cardId),
-          ...(skills === undefined ? {} : { skills: join(skills.folder, 'skills') }),
-        }),
-      ),
-    );
+    const settingsPath = await this.settingsFile(spec, tools, folders);
     const mcp = await this.mcpFile(spec);
-    const env = await this.sessionEnv(agentEnv(name, folders));
+    const env = await this.sessionEnv({ ...spec.toolchain?.env, ...agentEnv(name, folders) });
     if (this.stopping) return;
     const options = {
       ...{ settingsPath, mcpConfig: mcp, tools, maxTurns },
@@ -170,6 +157,26 @@ export class ClaudeCliRunner extends TaskRunner implements OnApplicationShutdown
       exit(null);
     });
     child.on('close', exit);
+  }
+
+  /** The session's sandbox and permission rules, in a file of the task's own: its path. */
+  private async settingsFile(
+    spec: RunSpec,
+    tools: string[],
+    folders: { npmCache: string; configHome: string },
+  ): Promise<string> {
+    const { skills } = spec.profile;
+    const settingsPath = join(this.options.dataDir, 'settings', `${spec.taskId}.json`);
+    const repo = spec.work === 'repo' ? { repoPath: await gitCommonRepo(spec.worktreePath) } : {};
+    await mkdir(dirname(settingsPath), { recursive: true });
+    const settings = sessionSettings({
+      ...{ ...repo, worktreePath: spec.worktreePath, tools, servers: spec.servers ?? [], ...folders },
+      attachments: attachmentFolder(this.options.dataDir, spec.cardId),
+      ...(skills === undefined ? {} : { skills: join(skills.folder, 'skills') }),
+      ...(spec.toolchain === undefined ? {} : { toolchain: spec.toolchain }),
+    });
+    await writeFile(settingsPath, JSON.stringify(settings));
+    return settingsPath;
   }
 
   /** The session's tool servers in a file of their own, or none; their files go in a folder of the task's. */

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ReactElement } from 'react';
+import { useState, type ReactElement, type ReactNode } from 'react';
 import type { ProjectFields, ProjectView } from '@agent-board/events';
 import { projectLine } from '../../lib/projects';
 import { serverApi } from '../server-api';
@@ -119,6 +119,30 @@ function Field({ label, value, onChange, hint, long }: FieldProps): ReactElement
       <span>{label}</span>
       {long ? <textarea rows={4} {...props} /> : <input {...props} required />}
       {hint && <small className="hint">{hint}</small>}
+    </label>
+  );
+}
+
+/** A labelled tick box, for the project's pickers. */
+export function TickBox({
+  on,
+  onTick,
+  children,
+}: {
+  on: boolean;
+  onTick: (on: boolean) => void;
+  children: ReactNode;
+}): ReactElement {
+  return (
+    <label>
+      <input
+        type="checkbox"
+        checked={on}
+        onChange={(e) => {
+          onTick(e.target.checked);
+        }}
+      />
+      {children}
     </label>
   );
 }

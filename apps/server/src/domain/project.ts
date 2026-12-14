@@ -19,6 +19,10 @@ export interface Project extends ProjectFields {
   readonly issues: ProjectIssueSettings;
   /** The per-project tool servers ticked on, by name: its cards' tasks get them when their agents name them. */
   readonly toolServers: readonly string[];
+  /** The toolchains turned on, by name: its cards' agents may use those languages' tools. */
+  readonly toolchains: readonly string[];
+  /** Each task builds in its own folder instead of each toolchain's shared one. */
+  readonly buildPerTask: boolean;
   /** The colour the user picked, `#rrggbb`; absent while the board works one out from the id. */
   readonly color?: string;
 }
@@ -46,6 +50,8 @@ export function createProject(input: ProjectFields, ctx: EventContext, byServer 
     archived: false,
     issues: DEFAULT_ISSUE_SETTINGS,
     toolServers: [],
+    toolchains: [],
+    buildPerTask: false,
   };
   return {
     project,
@@ -146,6 +152,36 @@ export function setProjectToolServers(
       projectId: project.id,
       actor: USER,
       toolServers,
+    },
+  };
+}
+
+/**
+ * The user turns the project's toolchains on or off, and picks whether each task builds in its own folder. `known`
+ * names every file in `toolchains/` now: a name that is not one of them is refused rather than saved.
+ */
+export function setProjectToolchains(
+  project: Project,
+  input: { readonly toolchains: readonly string[]; readonly buildPerTask: boolean },
+  known: readonly string[],
+  ctx: EventContext,
+): ProjectChange {
+  const toolchains = [...new Set(input.toolchains)].sort();
+  const unknown = toolchains.find((name) => !known.includes(name));
+  if (unknown !== undefined) throw new DomainError(`There is no toolchain file toolchains/${unknown}.json`);
+  const same = toolchains.join('\n') === [...project.toolchains].sort().join('\n');
+  if (same && input.buildPerTask === project.buildPerTask) throw new DomainError('The toolchains are already so');
+  const { buildPerTask } = input;
+  return {
+    project: { ...project, toolchains, buildPerTask },
+    event: {
+      id: ctx.nextId(),
+      type: 'project.toolchains_set',
+      at: ctx.at,
+      projectId: project.id,
+      actor: USER,
+      toolchains,
+      buildPerTask,
     },
   };
 }

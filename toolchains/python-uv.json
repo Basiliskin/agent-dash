@@ -1,0 +1,8 @@
+{
+  "description": "Python with uv. The board runs uv sync before each task, so agents need no websites unless they add a package.",
+  "read": ["~/.local/bin/uv", "~/.local/bin/uvx", "~/.local/share/uv/python"],
+  "write": ["~/.cache/uv"],
+  "websites": ["pypi.org", "files.pythonhosted.org"],
+  "env": { "UV_PYTHON_PREFERENCE": "only-managed", "UV_PYTHON_DOWNLOADS": "never" },
+  "install": { "lock": "uv.lock", "command": ["uv", "sync", "--locked"] }
+}

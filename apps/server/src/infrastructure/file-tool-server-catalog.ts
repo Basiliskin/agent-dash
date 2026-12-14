@@ -1,4 +1,4 @@
-import { readdir, readFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { isAbsolute, join, resolve } from 'node:path';
 import {
   ToolServerCatalog,
@@ -7,7 +7,7 @@ import {
   type ToolServer,
   type ToolServerFile,
 } from '../application/tool-server-ports.js';
-import { AGENT_NAME } from '../domain/new-agent.js';
+import { jsonFileNames } from './json-files.js';
 
 /**
  * Reads tool servers from `tools/<name>.json`. Never writes them. A local server's file holds its `command` (a path
@@ -30,14 +30,7 @@ export class FileToolServerCatalog extends ToolServerCatalog {
   }
 
   async list(): Promise<ToolServerFile[]> {
-    const entries = await readdir(this.toolsDir).catch(() => []);
-    const names = entries.filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -'.json'.length));
-    return Promise.all(
-      names
-        .filter((name) => AGENT_NAME.test(name))
-        .sort()
-        .map((name) => this.read(name)),
-    );
+    return Promise.all((await jsonFileNames(this.toolsDir)).map((name) => this.read(name)));
   }
 
   private async read(name: string): Promise<ToolServerFile> {

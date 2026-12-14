@@ -33,6 +33,8 @@ function project(id: string, more: Partial<ProjectView> = {}): ProjectView {
     archived: false,
     issues,
     toolServers: [],
+    toolchains: [],
+    buildPerTask: false,
     cards: 0,
     openCards: 0,
     ...more,

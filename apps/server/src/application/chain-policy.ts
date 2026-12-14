@@ -5,6 +5,7 @@ import { cardSpendUsd, costLimitOf, requireCostRoom } from '../domain/cost.js';
 import type { WorkedTask } from '../domain/review.js';
 import { CardAccess } from './card-access.js';
 import { AgentCatalog, SessionLog, TemplateCatalog, type AgentProfile } from './ports.js';
+import type { InstallStep } from './toolchain-ports.js';
 import { WorkPlaces } from './work-places.js';
 
 /** The tools that write to the worktree. An agent with none of them only reads and reports. */
@@ -88,8 +89,8 @@ export class ChainPolicy {
   }
 
   /** Creates the task's worktree, or makes sure a general card's folder is there; resolves to notes on its setup. */
-  prepare(card: Card, task: WorkedTask): Promise<string[]> {
-    return this.places.prepare(card, task);
+  prepare(card: Card, task: WorkedTask, installs: readonly InstallStep[] = []): Promise<string[]> {
+    return this.places.prepare(card, task, installs);
   }
 
   /** Removes the worktree of every task that ran; their branches, and a general card's folder, stay. */

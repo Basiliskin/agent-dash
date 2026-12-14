@@ -1,6 +1,15 @@
 import { CommandHandler, QueryHandler, type ICommandHandler, type IQueryHandler } from '@nestjs/cqrs';
-import type { ProjectFields, ProjectId, ProjectIssueSettings, ProjectView, ToolServerView } from '@agent-board/events';
+import type {
+  ProjectFields,
+  ProjectId,
+  ProjectIssueSettings,
+  ProjectView,
+  ToolchainView,
+  ToolServerView,
+} from '@agent-board/events';
 import { ChainPicker } from './new-cards.js';
+import { ToolchainCatalog } from './toolchain-ports.js';
+import { toolchainViews } from './toolchains.js';
 import { ToolServerCatalog } from './tool-server-ports.js';
 import { Projects } from './projects.js';
 import { toolServerViews } from './tool-servers.js';
@@ -42,6 +51,14 @@ export class SetProjectToolServersCommand {
   ) {}
 }
 
+/** The user turns a project's toolchains on or off, and picks whether each task builds in its own folder. */
+export class SetProjectToolchainsCommand {
+  constructor(
+    readonly projectId: ProjectId,
+    readonly input: { readonly toolchains: readonly string[]; readonly buildPerTask: boolean },
+  ) {}
+}
+
 /** The user picks a project's colour, `#rrggbb`, or `undefined` for the one the board works out from its id. */
 export class SetProjectColorCommand {
   constructor(
@@ -53,6 +70,10 @@ export class SetProjectColorCommand {
 /** Every file in `tools/`, for the Projects page's picker. */
 // eslint-disable-next-line @typescript-eslint/no-extraneous-class -- a query without parameters is still its own type for the bus
 export class GetToolServersQuery {}
+
+/** Every file in `toolchains/`, for the Projects page's picker. */
+// eslint-disable-next-line @typescript-eslint/no-extraneous-class -- a query without parameters is still its own type for the bus
+export class GetToolchainsQuery {}
 
 /** Every project with its card counts. */
 // eslint-disable-next-line @typescript-eslint/no-extraneous-class -- a query without parameters is still its own type for the bus
@@ -114,6 +135,20 @@ export class SetProjectToolServersHandler implements ICommandHandler<SetProjectT
   }
 }
 
+@CommandHandler(SetProjectToolchainsCommand)
+export class SetProjectToolchainsHandler implements ICommandHandler<SetProjectToolchainsCommand, ProjectView> {
+  constructor(
+    private readonly projects: Projects,
+    private readonly toolchains: ToolchainCatalog,
+  ) {}
+
+  /** Refuses a name that is not a file in `toolchains/` now, before anything is recorded. */
+  async execute(command: SetProjectToolchainsCommand): Promise<ProjectView> {
+    const known = (await this.toolchains.list()).map((file) => file.name);
+    return this.projects.view(this.projects.setToolchains(command.projectId, command.input, known));
+  }
+}
+
 @CommandHandler(SetProjectColorCommand)
 export class SetProjectColorHandler implements ICommandHandler<SetProjectColorCommand, ProjectView> {
   constructor(private readonly projects: Projects) {}
@@ -129,6 +164,15 @@ export class GetToolServersHandler implements IQueryHandler<GetToolServersQuery,
 
   async execute(): Promise<ToolServerView[]> {
     return toolServerViews(await this.toolServers.list());
+  }
+}
+
+@QueryHandler(GetToolchainsQuery)
+export class GetToolchainsHandler implements IQueryHandler<GetToolchainsQuery, ToolchainView[]> {
+  constructor(private readonly toolchains: ToolchainCatalog) {}
+
+  async execute(): Promise<ToolchainView[]> {
+    return toolchainViews(await this.toolchains.list());
   }
 }
 

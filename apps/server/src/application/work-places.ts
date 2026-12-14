@@ -3,6 +3,7 @@ import type { Card, Task, Workspace } from '../domain/card.js';
 import { baseBranch } from '../domain/chain.js';
 import { branchOf, type WorkedTask } from '../domain/review.js';
 import { WorkFolders, Workspaces } from './ports.js';
+import type { InstallStep } from './toolchain-ports.js';
 
 /**
  * Where a card's tasks work. Repo work gives each task its own worktree, on a branch from the previous task's
@@ -23,9 +24,9 @@ export class WorkPlaces {
 
   /**
    * Creates the task's worktree, or makes sure the card's folder is there; a rerun works on top of what is in it.
-   * Resolves to notes on the worktree's setup for the agent to pass on.
+   * Resolves to notes on the worktree's setup for the agent to pass on. `installs` are the project's toolchains'.
    */
-  async prepare(card: Card, task: WorkedTask): Promise<string[]> {
+  async prepare(card: Card, task: WorkedTask, installs: readonly InstallStep[] = []): Promise<string[]> {
     if (card.work.kind === 'general') {
       await this.folders.create(card.id);
       return [];
@@ -37,6 +38,7 @@ export class WorkPlaces {
       branch: branchOf(task),
       ...(base === undefined ? {} : { base }),
       ...(task.updatesFrom === undefined ? {} : { merge: `origin/${task.updatesFrom}` }),
+      ...(installs.length === 0 ? {} : { installs }),
     });
   }
 

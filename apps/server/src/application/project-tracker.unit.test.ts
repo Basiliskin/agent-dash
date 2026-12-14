@@ -11,6 +11,8 @@ const project: Project = {
   archived: false,
   issues: { on: true, chain: 'build' },
   toolServers: [],
+  toolchains: [],
+  buildPerTask: false,
 };
 const jira = { site: 'acme.atlassian.net', key: 'SHOP' };
 

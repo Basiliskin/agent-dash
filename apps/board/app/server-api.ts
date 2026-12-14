@@ -24,6 +24,7 @@ import type {
   ScheduleView,
   WebhookView,
   TemplateView,
+  ToolchainView,
   ToolServerView,
   TraceEntryView,
   WorkFileContentView,
@@ -121,6 +122,10 @@ interface ServerApi {
   toolServers(): Promise<ToolServerView[]>;
   /** Ticks the project's per-project tool servers on; the others are off for its cards. */
   setProjectToolServers(id: string, toolServers: readonly string[]): Promise<ProjectView>;
+  /** Every file in `toolchains/`, for the Projects page's picker. */
+  toolchains(): Promise<ToolchainView[]>;
+  /** Turns the project's toolchains on, and picks whether each task builds in its own folder. */
+  setProjectToolchains(id: string, toolchains: readonly string[], buildPerTask: boolean): Promise<ProjectView>;
   /** Picks the project's colour, `#rrggbb`, or with `undefined` goes back to the one worked out from its id. */
   setProjectColor(id: string, color: string | undefined): Promise<ProjectView>;
   /** Makes (`name` in the body) or changes a schedule's or webhook's file; answers with every one of its kind. */
@@ -221,6 +226,9 @@ export const serverApi: ServerApi = {
     call(`/projects/${id}/color`, { method: 'PUT', body: JSON.stringify({ color: color ?? null }) }),
   setProjectToolServers: (id, toolServers) =>
     call(`/projects/${id}/tool-servers`, { method: 'PUT', body: JSON.stringify({ toolServers }) }),
+  toolchains: () => call('/toolchains'),
+  setProjectToolchains: (id, toolchains, buildPerTask) =>
+    call(`/projects/${id}/toolchains`, { method: 'PUT', body: JSON.stringify({ toolchains, buildPerTask }) }),
   saveTrigger: (kind, name, body) =>
     call(name === undefined ? `/${kind}s` : `/${kind}s/${encodeURIComponent(name)}`, {
       method: name === undefined ? 'POST' : 'PUT',
