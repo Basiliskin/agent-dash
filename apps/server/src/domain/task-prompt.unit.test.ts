@@ -24,6 +24,7 @@ describe('buildTaskPrompt', () => {
     expect(prompt.startsWith('You are a careful builder.\n\n# Card: Add route\n\nAdd GET /health.\n')).toBe(true);
     expect(prompt).toContain('You are the builder for this card.');
     expect(prompt).toContain('Never push.');
+    expect(prompt).toContain('anything you write above them is lost');
     expect(prompt).toContain(
       '## Done\n## Found\n## Left\n## Risks\n\nAfter the note you may add a "## Replies" section',
     );
