@@ -25,9 +25,12 @@ export function readProjectSettings(body: string): ProjectSettingsProposal | und
   };
 }
 
-/** The names in a comma-separated list, without backticks; none for "none" or nothing. */
+/** The names in a comma-separated list, without backticks or remarks in brackets; none for "none" or nothing. */
 function names(list: string | undefined): string[] {
-  const all = (list ?? '').split(',').map((name) => name.replaceAll('`', '').trim());
+  const all = (list ?? '')
+    .replaceAll(/\([^)]*\)?/g, '')
+    .split(',')
+    .map((name) => name.replaceAll('`', '').trim());
   return all.filter((name) => name !== '' && name.toLowerCase() !== 'none');
 }
 
@@ -68,7 +71,7 @@ export function settingsInstructions({ toolchains, reviewers }: SettingsChoices)
     '',
     'This card sets up its project for the board. After your handoff note, add a `## Project settings` section with',
     'these three lines, picked for this repo from what the tasks before you found. They apply only when the user',
-    'approves the card.',
+    'approves the card. Write names only: say anything about them, such as a toolchain the board lacks, in your note.',
     '',
     '- Toolchains: the toolchains its builds and tests need, comma-separated, or none. Known: ' + list(toolchains),
     '- Review steps: the review agents every new card should get after its work, in order, or none. Known: ' +

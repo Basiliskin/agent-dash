@@ -23,6 +23,11 @@ describe('readProjectSettings', () => {
     });
     expect(readProjectSettings('Toolchains: none\nStrictness: very')).toEqual({ toolchains: [], reviewSteps: [] });
     expect(readProjectSettings('Nothing to set')).toBeUndefined();
+    const remark = 'Toolchains: rust (the UI also needs Node 24 and npm, which isn’t in the known list)';
+    expect(readProjectSettings(`${remark}\nReview steps: reviewer (first), security-reviewer (unclosed`)).toEqual({
+      toolchains: ['rust'],
+      reviewSteps: ['reviewer', 'security-reviewer'],
+    });
   });
 });
 
@@ -54,6 +59,7 @@ describe('settingsInstructions', () => {
     const lines = settingsInstructions(CHOICES).join('\n');
     expect(lines).toContain('add a `## Project settings` section');
     expect(lines).toContain('Known: rust, python-uv');
+    expect(lines).toContain('Write names only');
     expect(lines).toContain('Known: reviewer, security-reviewer');
     expect(settingsInstructions({ toolchains: [], reviewers: [] }).join('\n')).toContain('Known: none yet');
   });
