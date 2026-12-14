@@ -211,6 +211,14 @@ describe('one card at a time in a project', () => {
     expect([...oneAtATimeOf(projects)]).toEqual(['solo']);
   });
 
+  it('lets another project’s restart start while a task held only by its busy project waits ahead of it', () => {
+    const held = inProject(paused('held', '2026-11-13T11:00:00.000Z'), 'solo');
+    const cards = [inProject(card('running', 'running'), 'solo'), held];
+    expect(cardsToStart(cards, roomy, undefined, NOW)).toEqual([]);
+    expect(mustWaitForSlot(cards, roomy, undefined, NOW)).toBe(false);
+    expect(mustWaitForSlot(cards, { ...roomy, oneAtATime: NONE }, undefined, NOW)).toBe(true);
+  });
+
   it('says which card waits for its project, never for its own running task', () => {
     const running = inProject(card('running', 'running'), 'solo');
     const waiting = inProject(card('waiting', 'ready', NOW), 'solo');

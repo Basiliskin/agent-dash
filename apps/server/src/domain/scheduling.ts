@@ -65,16 +65,17 @@ export function waitsForProject(card: Card, cards: readonly Card[], oneAtATime: 
 
 /**
  * Whether a card the user (or Auto) restarts must wait: plan usage holds new starts, every slot is taken, or paused
- * tasks already wait to resume ahead of it.
+ * tasks that could start now already wait to resume ahead of it. One held only by its busy project does not count.
  */
 export function mustWaitForSlot(
   cards: readonly Card[],
-  limits: SchedulingLimits,
+  limits: StartLimits,
   usage: PlanUsage | undefined,
   now: IsoTimestamp,
 ): boolean {
   if (heldForUsage(usage, limits, now)) return true;
-  return runningCount(cards) >= limits.maxRunning || resumeQueue(cards).length > 0;
+  if (runningCount(cards) >= limits.maxRunning) return true;
+  return resumeQueue(cards).some((card) => !waitsForProject(card, cards, limits.oneAtATime));
 }
 
 /** How far through its chain a card is: the share of its tasks that are done, cancelled ones left out. */

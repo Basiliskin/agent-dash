@@ -96,7 +96,7 @@ export class TaskScheduler {
    */
   restart(change: Change, start: HeldStart): Card {
     const ctx = this.cards.context();
-    const waits = mustWaitForSlot(this.cards.all(), this.rules.settings, this.log.latestUsage(), ctx.at);
+    const waits = mustWaitForSlot(this.cards.all(), this.rules.limits(), this.log.latestUsage(), ctx.at);
     if (waits || this.waitsForProject(change.card)) {
       return this.cards.save(holdForSlot(change, start, ctx));
     }
