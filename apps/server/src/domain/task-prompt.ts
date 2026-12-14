@@ -231,6 +231,9 @@ const KEEP_WORK: Record<CardWork['kind'], { reject: string; resume: string }> = 
 };
 
 const HANDOFF_INSTRUCTIONS = [
+  'Run every command whose result you need in the foreground, with a timeout long enough for it to finish. Your',
+  'session ends with your first final message, so a command left running in the background is cut off and its',
+  'result lost.',
   'End your final message with a handoff note under exactly these four headings, each with real content. Only these',
   'four parts reach the tasks after you and the user: anything you write above them is lost, so put your result',
   '(a plan, a review, what you found) in them and never point to "the plan above".',
