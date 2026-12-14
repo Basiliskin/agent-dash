@@ -19,25 +19,36 @@ import {
   mustWaitForSlot,
   queuedCards,
   runningCount,
+  type ProjectLimits,
   type SchedulingLimits,
 } from '../domain/scheduling.js';
 import { CardAccess } from './card-access.js';
 import { buildResumePrompt } from '../domain/task-prompt.js';
-import { SessionLog } from './ports.js';
+import { ProjectStore, SessionLog } from './ports.js';
 import { TaskLauncher } from './task-launcher.js';
 
-/** How many cards may run at once, and the plan usage at which new starts wait. Set from the server's config. */
+/**
+ * How many cards may run at once and the plan usage at which new starts wait, set from the server's config, and each
+ * project's limit on its working cards, read from its settings each time.
+ */
 export class SchedulingSettings implements SchedulingLimits {
   constructor(
     readonly maxRunning: number,
     readonly usageHold: number,
+    private readonly projectStore: ProjectStore,
   ) {}
+
+  get projects(): ProjectLimits {
+    const limited = this.projectStore.list().flatMap((p) => (p.limit === undefined ? [] : [[p.id, p.limit] as const]));
+    return new Map(limited);
+  }
 }
 
 /**
  * Starts Ready cards, and resumes paused tasks the user asked to continue, when there is room: when a card is moved
- * to Ready, when a task settles or is paused, resumed or killed, and on a timer (see `SchedulerTimer`). They wait
- * while all slots are taken or plan usage is too high.
+ * to Ready, when a task settles or is paused, resumed or killed, when a project's limit changes, and on a timer (see
+ * `SchedulerTimer`). They wait while all slots are taken or plan usage is too high, and a Ready card also while its
+ * project has as many working cards as its limit.
  */
 @Injectable()
 export class TaskScheduler {
@@ -125,7 +136,7 @@ export class TaskScheduler {
 
   /** The Ready cards in the order they start, and what each waits for. */
   queue(): QueuedCardView[] {
-    return queuedCards(this.cards.all(), this.capacity().heldForUsage);
+    return queuedCards(this.cards.all(), this.capacity().heldForUsage, this.settings.projects);
   }
 
   private start(cardId: CardId): void {

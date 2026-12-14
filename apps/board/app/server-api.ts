@@ -139,6 +139,7 @@ interface ServerApi {
   setProjectReview(id: string, review: ProjectReview): Promise<ProjectView>;
   /** Picks the project's colour, `#rrggbb`, or with `undefined` goes back to the one worked out from its id. */
   setProjectColor(id: string, color: string | undefined): Promise<ProjectView>;
+  setProjectLimit(id: string, limit: number | undefined): Promise<ProjectView>;
   /** Makes (`name` in the body) or changes a schedule's or webhook's file; answers with every one of its kind. */
   saveTrigger(kind: 'schedule' | 'webhook', name: string | undefined, body: TriggerBody): Promise<unknown>;
   deleteTrigger(kind: 'schedule' | 'webhook', name: string): Promise<unknown>;
@@ -253,6 +254,8 @@ export const serverApi: ServerApi = {
   toolServers: () => call('/tool-servers'),
   setProjectColor: (id, color) =>
     call(`/projects/${id}/color`, { method: 'PUT', body: JSON.stringify({ color: color ?? null }) }),
+  setProjectLimit: (id, limit) =>
+    call(`/projects/${id}/limit`, { method: 'PUT', body: JSON.stringify({ limit: limit ?? null }) }),
   setProjectToolServers: (id, toolServers) =>
     call(`/projects/${id}/tool-servers`, { method: 'PUT', body: JSON.stringify({ toolServers }) }),
   toolchains: () => call('/toolchains'),

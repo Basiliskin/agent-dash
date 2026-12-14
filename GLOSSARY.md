@@ -60,6 +60,10 @@ _Avoid_: Critical issue, error
 A repo on the user's machine that cards work on, with a name and a description its agents are told, and a colour that tints its cards: worked out from the project until the user picks one. Projects are archived, never deleted. The sidebar's project list narrows the Board, Archive, Fleet, Stats and Schedules to one project.
 _Avoid_: Repo (the folder itself), workspace
 
+**Working cards limit**:
+How many of a project's cards may be working at once, set on the Projects page; none by default. A working card is one in Running, paused or held included, or in Needs review. While the project is full, its next Ready card waits there and cards of other projects behind it start first. Cards already working are never stopped, and a card restarted from Needs review or a conflict task from To merge is not held by it.
+_Avoid_: Project concurrency, WIP limit
+
 **Review steps**:
 A project's list of review agents that every new card in it gets after its work, in order, such as the reviewer, security reviewer and design reviewer agents. A card keeps the steps its project had when it was made. A plan edit may add more, or move one; it never cancels or splits one the project set.
 _Avoid_: Review (that word is reserved for the user's decision), review pipeline, gates

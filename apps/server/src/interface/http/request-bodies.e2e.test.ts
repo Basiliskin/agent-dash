@@ -18,6 +18,7 @@ import {
   parseProjectReviewBody,
   parseProjectToolchainsBody,
   parseProjectColorBody,
+  parseProjectLimitBody,
   parseRejectCardBody,
   parseScheduleBody,
   parseTriggerBody,
@@ -220,6 +221,15 @@ describe('parseAnswersBody', () => {
     for (const body of [{}, { answers: [] }, { answers: 'No' }, { answers: ['No', 3] }, null]) {
       expect(() => parseAnswersBody(body)).toThrow(BadRequestException);
     }
+  });
+});
+
+describe('parseProjectLimitBody', () => {
+  it('takes a number of cards, or null for no limit, and refuses anything else', () => {
+    expect(parseProjectLimitBody({ limit: 1 })).toBe(1);
+    expect(parseProjectLimitBody({ limit: null })).toBeUndefined();
+    expect(() => parseProjectLimitBody({})).toThrow('limit must be a number of cards');
+    expect(() => parseProjectLimitBody({ limit: '1' })).toThrow('limit must be a number of cards');
   });
 });
 

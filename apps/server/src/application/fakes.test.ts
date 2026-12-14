@@ -822,7 +822,7 @@ export function fakeApp(): FakeApp {
     ports,
   );
   const launcher = new TaskLauncher(policy, briefs, runner, session);
-  const scheduler = new TaskScheduler(cards, log, launcher, new SchedulingSettings(2, 0.8));
+  const scheduler = new TaskScheduler(cards, log, launcher, new SchedulingSettings(2, 0.8, projectStore));
   const watch = new TaskWatch(cards, log, new StuckSettings(5, 3), cost);
   const drafter = new FakeDrafter();
   const drafting = new LessonDrafting(cards, store, agents, drafter);

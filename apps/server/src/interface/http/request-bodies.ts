@@ -206,6 +206,14 @@ export function parseProjectColorBody(body: unknown): string | undefined {
   return color;
 }
 
+/** Checks the body of `PUT /projects/:id/limit`: `{ limit }`, a number of cards, or null for no limit. */
+export function parseProjectLimitBody(body: unknown): number | undefined {
+  const { limit } = asObject(body);
+  if (limit === null) return undefined;
+  if (typeof limit !== 'number') throw new BadRequestException('limit must be a number of cards, or null');
+  return limit;
+}
+
 /** Checks the body of `POST /cards/:id/reject`: the comment for the agent, and whether to ask for a lesson. */
 /** A webhook's card as the Schedules page sends it; the domain trims it and checks what a card needs. */
 export function parseTriggerBody(body: unknown): TriggerFields {

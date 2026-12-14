@@ -8,6 +8,7 @@ import {
   EditProjectCommand,
   GetProjectsQuery,
   SetProjectColorCommand,
+  SetProjectLimitCommand,
   SetProjectIssuesCommand,
   SetProjectToolServersCommand,
   SetProjectReviewCommand,
@@ -18,6 +19,7 @@ import {
   parseDeleteBranchesBody,
   parseProjectBody,
   parseProjectColorBody,
+  parseProjectLimitBody,
   parseProjectIssuesBody,
   parseProjectToolServersBody,
   parseProjectReviewBody,
@@ -100,6 +102,15 @@ export class ProjectsController {
   @Put(':id/color')
   setColor(@Param('id') id: string, @Body() body: unknown): Promise<ProjectView> {
     return this.commands.execute(new SetProjectColorCommand(id, parseProjectColorBody(body)));
+  }
+
+  /**
+   * Sets how many of the project's cards may be working at once (Running or Needs review), `{ limit: 1 }`, or
+   * `{ limit: null }` for no limit. Its Ready cards wait while it is full; cards already working are never stopped.
+   */
+  @Put(':id/limit')
+  setLimit(@Param('id') id: string, @Body() body: unknown): Promise<ProjectView> {
+    return this.commands.execute(new SetProjectLimitCommand(id, parseProjectLimitBody(body)));
   }
 
   /** The project's local `task/*` branches, each with whether it is safe to delete; refused for an archived project. */

@@ -206,14 +206,17 @@ export interface FleetTaskView {
   maxTurns?: number;
 }
 
-/** A Ready card waiting to start, and what it waits for: a free slot, or plan usage to drop. */
+/**
+ * A Ready card waiting to start, and what it waits for: a free slot, plan usage to drop, or one of its project's
+ * working cards to finish, when the project limits them.
+ */
 export interface QueuedCardView {
   cardId: CardId;
   cardTitle: string;
   /** The agent of the task that starts first. */
   agent: AgentName;
   readyAt: IsoTimestamp;
-  waitsFor: 'slot' | 'usage';
+  waitsFor: 'slot' | 'usage' | 'project';
 }
 
 /** Every running and paused task, the Ready cards in the order they start, and how full the board is. */

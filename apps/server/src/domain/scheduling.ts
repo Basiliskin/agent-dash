@@ -1,4 +1,4 @@
-import type { IsoTimestamp, QueuedCardView } from '@agent-board/events';
+import type { IsoTimestamp, ProjectId, QueuedCardView } from '@agent-board/events';
 import { nextTask, type Card } from './card.js';
 import { activeTask, resumeQueue } from './control.js';
 
@@ -13,6 +13,8 @@ export interface SchedulingLimits {
   readonly maxRunning: number;
   /** New starts wait while five-hour usage is at or above this share, 0 to 1. */
   readonly usageHold: number;
+  /** The projects that limit their working cards; none when absent. */
+  readonly projects?: ProjectLimits;
 }
 
 /** Whether plan usage holds new starts: it is at the threshold and its window has not reset yet. */
@@ -60,9 +62,51 @@ export function cardToBump(cards: readonly Card[]): Card | undefined {
     .sort((a, b) => a.done - b.done || (b.card.readyAt ?? '').localeCompare(a.card.readyAt ?? ''))[0]?.card;
 }
 
+/** The projects that limit their working cards, each with its limit. A project not in it has none. */
+export type ProjectLimits = ReadonlyMap<ProjectId, number>;
+
+/** Whether the card is one of its project's working cards: in Running, a paused or held task included, or in Needs review. */
+function isWorking(card: Card): boolean {
+  return card.column === 'running' || card.column === 'needs_review';
+}
+
+/**
+ * The Ready cards that may start, in start order, as far as their projects' limits go, and those that wait for their
+ * project. A Ready card ahead of another of its project counts against it as if it had started already, so the
+ * queue's order holds within a project; cards of other projects behind a waiting one are not held up.
+ */
+function splitByProject(
+  cards: readonly Card[],
+  projectLimits: ProjectLimits = new Map(),
+): { allowed: Card[]; waiting: ReadonlySet<Card> } {
+  const working = workingCounts(cards);
+  const allowed: Card[] = [];
+  const waiting = new Set<Card>();
+  for (const card of readyQueue(cards)) {
+    const project = card.projectId ?? '';
+    const limit = projectLimits.get(project);
+    const count = working.get(project) ?? 0;
+    if (limit !== undefined && count >= limit) waiting.add(card);
+    else allowed.push(card);
+    working.set(project, count + 1);
+  }
+  return { allowed, waiting };
+}
+
+/** How many working cards each project has. */
+function workingCounts(cards: readonly Card[]): Map<ProjectId, number> {
+  const working = new Map<ProjectId, number>();
+  for (const card of cards.filter(isWorking)) {
+    if (card.projectId !== undefined) working.set(card.projectId, (working.get(card.projectId) ?? 0) + 1);
+  }
+  return working;
+}
+
 /**
  * The cards to start now, as many as there are free slots, and none while usage holds new starts: first paused
- * tasks the user asked to resume, oldest request first, then Ready cards in the order they were moved there.
+ * tasks the user asked to resume, oldest request first, then Ready cards in the order they were moved there. A Ready
+ * card whose project has as many working cards as its limit (Running or Needs review) waits, and the cards behind it
+ * go first.
  */
 export function cardsToStart(
   cards: readonly Card[],
@@ -73,7 +117,7 @@ export function cardsToStart(
   if (heldForUsage(usage, limits, now)) return [];
   const free = limits.maxRunning - runningCount(cards);
   if (free <= 0) return [];
-  return [...resumeQueue(cards), ...readyQueue(cards)].slice(0, free);
+  return [...resumeQueue(cards), ...splitByProject(cards, limits.projects).allowed].slice(0, free);
 }
 
 /** The Ready cards in the order they start: the order they were moved to Ready. */
@@ -83,13 +127,22 @@ export function readyQueue(cards: readonly Card[]): Card[] {
     .sort((a, b) => (a.readyAt ?? '').localeCompare(b.readyAt ?? ''));
 }
 
-/** The Ready cards in the order they start, each with its first agent and what it waits for. */
-export function queuedCards(cards: readonly Card[], held: boolean): QueuedCardView[] {
+/**
+ * The Ready cards in the order they start, each with its first agent and what it waits for: its project's limit
+ * before plan usage, since it would wait for its project even once usage allows.
+ */
+export function queuedCards(
+  cards: readonly Card[],
+  held: boolean,
+  projectLimits: ProjectLimits = new Map(),
+): QueuedCardView[] {
+  const { waiting } = splitByProject(cards, projectLimits);
+  const otherwise = held ? 'usage' : 'slot';
   return readyQueue(cards).map((card) => ({
     cardId: card.id,
     cardTitle: card.title,
     agent: nextTask(card).agent,
     readyAt: card.readyAt ?? '',
-    waitsFor: held ? 'usage' : 'slot',
+    waitsFor: waiting.has(card) ? 'project' : otherwise,
   }));
 }

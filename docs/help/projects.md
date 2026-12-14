@@ -33,6 +33,14 @@ Each project has a colour. Its cards on the Board take a light tint of it with a
 
 Projects are archived, never deleted, so the cards that worked in them keep their history.
 
+## Working cards
+
+Some projects should have one card at work at a time, so their cards do not build on top of each other or open pull requests that conflict. Set **Limit** under **Working cards** on the project and save; leave it empty for no limit.
+
+A card counts as working while it is in **Running**, paused included, or in **Needs review**, waiting for you. Once the project has that many, its next card waits in **Ready**, and the **Fleet** says it "waits for its project’s limit". It starts by itself when one of them is approved and moves to Done, or is stopped at a checkpoint. Cards of other projects behind it in Ready still start.
+
+The limit only holds cards in Ready. A card already working is never paused, and one you answer or send back goes on even when it takes the project over its limit, since it was counted all along. Slots and plan usage still apply on top ([A card does not start](card-does-not-start.md)).
+
 ## Tool servers for one project
 
 Some tool servers are meant for one project only, such as a database. Those are off until you tick them on in the project's **Tool servers** section. Every other tool server is on for every card whose agent uses it. See [Agents and templates](agents.md).

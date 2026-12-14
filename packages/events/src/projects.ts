@@ -80,6 +80,14 @@ export interface ProjectColorSet extends ProjectEventBase<'project.color_set'> {
   color: string | null;
 }
 
+/**
+ * The user set how many of the project's cards may be working at once on the Projects page: cards in Running or
+ * Needs review. A Ready card of a full project waits there. `null` takes the limit off.
+ */
+export interface ProjectLimitSet extends ProjectEventBase<'project.limit_set'> {
+  limit: number | null;
+}
+
 /** A review agent every repo card in the project gets after its work, with its own strictness when it has one. */
 export interface ReviewStep {
   agent: AgentName;
@@ -142,6 +150,7 @@ export type ProjectEvent =
   | ProjectToolchainsSet
   | ProjectReviewSet
   | ProjectColorSet
+  | ProjectLimitSet
   | ProjectBranchesDeleted
   | ProjectBuildFolderCleaned;
 
@@ -160,6 +169,8 @@ export interface ProjectView extends ProjectFields {
   review: ProjectReview;
   /** The colour the user picked, `#rrggbb`; absent while the board works one out from the id. */
   color?: string;
+  /** How many of its cards may be working at once (Running or Needs review); absent for no limit. */
+  limit?: number;
   /** How many cards the project has, Done included. */
   cards: number;
   /** How many of them are open: not Done. */
