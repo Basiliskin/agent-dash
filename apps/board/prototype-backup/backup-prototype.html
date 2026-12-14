@@ -1,0 +1,838 @@
+<!doctype html>
+<!-- PROTOTYPE, throwaway. Question: what does a board backup carry, and how does restoring it on another Mac
+     deal with what differs there (project folders, secrets, the board already on it)? -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>PROTOTYPE · Backup and restore</title>
+    <link rel="stylesheet" href="../app/theme.css" />
+    <link rel="stylesheet" href="../app/shell.css" />
+    <link rel="stylesheet" href="../app/settings/settings.css" />
+    <link rel="stylesheet" href="../app/projects/projects.css" />
+    <style>
+      /* The variant bar and the Mac switch: prototype only. */
+      .proto-bar {
+        position: fixed;
+        inset: 0 0 auto 0;
+        z-index: 50;
+        display: flex;
+        align-items: stretch;
+        gap: 6px;
+        padding: 6px 10px;
+        background: var(--panel);
+        border-bottom: 2px solid var(--plan);
+        font: 13px/1.3 var(--sans);
+        color: var(--ink);
+      }
+      .proto-bar .tag {
+        align-self: center;
+        font-weight: 700;
+        color: var(--plan);
+        margin-right: 4px;
+        font-size: 11px;
+        letter-spacing: 0.06em;
+      }
+      .proto-bar .vtab {
+        text-align: left;
+        max-width: 230px;
+      }
+      .proto-bar .vtab small {
+        display: block;
+        color: var(--dim);
+        font-weight: 400;
+        font-size: 11.5px;
+      }
+      .proto-bar .vtab.on {
+        border-color: var(--plan);
+        background: var(--plan-bg);
+      }
+      .proto-bar .macs {
+        margin-left: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        font-size: 11.5px;
+        color: var(--dim);
+      }
+      .proto-bar .macs div {
+        display: flex;
+        gap: 4px;
+      }
+      .proto-bar .macs button {
+        padding: 2px 8px;
+        font-size: 12px;
+      }
+      .proto-bar .macs button.on {
+        background: var(--ink);
+        color: var(--bg);
+        border-color: var(--ink);
+      }
+      body {
+        padding-top: 64px;
+      }
+      .app-shell {
+        height: calc(100vh - 64px);
+      }
+
+      /* The new section on Settings. */
+      .backup {
+        flex: none;
+        padding: 12px 20px 4px;
+        max-width: 980px;
+      }
+      .backup h2 {
+        margin: 18px 0 4px;
+        font-size: 15px;
+      }
+      .backup h3 {
+        margin: 14px 0 6px;
+        font-size: 13.5px;
+      }
+      .backup .row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        margin: 8px 0;
+      }
+      .backup .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin: 6px 0;
+      }
+      .backup .file {
+        display: inline-flex;
+        gap: 8px;
+        align-items: center;
+        padding: 6px 10px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        font-size: 13px;
+      }
+      .backup .panel {
+        margin: 10px 0;
+        padding: 12px 14px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+      }
+      .backup .panel.warn {
+        border-color: var(--warn);
+      }
+      .backup .panel > p {
+        margin: 0 0 8px;
+      }
+      .backup .branch-table td.group {
+        background: var(--quiet-bg);
+        font-weight: 600;
+        font-size: 12px;
+      }
+      .backup .branch-table input[type='text'] {
+        width: 100%;
+        min-width: 260px;
+        font-size: 12.5px;
+        padding: 3px 6px;
+      }
+      .backup .seg {
+        display: inline-flex;
+      }
+      .backup .seg button {
+        border-radius: 0;
+        padding: 2px 8px;
+        font-size: 12px;
+      }
+      .backup .seg button:first-child {
+        border-radius: 6px 0 0 6px;
+      }
+      .backup .seg button:last-child {
+        border-radius: 0 6px 6px 0;
+      }
+      .backup .seg button.on {
+        background: var(--accent);
+        color: var(--accent-ink);
+        border-color: var(--accent);
+      }
+      .backup .picks {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        margin: 8px 0;
+      }
+      .backup .picks label {
+        display: flex;
+        gap: 8px;
+        align-items: baseline;
+      }
+      .backup ul.todo {
+        margin: 4px 0 0;
+        padding-left: 20px;
+      }
+      .backup code {
+        font-size: 12px;
+      }
+      .backup .steps {
+        counter-reset: s;
+      }
+      .backup .steps > div {
+        margin: 10px 0;
+      }
+      .backup .steps > div > b::before {
+        counter-increment: s;
+        content: counter(s) '. ';
+      }
+
+      /* The event drawer, closed by default. */
+      .log {
+        position: fixed;
+        right: 16px;
+        bottom: 12px;
+        z-index: 40;
+        width: 380px;
+        font: 12px/1.4 var(--sans);
+        color: var(--ink);
+      }
+      .log summary {
+        cursor: pointer;
+        text-align: right;
+        color: var(--dim);
+      }
+      .log ol {
+        max-height: 260px;
+        overflow: auto;
+        margin: 4px 0 0;
+        padding: 8px 8px 8px 26px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+      }
+      .proto-toast {
+        position: fixed;
+        right: 16px;
+        bottom: 44px;
+        z-index: 60;
+        padding: 8px 12px;
+        border-radius: 8px;
+        background: var(--ok-bg);
+        color: var(--ok);
+        border: 1px solid var(--ok);
+        font: 13px var(--sans);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="proto-bar ui" id="bar"></div>
+    <div class="app-shell">
+      <aside class="sidebar" aria-label="Pages" id="sidebar"></aside>
+      <div class="app-main"><main class="ui settings-page" id="page"></main></div>
+    </div>
+    <details class="log" id="logbox"><summary>Events ▴</summary><ol id="log"></ol></details>
+    <div id="toast"></div>
+
+    <script>
+      const VARIANTS = [
+        { n: 1, name: 'Settings file', trade: 'smallest; safe to keep anywhere; no secrets, no cards' },
+        { n: 2, name: 'Whole board', trade: 'moves cards and history too; replaces the other board' },
+        { n: 3, name: 'Pick, then merge', trade: 'you choose parts and each clash; most to read' },
+        { n: 4, name: 'Sync folder', trade: 'no file to carry; both Macs stay in step' },
+      ];
+      const MACS = { old: 'MacBook Pro', new: 'Mac mini' };
+      const TODAY = '2026-12-14';
+      // Folders that exist on each Mac. The old Mac keeps code in ~/code, the new one in ~/workspace.
+      const FOLDERS = {
+        old: ['/Users/me/code/agent-dash', '/Users/me/code/rentbook', '/Users/me/code/agentic-data-ops',
+          '/Users/me/code/shop-storefront-and-checkout-redesign', '/Users/me/code/scratch'],
+        new: ['/Users/me/workspace/agent-dash', '/Users/me/workspace/rentbook',
+          '/Users/me/workspace/shop-storefront-and-checkout-redesign', '/Users/me/workspace/scratch'],
+      };
+
+      const clone = (x) => JSON.parse(JSON.stringify(x));
+      const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+      function oldBoard() {
+        return {
+          auto: true,
+          limits: {
+            Defaults: { maxTurns: 80, timeLimitMinutes: 45, taskCostUsd: 2, cardCostUsd: 5 },
+            builder: { maxTurns: 120 },
+            checker: { timeLimitMinutes: 30 },
+            reviewer: {},
+          },
+          projects: [
+            { name: 'agent-dash', color: '#4f46e5', folder: '/Users/me/code/agent-dash', setup: 'node · design, code, security review · Strict · GitHub issues', cards: 128 },
+            { name: 'rentbook', color: '#ea580c', folder: '/Users/me/code/rentbook', setup: 'rust · code, security review', cards: 41 },
+            { name: 'agentic-data-ops', color: '#0d9488', folder: '/Users/me/code/agentic-data-ops', setup: 'python · code review · Jira DATA', cards: 37 },
+            { name: 'shop-storefront-and-checkout-redesign', color: '#db2777', folder: '/Users/me/code/shop-storefront-and-checkout-redesign', setup: 'node · design review', cards: 8 },
+            { name: 'scratch', color: '#71717a', folder: '/Users/me/code/scratch', setup: 'nothing set', cards: 0 },
+          ],
+          schedules: [
+            { name: 'nightly-audit', text: '03:00 every day · audit template · agent-dash' },
+            { name: 'weekly-deps', text: 'Mondays 09:00 · guardrails-auditor · rentbook' },
+          ],
+          webhooks: [
+            { name: 'sentry-alerts', text: 'investigate template · agent-dash', secret: 'board' },
+            { name: 'ci-failed', text: 'build template · rentbook', secret: 'env:CI_HOOK_SECRET' },
+          ],
+          env: ['AGENT_BOARD_MAX_RUNNING', 'AGENT_BOARD_PASSWORD_HASH', 'AGENT_BOARD_REMOTE_HOST', 'ATLASSIAN_EMAIL', 'ATLASSIAN_TOKEN'],
+          running: 3,
+          localBranches: 7,
+        };
+      }
+      function newBoard() {
+        return {
+          auto: true,
+          limits: { Defaults: { maxTurns: 100 }, builder: {}, checker: {}, reviewer: {} },
+          projects: [{ name: 'agent-dash', color: '#2563eb', folder: '/Users/me/workspace/agent-dash', setup: 'node', cards: 2 }],
+          schedules: [],
+          webhooks: [],
+          env: [],
+          running: 0,
+          localBranches: 0,
+        };
+      }
+      const cardCount = (b) => b.projects.reduce((s, p) => s + p.cards, 0);
+
+      function fresh() {
+        return {
+          boards: { old: oldBoard(), new: newBoard() },
+          file: null,
+          restore: null,
+          opts: { secrets: false, pass: '', picks: { settings: true, projects: true, schedules: true, webhooks: true, secrets: false, cards: false } },
+          todo: [],
+          // Variant 4 only.
+          folder: null,
+          sync: { old: null, new: null },
+          confirm: false,
+        };
+      }
+      const S = { 1: fresh(), 2: fresh(), 3: fresh(), 4: fresh() };
+      let v = Number(location.hash.slice(1)) || 1;
+      if (!S[v]) v = 1;
+      let mac = 'old';
+      const st = () => S[v];
+      const board = () => st().boards[mac];
+
+      function log(type, detail) {
+        const li = document.createElement('li');
+        li.innerHTML = `<b>${esc(type)}</b> <span class="dim">· ${MACS[mac]} · variant ${v}</span><br>${esc(detail)}`;
+        document.getElementById('log').prepend(li);
+      }
+      let toastTimer;
+      function toast(text) {
+        const t = document.getElementById('toast');
+        t.innerHTML = `<div class="proto-toast">${esc(text)}</div>`;
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => (t.innerHTML = ''), 3200);
+      }
+
+      // ---------- frame ----------
+      function renderBar() {
+        document.getElementById('bar').innerHTML =
+          `<span class="tag">PROTOTYPE</span>` +
+          VARIANTS.map((x) => `<button class="vtab${x.n === v ? ' on' : ''}" data-act="variant" data-n="${x.n}"><b>${x.n} · ${x.name}</b><small>${x.trade}</small></button>`).join('') +
+          `<div class="macs"><span>Open the board on (M):</span><div>` +
+          Object.keys(MACS).map((k) => `<button class="${k === mac ? 'on' : ''}" data-act="mac" data-m="${k}">${MACS[k]}${k === 'old' ? ' · yours now' : ' · new, fresh'}</button>`).join('') +
+          `</div></div>`;
+      }
+      function renderSidebar() {
+        const b = board();
+        const projects = b.projects.filter((p) => !p.archived);
+        document.getElementById('sidebar').innerHTML = `
+          <div class="sidebar-top"><strong class="brand">Agent Board</strong><button type="button" class="sidebar-toggle">«</button><button type="button" class="sidebar-menu">☰ Menu</button></div>
+          <nav class="sidebar-projects" aria-label="Projects"><span class="sidebar-heading">Projects</span>
+            <button type="button" class="on"><i class="project-dot all"></i><span class="sidebar-label">All projects</span><span class="sidebar-count">${projects.reduce((s, p) => s + Math.min(p.cards, 9), 0)}</span></button>
+            ${projects.map((p) => `<button type="button" title="${esc(p.name)}"><i class="project-dot" style="background:${p.color}"></i><span class="sidebar-label">${esc(p.name)}</span><span class="sidebar-count">${Math.min(p.cards, 9)}</span></button>`).join('')}
+          </nav>
+          <nav class="sidebar-nav">
+            ${[['▦', 'Board'], ['▭', 'Archive'], ['▤', 'Projects'], ['⚙', 'Fleet'], ['▥', 'Stats'], ['◉', 'Agents'], ['⏱', 'Schedules'], ['⚒', 'Settings'], ['?', 'Help']]
+              .map(([i, l]) => `<a href="#${v}" class="${l === 'Settings' ? 'on' : ''}"><span class="sidebar-icon">${i}</span><span class="sidebar-label">${l}</span></a>`).join('')}
+          </nav>
+          <div class="sidebar-foot"><button class="link-button">? Help on this page</button><a class="sidebar-capacity" href="#${v}">${b.running} of 3 running</a><button class="link-button">🔔 Notifications on</button></div>`;
+      }
+
+      const FIELDS = {
+        Defaults: [['maxTurns', 'Turns', 'turns'], ['timeLimitMinutes', 'Time', 'min'], ['taskCostUsd', 'Task cost', 'USD'], ['cardCostUsd', 'Card budget', 'USD']],
+        agent: [['maxTurns', 'Turns', 'turns'], ['timeLimitMinutes', 'Time', 'min'], ['taskCostUsd', 'Task cost', 'USD']],
+      };
+      const SERVER = { maxTurns: 80, timeLimitMinutes: 45, cardCostUsd: 5 };
+      const show = (val, unit) => (val === undefined ? 'no limit' : unit === 'USD' ? `$${Number(val).toFixed(2)}` : `${val} ${unit}`);
+      function limitsRow(scope) {
+        const b = board();
+        const set = b.limits[scope] || {};
+        const fields = scope === 'Defaults' ? FIELDS.Defaults : FIELDS.agent;
+        return `<div class="limits-row"><b class="limits-scope">${scope}</b>${fields
+          .map(([k, l, u]) => {
+            const inForce = set[k] ?? (scope === 'Defaults' ? SERVER[k] : b.limits.Defaults[k] ?? SERVER[k]);
+            const src = set[k] !== undefined ? (scope === 'Defaults' ? 'set here' : 'set here') : scope === 'Defaults' ? 'server' : 'default';
+            return `<label class="limits-field"><span>${l} <small class="dim">(${u})</small></span>
+              <input type="number" min="0" data-scope="${scope}" data-key="${k}" value="${set[k] ?? ''}" placeholder="${show(inForce, u)}">
+              <small class="limits-source ${src === 'set here' ? 'agent' : 'server'}">${show(inForce, u)} · ${src}</small></label>`;
+          })
+          .join('')}<button class="primary" data-act="save-limits" data-scope="${scope}">Save</button></div>`;
+      }
+
+      function renderPage() {
+        const b = board();
+        document.getElementById('page').innerHTML = `
+          <header class="settings-head"><h1>Settings</h1><span class="dim">Auto, the turns, time and cost tasks may use, and backups</span></header>
+          ${[backup1, backup2, backup3, backup4][v - 1]()}
+          <section class="settings-auto"><h2>Auto</h2>
+            <p class="hint">With Auto on, a card that stops goes on by itself after five seconds, unless you press Undo. Checkpoints, merging a pull request, a card over its cost limit and a task that looks stuck still wait for you.</p>
+            <button data-act="auto" class="${b.auto ? 'primary' : ''}">${b.auto ? 'Auto is on: turn off' : 'Auto is off: turn on'}</button>
+          </section>
+          <section class="settings-body" style="flex:none">
+            <h2>Default limits</h2><p class="hint">For every agent that sets nothing of its own. An empty box follows the server.</p>
+            ${limitsRow('Defaults')}
+            <h2>Agents</h2><p class="hint">An empty box follows the agent’s agent.json, then the defaults.</p>
+            ${['builder', 'checker', 'reviewer'].map(limitsRow).join('')}
+          </section>`;
+      }
+      function render() {
+        if (v === 4) pullSync();
+        renderBar();
+        renderSidebar();
+        renderPage();
+      }
+
+      // ---------- shared pieces ----------
+      const REPO_NOTE = `Agents, templates, tool servers and toolchains live in the board’s repo, so they travel with <code>git push</code> and a clone, not in a backup.`;
+      function fileRow(f) {
+        return `<span class="file">📄 <b>${esc(f.name)}</b><span class="dim">${f.size} · made on ${MACS[f.mac]}${f.secrets ? ' · secrets locked with a passphrase' : ''}</span></span>`;
+      }
+      function makeFile(kind) {
+        const o = st().opts;
+        const b = st().boards[mac];
+        const p = o.picks;
+        const withCards = kind === 'whole' || (kind === 'pick' && p.cards);
+        const secrets = kind === 'whole' ? o.secrets : kind === 'pick' ? p.secrets : false;
+        const name = kind === 'settings' ? `agent-board-settings-${TODAY}.json` : `agent-board-${TODAY}.board`;
+        const size = withCards ? '38 MB' : '7 KB';
+        st().file = { name, size, mac, secrets, cards: withCards, picks: kind === 'pick' ? clone(p) : null, snap: clone(b) };
+        log('board.backed_up', `${name} (${size})${secrets ? ', secrets included' : ''}${withCards ? `, ${cardCount(b)} cards` : ''}`);
+        toast(`Saved ${name} to Downloads`);
+      }
+      // Where a project's folder is on this Mac: the same path, one with the same name, or nowhere.
+      function locate(folder) {
+        if (FOLDERS[mac].includes(folder)) return { status: 'found', path: folder };
+        const base = folder.split('/').pop();
+        const hit = FOLDERS[mac].find((f) => f.endsWith('/' + base));
+        return hit ? { status: 'moved', path: hit } : { status: 'missing', path: '' };
+      }
+      function folderCell(item, i) {
+        const tone = { found: 'tone-ok', moved: 'tone-info', missing: 'tone-warn' }[item.loc.status];
+        const word = { found: 'folder found', moved: 'found by its name', missing: 'not on this Mac' }[item.loc.status];
+        return `<span class="chip ${tone}">${word}</span><br><input type="text" data-act="folder" data-i="${i}" value="${esc(item.newFolder)}" placeholder="Folder on this Mac, such as /Users/me/workspace/${esc(item.name)}"><br><small class="dim">was ${esc(item.backup.folder)}</small>`;
+      }
+
+      // Build the list of what a restore would do, item by item, comparing the file with this board.
+      function plan(file) {
+        const here = board();
+        const snap = file.snap;
+        const pk = file.picks || { settings: true, projects: true, schedules: true, webhooks: true };
+        const items = [];
+        const cmp = (group, name, a, b, extra = {}) => {
+          const kind = b === undefined ? 'new' : JSON.stringify(a) === JSON.stringify(b) ? 'same' : 'differs';
+          items.push({ group, name, backup: a, here: b, kind, choice: kind === 'same' ? 'keep' : 'take', ...extra });
+        };
+        if (pk.settings) {
+          cmp('Settings', 'Auto', snap.auto, here.auto);
+          for (const scope of Object.keys(snap.limits)) cmp('Settings', `${scope} limits`, snap.limits[scope], here.limits[scope] || {});
+        }
+        if (pk.projects)
+          for (const p of snap.projects) {
+            const h = here.projects.find((x) => x.name === p.name);
+            const loc = locate(p.folder);
+            const strip = (x) => x && { color: x.color, setup: x.setup };
+            cmp('Projects', p.name, p, h, { loc, newFolder: h ? h.folder : loc.path });
+            const it = items[items.length - 1];
+            it.kind = !h ? 'new' : JSON.stringify(strip(p)) === JSON.stringify(strip(h)) ? 'same' : 'differs';
+            it.choice = it.kind === 'same' ? 'keep' : 'take';
+            if (h) it.loc = { status: 'found', path: h.folder };
+          }
+        if (pk.schedules) for (const s of snap.schedules) cmp('Schedules', s.name, s, here.schedules.find((x) => x.name === s.name));
+        if (pk.webhooks) for (const w of snap.webhooks) cmp('Webhooks', w.name, w, here.webhooks.find((x) => x.name === w.name));
+        return { items, secrets: file.secrets, cards: file.cards, pass: '' };
+      }
+      function text(item) {
+        const x = item.backup;
+        if (item.group === 'Settings') {
+          if (typeof x === 'boolean') return x ? 'on' : 'off';
+          const t = Object.entries(x).map(([k, val]) => `${{ maxTurns: 'turns', timeLimitMinutes: 'min', taskCostUsd: 'task $', cardCostUsd: 'card $' }[k]} ${val}`);
+          return t.join(', ') || 'nothing set';
+        }
+        if (item.group === 'Projects') return x.setup;
+        if (item.group === 'Webhooks') return `${x.text}${x.secret === 'board' ? ' · board-kept secret' : ` · secret from ${x.secret.slice(4)}`}`;
+        return x.text;
+      }
+      function hereText(item) {
+        if (item.here === undefined) return '<span class="dim">—</span>';
+        return esc(text({ ...item, backup: item.here }));
+      }
+
+      function applyPlan(r, opts = {}) {
+        const b = board();
+        const todo = [];
+        let n = 0;
+        for (const it of r.items) {
+          if (it.choice !== 'take') continue;
+          if (it.group === 'Projects' && !it.newFolder) {
+            todo.push(`Clone <b>${esc(it.name)}</b>, then add it on Projects; it was left out, since its folder is not on this Mac.`);
+            continue;
+          }
+          n++;
+          if (it.name === 'Auto') b.auto = it.backup;
+          else if (it.group === 'Settings') b.limits[it.name.replace(' limits', '')] = clone(it.backup);
+          else {
+            const list = { Projects: b.projects, Schedules: b.schedules, Webhooks: b.webhooks }[it.group];
+            const val = clone(it.backup);
+            if (it.group === 'Projects') {
+              val.folder = it.newFolder;
+              val.cards = (list.find((x) => x.name === it.name) || { cards: 0 }).cards + (opts.cards ? it.backup.cards : 0);
+              if (opts.cards && it.backup.cards) val.archivedCards = it.backup.cards;
+            }
+            const at = list.findIndex((x) => x.name === it.name);
+            if (at >= 0) list[at] = val;
+            else list.push(val);
+            if (it.group === 'Webhooks' && val.secret === 'board' && !r.secrets) todo.push(`Give <b>${esc(val.name)}</b>’s sender its new secret, shown on Schedules: this board made one, since the backup holds none.`);
+            if (it.group === 'Webhooks' && val.secret.startsWith('env:') && !r.secrets) todo.push(`Set <code>${esc(val.secret.slice(4))}</code> in <code>~/.config/agent-board/env</code>, then restart the board.`);
+          }
+        }
+        if (r.secrets) {
+          b.env = clone(st().file.snap.env);
+          todo.push('The env file came back with the password hash and the Atlassian token. Restart the board so it reads them.');
+        } else if (st().file.snap.env.length) todo.push('Copy <code>~/.config/agent-board/env</code> from the other Mac yourself (password hash, Atlassian token, remote host).');
+        return { n, todo };
+      }
+
+      function planTable(r, choices) {
+        let group = '';
+        const rows = r.items
+          .map((it, i) => {
+            const head = it.group !== group ? `<tr><td class="group" colspan="5">${(group = it.group)}</td></tr>` : '';
+            let does;
+            if (choices && it.kind === 'differs')
+              does = `<span class="seg"><button class="${it.choice === 'keep' ? 'on' : ''}" data-act="choice" data-i="${i}" data-c="keep">Keep this Mac’s</button><button class="${it.choice === 'take' ? 'on' : ''}" data-act="choice" data-i="${i}" data-c="take">Take the backup’s</button></span>`;
+            else if (choices && it.kind === 'new')
+              does = `<label><input type="checkbox" data-act="choice-new" data-i="${i}" ${it.choice === 'take' ? 'checked' : ''}> Add</label>`;
+            else
+              does = { new: '<span class="chip tone-ok">Add</span>', differs: '<span class="chip tone-warn">Replace</span>', same: '<span class="chip">Same</span>' }[it.kind];
+            const folder = it.group === 'Projects' && it.choice === 'take' ? folderCell(it, i) : it.group === 'Projects' ? `<small class="dim">${esc(it.newFolder)}</small>` : '';
+            return `${head}<tr><td><b>${esc(it.name)}</b></td><td>${esc(text(it))}</td><td>${hereText(it)}</td><td>${does}</td><td>${folder}</td></tr>`;
+          })
+          .join('');
+        return `<table class="branch-table"><thead><tr><th>What</th><th>In the backup</th><th>On this Mac</th><th>Restore</th><th>Folder</th></tr></thead><tbody>${rows}</tbody></table>`;
+      }
+      function todoPanel() {
+        const t = st().todo;
+        if (!t.length) return '';
+        return `<div class="panel"><p><b>Left for you after the restore</b></p><ul class="todo">${t.map((x) => `<li>${x}</li>`).join('')}</ul></div>`;
+      }
+      function noFileHint() {
+        return `<p class="error">No backup file yet: make one on ${MACS.old} first, then open the board on ${MACS.new} (M).</p>`;
+      }
+
+      // ---------- 1 · Settings file ----------
+      function backup1() {
+        const s = st();
+        const b = board();
+        const r = s.restore;
+        return `<section class="backup"><h2>Backup and restore</h2>
+          <p class="hint">A backup is one small file holding Auto, the limits, your projects with their settings, schedules and webhooks. No secrets and no cards go in it, so it is safe to keep in iCloud or mail to yourself. ${REPO_NOTE}</p>
+          <div class="chips"><span class="chip tone-quiet">Auto and limits</span><span class="chip tone-quiet">${b.projects.length} projects</span><span class="chip tone-quiet">${b.schedules.length} schedules</span><span class="chip tone-quiet">${b.webhooks.length} webhooks</span><span class="chip">not in it: secrets, env file, ${cardCount(b)} cards</span></div>
+          <div class="row"><button class="primary" data-act="backup" data-kind="settings">Download backup</button><button data-act="open-restore">Restore from a file…</button>${s.file ? fileRow(s.file) : ''}</div>
+          ${s.err ? noFileHint() : ''}
+          ${r ? `<div class="panel"><p>Restoring <b>${esc(s.file.name)}</b> adds what this board lacks and replaces what has the same name. Nothing here is deleted. A project whose folder is not on this Mac is left out until you give its folder.</p>
+            ${planTable(r, false)}
+            <div class="row"><button class="primary" data-act="apply">Restore ${r.items.filter((i) => i.choice === 'take').length} items</button><button data-act="cancel">Cancel</button></div></div>` : ''}
+          ${todoPanel()}</section>`;
+      }
+
+      // ---------- 2 · Whole board ----------
+      function backup2() {
+        const s = st();
+        const b = board();
+        const r = s.restore;
+        const o = s.opts;
+        let restorePanel = '';
+        if (r) {
+          const cards = cardCount(b);
+          const missing = r.items.filter((i) => i.group === 'Projects' && !i.newFolder);
+          restorePanel = `<div class="panel ${cards ? 'warn' : ''}">
+            <p>Restoring <b>${esc(s.file.name)}</b> <b>replaces this whole board</b> with the one from ${MACS[s.file.mac]}: ${cardCount(s.file.snap)} cards with their history, ${s.file.snap.projects.length} projects, settings, schedules and webhooks.${cards ? ` <span class="error">The ${cards} cards on this board are lost.</span>` : ''}</p>
+            <div class="steps">
+              ${r.secrets ? `<div><b>Unlock the secrets</b><div class="row"><input type="password" placeholder="The passphrase you chose" data-act="pass" value="${esc(r.pass)}"> <span class="dim">Webhook secrets and the env file come back with it.</span></div></div>` : ''}
+              <div><b>Point each project at its folder on this Mac</b>
+                <table class="branch-table"><thead><tr><th>Project</th><th>Cards</th><th>Folder</th></tr></thead><tbody>
+                ${r.items.map((it, i) => (it.group === 'Projects' ? `<tr><td><i class="project-dot" style="background:${it.backup.color}"></i> <b>${esc(it.name)}</b></td><td>${it.backup.cards}</td><td>${folderCell(it, i)}</td></tr>` : '')).join('')}
+                </tbody></table>
+                ${missing.length ? `<p class="hint">${missing.map((m) => esc(m.name)).join(', ')} come${missing.length > 1 ? '' : 's'} back archived, cards kept; give the folder on Projects later and restore it.</p>` : ''}
+              </div>
+              <div><b>What comes back differently</b><ul class="todo">
+                <li>${s.file.snap.running} tasks that were running come back paused in Needs you: their worktrees are not in the backup, so each starts again from its branch.</li>
+                <li>${s.file.snap.localBranches} task branches that were never pushed are not in the backup; their cards keep the handoff notes.</li>
+              </ul></div>
+            </div>
+            <div class="row">${cards && !s.confirm ? `<button class="danger" data-act="confirm">Replace this board…</button>` : cards ? `<span class="confirm">Replace this board and its ${cards} cards? <button class="danger primary" data-act="apply" ${r.secrets && !r.pass ? 'disabled' : ''}>Yes, replace</button><button data-act="unconfirm">No</button></span>` : `<button class="primary" data-act="apply" ${r.secrets && !r.pass ? 'disabled' : ''}>Restore the board</button>`}<button data-act="cancel">Cancel</button></div></div>`;
+        }
+        return `<section class="backup"><h2>Backup and restore</h2>
+          <p class="hint">A backup is the whole board in one file: every card with its history, projects, settings, schedules and webhooks. Restoring it on another Mac makes that board the same as this one. ${REPO_NOTE}</p>
+          <div class="chips"><span class="chip tone-quiet">${cardCount(b)} cards and their history</span><span class="chip tone-quiet">${b.projects.length} projects</span><span class="chip tone-quiet">settings, schedules, webhooks</span><span class="chip tone-quiet">about ${cardCount(b) ? '38 MB' : '40 KB'}</span></div>
+          <div class="picks"><label><input type="checkbox" data-act="opt-secrets" ${o.secrets ? 'checked' : ''}> <span>Include secrets: the webhook secrets this board keeps, and <code>~/.config/agent-board/env</code> (password hash, Atlassian token). Locked with a passphrase you type again to restore.</span></label>
+          ${o.secrets ? `<div class="row"><input type="password" placeholder="Passphrase" data-act="opt-pass" value="${esc(o.pass)}"><span class="dim">Lost passphrase, lost secrets: the board cannot read them without it.</span></div>` : ''}</div>
+          <div class="row"><button class="primary" data-act="backup" data-kind="whole" ${o.secrets && !o.pass ? 'disabled' : ''}>Download backup</button><button data-act="open-restore">Restore from a file…</button>${s.file ? fileRow(s.file) : ''}</div>
+          ${s.err ? noFileHint() : ''}${restorePanel}${todoPanel()}</section>`;
+      }
+
+      // ---------- 3 · Pick, then merge ----------
+      const PICKS = [
+        ['settings', 'Auto and limits', (b) => `defaults and ${Object.values(b.limits).filter((l) => Object.keys(l).length).length - 1} agents`],
+        ['projects', 'Projects and their settings', (b) => `${b.projects.length} projects`],
+        ['schedules', 'Schedules', (b) => `${b.schedules.length}`],
+        ['webhooks', 'Webhooks', (b) => `${b.webhooks.length}`],
+        ['secrets', 'Secrets, locked with a passphrase', (b) => `${b.webhooks.filter((w) => w.secret === 'board').length} webhook secret, env file with ${b.env.length} values`],
+        ['cards', 'Cards and their history', (b) => `${cardCount(b)} cards, 38 MB; they come back in the Archive, read-only`],
+      ];
+      function backup3() {
+        const s = st();
+        const b = board();
+        const p = s.opts.picks;
+        const r = s.restore;
+        return `<section class="backup"><h2>Backup and restore</h2>
+          <p class="hint">Pick what goes in the backup. Restoring shows each thing that differs from this board, and you choose which one stays. ${REPO_NOTE}</p>
+          <div class="picks">${PICKS.map(([k, l, c]) => `<label><input type="checkbox" data-act="pick" data-k="${k}" ${p[k] ? 'checked' : ''}><span><b>${l}</b> <span class="dim">· ${c(b)}</span></span></label>`).join('')}
+          ${p.secrets ? `<div class="row"><input type="password" placeholder="Passphrase" data-act="opt-pass" value="${esc(s.opts.pass)}"></div>` : ''}</div>
+          <div class="row"><button class="primary" data-act="backup" data-kind="pick" ${p.secrets && !s.opts.pass ? 'disabled' : ''}>Download backup</button><button data-act="open-restore">Restore from a file…</button>${s.file ? fileRow(s.file) : ''}</div>
+          ${s.err ? noFileHint() : ''}
+          ${r ? `<div class="panel"><p>Restoring <b>${esc(s.file.name)}</b>. Things with the same name on both boards are compared; pick the one to keep. Nothing is deleted.</p>
+            ${r.secrets ? `<div class="row"><input type="password" placeholder="The backup’s passphrase" data-act="pass" value="${esc(r.pass)}"> <span class="dim">to bring back the secrets</span></div>` : ''}
+            ${planTable(r, true)}
+            ${r.cards ? `<p class="hint">${cardCount(s.file.snap)} cards go to the Archive under their projects, read-only, with their history and costs; Stats counts them.</p>` : ''}
+            <div class="row"><button class="primary" data-act="apply" ${r.secrets && !r.pass ? 'disabled' : ''}>Apply ${r.items.filter((i) => i.choice === 'take').length} changes</button><button data-act="cancel">Cancel</button></div></div>` : ''}
+          ${todoPanel()}</section>`;
+      }
+
+      // ---------- 4 · Sync folder ----------
+      const SYNC_PATH = '~/Library/Mobile Documents/com~apple~CloudDocs/agent-board';
+      function shareable(b) {
+        const x = clone(b);
+        delete x.env;
+        x.projects.forEach((p) => delete p.cards);
+        return x;
+      }
+      function pushSync(what) {
+        const s = st();
+        if (!s.sync[mac]) return;
+        s.folder = { snap: shareable(board()), by: mac, version: (s.folder?.version || 0) + 1 };
+        s.sync[mac].read = s.folder.version;
+        log('board.synced_out', `${what} → ${SYNC_PATH}`);
+      }
+      // Take what the other Mac wrote: everything but where each project lives here, cards and secrets.
+      function pullSync() {
+        const s = st();
+        const me = s.sync[mac];
+        if (!me || !s.folder || me.read >= s.folder.version || me.pending) return;
+        const b = board();
+        const before = JSON.stringify(b.limits) + b.auto;
+        const snap = s.folder.snap;
+        b.auto = snap.auto;
+        b.limits = clone(snap.limits);
+        b.schedules = clone(snap.schedules);
+        b.webhooks = clone(snap.webhooks);
+        b.projects = snap.projects.map((p) => {
+          const mine = b.projects.find((x) => x.name === p.name);
+          const loc = locate(p.folder);
+          return { ...p, folder: mine ? mine.folder : loc.status === 'found' ? loc.path : '', suggest: loc.path, cards: mine ? mine.cards : 0 };
+        });
+        me.read = s.folder.version;
+        const changed = before !== JSON.stringify(b.limits) + b.auto;
+        log('board.synced_in', `from ${MACS[s.folder.by]}`);
+        if (changed) setTimeout(() => toast(`Took the settings ${MACS[s.folder.by]} changed`), 0);
+      }
+      function backup4() {
+        const s = st();
+        const b = board();
+        const me = s.sync[mac];
+        let body;
+        if (!me) {
+          const other = s.folder && s.folder.by !== mac;
+          body = `<p class="hint">Keep this board’s settings as plain files in a folder that iCloud Drive, Dropbox or a git repo carries to your other Macs. The board writes them whenever a setting changes and reads them when the other Mac changed one. Auto, limits, projects with their settings, schedules and webhooks go there; secrets and cards stay on each Mac. ${REPO_NOTE}</p>
+            <div class="row"><input type="text" style="width:440px" value="${SYNC_PATH}" data-act="nop"><button class="primary" data-act="sync-on">Sync with this folder</button></div>
+            ${other ? `<div class="panel warn"><p>The folder already holds the settings of ${MACS[s.folder.by]}’s board. Which board’s settings win?</p><div class="row"><button class="primary" data-act="sync-take">Take ${MACS[s.folder.by]}’s</button><button data-act="sync-mine">Write this Mac’s over them</button><button data-act="sync-cancel">Cancel</button></div></div>` : ''}`;
+        } else {
+          const homeless = b.projects.filter((p) => !p.folder);
+          body = `<div class="row"><span class="chip tone-ok">In step</span><span>${esc(SYNC_PATH)}</span><span class="dim">· 11 files · last written by ${MACS[s.folder.by]}</span><button class="link" data-act="sync-off">Stop syncing</button></div>
+            <p class="hint">Change a limit or Auto below, then open the board on the other Mac (M): it shows there. When both Macs change the same setting, the later change wins and the event log says which was overwritten.</p>
+            ${homeless.length ? `<div class="panel warn"><p><b>${homeless.length} project${homeless.length > 1 ? 's have' : ' has'} no folder on this Mac.</b> Its settings are kept; cards cannot start in it until you give the folder. Where each project lives is kept per Mac, never synced.</p>
+              <table class="branch-table"><tbody>${homeless.map((p) => `<tr><td><i class="project-dot" style="background:${p.color}"></i> <b>${esc(p.name)}</b></td><td><input type="text" data-act="home" data-name="${esc(p.name)}" value="${esc(p.suggest || '')}" placeholder="/Users/me/workspace/${esc(p.name)}"></td><td>${p.suggest ? '<span class="chip tone-info">found by its name</span>' : '<span class="chip tone-warn">not on this Mac</span>'}</td><td><button data-act="home-save" data-name="${esc(p.name)}">Set folder</button></td></tr>`).join('')}</tbody></table></div>` : ''}
+            ${mac === 'new' && b.env.length === 0 ? `<p class="hint">Secrets are not synced: copy <code>~/.config/agent-board/env</code> from ${MACS.old} yourself, and give webhook senders this board’s new secrets.</p>` : ''}`;
+        }
+        return `<section class="backup"><h2>Sync folder</h2>${body}</section>`;
+      }
+
+      // ---------- actions ----------
+      document.addEventListener('click', (e) => {
+        const el = e.target.closest('[data-act]');
+        if (!el) return;
+        const s = st();
+        const act = el.dataset.act;
+        if (act === 'variant') return go(Number(el.dataset.n));
+        if (act === 'mac') return switchMac(el.dataset.m);
+        if (act === 'auto') {
+          board().auto = !board().auto;
+          log('settings.auto_saved', `on: ${board().auto}`);
+          if (v === 4) pushSync(`Auto ${board().auto ? 'on' : 'off'}`);
+        }
+        if (act === 'save-limits') {
+          const scope = el.dataset.scope;
+          const set = {};
+          document.querySelectorAll(`input[data-scope="${scope}"]`).forEach((i) => {
+            if (i.value !== '') set[i.dataset.key] = Number(i.value);
+          });
+          board().limits[scope] = set;
+          log('settings.limits_saved', `${scope}: ${JSON.stringify(set)}`);
+          toast(`${scope === 'Defaults' ? 'Default limits' : scope + '’s limits'} saved`);
+          if (v === 4) pushSync(`${scope} limits`);
+        }
+        if (act === 'backup') makeFile(el.dataset.kind);
+        if (act === 'open-restore') {
+          s.err = !s.file;
+          s.confirm = false;
+          s.restore = s.file ? plan(s.file) : null;
+        }
+        if (act === 'cancel') s.restore = null;
+        if (act === 'confirm') s.confirm = true;
+        if (act === 'unconfirm') s.confirm = false;
+        if (act === 'choice') s.restore.items[el.dataset.i].choice = el.dataset.c;
+        if (act === 'apply') {
+          if (v === 2) applyWhole();
+          else {
+            const { n, todo } = applyPlan(s.restore, { cards: s.restore.cards });
+            s.todo = todo;
+            log('board.restored', `${n} items from ${s.file.name}`);
+            toast(`Restored ${n} items`);
+          }
+          s.restore = null;
+          s.confirm = false;
+        }
+        if (act === 'sync-on') {
+          if (s.folder && s.folder.by !== mac) s.pendingChoice = true;
+          else {
+            s.sync[mac] = { read: 0 };
+            pushSync('every setting, first write');
+            toast('Syncing with the folder');
+          }
+          if (s.folder && s.folder.by !== mac) {
+            render();
+            return;
+          }
+        }
+        if (act === 'sync-take') {
+          s.sync[mac] = { read: 0 };
+          toast(`Took ${MACS[s.folder.by]}’s settings`);
+        }
+        if (act === 'sync-mine') {
+          s.sync[mac] = { read: 0 };
+          pushSync('every setting, over the other Mac’s');
+        }
+        if (act === 'sync-off') {
+          s.sync[mac] = null;
+          log('board.sync_stopped', SYNC_PATH);
+        }
+        if (act === 'home-save') {
+          const inp = document.querySelector(`input[data-act="home"][data-name="${el.dataset.name}"]`);
+          if (inp.value) {
+            board().projects.find((p) => p.name === el.dataset.name).folder = inp.value;
+            log('project.edited', `${el.dataset.name}: folder ${inp.value} (this Mac only)`);
+          }
+        }
+        if (['nop', 'folder', 'pass', 'opt-pass', 'home'].includes(act)) return;
+        if (act === 'sync-cancel') {
+          /* nothing */
+        }
+        render();
+      });
+      document.addEventListener('input', (e) => {
+        const el = e.target.closest('[data-act]');
+        if (!el) return;
+        const s = st();
+        const act = el.dataset.act;
+        if (act === 'folder') s.restore.items[el.dataset.i].newFolder = el.value.trim();
+        if (act === 'pass') {
+          const had = !!s.restore.pass;
+          s.restore.pass = el.value;
+          if (had !== !!el.value) rerenderKeepFocus(el);
+        }
+        if (act === 'opt-pass') {
+          const had = !!s.opts.pass;
+          s.opts.pass = el.value;
+          if (had !== !!el.value) rerenderKeepFocus(el);
+        }
+      });
+      document.addEventListener('change', (e) => {
+        const el = e.target.closest('[data-act]');
+        if (!el) return;
+        const s = st();
+        if (el.dataset.act === 'opt-secrets') s.opts.secrets = el.checked;
+        else if (el.dataset.act === 'pick') s.opts.picks[el.dataset.k] = el.checked;
+        else if (el.dataset.act === 'choice-new') s.restore.items[el.dataset.i].choice = el.checked ? 'take' : 'keep';
+        else if (el.dataset.act === 'folder') {
+          const it = s.restore.items[el.dataset.i];
+          it.loc = el.value ? (FOLDERS[mac].includes(el.value.trim()) ? { status: 'found' } : { status: 'missing' }) : { status: 'missing' };
+        } else return;
+        render();
+      });
+      function rerenderKeepFocus(el) {
+        const sel = `[data-act="${el.dataset.act}"]`;
+        render();
+        const again = document.querySelector(sel);
+        if (again) {
+          again.focus();
+          again.setSelectionRange(again.value.length, again.value.length);
+        }
+      }
+
+      function applyWhole() {
+        const s = st();
+        const r = s.restore;
+        const snap = clone(s.file.snap);
+        const nb = { ...snap, running: 0, localBranches: 0, env: r.secrets ? snap.env : board().env };
+        nb.projects = snap.projects.map((p) => {
+          const it = r.items.find((i) => i.group === 'Projects' && i.name === p.name);
+          return { ...p, folder: it.newFolder, archived: !it.newFolder };
+        });
+        if (!r.secrets) nb.webhooks = snap.webhooks.map((w) => ({ ...w }));
+        s.boards[mac] = nb;
+        s.todo = [];
+        if (snap.running) s.todo.push(`${snap.running} cards wait in Needs you: their tasks were running on ${MACS[s.file.mac]}. Press Resume to start each again from its branch.`);
+        nb.projects.filter((p) => p.archived).forEach((p) => s.todo.push(`<b>${esc(p.name)}</b> is archived with its ${p.cards} cards: clone it, give its folder on Projects, then Restore.`));
+        if (!r.secrets) s.todo.push('Copy <code>~/.config/agent-board/env</code> from the other Mac, and give each webhook sender the new secret shown on Schedules.');
+        log('board.restored', `whole board from ${s.file.name}: ${cardCount(nb)} cards`);
+        toast(`Board restored: ${cardCount(nb)} cards`);
+      }
+
+      function go(n) {
+        if (!S[n]) return;
+        v = n;
+        history.replaceState(null, '', `#${n}`);
+        render();
+      }
+      function switchMac(m) {
+        mac = m;
+        const s = st();
+        s.err = false;
+        s.restore = null;
+        s.confirm = false;
+        s.todo = [];
+        render();
+      }
+      document.addEventListener('keydown', (e) => {
+        if (e.target.matches('input, textarea')) return;
+        if (/^[1-4]$/.test(e.key)) go(Number(e.key));
+        if (e.key === 'm' || e.key === 'M') switchMac(mac === 'old' ? 'new' : 'old');
+      });
+      window.addEventListener('hashchange', () => go(Number(location.hash.slice(1)) || 1));
+      render();
+    </script>
+  </body>
+</html>
