@@ -1,8 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { CardSummaryView } from '@agent-board/events';
-import { rawGet } from '../../test-support/http-client.test.js';
+import { rawGet, rawRequest } from '../../test-support/http-client.test.js';
 import { bootApp, type BootedApp } from './boot-app.test.js';
 import { FOREIGN_HOST_MESSAGE, refuseForeignHosts } from './host-check.js';
+
+/** The hash of `right one`, made by `npm run board:password`. */
+const HASH = 'scrypt:32768:8:1:nYFu0BjCRlIL9aZtPMMCzw:HxwSQ9T-TvdnLyhZjfM765fkW1dZol6Yd8sWsKlgejw';
 
 describe(refuseForeignHosts.name, () => {
   let booted: BootedApp;
@@ -55,6 +58,32 @@ describe('the remote host', () => {
   let booted: BootedApp;
 
   beforeAll(async () => {
+    booted = await bootApp({ AGENT_BOARD_REMOTE_HOST: 'mac.tail.ts.net', AGENT_BOARD_PASSWORD_HASH: HASH });
+  });
+
+  afterAll(async () => {
+    await booted.app.close();
+    delete process.env['AGENT_BOARD_REMOTE_HOST'];
+    delete process.env['AGENT_BOARD_PASSWORD_HASH'];
+  });
+
+  it('is answered, with a login, when remote access is on, and other hosts are still refused', async () => {
+    const login = await rawRequest(`${booted.url}/login`, { method: 'POST', json: { password: 'right one' } });
+    const cookie = (login.headers['set-cookie']?.[0] ?? '').split(';')[0] ?? '';
+    const remote = await rawGet(`${booted.url}/cards`, {
+      host: '127.0.0.1',
+      'x-forwarded-host': 'mac.tail.ts.net',
+      cookie,
+    });
+    expect(remote.status).toBe(200);
+    expect((await rawGet(`${booted.url}/cards`, { host: 'evil.example', cookie })).status).toBe(403);
+  });
+});
+
+describe('a remote host without a password hash', () => {
+  let booted: BootedApp;
+
+  beforeAll(async () => {
     booted = await bootApp({ AGENT_BOARD_REMOTE_HOST: 'mac.tail.ts.net' });
   });
 
@@ -63,9 +92,8 @@ describe('the remote host', () => {
     delete process.env['AGENT_BOARD_REMOTE_HOST'];
   });
 
-  it('is answered when it is set, and other hosts are still refused', async () => {
+  it('is refused like any other host, as remote access is off', async () => {
     const remote = await rawGet(`${booted.url}/cards`, { host: '127.0.0.1', 'x-forwarded-host': 'mac.tail.ts.net' });
-    expect(remote.status).toBe(200);
-    expect((await rawGet(`${booted.url}/cards`, { host: 'evil.example' })).status).toBe(403);
+    expect(remote.status).toBe(403);
   });
 });

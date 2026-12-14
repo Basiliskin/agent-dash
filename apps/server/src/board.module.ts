@@ -118,6 +118,7 @@ import { RandomIds, SystemClock } from './infrastructure/system.js';
 import { BoardController } from './interface/http/board.controller.js';
 import { CardsController, DEFAULT_REPO_PATH } from './interface/http/cards.controller.js';
 import { LessonsController } from './interface/http/lessons.controller.js';
+import { remoteAccessProviders } from './remote-access.module.js';
 
 export const CONFIG = Symbol('CONFIG');
 /** The variables set at start, with the board's env file under them; sessions never get it. */
@@ -144,6 +145,7 @@ const DATABASE = Symbol('DATABASE');
   providers: [
     { provide: BOARD_ENV, useFactory: () => boardEnv(process.env, homedir()) },
     { provide: CONFIG, useFactory: (env: Record<string, string | undefined>) => loadConfig(env), inject: [BOARD_ENV] },
+    ...remoteAccessProviders(CONFIG),
     { provide: DATABASE, useFactory: (c: ServerConfig) => openDatabase(c.databasePath), inject: [CONFIG] },
     { provide: DEFAULT_REPO_PATH, useFactory: (c: ServerConfig) => c.defaultRepoPath, inject: [CONFIG] },
     { provide: CardStore, useFactory: (db: DatabaseSync) => new SqliteCardStore(db), inject: [DATABASE] },

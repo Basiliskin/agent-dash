@@ -1,6 +1,6 @@
 // Calls the server the way e2e tests need to, and is not a test suite itself:
 // `rawGet` sends any Host header, which `fetch` replaces with the URL's own; `watchLive` reads a card's live stream.
-import { request } from 'node:http';
+import { request, type IncomingHttpHeaders } from 'node:http';
 import type { LiveItem } from '@agent-board/events';
 
 export interface RawAnswer {
@@ -27,6 +27,34 @@ export function rawGet(url: string, headers: Record<string, string>): Promise<Ra
     });
     req.on('error', reject);
     req.end();
+  });
+}
+
+/** A request's whole answer, its headers included. */
+export interface RawResponse extends RawAnswer {
+  readonly headers: IncomingHttpHeaders;
+}
+
+/** A request with the given headers, `Host` and `Cookie` included, and an optional JSON body, read to the end. */
+export function rawRequest(
+  url: string,
+  options: { readonly method?: string; readonly headers?: Record<string, string>; readonly json?: unknown },
+): Promise<RawResponse> {
+  const body = options.json === undefined ? undefined : JSON.stringify(options.json);
+  const headers = { ...(body === undefined ? {} : { 'content-type': 'application/json' }), ...options.headers };
+  return new Promise((resolve, reject) => {
+    const req = request(url, { method: options.method ?? 'GET', headers }, (res) => {
+      let text = '';
+      res.setEncoding('utf8');
+      res.on('data', (chunk: string) => {
+        text += chunk;
+      });
+      res.on('end', () => {
+        resolve({ status: res.statusCode ?? 0, headers: res.headers, body: text });
+      });
+    });
+    req.on('error', reject);
+    req.end(body);
   });
 }
 

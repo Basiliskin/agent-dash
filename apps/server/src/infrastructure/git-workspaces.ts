@@ -8,6 +8,7 @@ import { Workspaces, type WorktreeSpec } from '../application/ports.js';
 import type { InstallStep } from '../application/toolchain-ports.js';
 import { freshStart } from './git-base.js';
 import { withoutSecrets, type SecretVariables } from './secret-variables.js';
+import { withoutPasswordHash } from '../domain/remote-access.js';
 
 const run = promisify(execFile);
 
@@ -85,7 +86,10 @@ export class GitWorkspaces extends Workspaces {
     if (!existsSync(join(worktreePath, step.lock)) || conflicted.includes(step.lock)) return [];
     const shown = [step.command, ...step.args].join(' ');
     try {
-      await run(step.command, [...step.args], { cwd: worktreePath, env: { ...(await this.env()), ...step.env } });
+      await run(step.command, [...step.args], {
+        cwd: worktreePath,
+        env: withoutPasswordHash({ ...(await this.env()), ...step.env }),
+      });
       return [];
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
@@ -97,9 +101,14 @@ export class GitWorkspaces extends Workspaces {
     }
   }
 
-  /** The server's environment for an install: no secrets, no npm settings, and the install PATH when one is set. */
+  /**
+   * The server's environment for an install: no secrets, no npm settings, no password hash, and the install PATH when
+   * one is set.
+   */
   private async env(): Promise<NodeJS.ProcessEnv> {
-    const env = withoutNpmSettings(withoutSecrets(process.env, (await this.secrets?.()) ?? new Set()));
+    const env = withoutPasswordHash(
+      withoutNpmSettings(withoutSecrets(process.env, (await this.secrets?.()) ?? new Set())),
+    );
     return this.installPath === undefined ? env : { ...env, PATH: this.installPath };
   }
 

@@ -20,7 +20,7 @@ execFileSync('npm', ['run', 'build', '-w', 'apps/mcp'], { cwd: root, stdio: 'inh
 const children = [
   start('server', ['node', 'apps/server/dist/main.js'], { PORT: serverPort }),
   // The board forwards /api to the server (docs/adr/0006), and listens on this machine only: through /api it would
-  // otherwise hand the server, which has no login, to every device on the network.
+  // otherwise hand the server, which leaves this machine's requests open, to every device on the network.
   // Next resolves next.config.ts's own imports from the folder it runs in, so it runs in the board's.
   start(
     'board',

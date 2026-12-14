@@ -1,12 +1,17 @@
 import { join, resolve } from 'node:path';
+import { remoteAccess } from '../domain/remote-access.js';
 
 export interface ServerConfig {
   readonly port: number;
   /**
    * A host name, besides `localhost` and `127.0.0.1`, that requests may be sent to, such as the Mac's Tailscale name.
-   * Unset unless `AGENT_BOARD_REMOTE_HOST` is set and not empty.
+   * Set only when remote access is on: both `AGENT_BOARD_REMOTE_HOST` and a well-formed `AGENT_BOARD_PASSWORD_HASH`.
    */
   readonly remoteHost?: string;
+  /** The board's password as a scrypt hash, set exactly when {@link remoteHost} is. */
+  readonly passwordHash?: string;
+  /** The line the server logs at start, saying whether remote access is on, or why it is off. */
+  readonly remoteAccessNote: string;
   readonly databasePath: string;
   /** Per-task settings files and the agents' npm cache and config folder. */
   readonly dataDir: string;
@@ -54,7 +59,7 @@ export function loadConfig(env: Record<string, string | undefined>): ServerConfi
   const dataDir = env['AGENT_BOARD_DATA_DIR'] ?? join(REPO_ROOT, '.agent-board');
   return {
     port: Number(env['PORT'] ?? 4311),
-    ...remoteHostConfig(env['AGENT_BOARD_REMOTE_HOST']),
+    ...remoteAccessConfig(env),
     databasePath: env['AGENT_BOARD_DB'] ?? join(dataDir, 'board.db'),
     dataDir,
     ...folderConfig(env),
@@ -65,9 +70,14 @@ export function loadConfig(env: Record<string, string | undefined>): ServerConfi
   };
 }
 
-function remoteHostConfig(value: string | undefined): Pick<ServerConfig, 'remoteHost'> {
-  const host = value?.trim() ?? '';
-  return host === '' ? {} : { remoteHost: host };
+function remoteAccessConfig(
+  env: Record<string, string | undefined>,
+): Pick<ServerConfig, 'remoteHost' | 'passwordHash' | 'remoteAccessNote'> {
+  const { host, passwordHash, note } = remoteAccess(env['AGENT_BOARD_REMOTE_HOST'], env['AGENT_BOARD_PASSWORD_HASH']);
+  return {
+    ...(host === undefined || passwordHash === undefined ? {} : { remoteHost: host, passwordHash }),
+    remoteAccessNote: note,
+  };
 }
 
 /** The folders of files kept in the repo: agents, chain templates, schedules, webhooks, tool servers, toolchains and help. */

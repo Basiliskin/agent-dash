@@ -87,6 +87,19 @@ describe(ClaudeCliRunner.name, () => {
     expect(seen.env).toMatchObject({ FAKE_SECRET_OTHER: 'kept' });
   });
 
+  it('never gives the session the password hash, even when its toolchain names it', async () => {
+    const record = join(mkdtempSync(join(tmpdir(), 'rec-')), 'record.json');
+    vi.stubEnv('FAKE_CLAUDE_RECORD', record);
+    vi.stubEnv('AGENT_BOARD_PASSWORD_HASH', 'from-the-server');
+    const { runner, spec } = await setup();
+    const toolchain = { read: [], write: [], websites: [], env: { AGENT_BOARD_PASSWORD_HASH: 'from-a-file' } };
+    await new Promise<SessionExit>((resolve) => {
+      runner.start({ ...spec, toolchain }, { onLine: () => undefined, onExit: resolve });
+    });
+    const seen = JSON.parse(readFileSync(record, 'utf8')) as { env: Record<string, string> };
+    expect(seen.env).not.toHaveProperty('AGENT_BOARD_PASSWORD_HASH');
+  });
+
   it('starts claude in the worktree with the isolation flags, a settings file and the agent’s git identity', async () => {
     const record = join(mkdtempSync(join(tmpdir(), 'rec-')), 'record.json');
     vi.stubEnv('FAKE_CLAUDE_RECORD', record);

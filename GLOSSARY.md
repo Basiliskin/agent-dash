@@ -303,3 +303,11 @@ _Avoid_: Doc, guide, manual, FAQ
 **Jump**:
 The ⌘K box over every page that finds a card, project, agent, schedule or page by name and goes there, or runs a card's quick action (Move to Ready, Approve, Merge PR, but not Kill) or New card. With nothing typed it shows the cards that need the user. It finds by name only, not inside goals or sessions.
 _Avoid_: Command palette, search (the Board's list is no longer searched), quick open
+
+**Remote access**:
+Using the board from another device, such as a phone, over a private network the user runs. It is on only when both `AGENT_BOARD_REMOTE_HOST` and `AGENT_BOARD_PASSWORD_HASH` are set; then requests for that host need a login, and the Mac's own requests stay open.
+_Avoid_: Public access, sharing, remote mode
+
+**Login**:
+What lets a device use the board through remote access: the board's password, checked by the server, sets a cookie that lasts 30 days after its last use. There is one password and no user accounts.
+_Avoid_: Account, sign-in, auth

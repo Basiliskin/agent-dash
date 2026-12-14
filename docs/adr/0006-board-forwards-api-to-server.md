@@ -21,7 +21,7 @@ Next fixes a rewrite's destination when the board is built, so the board is buil
 
 ## Consequences
 
-- The board listens on 127.0.0.1 only (`-H 127.0.0.1`). Through `/api` it reaches the server, which has no login, and a host check stops only browsers: any device on the network could otherwise send `Host: localhost` with curl. A remote name, such as `tailscale serve`, forwards to localhost.
-- `AGENT_BOARD_REMOTE_HOST` is not safe to set until the server checks a login for that host, a later part of milestone 47: until then it opens the whole board to anyone who can reach that name. The help does not mention it yet.
+- The board listens on 127.0.0.1 only (`-H 127.0.0.1`). Through `/api` it reaches the server, which leaves this machine's requests open, and a host check stops only browsers: any device on the network could otherwise send `Host: localhost` with curl. A remote name, such as `tailscale serve`, forwards to localhost.
+- `AGENT_BOARD_REMOTE_HOST` counts only when `AGENT_BOARD_PASSWORD_HASH` is set too; then the server asks for a login on requests for that host (`interface/http/login-check.ts`), and the server logs at start whether remote access is on. A request also needs the login when it carries `X-Forwarded-For`: `tailscale serve` picks the site by its TLS name and passes on whatever `Host` the client sent, so another device could send `Host: localhost`, but it always names the client in `X-Forwarded-For`, which the board's forwarding never adds. A 401 sends the board's pages to `/login`. The help does not mention remote access until its own article.
 - Callers on this machine that are not the board (the Board MCP, `npm run status`, webhook calls) still call port 4311 directly, with `Host: localhost`.
 - The forwarding e2e test builds the board, which adds about 10 s to the e2e run.

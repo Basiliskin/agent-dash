@@ -7,6 +7,7 @@ import {
   type ToolServer,
   type ToolServerFile,
 } from '../application/tool-server-ports.js';
+import { PASSWORD_HASH_VARIABLE, withoutPasswordHash } from '../domain/remote-access.js';
 import { jsonFileNames } from './json-files.js';
 
 /**
@@ -24,10 +25,14 @@ export class FileToolServerCatalog extends ToolServerCatalog {
     private readonly toolsDir: string,
     /** Where relative commands start: the board's own folder. */
     private readonly baseDir: string,
-    private readonly env: Record<string, string | undefined>,
+    env: Record<string, string | undefined>,
   ) {
     super();
+    // An agent given the server would get the password hash, and could sign its own login: no file may name it.
+    this.env = withoutPasswordHash(env);
   }
+
+  private readonly env: Record<string, string | undefined>;
 
   async list(): Promise<ToolServerFile[]> {
     return Promise.all((await jsonFileNames(this.toolsDir)).map((name) => this.read(name)));
@@ -104,6 +109,7 @@ export class FileToolServerCatalog extends ToolServerCatalog {
     }
     return Object.fromEntries(
       Object.entries(values as Record<string, unknown>).map(([key, from]) => {
+        if (from === PASSWORD_HASH_VARIABLE) throw new Error(`its ${what} ${key} cannot be the board's password hash`);
         const value = typeof from === 'string' ? this.env[from] : undefined;
         if (value === undefined || value === '') {
           throw new Error(`its ${what} ${key} needs ${String(from)} set in the server's environment`);
