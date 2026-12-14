@@ -1,11 +1,15 @@
 'use client';
 
-import { useEffect, useState, type ReactElement } from 'react';
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
 import type { AgentView, CardTileView, TemplateView } from '@agent-board/events';
 import {
   BOARD_FILTERS,
+  boardHref,
   filterCounts,
   filterDot,
+  filterFromQuery,
   initialFilter,
   listGroups,
   moveSelection,
@@ -23,6 +27,7 @@ import { JumpButton } from './jump';
 import { NewCardForm } from './new-card-form';
 import { serverApi } from './server-api';
 import { useShell } from './shell-data';
+import { useCardSheet } from './use-card-sheet';
 import { useServerAction, type ServerAction } from './use-server-action';
 import './board.css';
 
@@ -64,18 +69,20 @@ function useArrowKeys(ids: readonly string[], selected: string | undefined, sele
 }
 
 /**
- * The list's filter and selection, over the project picked in the sidebar. The filter opens on what needs the
- * user; the selection stays in view. The filters count only the picked project's cards.
+ * The list's filter and selection, over the project picked in the sidebar. The filter is the one the address names,
+ * so each is a link; without one it opens on what needs the user. The selection stays in view. The filters count
+ * only the picked project's cards.
  */
 function useBoardList(allCards: readonly CardTileView[] | undefined, project: string) {
   const cards = allCards?.filter((c) => keepsProject(c, project));
-  const [chosenFilter, setFilter] = useState<BoardFilter>();
+  const named = filterFromQuery(useSearchParams().get('filter'));
+  const [opening, setOpening] = useState<BoardFilter>();
   useEffect(() => {
-    if (cards && chosenFilter === undefined) setFilter(initialFilter(cards));
-  }, [cards, chosenFilter]);
+    if (cards && opening === undefined) setOpening(initialFilter(cards));
+  }, [cards, opening]);
   const [chosenId, setSelected] = useState<string>();
   const [running, setRunning] = useState<RunningView>('all');
-  const filter = chosenFilter ?? 'all';
+  const filter = named ?? opening ?? 'all';
   const groups = listGroups(cards ?? [], filter, running);
   const ids = groups.flatMap((g) => g.cards.map((c) => c.id));
   const selectedId = chosenId !== undefined && ids.includes(chosenId) ? chosenId : ids[0];
@@ -84,7 +91,6 @@ function useBoardList(allCards: readonly CardTileView[] | undefined, project: st
     project,
     cards: cards ?? [],
     filter,
-    setFilter,
     running,
     setRunning,
     groups,
@@ -125,16 +131,20 @@ function NewCardDialog({ refresh, onTemplates, ...form }: NewCardDialogProps): R
   );
 }
 
-/** The board: what needs the user first, every card as a tile grouped by column, and the selected card beside it. */
+/**
+ * The board: what needs the user first, every card as a tile grouped by column, and the selected card beside it. On
+ * a phone the list takes the full width and a tapped card opens as a full-screen sheet.
+ */
 export function BoardView(): ReactElement {
   const data = useBoardData();
   const list = useBoardList(data.cards, data.project);
-  const selected = list.cards.find((c) => c.id === list.selectedId);
+  const sheet = useCardSheet(list.filter, list.cards, list.setSelected);
+  const shown = sheet.phone ? sheet.card : list.cards.find((c) => c.id === list.selectedId);
   return (
     <div className="ui board-page">
       <BoardHeader
         cards={list.cards}
-        list={list}
+        filter={list.filter}
         onAdd={() => {
           data.setAdding(true);
         }}
@@ -162,10 +172,10 @@ export function BoardView(): ReactElement {
           loaded={data.cards !== undefined}
           running={list.running}
           onRunning={list.setRunning}
-          onSelect={list.setSelected}
+          onSelect={sheet.open}
           server={data.server}
         />
-        {selected && <BoardDetail tile={selected} now={data.now} server={data.server} />}
+        {shown && <BoardDetail tile={shown} now={data.now} server={data.server} onBack={sheet.back} />}
       </main>
     </div>
   );
@@ -262,33 +272,37 @@ function ArchiveMerged(props: { readonly cards: readonly CardTileView[]; readonl
 
 interface HeaderProps {
   readonly cards: readonly CardTileView[];
-  readonly list: Pick<ReturnType<typeof useBoardList>, 'filter' | 'setFilter'>;
+  readonly filter: BoardFilter;
   readonly onAdd: () => void;
 }
 
 /**
- * The filters with their counts, Jump (⌘K) to find anything, and a new card. The pages, projects and capacity are in
- * the sidebar; the project picked there shows above every page it narrows.
+ * The filters with their counts, each a link, Jump (⌘K) to find anything, and a new card. On a phone the filters are
+ * tabs in one row that scrolls sideways, the current one kept in view. The pages, projects and capacity are in the
+ * sidebar; the project picked there shows above every page it narrows.
  */
 function BoardHeader(props: HeaderProps): ReactElement {
   const counts = filterCounts(props.cards);
+  const current = useRef<HTMLAnchorElement>(null);
+  useEffect(() => {
+    current.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [props.filter]);
   return (
     <header className="board-header">
-      <div className="filters" role="group" aria-label="Filter">
+      <nav className="filters" aria-label="Filter">
         {BOARD_FILTERS.map((f) => (
-          <button
+          <Link
             key={f.id}
-            type="button"
-            aria-pressed={f.id === props.list.filter}
-            onClick={() => {
-              props.list.setFilter(f.id);
-            }}
+            href={boardHref(f.id)}
+            scroll={false}
+            ref={f.id === props.filter ? current : undefined}
+            aria-current={f.id === props.filter ? 'page' : undefined}
           >
             {filterDot(f.id, counts) && <i className="filter-dot" aria-hidden="true" />}
             {f.label} <span>{counts[f.id]}</span>
-          </button>
+          </Link>
         ))}
-      </div>
+      </nav>
       <JumpButton />
       <button type="button" className="primary" onClick={props.onAdd}>
         + New card

@@ -27,6 +27,27 @@ export function initialFilter(cards: readonly CardTileView[]): BoardFilter {
   return cards.some(needsYou) ? 'needs_you' : 'all';
 }
 
+/** The filter a Board address names in `?filter=`; none for a missing or unknown one, so the board picks its own. */
+export function filterFromQuery(value: string | null): BoardFilter | undefined {
+  return BOARD_FILTERS.find((f) => f.id === value)?.id;
+}
+
+/**
+ * The Board's address for a filter, so each filter is a link; with a card, that card open as the full-screen sheet a
+ * phone shows in place of the panel beside the list.
+ */
+export function boardHref(filter: BoardFilter, card?: string): string {
+  const query = new URLSearchParams({ filter });
+  if (card !== undefined) query.set('card', card);
+  return `/?${query.toString()}`;
+}
+
+/**
+ * The widths the board lays out for a phone: the Board's panel becomes a full-screen sheet and the sidebar a bar with
+ * a menu. The CSS files say the same width in their `@media` rules.
+ */
+export const PHONE_QUERY = '(max-width: 640px)';
+
 /** How many cards each filter keeps, for its chip. */
 export function filterCounts(cards: readonly CardTileView[]): Record<BoardFilter, number> {
   return Object.fromEntries(BOARD_FILTERS.map((f) => [f.id, cards.filter(f.keeps).length])) as Record<

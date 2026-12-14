@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import type { ReactElement } from 'react';
+import { useEffect, useState, type ReactElement } from 'react';
 import type { CapacityView, CardTileView, LessonView, ProjectView } from '@agent-board/events';
 import { capacityLine } from '../lib/capacity';
 import { lessonsToReview, waitsForUser } from '../lib/lessons';
@@ -11,29 +11,34 @@ import { sidebarProjects } from '../lib/projects';
 import { HelpDrawer } from './help-drawer';
 import { useShell } from './shell-data';
 import { useAlerts } from './use-alerts';
+import { usePhone } from './use-phone';
+
+/** On a phone, whether the sidebar's menu is open; it closes on moving to another page or picking a project. */
+function useMenu(pathname: string, project: string): [boolean, (open: boolean) => void] {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    setOpen(false);
+  }, [pathname, project]);
+  return [open, setOpen];
+}
 
 /**
  * The projects to filter every page by, the pages, with a badge on Agents for the agent changes to review, help on the page,
- * how full the board is, and the notifications and sound switches. It shrinks to icons with «.
+ * how full the board is, and the notifications and sound switches. It shrinks to icons with «. On a phone it is a bar
+ * across the top, and Menu opens the rest below it.
  */
 export function Sidebar(): ReactElement {
   const shell = useShell();
   const pathname = usePathname();
-  const { slim, toggleSlim } = shell;
+  const phone = usePhone();
+  const [menuOpen, setMenuOpen] = useMenu(pathname, shell.project);
+  const { toggleSlim } = shell;
+  // A phone has room for the words, and no sidebar to shrink.
+  const slim = shell.slim && !phone;
   const alertsButton = useAlerts(shell.cards, shell.lessons, slim);
   return (
-    <aside className={`sidebar${slim ? ' slim' : ''}`} aria-label="Pages">
-      <div className="sidebar-top">
-        <strong className="brand">{slim ? 'AB' : 'Agent Board'}</strong>
-        <button
-          type="button"
-          className="sidebar-toggle"
-          aria-label={slim ? 'Widen the sidebar' : 'Shrink the sidebar'}
-          onClick={toggleSlim}
-        >
-          {slim ? '»' : '«'}
-        </button>
-      </div>
+    <aside className={`sidebar${slim ? ' slim' : ''}${menuOpen ? ' menu-open' : ''}`} aria-label="Pages">
+      <SidebarTop slim={slim} onSlim={toggleSlim} menuOpen={menuOpen} onMenu={setMenuOpen} />
       {!slim && (
         <ProjectList
           projects={shell.projects}
@@ -49,6 +54,40 @@ export function Sidebar(): ReactElement {
         {alertsButton}
       </div>
     </aside>
+  );
+}
+
+interface TopProps {
+  readonly slim: boolean;
+  readonly onSlim: () => void;
+  readonly menuOpen: boolean;
+  readonly onMenu: (open: boolean) => void;
+}
+
+/** The board's name, « or » to shrink or widen the sidebar, and on a phone Menu in their place. */
+function SidebarTop({ slim, onSlim, menuOpen, onMenu }: TopProps): ReactElement {
+  return (
+    <div className="sidebar-top">
+      <strong className="brand">{slim ? 'AB' : 'Agent Board'}</strong>
+      <button
+        type="button"
+        className="sidebar-toggle"
+        aria-label={slim ? 'Widen the sidebar' : 'Shrink the sidebar'}
+        onClick={onSlim}
+      >
+        {slim ? '»' : '«'}
+      </button>
+      <button
+        type="button"
+        className="sidebar-menu"
+        aria-expanded={menuOpen}
+        onClick={() => {
+          onMenu(!menuOpen);
+        }}
+      >
+        {menuOpen ? '✕ Close' : '☰ Menu'}
+      </button>
+    </div>
   );
 }
 

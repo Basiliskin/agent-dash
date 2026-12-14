@@ -58,6 +58,11 @@
   color: var(--ink);
 }
 
+/* Menu, which opens the sidebar's contents on a phone; the sidebar shows it only there. */
+.sidebar-menu {
+  display: none;
+}
+
 .sidebar-heading {
   display: block;
   padding: 0 6px 4px;
@@ -328,4 +333,76 @@
   font: inherit;
   font-weight: 700;
   cursor: pointer;
+}
+
+/*
+ * A phone: the sidebar is a bar across the top that stays in view, with Menu in place of «, and Menu opens the
+ * projects, pages and the rest below it. The page scrolls as a whole, so the phone's own bars can shrink. The width
+ * is PHONE_QUERY in lib/board.ts.
+ */
+@media (max-width: 640px) {
+  .app-shell {
+    display: block;
+    height: auto;
+  }
+
+  .app-main {
+    overflow: visible;
+  }
+
+  .sidebar {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    gap: 10px;
+    max-height: 100dvh;
+    padding: 6px 12px;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .sidebar:not(.menu-open) > :not(.sidebar-top) {
+    display: none;
+  }
+
+  .sidebar-top {
+    padding-left: 0;
+  }
+
+  .sidebar-toggle {
+    display: none;
+  }
+
+  .sidebar-menu {
+    display: block;
+    min-height: 40px;
+    padding: 0 12px;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    background: var(--panel);
+    color: var(--ink);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .sidebar-projects button,
+  .sidebar-nav a {
+    min-height: 40px;
+  }
+
+  .sidebar-foot {
+    margin-top: 0;
+    gap: 12px;
+    padding-bottom: 8px;
+  }
+
+  .toasts {
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+  }
+
+  .reply-undo {
+    width: calc(100vw - 24px);
+  }
 }

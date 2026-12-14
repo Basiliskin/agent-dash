@@ -3,8 +3,10 @@ import type { CardTileView } from '@agent-board/events';
 import type { BoardFilter } from './board';
 import {
   BOARD_FILTERS,
+  PHONE_QUERY,
   RUNNING_VIEWS,
   ago,
+  boardHref,
   canMerge,
   cardAction,
   cardBadges,
@@ -12,6 +14,7 @@ import {
   cardTone,
   filterCounts,
   filterDot,
+  filterFromQuery,
   groupOf,
   initialFilter,
   listGroups,
@@ -78,6 +81,27 @@ describe('needsYou and the filters', () => {
     expect(filterDot('to_merge', counts)).toBe(true);
     expect(filterDot('to_merge', { ...counts, to_merge: 0 })).toBe(false);
     expect(filterDot('done', counts)).toBe(false);
+  });
+});
+
+describe('the Board’s address', () => {
+  it('reads a known filter from the query and nothing else, so the board picks its own', () => {
+    expect(filterFromQuery('running')).toBe('running');
+    expect(filterFromQuery('to_merge')).toBe('to_merge');
+    expect(filterFromQuery('nonsense')).toBeUndefined();
+    expect(filterFromQuery(null)).toBeUndefined();
+  });
+
+  it('links each filter, and a card open as the phone’s sheet, back to what it reads', () => {
+    expect(boardHref('needs_you')).toBe('/?filter=needs_you');
+    expect(boardHref('all', 'c1')).toBe('/?filter=all&card=c1');
+    const query = new URLSearchParams(boardHref('done', 'a&b').slice(2));
+    expect(filterFromQuery(query.get('filter'))).toBe('done');
+    expect(query.get('card')).toBe('a&b');
+  });
+
+  it('names the phone’s width as a media query', () => {
+    expect(PHONE_QUERY).toBe('(max-width: 640px)');
   });
 });
 

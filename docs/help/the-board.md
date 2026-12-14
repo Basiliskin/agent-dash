@@ -5,7 +5,7 @@ order: 40
 pages: board, archive
 ---
 
-The **Board** lists your cards, grouped by where each one is. Chips at the top filter the list: **Needs you**, **Running**, **Queued**, **To merge**, **Done** and **All**. When any card needs you, the board opens on **Needs you**.
+The **Board** lists your cards, grouped by where each one is. Chips at the top filter the list: **Needs you**, **Running**, **Queued**, **To merge**, **Done** and **All**. When any card needs you, the board opens on **Needs you**. Each chip is a link, so you can bookmark a filter or open it in a new tab. On a phone the chips are tabs, and a card opens over the whole screen; see [Use the board from your phone](phone.md).
 
 A card in a project is tinted with the project's colour and shows its name in a pill. Click a project in the sidebar to see only its cards, here and on the other pages; see [Projects](projects.md).
 
