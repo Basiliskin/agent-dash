@@ -1,0 +1,434 @@
+<!doctype html>
+<!-- PROTOTYPE, not production code. Question: what rule should a project's "move Backlog cards to Ready by itself"
+     setting follow? Open this file in a browser; everything is in memory. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>PROTOTYPE · Auto Ready per project</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --b: #8884;
+        --mut: #888;
+      }
+      body {
+        font:
+          14px/1.4 system-ui,
+          sans-serif;
+        margin: 0;
+        padding: 16px;
+      }
+      h1 {
+        font-size: 18px;
+        margin: 0 0 4px;
+      }
+      h2 {
+        font-size: 15px;
+        margin: 0 0 8px;
+      }
+      .banner {
+        background: #f5a62333;
+        border: 1px solid #f5a623;
+        padding: 6px 10px;
+        border-radius: 6px;
+        margin-bottom: 12px;
+      }
+      .row {
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+        align-items: flex-start;
+      }
+      .box {
+        border: 1px solid var(--b);
+        border-radius: 8px;
+        padding: 10px;
+      }
+      .proj {
+        flex: 1 1 520px;
+      }
+      .cols {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 6px;
+        margin-top: 8px;
+      }
+      .col {
+        border: 1px dashed var(--b);
+        border-radius: 6px;
+        padding: 4px;
+        min-height: 80px;
+      }
+      .col h3 {
+        font-size: 12px;
+        margin: 0 0 4px;
+        color: var(--mut);
+        text-transform: uppercase;
+      }
+      .card {
+        border: 1px solid var(--b);
+        border-radius: 5px;
+        padding: 3px 5px;
+        margin-bottom: 4px;
+        font-size: 12px;
+        background: #8881;
+      }
+      .card .src {
+        font-size: 10px;
+        color: var(--mut);
+      }
+      .card .why {
+        font-size: 10px;
+        color: #d9822b;
+      }
+      .card button {
+        font-size: 10px;
+        padding: 0 4px;
+      }
+      label {
+        display: block;
+        margin: 3px 0;
+      }
+      .mode label {
+        display: inline-block;
+        margin-right: 10px;
+      }
+      button {
+        cursor: pointer;
+      }
+      .log {
+        font:
+          12px ui-monospace,
+          monospace;
+        max-height: 340px;
+        overflow: auto;
+        white-space: pre-wrap;
+      }
+      .server {
+        color: #2b8ad9;
+      }
+      .user {
+        color: #3a3;
+      }
+      .skip {
+        color: var(--mut);
+      }
+      .hint {
+        color: var(--mut);
+        font-size: 12px;
+      }
+      pre {
+        font-size: 11px;
+        max-height: 300px;
+        overflow: auto;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Auto Ready per project</h1>
+    <div class="banner">
+      Prototype. Nothing here talks to the board. Push cards in, finish tasks, change a project's setting, and watch
+      which Backlog cards the server moves to Ready, and why the others stay.
+    </div>
+
+    <div class="row">
+      <div class="box" style="flex: 0 0 300px">
+        <h2>Board-wide</h2>
+        <label
+          >Slots (shared by every project):
+          <input id="slots" type="number" min="1" max="6" value="2" style="width: 40px"
+        /></label>
+        <p class="hint">A Ready card starts when a slot is free, oldest Ready first. That part exists today.</p>
+        <h2>Add a card to Backlog</h2>
+        <label
+          >Project
+          <select id="newProj"></select
+        ></label>
+        <label
+          >Made by
+          <select id="newSrc">
+            <option value="you">you (Add to Backlog)</option>
+            <option value="issue">GitHub / Jira issue</option>
+            <option value="ticket">ticket card from a plan</option>
+            <option value="auditor">auditor finding</option>
+            <option value="prevention">prevention card</option>
+            <option value="rules">rules check card</option>
+          </select></label
+        >
+        <label><input id="newDeps" type="checkbox" /> needs another card merged first</label>
+        <button id="add">Add card</button>
+        <p class="hint">
+          Schedules and webhooks are left out: their cards already go to Ready the moment they are made.
+        </p>
+        <h2>Time</h2>
+        <button id="finish">Finish the oldest running task</button>
+        <button id="tick">Server tick (re-check)</button>
+        <button id="reset">Reset</button>
+      </div>
+      <div id="projects" class="row" style="flex: 1 1 600px"></div>
+    </div>
+
+    <div class="row" style="margin-top: 12px">
+      <div class="box" style="flex: 1 1 500px">
+        <h2>Events</h2>
+        <div id="log" class="log"></div>
+      </div>
+      <div class="box" style="flex: 1 1 400px">
+        <h2>Full state</h2>
+        <pre id="state"></pre>
+      </div>
+    </div>
+
+    <script>
+      const MODES = {
+        off: 'Off: Backlog waits for you (today)',
+        all: 'Every card at once: a Backlog card moves to Ready as soon as it lands',
+        feed: "Feed from Backlog: keep up to N of this project's cards in Ready + Running; Backlog is the queue",
+      };
+      const SOURCES = {
+        you: 'you',
+        issue: 'issues',
+        ticket: 'ticket cards',
+        auditor: 'auditor findings',
+        prevention: 'prevention cards',
+        rules: 'rules check cards',
+      };
+
+      let s, seq;
+      function fresh() {
+        seq = 0;
+        s = {
+          slots: 2,
+          projects: [
+            {
+              id: 'p1',
+              name: 'agent-dash',
+              mode: 'feed',
+              limit: 1,
+              sources: { you: true, issue: true, ticket: true, auditor: false, prevention: false, rules: false },
+              sweepOnTurnOn: true,
+            },
+            {
+              id: 'p2',
+              name: 'shop-app',
+              mode: 'off',
+              limit: 2,
+              sources: { you: true, issue: true, ticket: true, auditor: false, prevention: false, rules: false },
+              sweepOnTurnOn: true,
+            },
+          ],
+          cards: [],
+          log: [],
+        };
+      }
+      const ev = (who, text) => s.log.push({ n: s.log.length + 1, who, text });
+      const proj = (id) => s.projects.find((p) => p.id === id);
+      const inProj = (p, col) => s.cards.filter((c) => c.project === p.id && c.column === col);
+
+      // Why a Backlog card is not moved by the server, or null when it may be.
+      function blocker(c) {
+        const p = proj(c.project);
+        if (p.mode === 'off') return 'project setting is Off';
+        if (!p.sources[c.source]) return `${SOURCES[c.source]} are not ticked`;
+        if (c.heldByYou) return 'you moved it back to Backlog: it waits for you';
+        if (c.deps) return 'waits for its dependency to merge';
+        if (p.mode === 'feed') {
+          const busy = inProj(p, 'ready').length + inProj(p, 'running').length;
+          if (busy >= p.limit) return `project already has ${busy} of ${p.limit} in Ready + Running`;
+        }
+        return null;
+      }
+
+      function settle() {
+        // 1. Server moves Backlog cards (oldest first) per each project's rule.
+        let moved = true;
+        while (moved) {
+          moved = false;
+          for (const c of s.cards.filter((c) => c.column === 'backlog')) {
+            if (!blocker(c)) {
+              c.column = 'ready';
+              c.readyAt = ++seq;
+              ev(
+                'server',
+                `card.moved_to_ready  ${c.title}  (actor: server, reason: project auto ready, mode ${proj(c.project).mode})`,
+              );
+              moved = true;
+              break;
+            }
+          }
+        }
+        // 2. Ready cards start when slots free (existing behaviour).
+        while (s.cards.filter((c) => c.column === 'running').length < s.slots) {
+          const next = s.cards.filter((c) => c.column === 'ready').sort((a, b) => a.readyAt - b.readyAt)[0];
+          if (!next) break;
+          next.column = 'running';
+          ev('server', `card.started  ${next.title}`);
+          // starting frees a "feed" place? no: Running still counts. Loop again in case another project can feed.
+        }
+        render();
+      }
+
+      function render() {
+        const sel = document.getElementById('newProj');
+        sel.innerHTML = s.projects.map((p) => `<option value="${p.id}">${p.name}</option>`).join('');
+        document.getElementById('projects').innerHTML = s.projects
+          .map(
+            (p) => `
+    <div class="box proj">
+      <h2>${p.name}</h2>
+      <div><b>Move Backlog cards to Ready by themselves</b></div>
+      ${Object.entries(MODES)
+        .map(
+          ([k, v]) =>
+            `<label><input type="radio" name="m-${p.id}" ${p.mode === k ? 'checked' : ''} onchange="setMode('${p.id}','${k}')"> ${v}</label>`,
+        )
+        .join('')}
+      ${p.mode === 'feed' ? `<label>N = <input type="number" min="1" max="5" value="${p.limit}" style="width:40px" onchange="setLimit('${p.id}',this.value)"></label>` : ''}
+      ${
+        p.mode !== 'off'
+          ? `<div style="margin-top:4px">Cards it applies to:</div>
+        ${Object.entries(SOURCES)
+          .map(
+            ([k, v]) =>
+              `<label style="display:inline-block;margin-right:8px"><input type="checkbox" ${p.sources[k] ? 'checked' : ''} onchange="setSrc('${p.id}','${k}',this.checked)"> ${v}</label>`,
+          )
+          .join('')}`
+          : ''
+      }
+      <label><input type="checkbox" ${p.sweepOnTurnOn ? 'checked' : ''} onchange="proj('${p.id}').sweepOnTurnOn=this.checked;render()"> When turned on, also take the cards already in Backlog</label>
+      <div class="cols">
+        ${['backlog', 'ready', 'running', 'review']
+          .map(
+            (col) => `<div class="col"><h3>${col === 'review' ? 'Needs review' : col}</h3>
+          ${s.cards
+            .filter((c) => c.project === p.id && c.column === col)
+            .map((c) => cardHtml(c))
+            .join('')}</div>`,
+          )
+          .join('')}
+      </div>
+    </div>`,
+          )
+          .join('');
+        document.getElementById('log').innerHTML = s.log
+          .slice()
+          .reverse()
+          .map((l) => `<div class="${l.who}">${String(l.n).padStart(3)} ${l.who.padEnd(6)} ${l.text}</div>`)
+          .join('');
+        document.getElementById('state').textContent = JSON.stringify(s, null, 1);
+      }
+
+      function cardHtml(c) {
+        const why = c.column === 'backlog' ? blocker(c) : null;
+        return `<div class="card">${c.title}<div class="src">${SOURCES[c.source]}${c.deps ? ' · has dependency' : ''}${c.heldByYou ? ' · held by you' : ''}</div>
+    ${why ? `<div class="why">stays: ${why}</div>` : ''}
+    ${c.column === 'backlog' ? `<button onclick="userReady('${c.id}')">Move to Ready</button>` : ''}
+    ${c.column === 'backlog' && c.deps ? `<button onclick="merged('${c.id}')">dependency merged</button>` : ''}
+    ${c.column === 'backlog' && c.heldByYou ? `<button onclick="release('${c.id}')">let auto take it</button>` : ''}
+    ${c.column === 'ready' ? `<button onclick="backToBacklog('${c.id}')">Back to Backlog</button>` : ''}
+    ${c.column === 'review' ? `<button onclick="approve('${c.id}')">Approve</button>` : ''}
+  </div>`;
+      }
+
+      // Actions
+      function add() {
+        const project = document.getElementById('newProj').value,
+          source = document.getElementById('newSrc').value;
+        const c = {
+          id: 'c' + ++seq,
+          title: `#${seq} ${source}`,
+          project,
+          source,
+          column: 'backlog',
+          deps: document.getElementById('newDeps').checked,
+          heldByYou: false,
+        };
+        s.cards.push(c);
+        ev('user', `card.created  ${c.title} in ${proj(project).name}, Backlog (made by ${SOURCES[source]})`);
+        settle();
+      }
+      function finish() {
+        const c = s.cards.find((c) => c.column === 'running');
+        if (!c) {
+          ev('skip', 'nothing running');
+          return render();
+        }
+        c.column = 'review';
+        ev('server', `card.needs_review  ${c.title} (its slot frees)`);
+        settle();
+      }
+      function approve(id) {
+        const c = s.cards.find((c) => c.id === id);
+        c.column = 'done';
+        ev('user', `card.approved  ${c.title} (leaves the board)`);
+        settle();
+      }
+      function userReady(id) {
+        const c = s.cards.find((c) => c.id === id);
+        c.column = 'ready';
+        c.readyAt = ++seq;
+        c.heldByYou = false;
+        ev('user', `card.moved_to_ready  ${c.title} (actor: user)`);
+        settle();
+      }
+      function backToBacklog(id) {
+        const c = s.cards.find((c) => c.id === id);
+        c.column = 'backlog';
+        c.heldByYou = true;
+        ev('user', `card.moved_to_backlog  ${c.title} (new: auto leaves it alone until you move it)`);
+        settle();
+      }
+      function release(id) {
+        const c = s.cards.find((c) => c.id === id);
+        c.heldByYou = false;
+        ev('user', `released ${c.title} to auto`);
+        settle();
+      }
+      function merged(id) {
+        const c = s.cards.find((c) => c.id === id);
+        c.deps = false;
+        ev('server', `dependency of ${c.title} merged`);
+        settle();
+      }
+      function setMode(pid, mode) {
+        const p = proj(pid),
+          was = p.mode;
+        p.mode = mode;
+        ev('user', `project.auto_ready_set  ${p.name}: ${mode}${mode === 'feed' ? ' N=' + p.limit : ''}`);
+        if (was === 'off' && mode !== 'off' && !p.sweepOnTurnOn) {
+          inProj(p, 'backlog').forEach((c) => (c.heldByYou = true));
+          ev('skip', `  cards already in ${p.name}'s Backlog stay for you (sweep unticked)`);
+        }
+        settle();
+      }
+      function setLimit(pid, v) {
+        proj(pid).limit = Math.max(1, +v);
+        ev('user', `project.auto_ready_set  ${proj(pid).name}: N=${proj(pid).limit}`);
+        settle();
+      }
+      function setSrc(pid, k, on) {
+        proj(pid).sources[k] = on;
+        ev('user', `project.auto_ready_set  ${proj(pid).name}: ${SOURCES[k]} ${on ? 'on' : 'off'}`);
+        settle();
+      }
+
+      document.getElementById('add').onclick = add;
+      document.getElementById('finish').onclick = finish;
+      document.getElementById('tick').onclick = () => {
+        ev('skip', 'tick');
+        settle();
+      };
+      document.getElementById('reset').onclick = () => {
+        fresh();
+        render();
+      };
+      document.getElementById('slots').onchange = (e) => {
+        s.slots = Math.max(1, +e.target.value);
+        ev('user', `slots = ${s.slots}`);
+        settle();
+      };
+      fresh();
+      render();
+    </script>
+  </body>
+</html>
