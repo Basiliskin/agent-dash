@@ -13,6 +13,33 @@ function folder(files: Record<string, string>): string {
 const server = (fields: object) => JSON.stringify({ command: 'srv', tools: ['open'], ...fields });
 
 describe(FileToolServerCatalog.name, () => {
+  it('never gives a server the password hash, whichever field names it', async () => {
+    const dir = folder({
+      'local.json': server({ env: { FOO: 'AGENT_BOARD_PASSWORD_HASH' } }),
+      'remote.json': JSON.stringify({
+        url: 'https://x.example/mcp',
+        type: 'http',
+        tools: ['open'],
+        headers: { 'X-Key': 'AGENT_BOARD_PASSWORD_HASH' },
+      }),
+      'basic.json': JSON.stringify({
+        url: 'https://x.example/mcp',
+        type: 'http',
+        tools: ['open'],
+        basicAuth: { user: 'USER', token: 'AGENT_BOARD_PASSWORD_HASH' },
+      }),
+    });
+    const hash = 'scrypt:32768:8:1:SECRET';
+    const catalog = new FileToolServerCatalog(dir, '/board', { AGENT_BOARD_PASSWORD_HASH: hash, USER: 'me' });
+    const files = await catalog.list();
+    expect(JSON.stringify(files)).not.toContain('SECRET');
+    expect(files).toEqual([
+      { name: 'basic', problem: "its part token cannot be the board's password hash" },
+      { name: 'local', problem: "its variable FOO cannot be the board's password hash" },
+      { name: 'remote', problem: "its header X-Key cannot be the board's password hash" },
+    ]);
+  });
+
   it('reads each server with its command, arguments, tools and secrets, sorted by name', async () => {
     const dir = folder({
       'browser.json': server({ command: 'node_modules/.bin/srv', args: ['--a'], env: { KEY: 'BROWSER_KEY' } }),
