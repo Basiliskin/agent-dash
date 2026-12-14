@@ -107,6 +107,8 @@ describe('RestoreBackupHandler', () => {
 
   it('writes the env file and gives webhooks back their secrets, then asks for a restart', async () => {
     const t = freshBoard();
+    // This board has the webhook already, its card unlike the backup's, so its file is there when the secret comes back.
+    await t.webhooks.save('sentry', { title: 'Old', goal: 'Old goal', work: 'repo' });
     const result = await restore(t, ['webhook:sentry', 'webhook-secret:sentry', 'env:ATLASSIAN_TOKEN'], PASS);
     expect(result.restored).toEqual(['sentry', 'the env file (ATLASSIAN_TOKEN)', 'sentry’s webhook secret']);
     expect(result.todo).toEqual(['Restart the board, so it reads the restored env file.']);
@@ -149,6 +151,34 @@ describe('RestoreBackupHandler', () => {
     const again = await restore(t, ['project:rentbook']);
     expect(again.failed[0]?.reason).toMatch(/^restored in part: /);
     expect(RENTBOOK.review.steps).toHaveLength(2);
+  });
+});
+
+describe('restoring a webhook secret', () => {
+  it('is refused when restoring its webhook failed, and records nothing for it', async () => {
+    const t = backupApp();
+    t.bus.refuse.set(SaveWebhookCommand.name, 'No project named rentbook');
+    const result = await t.restore.execute(
+      new RestoreBackupCommand(LOCKED, PASS, [{ key: 'webhook:sentry' }, { key: 'webhook-secret:sentry' }]),
+    );
+    expect(result.restored).toEqual([]);
+    expect(result.failed).toEqual([
+      { name: 'sentry', reason: 'No project named rentbook' },
+      { name: 'sentry’s webhook secret', reason: 'its webhook was not restored' },
+    ]);
+    expect(t.webhooks.secrets.has('sentry')).toBe(false);
+    expect(t.log.events.map((e) => e.type)).toEqual(['board.restored']);
+  });
+
+  it('is refused when its webhook is not on the board as the step runs', async () => {
+    const t = backupApp();
+    // The bus records the webhook's command without making its file, as when the file write is lost.
+    const result = await t.restore.execute(
+      new RestoreBackupCommand(LOCKED, PASS, [{ key: 'webhook:sentry' }, { key: 'webhook-secret:sentry' }]),
+    );
+    expect(result.restored).toEqual(['sentry']);
+    expect(result.failed).toEqual([{ name: 'sentry’s webhook secret', reason: 'its webhook was not restored' }]);
+    expect(t.webhooks.secrets.has('sentry')).toBe(false);
   });
 });
 

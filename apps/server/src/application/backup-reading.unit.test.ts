@@ -90,9 +90,12 @@ describe('BoardSecrets', () => {
     );
   });
 
-  it('writes the env file and gives a webhook back its secret', async () => {
+  it('writes the env file and gives a webhook back its secret, only when the webhook is on this board', async () => {
     const t = backupApp();
     await t.secrets.writeEnv({ TOKEN: 't' });
+    await expect(t.secrets.restoreWebhook('sentry', 'old')).rejects.toThrow('its webhook was not restored');
+    expect(t.webhooks.secrets.has('sentry')).toBe(false);
+    await t.webhooks.save('sentry', CARD);
     await t.secrets.restoreWebhook('sentry', 'old');
     expect(t.envFile.values).toEqual({ TOKEN: 't' });
     expect(t.webhooks.secrets.get('sentry')).toBe('old');

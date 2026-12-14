@@ -17,9 +17,9 @@ describe(ScryptSecretBox.name, () => {
     const sealed = await box.seal('secret', 'correct horse battery');
     const changed = { ...sealed, data: Buffer.from('other!').toString('base64') };
     expect(await box.open(changed, 'correct horse battery')).toBeUndefined();
-    expect(await box.open({ ...sealed, n: 2 ** 21 }, 'correct horse battery')).toBeUndefined();
-    expect(await box.open({ ...sealed, r: 32 }, 'correct horse battery')).toBeUndefined();
-    expect(await box.open({ ...sealed, p: 8 }, 'correct horse battery')).toBeUndefined();
+    expect(await box.open({ ...sealed, n: 2 ** 18 }, 'correct horse battery')).toBeUndefined();
+    expect(await box.open({ ...sealed, r: 9 }, 'correct horse battery')).toBeUndefined();
+    expect(await box.open({ ...sealed, p: 2 }, 'correct horse battery')).toBeUndefined();
   });
 
   it('uses a slow cost unless told otherwise, and says when scrypt itself fails', async () => {

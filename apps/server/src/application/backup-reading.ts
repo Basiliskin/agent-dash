@@ -42,6 +42,9 @@ export class TriggerFiles {
 
   /** Keeps the secret for the webhook, as the board keeps the ones it makes. */
   async keepSecret(name: string, secret: string): Promise<void> {
+    if (!(await this.webhooks.list()).some((file) => file.name === name)) {
+      throw new Error('its webhook was not restored');
+    }
     await this.webhooks.keepSecret(name, secret);
   }
 

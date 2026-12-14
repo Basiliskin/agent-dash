@@ -4,8 +4,11 @@ import { SecretBox } from '../application/backup-ports.js';
 
 /** scrypt's cost for new files: 128 MB and about half a second, so guessing passphrases is slow. */
 const COST = { n: 2 ** 17, r: 8, p: 1 };
-/** The most a file may ask for, so a file someone else made cannot make the board use gigabytes. */
-const MOST = { n: 2 ** 20, r: 16, p: 4 };
+/**
+ * The most a file may ask for: what the board writes itself, so a file someone else made cannot make the board use
+ * more than about 128 MB, nor more work, each time its passphrase is tried.
+ */
+const MOST = COST;
 const CIPHER = 'aes-256-gcm';
 
 /**
