@@ -5,7 +5,7 @@ import { pickedProjectTag, projectTagsByName, type ProjectTag } from '../../lib/
 import { KINDS, keepsSource, pickedSource, sources, span, type Kind, type Source } from '../../lib/schedules';
 import { newTriggerForm, type TriggerForm } from '../../lib/trigger-form';
 import { useHashPick } from '../use-hash-pick';
-import { SERVER_URL, serverApi } from '../server-api';
+import { WEBHOOK_SERVER_URL, serverApi } from '../server-api';
 import { ProjectPill } from '../project-pill';
 import { useShell } from '../shell-data';
 import { usePolling, useServerError } from '../use-polling';
@@ -101,7 +101,7 @@ function useSources(): { all: Source[] | undefined; error: string | undefined; r
   const refresh = useCallback(() => {
     Promise.all([serverApi.schedules(), serverApi.webhooks(), serverApi.issues()]).then(
       ([schedules, webhooks, issues]) => {
-        setAll(sources(schedules, webhooks, issues, SERVER_URL));
+        setAll(sources(schedules, webhooks, issues, WEBHOOK_SERVER_URL));
         clear();
       },
       fail,

@@ -13,7 +13,6 @@ describe('loadConfig', () => {
     expect(existsSync(join(config.defaultRepoPath, 'CLAUDE.md'))).toBe(true);
     expect(config).toMatchObject({
       port: 4311,
-      boardOrigin: 'http://localhost:4310',
       claudeBin: 'claude',
       ghBin: 'gh',
       cardCostLimitUsd: 5,
@@ -39,7 +38,7 @@ describe('loadConfig', () => {
     expect(
       loadConfig({
         PORT: '4000',
-        BOARD_ORIGIN: 'http://b',
+        AGENT_BOARD_REMOTE_HOST: 'mac.tail.ts.net',
         AGENT_BOARD_DATA_DIR: '/d',
         AGENT_BOARD_DB: '/db.sqlite',
         AGENT_BOARD_AGENTS_DIR: '/a',
@@ -63,7 +62,7 @@ describe('loadConfig', () => {
       }),
     ).toEqual({
       port: 4000,
-      boardOrigin: 'http://b',
+      remoteHost: 'mac.tail.ts.net',
       dataDir: '/d',
       databasePath: '/db.sqlite',
       agentsDir: '/a',
@@ -86,6 +85,11 @@ describe('loadConfig', () => {
       stuckRepeats: 3,
       issueSyncMinutes: 10,
     });
+  });
+
+  it('has no remote host unless one is set', () => {
+    expect(loadConfig({})).not.toHaveProperty('remoteHost');
+    expect(loadConfig({ AGENT_BOARD_REMOTE_HOST: '  ' })).not.toHaveProperty('remoteHost');
   });
 
   it('puts the database in the data folder when only that is given', () => {

@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { CardDetailView, CardSummaryView, CardTileView, LiveItem } from '@agent-board/events';
 import { addGitHubLikeOrigin } from '../../test-support/test-repo.test.js';
+import { watchLive } from '../../test-support/http-client.test.js';
 import { bootApp, type BootedApp } from './boot-app.test.js';
 import { CardsController, DEFAULT_REPO_PATH } from './cards.controller.js';
 
@@ -84,28 +85,9 @@ async function watch(
   until: (items: LiveItem[]) => boolean,
   act: () => Promise<unknown>,
 ): Promise<LiveItem[]> {
-  const controller = new AbortController();
-  const response = await fetch(`${booted.url}/cards/${id}/live`, { signal: controller.signal });
-  expect(response.headers.get('content-type')).toContain('text/event-stream');
-  if (!response.body) throw new Error('no stream body');
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  const items: LiveItem[] = [];
-  void act();
-  let buffer = '';
-  while (!until(items)) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    const frames = buffer.split('\n\n');
-    buffer = frames.pop() ?? '';
-    for (const frame of frames) {
-      const data = frame.split('\n').find((l) => l.startsWith('data: '));
-      if (data) items.push(JSON.parse(data.slice(6)) as LiveItem);
-    }
-  }
-  controller.abort();
-  return items;
+  const { contentType, timed } = await watchLive(`${booted.url}/cards/${id}/live`, until, act);
+  expect(contentType).toContain('text/event-stream');
+  return timed.map((t) => t.item);
 }
 
 describe(CardsController.name, () => {

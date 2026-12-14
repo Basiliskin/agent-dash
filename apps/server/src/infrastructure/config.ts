@@ -2,8 +2,11 @@ import { join, resolve } from 'node:path';
 
 export interface ServerConfig {
   readonly port: number;
-  /** The board's address, allowed to call the server from the browser. */
-  readonly boardOrigin: string;
+  /**
+   * A host name, besides `localhost` and `127.0.0.1`, that requests may be sent to, such as the Mac's Tailscale name.
+   * Unset unless `AGENT_BOARD_REMOTE_HOST` is set and not empty.
+   */
+  readonly remoteHost?: string;
   readonly databasePath: string;
   /** Per-task settings files and the agents' npm cache and config folder. */
   readonly dataDir: string;
@@ -51,7 +54,7 @@ export function loadConfig(env: Record<string, string | undefined>): ServerConfi
   const dataDir = env['AGENT_BOARD_DATA_DIR'] ?? join(REPO_ROOT, '.agent-board');
   return {
     port: Number(env['PORT'] ?? 4311),
-    boardOrigin: env['BOARD_ORIGIN'] ?? 'http://localhost:4310',
+    ...remoteHostConfig(env['AGENT_BOARD_REMOTE_HOST']),
     databasePath: env['AGENT_BOARD_DB'] ?? join(dataDir, 'board.db'),
     dataDir,
     ...folderConfig(env),
@@ -60,6 +63,11 @@ export function loadConfig(env: Record<string, string | undefined>): ServerConfi
     defaultRepoPath: env['AGENT_BOARD_REPO'] ?? REPO_ROOT,
     ...schedulingConfig(env),
   };
+}
+
+function remoteHostConfig(value: string | undefined): Pick<ServerConfig, 'remoteHost'> {
+  const host = value?.trim() ?? '';
+  return host === '' ? {} : { remoteHost: host };
 }
 
 /** The folders of files kept in the repo: agents, chain templates, schedules, webhooks, tool servers, toolchains and help. */

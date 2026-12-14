@@ -6,6 +6,7 @@
 //   PORT        the server's port, default 4311
 //   BOARD_PORT  the board's port, default 4310
 import { execFileSync, spawn } from 'node:child_process';
+import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 
 const root = new URL('..', import.meta.url).pathname;
@@ -17,18 +18,25 @@ execFileSync('npm', ['run', 'build', '-w', 'apps/server'], { cwd: root, stdio: '
 execFileSync('npm', ['run', 'build', '-w', 'apps/mcp'], { cwd: root, stdio: 'inherit' });
 
 const children = [
-  start('server', 'node', ['apps/server/dist/main.js'], {
-    PORT: serverPort,
-    BOARD_ORIGIN: process.env.BOARD_ORIGIN ?? `http://localhost:${boardPort}`,
-  }),
-  start('board', 'npx', ['next', 'dev', 'apps/board', '-p', boardPort], {
-    NEXT_PUBLIC_SERVER_URL: process.env.NEXT_PUBLIC_SERVER_URL ?? `http://localhost:${serverPort}`,
-  }),
+  start('server', ['node', 'apps/server/dist/main.js'], { PORT: serverPort }),
+  // The board forwards /api to the server (docs/adr/0006), and listens on this machine only: through /api it would
+  // otherwise hand the server, which has no login, to every device on the network.
+  // Next resolves next.config.ts's own imports from the folder it runs in, so it runs in the board's.
+  start(
+    'board',
+    ['npx', 'next', 'dev', '-H', '127.0.0.1', '-p', boardPort],
+    { AGENT_BOARD_SERVER_PORT: serverPort },
+    'apps/board',
+  ),
 ];
 console.log(`Board: http://localhost:${boardPort}   Server: http://localhost:${serverPort}`);
 
-function start(name, command, args, env) {
-  const child = spawn(command, args, { cwd: root, env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
+function start(name, [command, ...args], env, dir = '.') {
+  const child = spawn(command, args, {
+    cwd: join(root, dir),
+    env: { ...process.env, ...env },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
   for (const stream of [child.stdout, child.stderr]) {
     createInterface({ input: stream }).on('line', (line) => {
       console.log(`[${name}] ${line}`);
