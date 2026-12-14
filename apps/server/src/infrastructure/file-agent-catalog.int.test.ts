@@ -175,24 +175,31 @@ describe(FileAgentCatalog.name, () => {
       'auditor',
       'builder',
       'checker',
+      'design-reviewer',
       'griller',
       'guardrails-auditor',
       'inventor',
       'investigator',
       'planner',
+      'product-reviewer',
       'prototyper',
       'reviewer',
       'security-reviewer',
       'spec-writer',
       'ticket-writer',
     ]);
-    expect(agents.filter((a) => a.reviews).map((a) => a.name)).toEqual(['reviewer', 'security-reviewer']);
+    expect(agents.filter((a) => a.reviews).map((a) => a.name)).toEqual([
+      'design-reviewer',
+      'reviewer',
+      'security-reviewer',
+    ]);
     expect(agents.map((a) => a.limits)).toEqual(agents.map(() => ({})));
     const web = agents.filter((a) => a.tools.includes('WebFetch')).map((a) => a.name);
     expect(web).toEqual(['architect', 'investigator', 'planner']);
     expect(agents.filter((a) => a.mcp.length > 0).map((a) => [a.name, a.mcp])).toEqual([
       ['builder', ['nimvarya']],
       ['checker', ['playwright']],
+      ['design-reviewer', ['playwright']],
     ]);
   });
 

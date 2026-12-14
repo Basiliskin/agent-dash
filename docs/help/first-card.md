@@ -43,10 +43,12 @@ A first card that changes no code, such as "List the npm scripts and what each d
 | architect-prototype | architect (checkpoint) → prototyper (checkpoint) → builder → reviewer → checker | A page change where both how to build it and how it looks are open: you pick an approach, then try a prototype |
 | build | builder → reviewer | Work that is already clear |
 | build-check | builder → checker → reviewer | Changes to pages people look at |
+| build-design | builder → checker → design reviewer → reviewer | A new or changed screen: the design reviewer judges it against the app's own look |
 | full | investigator → planner → builder → reviewer | Work that needs understanding first |
 | grill-build | griller → planner → builder → reviewer | A goal that is still vague |
 | invent | inventor (checkpoint) → builder → reviewer | Finding unwritten rules and repeat bugs, and checks that guard them; you pick which to build |
 | investigate-check | investigator → planner → builder → reviewer → checker | A page bug that needs understanding first |
+| plan-product | planner → product reviewer → builder → reviewer | A feature where what its users need matters most: the plan is checked for them before anything is built |
 | prototype | prototyper (checkpoint) → builder → reviewer | Work whose shape is not clear yet |
 | prototype-check | prototyper (checkpoint) → builder → reviewer → checker | A page whose shape is not clear yet |
 | spec-tickets | griller → spec-writer → ticket-writer | A feature too big for one card: it ends by making one card per ticket. See [Spec to cards](spec-to-cards.md) |

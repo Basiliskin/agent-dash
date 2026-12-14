@@ -1,0 +1,5 @@
+{
+  "tools": ["Bash", "Read", "Glob", "Grep", "TodoWrite"],
+  "mcp": ["playwright"],
+  "reviews": true
+}

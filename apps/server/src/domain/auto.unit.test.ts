@@ -1,14 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { BoardEvent, PlanEdit, ReviewRequestReason } from '@agent-board/events';
 import {
-  AUTO_SEND_BACKS,
   AUTO_WAIT_MS,
   autoMergeStopped,
   autoOn,
   autoReplyFailed,
   byAuto,
   decideAuto,
-  findingsComment,
   hasOpenPullRequest,
   saveAutoSetting,
   setCardAuto,
@@ -18,6 +16,7 @@ import {
 } from './auto.js';
 import type { Card, Change, Task } from './card.js';
 import { DomainError } from './domain-error.js';
+import { AUTO_SEND_BACKS } from './auto-findings.js';
 import { context } from './fixtures.test.js';
 
 const BUILDER: Task = {
@@ -91,14 +90,6 @@ describe('Auto’s limits', () => {
   it('waits five seconds with Undo, and sends a failed task back twice', () => {
     expect(AUTO_WAIT_MS).toBe(5000);
     expect(AUTO_SEND_BACKS).toBe(2);
-  });
-});
-
-describe('findingsComment', () => {
-  it('numbers the findings under one line naming the agent that found them', () => {
-    expect(findingsComment('checker', ['Spills at 820 px', 'Hint unreadable\nin dark mode'])).toBe(
-      'The checker found problems that must be fixed before review:\n\n1. Spills at 820 px\n2. Hint unreadable\nin dark mode',
-    );
   });
 });
 
@@ -280,6 +271,16 @@ describe('decideAuto', () => {
     });
     expect(decideAuto(atCheckpoint, facts([findingsStop]))).toMatchObject({
       why: 'Checkpoints stop for you, even with Auto on',
+    });
+    const first = card({
+      tasks: [
+        { ...REVIEWER, agent: 'product-reviewer', handoffNote: note },
+        { ...BUILDER, status: 'pending' },
+      ],
+    });
+    expect(decideAuto(first, facts([findingsStop]))).toMatchObject({
+      kind: 'hold',
+      why: 'Nothing ran before the product-reviewer to fix its findings: they are about the card’s goal',
     });
   });
 

@@ -1,0 +1,9 @@
+{
+  "summary": "Plan, check the plan for the people who will use it, then build and review: for a feature where what users need matters most",
+  "tasks": [
+    { "agent": "planner", "title": "Plan the change" },
+    { "agent": "product-reviewer", "title": "Check the plan for its users" },
+    { "agent": "builder", "title": "Build the change" },
+    { "agent": "reviewer", "title": "Review the change" }
+  ]
+}

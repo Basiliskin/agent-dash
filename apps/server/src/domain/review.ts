@@ -218,8 +218,28 @@ export function rejectionTarget(card: Card, canChangeFiles: (agent: string) => b
   const writes = (agent: string): boolean => card.work.kind === 'general' || canChangeFiles(agent);
   // A passed checkpoint is a wall: the comment goes to a task after it.
   const after = card.tasks.slice(wallIndex(card) + 1);
-  const editor = after.reverse().find((t) => t.status === 'done' && writes(t.agent));
-  return editor ? workedTask(editor) : last;
+  const editor = [...after].reverse().find((t) => t.status === 'done' && writes(t.agent));
+  const target = editor ?? taskBeforeFinder(card, after);
+  return target ? workedTask(target) : last;
+}
+
+/**
+ * Before any work ran, findings are about what the tasks before their finder wrote, such as the planner's plan the
+ * product reviewer checked: they go to the task that ran just before it. None when nothing ran before it.
+ */
+export function taskBeforeFinder(
+  card: Card,
+  after: readonly Task[] = card.tasks.slice(wallIndex(card) + 1),
+): Task | undefined {
+  const finder = findingsStopTask(card);
+  if (!finder) return undefined;
+  return after
+    .slice(
+      0,
+      after.findIndex((t) => t.id === finder.id),
+    )
+    .reverse()
+    .find((t) => t.status === 'done');
 }
 
 /** While the card waits for review: the agent a rejection would go back to. */

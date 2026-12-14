@@ -29,6 +29,7 @@ import {
   pullRequestText,
   rejectCard,
   rejectionTarget,
+  taskBeforeFinder,
   rejectsTo,
   reviewedTask,
   taskToApprove,
@@ -284,6 +285,23 @@ describe('reviewing blocking findings', () => {
     expect(taskToContinueWith(card)?.agent).toBe('checker');
     const normal = { ...card, strictness: 'normal' as const };
     expect(findingsStopTask(normal)).toBeUndefined();
+  });
+
+  it('sends findings made before any work to the task that ran just before them, such as the plan’s writer', () => {
+    const PLANNED = [
+      { agent: 'planner', title: 'Plan it' },
+      { agent: 'product-reviewer', title: 'Check the plan' },
+      ...BUILD,
+    ];
+    const card = finished(finished(runningCard(PLANNED)), BLOCKING);
+    expect(card.column).toBe('needs_review');
+    expect(taskBeforeFinder(card)?.agent).toBe('planner');
+    expect(rejectionTarget(card, canChangeFiles).agent).toBe('planner');
+    expect(rejectsTo(card, canChangeFiles)).toBe('planner');
+    const first = finished(runningCard(PLANNED.slice(1)), BLOCKING);
+    expect(taskBeforeFinder(first)).toBeUndefined();
+    expect(rejectionTarget(first, canChangeFiles).agent).toBe('product-reviewer');
+    expect(taskBeforeFinder(runningCard(BUILD))).toBeUndefined();
   });
 
   it('is no stop while the card runs, after a failure, or without findings', () => {

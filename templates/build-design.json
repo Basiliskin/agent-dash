@@ -1,0 +1,9 @@
+{
+  "summary": "Build, check in a browser, judge the design, then review: for a new or changed screen",
+  "tasks": [
+    { "agent": "builder", "title": "Build the change" },
+    { "agent": "checker", "title": "Check it in a browser" },
+    { "agent": "design-reviewer", "title": "Judge the design" },
+    { "agent": "reviewer", "title": "Review the change and the checks" }
+  ]
+}

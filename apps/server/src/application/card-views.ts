@@ -17,7 +17,7 @@ import type {
 } from '@agent-board/events';
 import type { Card, Proposal, Task } from '../domain/card.js';
 import { atCheckpoint, checkpointThen, finishedCheckpoint, tryItCommand } from '../domain/checkpoint.js';
-import { findingsComment } from '../domain/auto.js';
+import { findingsComment } from '../domain/auto-findings.js';
 import { describePlanEdit } from '../domain/plan.js';
 import { describeFailure } from './card-trace.js';
 
