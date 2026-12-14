@@ -17,6 +17,7 @@ import type {
 } from '@agent-board/events';
 import type { Card, Proposal, Task } from '../domain/card.js';
 import { atCheckpoint, checkpointThen, finishedCheckpoint, tryItCommand } from '../domain/checkpoint.js';
+import { settingsToApply } from '../domain/project-setup.js';
 import { findingsComment } from '../domain/auto-findings.js';
 import { describePlanEdit } from '../domain/plan.js';
 import { describeFailure } from './card-trace.js';
@@ -99,7 +100,14 @@ export function reviewOf(
     ...sendBackDraftOf(card, reason),
     ...blockingOf(card, reason),
     ...notesOf(card, reason),
+    ...settingsOf(card),
   };
+}
+
+/** The project settings approving a setup card would apply. */
+function settingsOf(card: Card): Pick<CardReviewView, 'settings'> {
+  const settings = settingsToApply(card);
+  return settings === undefined ? {} : { settings: { ...settings } };
 }
 
 /** The notes a strict review step stopped the card with. */

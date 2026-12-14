@@ -6,6 +6,7 @@ import type {
   CardSummaryView,
   CardTileView,
   HandoffNote,
+  ProjectSettingsProposal,
   ProjectView,
   TemplateView,
 } from '@agent-board/events';
@@ -84,11 +85,23 @@ function noteLines(note: HandoffNote): string[] {
   return [`Done: ${note.done}`, `Found: ${note.found}`, `Left: ${note.left}`, `Risks: ${note.risks}`];
 }
 
-/** What the card's review steps found: blocking findings and a strict review's notes. */
+/** The project settings approving a setup card applies. */
+function settingsLines(settings: ProjectSettingsProposal): string[] {
+  const list = (names: readonly string[]): string => (names.length === 0 ? 'none' : names.join(', '));
+  return [
+    'Approving sets the project’s settings:',
+    `- Toolchains: ${list(settings.toolchains)}`,
+    `- Review steps: ${list(settings.reviewSteps)}`,
+    `- Strictness: ${settings.strictness ?? 'unchanged'}`,
+  ];
+}
+
+/** What the card's review steps found, and the project settings a setup card proposes. */
 function reviewFindings(review: CardReviewView): string[] {
   return [
     ...numbered('Blocking findings', review.blocking?.findings ?? []),
     ...numbered('Review notes', review.notes?.notes ?? []),
+    ...(review.settings === undefined ? [] : settingsLines(review.settings)),
   ];
 }
 

@@ -4,6 +4,7 @@ import {
   checkReviewSteps,
   DEFAULT_STRICTNESS,
   findingsStop,
+  heldFields,
   isStrictness,
   reviewInstructions,
   reviewMarks,
@@ -102,6 +103,11 @@ describe('strictness', () => {
     expect(stepMarks({})).toEqual({});
     expect(strictnessField({})).toEqual({});
     expect(strictnessField({ strictness: 'strict' })).toEqual({ strictness: 'strict' });
+    expect(heldFields({ strictness: 'light', setsUpProject: true })).toEqual({
+      strictness: 'light',
+      setsUpProject: true,
+    });
+    expect(heldFields({})).toEqual({});
   });
 });
 

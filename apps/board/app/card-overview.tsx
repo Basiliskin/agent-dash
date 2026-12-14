@@ -1,9 +1,10 @@
 import type { ReactElement } from 'react';
-import type { CardDetailView, ProposalView, TraceEntryView } from '@agent-board/events';
+import type { CardDetailView, ProjectSettingsProposal, ProposalView, TraceEntryView } from '@agent-board/events';
 import { goalAttachments } from '../lib/attachments';
 import { cardTone, reviewLabel } from '../lib/board';
 import { workPlace } from '../lib/card-detail';
 import { cardVersion } from '../lib/card-files';
+import { settingsLines } from '../lib/project-setup';
 import { AttachmentList } from './attachments';
 import { CheckpointDecision, TryOut } from './checkpoint-decision';
 import { QuestionRound } from './question-round';
@@ -29,6 +30,7 @@ export function CardOverview({
         </p>
       )}
       {card.proposal && <Proposal proposal={card.proposal} />}
+      {card.review?.settings && <SettingsProposal settings={card.review.settings} />}
       <TicketSection card={card} />
       <SuggestedReplies card={card} />
       <CheckpointDecision card={card} />
@@ -70,6 +72,20 @@ function Proposal({ proposal }: { proposal: ProposalView }): ReactElement {
           </li>
         ))}
       </ol>
+    </section>
+  );
+}
+
+/** The project settings a setup card's last task proposed: approving applies them, sending back drops them. */
+function SettingsProposal({ settings }: { settings: ProjectSettingsProposal }): ReactElement {
+  return (
+    <section className="proposal">
+      <h2>Approving sets the project’s settings</h2>
+      <ul>
+        {settingsLines(settings).map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
     </section>
   );
 }

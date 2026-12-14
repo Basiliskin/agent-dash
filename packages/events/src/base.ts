@@ -73,6 +73,18 @@ export interface HandoffNote {
    * user's review, without sending the work back.
    */
   notes?: string[];
+  /** The last task of a card that sets up its project proposed the project's settings; approving applies them. */
+  settings?: ProjectSettingsProposal;
+}
+
+/**
+ * A project's settings as a setup card's last task proposes them: the toolchains to turn on, the review steps every new
+ * card gets, and their strictness when it should change.
+ */
+export interface ProjectSettingsProposal {
+  toolchains: string[];
+  reviewSteps: string[];
+  strictness?: Strictness;
 }
 
 /**

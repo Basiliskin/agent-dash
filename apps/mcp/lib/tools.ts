@@ -43,6 +43,16 @@ export const TOOLS: readonly ToolDefinition[] = [
   ),
   tool('list_choices', 'The projects, templates and agents a new card can use.', {}),
   tool(
+    'add_project',
+    'Adds a project from a git repo folder on this machine, as the Projects page does. It never changes or archives one.',
+    {
+      name: TEXT,
+      folder: { type: 'string', description: 'The repo folder, an absolute path on this machine' },
+      description: { type: 'string', description: 'What the project is, told to its agents' },
+    },
+    ['name', 'folder'],
+  ),
+  tool(
     'create_card',
     'Makes a card in Backlog with a template, one agent or a chain of tasks (only one of the three), and moves it to Ready when ready is true.',
     {
@@ -110,6 +120,11 @@ const HANDLERS: Record<string, Handler> = {
       api.get<AgentView[]>('/agents'),
     ]);
     return describeChoices(projects, templates, agents);
+  },
+  add_project: async (api, args) => {
+    const body = { name: text(args, 'name'), folder: text(args, 'folder'), ...optional(args, 'description') };
+    const project = await api.post<ProjectView>('/projects', body);
+    return `Added project ${project.name} (${project.folder}). To set it up for the board, make a card with the setup template in it.`;
   },
   create_card: createCard,
   move_to_ready: act('Moved to Ready', 'ready'),

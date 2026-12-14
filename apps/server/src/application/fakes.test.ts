@@ -1,4 +1,5 @@
 // In-memory fakes for every port, shared by the application's unit tests. Not a test suite itself.
+import { ProjectSetup } from './project-setup.js';
 import type {
   Attachment,
   BoardEvent,
@@ -746,6 +747,7 @@ export interface FakeApp {
   readonly attachmentFiles: FakeAttachmentFiles;
   readonly attachments: Attachments;
   readonly tickets: TicketCards;
+  readonly setup: ProjectSetup;
 }
 
 export function fakeApp(): FakeApp {
@@ -789,6 +791,7 @@ export function fakeApp(): FakeApp {
   const chains = new ChainPicker(agents, templates, projects);
   const newCards = new NewCards(cards, chains, folders, projects);
   const tickets = new TicketCards(cards, chains, attachments, scheduler);
+  const setup = new ProjectSetup(projects, cards, agents, toolchains);
   const scheduleRunner = new ScheduleRunner(schedules, newCards, cards, scheduler);
   const issues = new FakeIssues();
   const jira = new FakeJira();
@@ -814,6 +817,7 @@ export function fakeApp(): FakeApp {
       attachmentFiles,
       attachments,
       tickets,
+      setup,
     },
   };
 }

@@ -97,6 +97,8 @@ export interface CardCreated extends EventBase<'card.created', UserActor | Serve
   autoMerge?: true;
   /** How hard its review steps hold the card, from its project when it was made; absent means Normal. */
   strictness?: Strictness;
+  /** Made from a template that sets up its project: its last task may propose the project's settings. */
+  setsUpProject?: true;
 }
 
 /**

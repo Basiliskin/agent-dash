@@ -251,6 +251,18 @@ describe(SqliteCardStore.name, () => {
     expect(store.list().find((c) => c.id !== made.card.id)).not.toHaveProperty('strictness');
   });
 
+  it('keeps whether a card sets up its project', () => {
+    const store = new SqliteCardStore(openDatabase(':memory:'));
+    const tasks = [{ agent: 'reviewer', title: 'Review' }];
+    const work = { kind: 'repo', repoPath: '/r' } as const;
+    const made = createCard({ title: 'T', goal: 'G', work, tasks, setsUpProject: true }, context());
+    store.save(made);
+    expect(store.get(made.card.id)?.setsUpProject).toBe(true);
+    expect(store.history(made.card.id)[0]).toMatchObject({ setsUpProject: true });
+    store.save(newChange());
+    expect(store.list().find((c) => c.id !== made.card.id)).not.toHaveProperty('setsUpProject');
+  });
+
   it('keeps a card’s Auto merge switch', () => {
     const store = new SqliteCardStore(openDatabase(':memory:'));
     const made = newChange();

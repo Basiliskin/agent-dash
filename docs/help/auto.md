@@ -18,7 +18,7 @@ pages: settings, board
 
 ## What always waits for you
 
-Checkpoints, a strict review's notes, plan edits that cancel a task, **Merge PR**, a card over its card budget, a task you killed, and a task that looks stuck.
+Checkpoints, a strict review's notes, plan edits that cancel a task, a setup card's project settings, **Merge PR**, a card over its card budget, a task you killed, and a task that looks stuck.
 
 Merging is not part of Auto. To have a card merge its own pull request, turn on its **Auto merge** switch: see [Pull requests and merging](pull-requests.md).
 

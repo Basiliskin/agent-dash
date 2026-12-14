@@ -18,6 +18,7 @@ describe('TOOLS', () => {
       'needs_you',
       'show_card',
       'list_choices',
+      'add_project',
       'create_card',
       'move_to_ready',
       'approve',
@@ -99,6 +100,16 @@ describe('callTool', () => {
       { path: '/cards', body: { title: 'Count items', goal: 'Add count', template: 'build', projectId: 'p1' } },
       { path: '/cards/new-card/ready', body: undefined },
     ]);
+  });
+
+  it('adds a project from a folder, and points to the setup template', async () => {
+    const { api, posts } = fakeBoard(ROUTES);
+    const added = await callTool(api, 'add_project', { name: 'Rentbook', folder: '/repos/rentbook' });
+    expect(added.text).toBe(
+      'Added project Rentbook (/repos/rentbook). To set it up for the board, make a card with the setup template in it.',
+    );
+    expect(posts).toEqual([{ path: '/projects', body: { name: 'Rentbook', folder: '/repos/rentbook' } }]);
+    expect(TOOLS.find((t) => t.name === 'add_project')?.inputSchema.required).toEqual(['name', 'folder']);
   });
 
   it('makes a general card with one agent, or with a chain, and leaves it in Backlog', async () => {

@@ -13,6 +13,12 @@ The board makes the first project the first time it starts, from the board's own
 
 When you make a card, you pick its project.
 
+## Set one up
+
+To bring a repo new to the board up to its standard, make a repo card in its project with the **setup** template. The guardrails auditor lists the repo's rules that nothing checks; the builder writes what is missing, such as CLAUDE.md, a CI file with security and dependency scanners, and a short design guide for an app with screens; the reviewer checks it.
+
+The last task also proposes the project's toolchains, review steps and strictness. The card shows them in Needs review under **Approving sets the project's settings**. Approving opens the pull request and then sets them, as if you had saved them on this page; sending the card back drops them. Auto never approves such a card for you.
+
 ## Show one project
 
 The sidebar lists **All projects** and each project, with its colour and how many cards it has on the Board. Click a project to see only its cards on the **Board**, **Archive**, **Fleet**, **Stats** and **Schedules**. The pick stays as you move between those pages, and a **Showing only** strip on top of each one says which project it is; **Show all** there, or **All projects** in the sidebar, shows everything again. The **Projects** page and a card's own page always show everything.

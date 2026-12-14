@@ -1,0 +1,12 @@
+{
+  "summary": "Set up a repo for the board: find its unchecked rules, write what it is missing, review it, and propose the project's toolchains and review steps",
+  "setsUpProject": true,
+  "tasks": [
+    { "agent": "guardrails-auditor", "title": "Find the repo's rules that nothing checks, and what it is missing" },
+    {
+      "agent": "builder",
+      "title": "Write what is missing: CLAUDE.md, a CI file with security and dependency scanners, and a short design guide for an app with screens"
+    },
+    { "agent": "reviewer", "title": "Review the setup and propose the project's settings" }
+  ]
+}

@@ -297,6 +297,8 @@ export interface Template {
   /** What the template is for, in a line. */
   readonly summary: string;
   readonly tasks: readonly ChainStep[];
+  /** Its cards set up their project: the last task proposes the project's settings, which approving applies. */
+  readonly setsUpProject?: true;
 }
 
 /** No template has this name. */

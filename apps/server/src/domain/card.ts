@@ -23,7 +23,7 @@ import type {
   TicketLink,
 } from '@agent-board/events';
 import { DomainError } from './domain-error.js';
-import { stepMarks, strictnessField } from './review-steps.js';
+import { heldFields, stepMarks } from './review-steps.js';
 import type {
   CardIssue,
   CardSchedule,
@@ -127,6 +127,8 @@ export interface Card {
   readonly blockedBy?: readonly CardId[];
   /** How hard its review steps hold it, taken from its project when it was made; Normal when absent. */
   readonly strictness?: Strictness;
+  /** Made from a template that sets up its project: approving applies the settings its last task proposed. */
+  readonly setsUpProject?: true;
 }
 
 /** Time and ids for the events one change produces. Passed in so the domain stays pure. */
@@ -181,7 +183,7 @@ export function createCard(input: NewCard, ctx: EventContext): Change {
     })),
     ...origin(input).card,
     ...(input.autoMerge === true ? { autoMerge: true } : {}),
-    ...strictnessField(input),
+    ...heldFields(input),
   };
   const tasks = card.tasks.map((t) => ({ taskId: t.id, agent: t.agent, title: t.title, ...stepMarks(t) }));
   const event: BoardEvent = {
@@ -198,7 +200,7 @@ export function createCard(input: NewCard, ctx: EventContext): Change {
     tasks,
     ...origin(input).event,
     ...(card.autoMerge === true ? { autoMerge: true } : {}),
-    ...strictnessField(card),
+    ...heldFields(card),
   };
   return { card, events: [event] };
 }

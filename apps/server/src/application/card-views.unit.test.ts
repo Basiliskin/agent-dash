@@ -158,6 +158,16 @@ describe('reviewOf', () => {
     expect(reviewOf(blocked, requested({ kind: 'chain_finished', lastTaskId: 't2' }))).not.toHaveProperty('blocking');
   });
 
+  it('carries the project settings approving a setup card applies', () => {
+    const settings = { toolchains: [], reviewSteps: ['reviewer'], strictness: 'strict' as const };
+    const last = { ...finished, handoffNote: { ...finished.handoffNote, settings } };
+    const setUp = { ...card, tasks: [last], setsUpProject: true as const, projectId: 'p' };
+    expect(reviewOf(setUp, requested({ kind: 'chain_finished', lastTaskId: last.id }))?.settings).toEqual(settings);
+    expect(
+      reviewOf({ ...card, tasks: [last] }, requested({ kind: 'chain_finished', lastTaskId: last.id })),
+    ).not.toHaveProperty('settings');
+  });
+
   it('carries a strict review’s notes the card waits on', () => {
     const notes = ['A weak name', 'A slow loop'];
     const reviewer = { ...finished, agent: 'reviewer', handoffNote: { ...finished.handoffNote, notes } };

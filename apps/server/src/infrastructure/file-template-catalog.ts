@@ -10,6 +10,7 @@ const TEMPLATE_FILE = /^([a-z][a-z0-9-]*)\.json$/;
  * deletes a file that is there. Each file holds a one-line
  * `summary` and `tasks`: a list of `{ "agent", "title" }` in the order the chain runs them. A task may be a
  * checkpoint (`"checkpoint": true`), after which the next task starts fresh unless `"then": "continue"`.
+ * `"setsUpProject": true` makes its repo cards set up their project (`setup.json`).
  */
 export class FileTemplateCatalog extends TemplateCatalog {
   constructor(private readonly templatesDir: string) {
@@ -50,12 +51,15 @@ function fileTask({ agent, title, checkpoint }: ChainStep): Record<string, unkno
 
 function readTemplate(config: unknown, name: string): Omit<Template, 'name'> {
   const fields = (typeof config === 'object' && config !== null ? config : {}) as Record<string, unknown>;
-  const { summary, tasks } = fields;
+  const { summary, tasks, setsUpProject } = fields;
   if (typeof summary !== 'string') throw new Error(`templates/${name}.json needs "summary": a line of text`);
   if (!Array.isArray(tasks) || tasks.length === 0 || !tasks.every(isTask)) {
     throw new Error(`templates/${name}.json needs "tasks": a list of { "agent", "title" }`);
   }
-  return { summary, tasks: tasks.map((t) => step(t, name)) };
+  if (setsUpProject !== undefined && typeof setsUpProject !== 'boolean') {
+    throw new Error(`templates/${name}.json: "setsUpProject" is true or false`);
+  }
+  return { summary, tasks: tasks.map((t) => step(t, name)), ...(setsUpProject === true ? { setsUpProject } : {}) };
 }
 
 function isTask(value: unknown): value is Record<string, unknown> & { agent: string; title: string } {

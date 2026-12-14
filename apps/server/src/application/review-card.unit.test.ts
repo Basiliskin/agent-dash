@@ -63,7 +63,7 @@ function columnsAtRemoval(app: FakeApp, card: Card): string[] {
 function approve(app: FakeApp): ApproveCardHandler {
   return new ApproveCardHandler(
     app.cards,
-    new WorkKeeping(app.publisher, app.attachments, app.tickets),
+    new WorkKeeping(app.publisher, app.attachments, app.tickets, app.setup),
     app.policy,
     app.scheduler,
   );
@@ -386,7 +386,7 @@ describe(StopAtCheckpointHandler.name, () => {
   function stop(app: FakeApp): StopAtCheckpointHandler {
     return new StopAtCheckpointHandler(
       app.cards,
-      new WorkKeeping(app.publisher, app.attachments, app.tickets),
+      new WorkKeeping(app.publisher, app.attachments, app.tickets, app.setup),
       app.policy,
     );
   }

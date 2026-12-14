@@ -78,6 +78,21 @@ describe(TaskLauncher.name, () => {
     expect(app.runner.started[0]?.spec.prompt).toContain('# Project: shop\n\nCarts.\n\n# Card: T');
   });
 
+  it('tells the last task of a card that sets up its project what settings it may propose', async () => {
+    const app = fakeApp();
+    app.agents.reviews.add('reviewer');
+    app.toolchains.files = [{ name: 'rust', problem: 'not read here' }];
+    const card = { ...runningCard(app), setsUpProject: true as const };
+    await app.launcher.launch(card, workedTask(card.tasks[0] ?? nextTask(card)));
+    const prompt = app.runner.started[0]?.spec.prompt ?? '';
+    expect(prompt).toContain('## Proposing the project’s settings');
+    expect(prompt).toContain('Known: rust');
+    expect(prompt).toContain('Known: reviewer');
+    const plain = runningCard(app);
+    await app.launcher.launch(plain, workedTask(plain.tasks[0] ?? nextTask(plain)));
+    expect(app.runner.started[1]?.spec.prompt).not.toContain('Proposing the project’s settings');
+  });
+
   it('fails the task and sends the card to review when the worktree cannot be created', async () => {
     const app = fakeApp();
     app.workspaces.failPrepare = true;

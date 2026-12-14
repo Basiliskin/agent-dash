@@ -47,7 +47,7 @@ async function approvedCard(app: FakeApp): Promise<Card> {
 const approve = (app: FakeApp) =>
   new ApproveCardHandler(
     app.cards,
-    new WorkKeeping(app.publisher, app.attachments, app.tickets),
+    new WorkKeeping(app.publisher, app.attachments, app.tickets, app.setup),
     app.policy,
     app.scheduler,
   );

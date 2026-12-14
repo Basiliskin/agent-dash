@@ -90,7 +90,7 @@ export function autoApp(): AutoApp {
 }
 
 function handlersOf(app: FakeApp): [abstract new (...args: never[]) => object, (c: never) => Promise<unknown>][] {
-  const keeping = new WorkKeeping(app.publisher, app.attachments, app.tickets);
+  const keeping = new WorkKeeping(app.publisher, app.attachments, app.tickets, app.setup);
   const approve = new ApproveCardHandler(app.cards, keeping, app.policy, app.scheduler);
   const extras = new SendBackExtras(app.attachments, app.drafting);
   const reject = new RejectCardHandler(app.cards, app.scheduler, app.policy, extras);

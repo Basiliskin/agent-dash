@@ -164,6 +164,16 @@ describe('decideAuto', () => {
     });
   });
 
+  it('leaves a setup card’s project settings to the user', () => {
+    const settings = { toolchains: ['rust'], reviewSteps: [] };
+    const note = { done: 'A', found: 'B', left: 'C', risks: 'D', settings };
+    const setUp = card({ setsUpProject: true, projectId: 'p', tasks: [BUILDER, { ...REVIEWER, handoffNote: note }] });
+    expect(decideAuto(setUp, facts([stop({ kind: 'chain_finished', lastTaskId: 'r' })]))).toMatchObject({
+      kind: 'hold',
+      why: 'Project settings to apply stop for you, even with Auto on',
+    });
+  });
+
   it('leaves plan edits that cancel a task to the user, and applies adds, splits and reorders', () => {
     const pending = (id: string, agent: string): Task => ({ id, agent, title: id, status: 'pending' });
     const edit = (e: PlanEdit, eventId = 'e') => ({ eventId, edit: e, reason: 'Not needed' });

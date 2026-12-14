@@ -51,6 +51,32 @@ describe(NewCards.name, () => {
     expect(loose.card.strictness).toBeUndefined();
   });
 
+  it('marks a repo card in a project as setting it up when its template does, and no other card', async () => {
+    const app = fakeApp();
+    app.templates.templates.push({
+      name: 'setup',
+      summary: 'Set up',
+      setsUpProject: true,
+      tasks: [{ agent: 'reviewer', title: 'R' }],
+    });
+    const project = await app.projects.create({ name: 'shop', description: '', folder: '/code/shop' });
+    const repo = { ...input, work: { kind: 'repo', repoPath: '/repo' }, projectId: project.id } as const;
+    const setUp = await app.newCards.change({ ...repo, template: 'setup' });
+    expect(setUp.card.setsUpProject).toBe(true);
+    expect(setUp.events[0]).toMatchObject({ setsUpProject: true });
+    expect((await app.newCards.change({ ...repo, template: 'build' })).card).not.toHaveProperty('setsUpProject');
+    expect((await app.newCards.change({ ...input, projectId: project.id, template: 'setup' })).card).not.toHaveProperty(
+      'setsUpProject',
+    );
+    const loose = await app.newCards.change({
+      ...input,
+      work: { kind: 'repo', repoPath: '/elsewhere' },
+      template: 'setup',
+    });
+    expect(loose.card).not.toHaveProperty('setsUpProject');
+    expect((await app.newCards.change(repo)).card).not.toHaveProperty('setsUpProject');
+  });
+
   it(`refuses an agent without a folder before anything is made (the ${ChainPicker.name})`, async () => {
     const app = fakeApp();
     await expect(app.newCards.change({ ...input, agent: 'ghost' })).rejects.toThrow('ghost');

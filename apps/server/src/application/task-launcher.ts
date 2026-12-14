@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { ProjectFields, SkippedToolServer } from '@agent-board/events';
 import type { Card, Task, Workspace } from '../domain/card.js';
+import { proposesSettings, settingsChoices, type SettingsChoices } from '../domain/project-setup.js';
 import type { CardsKind } from '../domain/ticket-cards.js';
 import type { WorkedTask } from '../domain/review.js';
 import { buildTaskPrompt } from '../domain/task-prompt.js';
@@ -35,6 +36,8 @@ export interface SessionKit {
   readonly findings?: { readonly kind: CardsKind; readonly openCards: readonly OpenCard[] };
   /** The toolchains the card's project turned on, when it has any. */
   readonly toolchains?: ProjectToolchains;
+  /** For the last task of a card that sets up its project: what it may propose for the project's settings. */
+  readonly setup?: SettingsChoices;
 }
 
 /** A project's toolchains, read from their files, and whether each task builds in its own folder. */
@@ -87,6 +90,11 @@ export class CardBackground {
     const { toolchains, buildPerTask } = project;
     return this.toolchainFiles.list().then((files) => ({ list: projectToolchains(files, toolchains), buildPerTask }));
   }
+
+  /** The name of every toolchain file there is now. */
+  async toolchainNames(): Promise<string[]> {
+    return (await this.toolchainFiles.list()).map((file) => file.name);
+  }
 }
 
 /**
@@ -116,11 +124,18 @@ export class TaskBriefs {
         : {};
     const chains = this.background.toolchains(card);
     const toolchains = chains === undefined ? {} : { toolchains: await chains };
-    const extra = { ...templates, ...findings, ...toolchains };
+    const setup = proposesSettings(card, task) ? { setup: await this.settingsChoices() } : {};
+    const extra = { ...templates, ...findings, ...toolchains, ...setup };
     if (profile.mcp.length === 0) return { profile, servers: [], skipped: [], ...extra };
     const picked = agentServers(profile, await this.toolServers.list(), this.background.toolServers(card));
     if (!picked.servers.some(usesPort)) return { profile, ...picked, ...extra };
     return { profile, ...picked, port: await this.ports.portFor(task.id), ...extra };
+  }
+
+  /** What a setup card's last task may propose: every toolchain, and every agent that can be a review step. */
+  private async settingsChoices(): Promise<SettingsChoices> {
+    const [agents, toolchains] = await Promise.all([this.catalogs.agents.list(), this.background.toolchainNames()]);
+    return settingsChoices(agents, toolchains);
   }
 
   prompt(card: Card, task: Task, kit: SessionKit): string {
@@ -137,6 +152,7 @@ export class TaskBriefs {
       ...port,
       ...templates,
       ...findings,
+      ...(kit.setup === undefined ? {} : { settingsChoices: kit.setup }),
       ...this.background.of(card),
     });
   }

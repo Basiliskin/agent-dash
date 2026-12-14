@@ -2,6 +2,7 @@ import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import type { CardId, CardSummaryView, CardWork, CheckpointRecord } from '@agent-board/events';
 import { Injectable } from '@nestjs/common';
 import type { Card, Change, EventContext, HeldStart, Task } from '../domain/card.js';
+import type { ProjectChange } from '../domain/project.js';
 import { DomainError } from '../domain/card.js';
 import {
   atCheckpoint,
@@ -31,7 +32,15 @@ import { toSummaryView } from './card-views.js';
 import { LessonDrafting } from './lesson-drafting.js';
 import { Publisher, type NewAttachment } from './ports.js';
 import { TaskScheduler } from './task-scheduler.js';
+import { ProjectSetup } from './project-setup.js';
 import { TicketCards } from './ticket-cards.js';
+
+/** What approving a card makes beside the card's own change: the cards and the project settings it proposed. */
+export interface Approval {
+  readonly published: { pullRequestUrl?: string };
+  readonly made: Change[];
+  readonly settings: ProjectChange[];
+}
 
 /** Where a card's work goes when the user decides: published for review, or kept at a checkpoint with its note. */
 @Injectable()
@@ -40,16 +49,24 @@ export class WorkKeeping {
     private readonly publisher: Publisher,
     private readonly attachments: Attachments,
     private readonly tickets: TicketCards,
+    private readonly setup: ProjectSetup,
   ) {}
 
   /**
-   * Publishes the card's work and makes the cards its last task proposed, not yet saved. Their templates are read
-   * first, so one that cannot be read refuses the approval before anything is pushed.
+   * Publishes the card's work and makes the cards its last task proposed and the project settings it proposed, none
+   * yet saved. Their templates, toolchains and agents are read first, so one that cannot be used refuses the approval
+   * before anything is pushed.
    */
-  async approve(card: Card, ctx: EventContext): Promise<{ published: { pullRequestUrl?: string }; made: Change[] }> {
+  async approve(card: Card, ctx: EventContext): Promise<Approval> {
     const chains = await this.tickets.chains(card);
+    const settings = await this.setup.changes(card);
     const published = await this.publish(card);
-    return { published, made: await this.tickets.make(card, chains, ctx) };
+    return { published, made: await this.tickets.make(card, chains, ctx), settings };
+  }
+
+  /** Saves the project settings an approval applies, once the approval itself is saved. */
+  applySettings(settings: readonly ProjectChange[]): void {
+    this.setup.save(settings);
   }
 
   /** Pushes repo work and opens or updates its draft pull request; general work has nothing to publish. */
@@ -134,7 +151,7 @@ export class ApproveCardHandler implements ICommandHandler<ApproveCardCommand, C
    */
   private async publish(card: Card): Promise<CardSummaryView> {
     const ctx = this.cards.context();
-    const { published, made } = await this.keeping.approve(card, ctx);
+    const { published, made, settings } = await this.keeping.approve(card, ctx);
     await this.chain.removeWorktrees(card);
     const approved = approveCard(
       card,
@@ -143,6 +160,7 @@ export class ApproveCardHandler implements ICommandHandler<ApproveCardCommand, C
       made.map((m) => m.card.id),
     );
     this.cards.saveAll([approved, ...made]);
+    this.keeping.applySettings(settings);
     return toSummaryView(approved.card);
   }
 }

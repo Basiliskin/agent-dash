@@ -19,6 +19,7 @@ import type {
   SuggestedReply,
   Attachment,
   CardAttachment,
+  ProjectSettingsProposal,
   ReviewRequestReason,
 } from './base.js';
 import type { JiraProject, ProjectId } from './projects.js';
@@ -122,6 +123,8 @@ export interface CardReviewView {
   blocking?: BlockingView;
   /** When the card waits on a strict review step's notes: each note, for the user to weigh. */
   notes?: ReviewNotesView;
+  /** The project settings a setup card's last task proposed: approving applies them to the card's project. */
+  settings?: ProjectSettingsProposal;
 }
 
 /** The notes a review step at Strict stopped the card with. */

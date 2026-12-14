@@ -72,6 +72,10 @@ _Avoid_: Review level, severity, gate mode
 Something a review step at Strict thinks worth the user's time that is not a blocking finding, such as an unproven risk or a weaker design. Notes stop the card for the user's review; they never send the work back.
 _Avoid_: Warning, minor finding, suggestion
 
+**Setup card**:
+A repo card made from a template that sets up its project, such as `setup`: its agents write what the repo is missing for the board, and its last task proposes the project's toolchains, review steps and strictness, which apply only when the user approves the card. The only kind of card that can change a project's settings.
+_Avoid_: Onboarding card, bootstrap
+
 **Toolchain**:
 What a project's agents need to use one language's tools, such as Rust: the programs they may run, the download caches and build folder they may write, the websites they may reach, and the install the board runs before a task starts. Each is a file kept with the board; a project turns on the toolchains it uses. It only ever adds named folders: everything else in the user's home folder stays closed.
 _Avoid_: Environment, dependencies, allowlist, trusted project

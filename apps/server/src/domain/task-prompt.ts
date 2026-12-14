@@ -5,6 +5,7 @@ import { checkpointThen } from './checkpoint.js';
 import { whatToFix, type FixableFailure } from './fix.js';
 import { PLAN_EDIT_INSTRUCTIONS } from './plan-edits.js';
 import { QUESTION_INSTRUCTIONS } from './questions.js';
+import { settingsInstructions, type SettingsChoices } from './project-setup.js';
 import { reviewInstructions, strictnessOf } from './review-steps.js';
 import { cardInstructions, openCardLines, type CardsKind } from './ticket-cards.js';
 
@@ -31,8 +32,10 @@ export function buildTaskPrompt(input: {
   changesFiles?: boolean;
   /** Whether the agent reports findings, which it sorts at its task's strictness. */
   reviews?: boolean;
+  /** For the last task of a card that sets up its project: what it may propose for the project's settings. */
+  settingsChoices?: SettingsChoices;
 }): string {
-  const { card, task, role, project, port, attachmentsFolder, cardTemplates } = input;
+  const { card, task, role, project, port, attachmentsFolder } = input;
   const changesFiles = input.changesFiles ?? true;
   const chain = card.tasks.length > 1 ? chainSection(card, task, attachmentsFolder) : [];
   return [
@@ -57,9 +60,23 @@ export function buildTaskPrompt(input: {
     ...(input.reviews === true ? [...reviewInstructions(strictnessOf(card, task)), ''] : []),
     ...REPLY_INSTRUCTIONS,
     ...(card.tasks.length > 1 ? ['', ...PLAN_EDIT_INSTRUCTIONS] : []),
-    ...(cardTemplates === undefined ? [] : ['', ...cardInstructions(cardTemplates, input.cardsKind)]),
-    ...(input.openCards === undefined ? [] : ['', ...openCardLines(input.openCards)]),
+    ...proposalSections(input),
   ].join('\n');
+}
+
+/** How the task may propose cards, and the project's settings, when it may. */
+function proposalSections(input: {
+  cardTemplates?: readonly Pick<TemplateView, 'name' | 'summary'>[];
+  cardsKind?: CardsKind;
+  openCards?: readonly { title: string; goal: string }[];
+  settingsChoices?: SettingsChoices;
+}): string[] {
+  const { cardTemplates, openCards, settingsChoices } = input;
+  return [
+    ...(cardTemplates === undefined ? [] : ['', ...cardInstructions(cardTemplates, input.cardsKind)]),
+    ...(openCards === undefined ? [] : ['', ...openCardLines(openCards)]),
+    ...(settingsChoices === undefined ? [] : ['', ...settingsInstructions(settingsChoices)]),
+  ];
 }
 
 /** The project the card belongs to, with its description as background. */

@@ -82,6 +82,12 @@ export class ChainPicker {
     return { tasks: withReviewSteps(tasks, steps, rules), strictness };
   }
 
+  /** Whether a card from the template sets up its project: only repo work in a project can. */
+  async setsUp(template: string | undefined, place: CardPlace): Promise<{ setsUpProject?: true }> {
+    if (template === undefined || place.work.kind !== 'repo' || place.projectId === undefined) return {};
+    return (await this.templates.template(template)).setsUpProject ? { setsUpProject: true } : {};
+  }
+
   /** Refuses a name that is neither a template nor an agent with a folder. */
   async check(name: string): Promise<void> {
     const chain = await this.chainFor(name);
@@ -120,6 +126,7 @@ export class NewCards {
         ...card,
         tasks,
         ...held,
+        ...(await this.chains.setsUp(template, card)),
         ...(template === undefined ? {} : { template }),
         ...origin,
       },

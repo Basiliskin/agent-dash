@@ -40,6 +40,14 @@ export function strictnessField(card: { readonly strictness?: Strictness | undef
   return card.strictness === undefined ? {} : { strictness: card.strictness };
 }
 
+/** What a new card is held to from what made it: its project's strictness, and whether it sets up its project. */
+export function heldFields(card: { readonly strictness?: Strictness; readonly setsUpProject?: true }): {
+  strictness?: Strictness;
+  setsUpProject?: true;
+} {
+  return { ...strictnessField(card), ...(card.setsUpProject ? { setsUpProject: true } : {}) };
+}
+
 /**
  * The chain with the project's review steps after its work. A step whose agent already checks the work (a task after
  * the last one that changes files) marks that task; the others are added at the end, in the project's order. A chain

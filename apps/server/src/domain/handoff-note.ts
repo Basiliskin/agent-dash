@@ -1,9 +1,10 @@
 import type { HandoffNote, ReplyAction, SuggestedReply } from '@agent-board/events';
+import { readProjectSettings } from './project-setup.js';
 
-type Part = Exclude<keyof HandoffNote, 'replies' | 'blocking' | 'notes'>;
+type Part = Exclude<keyof HandoffNote, Extra>;
 
 /** The optional sections after the four parts. */
-type Extra = 'replies' | 'blocking' | 'notes';
+type Extra = 'replies' | 'blocking' | 'notes' | 'settings';
 
 const PARTS: readonly Part[] = ['done', 'found', 'left', 'risks'];
 
@@ -33,6 +34,9 @@ const BLOCKING_HEADING = headingFor('blocking');
 /** The optional Notes heading: a strict review step's notes for the user. */
 const NOTES_HEADING = headingFor('notes');
 
+/** The optional Project settings heading: a setup card's last task proposing its project's settings. */
+const SETTINGS_HEADING = headingFor('project settings');
+
 /** The start of one item in a list: "- ", "* ", "1. " or "2) ". */
 const ITEM = /^(\s*)(?:[-*]|\d+[.)])\s+(.*)$/;
 
@@ -53,11 +57,12 @@ export type HandoffNoteParse = { ok: true; note: HandoffNote } | { ok: false; mi
  * replies are optional: lines that do not read as one are left out, and the note stands without them.
  */
 export function parseHandoffNote(text: string): HandoffNoteParse {
-  const { replies, blocking, notes, ...sections } = collectSections(text);
+  const { replies, blocking, notes, settings, ...sections } = collectSections(text);
   if (!isComplete(sections)) return { ok: false, missing: PARTS.filter((part) => !sections[part]) };
   const read = readReplies(replies ?? '');
   const findings = readItems(blocking ?? '');
   const forUser = readItems(notes ?? '');
+  const proposed = readProjectSettings(settings ?? '');
   return {
     ok: true,
     note: {
@@ -65,6 +70,7 @@ export function parseHandoffNote(text: string): HandoffNoteParse {
       ...(read.length === 0 ? {} : { replies: read }),
       ...(findings.length === 0 ? {} : { blocking: findings }),
       ...(forUser.length === 0 ? {} : { notes: forUser }),
+      ...(proposed === undefined ? {} : { settings: proposed }),
     },
   };
 }
@@ -96,6 +102,7 @@ function collectSections(text: string): Partial<Record<Part | Extra, string>> {
 function extraHeading(line: string): Extra | undefined {
   if (REPLIES_HEADING.test(line)) return 'replies';
   if (NOTES_HEADING.test(line)) return 'notes';
+  if (SETTINGS_HEADING.test(line)) return 'settings';
   return BLOCKING_HEADING.test(line) ? 'blocking' : undefined;
 }
 

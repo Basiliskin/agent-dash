@@ -56,6 +56,7 @@ export function fakeBoard(routes: Record<string, unknown>): {
     },
     post: <T>(path: string, body?: unknown) => {
       posts.push({ path, body });
+      if (path === '/projects') return Promise.resolve({ id: 'new-project', ...(body as object) } as T);
       const id = path.split('/')[2] ?? 'new-card';
       return Promise.resolve({ id, title: 'Card', column: 'ready', work: 'repo', chain: [] } as T);
     },

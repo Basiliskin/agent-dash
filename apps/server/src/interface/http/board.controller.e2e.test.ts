@@ -57,6 +57,7 @@ describe(BoardController.name, () => {
       ['plan-product', ['planner', 'product-reviewer', 'builder', 'reviewer']],
       ['prototype', ['prototyper', 'builder', 'reviewer']],
       ['prototype-check', ['prototyper', 'builder', 'reviewer', 'checker']],
+      ['setup', ['guardrails-auditor', 'builder', 'reviewer']],
       ['spec-tickets', ['griller', 'spec-writer', 'ticket-writer']],
     ]);
   });

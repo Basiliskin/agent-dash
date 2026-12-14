@@ -101,6 +101,8 @@ export interface NewCard {
   readonly autoMerge?: boolean;
   /** How hard its review steps hold it, from its project. */
   readonly strictness?: Strictness;
+  /** Made from a template that sets up its project. */
+  readonly setsUpProject?: true;
 }
 
 /** How a held task starts: `launch` a new session, `note` after its first prompt; `resume` its own with `prompt`. */

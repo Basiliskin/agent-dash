@@ -40,7 +40,7 @@ describe(AutoReplies.name, () => {
     const app = autoApp();
     const card = stopped(app);
     const [planned] = app.timers.live(AUTO_WAIT_MS);
-    const keeping = new WorkKeeping(app.publisher, app.attachments, app.tickets);
+    const keeping = new WorkKeeping(app.publisher, app.attachments, app.tickets, app.setup);
     await new ApproveCardHandler(app.cards, keeping, app.policy, app.scheduler).execute(
       new ApproveCardCommand(card.id),
     );

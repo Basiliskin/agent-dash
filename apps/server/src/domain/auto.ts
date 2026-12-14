@@ -2,6 +2,7 @@ import type { AutoSettingSaved, BoardEvent, EventId, ReviewRequestReason } from 
 import { SERVER, USER, type Card, type Change, type EventContext, type Task } from './card.js';
 import { atCheckpoint } from './checkpoint.js';
 import { DomainError } from './domain-error.js';
+import { settingsToApply } from './project-setup.js';
 import { AUTO_SEND_BACKS, answerFindings } from './auto-findings.js';
 
 /** How long Auto's reply waits, with Undo, before the server sends it. */
@@ -163,6 +164,12 @@ function isHeld(reason: ReviewRequestReason): reason is Extract<ReviewRequestRea
   return reason.kind in HOLDS;
 }
 
+/** Why Auto leaves the card to the user whatever it stopped on: a checkpoint, or project settings to apply. */
+function heldWhy(card: Card): string | undefined {
+  if (atCheckpoint(card)) return HOLDS.checkpoint;
+  return settingsToApply(card) === undefined ? undefined : 'Project settings to apply stop for you, even with Auto on';
+}
+
 function replyTo(
   card: Card,
   at: { stop: EventId; reason: Exclude<ReviewRequestReason, { kind: 'blocking_findings' }> },
@@ -171,7 +178,8 @@ function replyTo(
   const { stop, reason } = at;
   const hold = (why: string): AutoDecision => ({ kind: 'hold', stop, why });
   const reply = (r: AutoReply, words: string): AutoDecision => ({ kind: 'reply', stop, reply: r, words });
-  if (atCheckpoint(card)) return hold(HOLDS.checkpoint);
+  const held = heldWhy(card);
+  if (held !== undefined) return hold(held);
   if (isHeld(reason)) return hold(HOLDS[reason.kind]);
   switch (reason.kind) {
     case 'questions':

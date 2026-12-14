@@ -29,6 +29,11 @@ import { inTransaction } from './database.js';
 import { jsonOrNull, optional, optionalJson, reviewJson, reviewOf, toAnalysis, toLesson, type Row } from './rows.js';
 
 /** Cards and tasks as state tables, with every domain event appended in the same transaction (ADR 0001). */
+/** The card's auto merge, strictness and setup marks, as their columns hold them. */
+function heldColumns(card: Card): [number, string | null, number] {
+  return [card.autoMerge === true ? 1 : 0, card.strictness ?? null, card.setsUpProject === true ? 1 : 0];
+}
+
 export class SqliteCardStore extends CardStore {
   constructor(private readonly db: DatabaseSync) {
     super();
@@ -130,8 +135,8 @@ export class SqliteCardStore extends CardStore {
       .prepare(
         `INSERT INTO cards (id, title, goal, work, repo_path, column_id, pull_request_url, ready_at, proposal, schedule,
            issue, webhook, project_id, cost_limit_usd, pull_request_merged_at, attachments, away, prevention, rules_check,
-           auto, cards_proposal, ticket, blocked_by, auto_merge, strictness, created_seq)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COUNT(*) FROM cards))
+           auto, cards_proposal, ticket, blocked_by, auto_merge, strictness, sets_up_project, created_seq)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COUNT(*) FROM cards))
          ON CONFLICT(id) DO UPDATE SET title = excluded.title, goal = excluded.goal, column_id = excluded.column_id,
            pull_request_url = excluded.pull_request_url, ready_at = excluded.ready_at, proposal = excluded.proposal,
            schedule = excluded.schedule, issue = excluded.issue, project_id = excluded.project_id,
@@ -164,8 +169,7 @@ export class SqliteCardStore extends CardStore {
         jsonOrNull(card.cardsProposal),
         jsonOrNull(card.ticket),
         jsonOrNull(card.blockedBy),
-        card.autoMerge === true ? 1 : 0,
-        card.strictness ?? null,
+        ...heldColumns(card),
       );
   }
 
@@ -249,6 +253,7 @@ export class SqliteCardStore extends CardStore {
       ...optionalJson<NonNullable<Card['ticket']>>('ticket', row['ticket']),
       ...optionalJson<NonNullable<Card['blockedBy']>>('blockedBy', row['blocked_by']),
       ...(isStrictness(row['strictness']) ? { strictness: row['strictness'] } : {}),
+      ...(row['sets_up_project'] === 1 ? { setsUpProject: true as const } : {}),
       tasks,
     };
   }
