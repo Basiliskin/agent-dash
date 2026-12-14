@@ -2,7 +2,7 @@
 title: Use the board from your phone
 group: Set up
 order: 35
-pages: settings, board
+pages: settings, board, agents, schedules, projects
 ---
 
 The board stays on your Mac. A phone reaches it over a private network you run, such as Tailscale, set up below, and never over the open internet. Remote access is off until you turn it on. Until then, only the Mac itself can use the board.
@@ -136,7 +136,11 @@ Tailscale makes a private network between your own devices, called a tailnet. Th
 - **Add it to your home screen** to open the board like an app, without the browser's bars. On an iPhone, tap Share, then **Add to Home Screen**. On Android, open the browser's menu and tap **Add to Home screen** or **Install app**. The board still needs your Mac: nothing works offline.
 - **Menu**, at the top of every page, opens the projects, the pages, help and the rest of the sidebar.
 - **The Board** shows its filters as tabs across the top, each with its count; swipe them sideways to see them all. Each tab is a link, so you can bookmark one. Tap a card to open it over the whole screen, with the same buttons as the panel beside the list on the Mac: answer its questions, use a suggested reply, **Approve** or send it back. **← Board**, or your phone's own back, takes you back to the list. **Open card ↗** opens the card's page, which works on the phone too.
-- The Agents, Schedules and Projects pages, the **New card** form and changing a card's chain are still made for the Mac.
+- **New card** fills the screen. Its chain and templates are below the goal; **Cancel** and **Add to Backlog** stay at the bottom.
+- **Editing a card's chain** lists its tasks down the screen. Tap **↑** or **↓** to move a task, since dragging doesn't work on a phone; tap a **+** to add an agent there, or an agent's name to give its task another.
+- **Agents** and **Projects** show their lessons, agents or projects as a row of tiles at the top; swipe it sideways and tap one to open it below. A project's branches are listed one under another, each with its tick on the left.
+- **Schedules** lists every schedule, webhook and GitHub issue source; tap one and the page scrolls down to it.
+- **+ Agent from skill** needs a skill folder, which a phone's browser usually can't pick: make agents on the Mac.
 
 ## When it does not work
 

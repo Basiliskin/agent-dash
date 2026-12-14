@@ -358,3 +358,110 @@
   gap: 8px;
   margin-top: 6px;
 }
+
+/*
+ * A phone: the page scrolls as a whole, the lessons and agents are a row of tiles that scrolls sideways above the
+ * picked one, each run is a block rather than a table row, and the new agent dialog fills the screen. The width is
+ * PHONE_QUERY in lib/board.ts. It comes last in the file, so it wins over the rules for every width.
+ */
+@media (max-width: 640px) {
+  .agents-head {
+    padding: 10px 12px;
+  }
+
+  .agents-page .new-agent-button {
+    min-height: 40px;
+  }
+
+  .agents-rail {
+    gap: 6px;
+    padding: 8px 12px;
+    scrollbar-width: none;
+  }
+
+  .agents-rail::-webkit-scrollbar {
+    display: none;
+  }
+
+  .agents-page .agents-rail button {
+    flex: none;
+    width: 150px;
+    min-height: 44px;
+  }
+
+  .agents-page .agents-rail button.on {
+    box-shadow: inset 0 -3px 0 var(--accent);
+  }
+
+  .agents-pane {
+    padding: 14px 12px 48px;
+    overflow-y: visible;
+    overflow-wrap: anywhere;
+  }
+
+  .agents-page .tabs {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .agents-page .tabs button {
+    flex: none;
+    min-height: 40px;
+    white-space: nowrap;
+  }
+
+  .lesson-card {
+    padding: 12px;
+  }
+
+  .lesson-buttons {
+    flex-wrap: wrap;
+  }
+
+  .lesson-buttons button {
+    min-height: 40px;
+  }
+
+  .agent-runs,
+  .agent-runs tbody {
+    display: block;
+  }
+
+  .agent-runs tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 10px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .agent-runs td {
+    padding: 0;
+    border-bottom: 0;
+  }
+
+  .agent-runs td:first-child {
+    flex-basis: 100%;
+  }
+
+  .agents-page .new-agent {
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+    border: 0;
+    border-radius: 0;
+    overflow-y: auto;
+  }
+
+  .new-agent-limits {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .new-agent-actions button {
+    min-height: 40px;
+  }
+}

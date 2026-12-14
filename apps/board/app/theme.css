@@ -636,4 +636,56 @@ body {
   .ui .replies button {
     min-height: 40px;
   }
+
+  /*
+   * The chain editor: the tasks run down the page, a full-width + between them, each task's buttons on their own
+   * row with ↑, ↓ and ✕ at the right, big enough for a finger. Nothing is dragged here.
+   */
+  .ui .chain-editor-row {
+    flex-direction: column;
+    flex-wrap: nowrap;
+  }
+
+  .ui .chain-editor-step {
+    min-width: 0;
+    max-width: none;
+    padding: 8px 10px;
+    cursor: default;
+  }
+
+  .ui button.chain-editor-agent {
+    padding: 6px 0;
+  }
+
+  .ui .chain-editor-tools {
+    align-items: center;
+    gap: 6px;
+    margin-top: 4px;
+    font-size: 13px;
+  }
+
+  .ui .chain-editor-tools button {
+    min-width: 40px;
+    min-height: 40px;
+    padding: 0 10px;
+    font-size: 15px;
+  }
+
+  .ui .chain-editor-tools button[aria-pressed] {
+    font-size: 13px;
+  }
+
+  .ui .chain-editor-tools .chain-editor-move {
+    margin-left: auto;
+  }
+
+  .ui .chain-editor-slot {
+    align-self: stretch;
+    min-height: 36px;
+  }
+
+  .ui .chain-editor-picker button,
+  .ui .edit-card-buttons button {
+    min-height: 40px;
+  }
 }

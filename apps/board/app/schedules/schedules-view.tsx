@@ -8,6 +8,7 @@ import { useHashPick } from '../use-hash-pick';
 import { WEBHOOK_SERVER_URL, serverApi } from '../server-api';
 import { ProjectPill } from '../project-pill';
 import { useShell } from '../shell-data';
+import { scrollToOnPhone } from '../use-phone';
 import { usePolling, useServerError } from '../use-polling';
 import { SourceDetail } from './source-detail';
 import { SourceActions } from './source-actions';
@@ -23,7 +24,7 @@ import './schedules.css';
  */
 export function SchedulesPage(): ReactElement {
   const { all, tags, error, refresh } = useShownSources();
-  const { picked, setPicked, editing, setEditing } = usePickedSource();
+  const { picked, show, editing, setEditing } = usePickedSource();
   const source = all && pickedSource(all, picked);
   const trouble = all?.filter((s) => s.problems.length > 0).length ?? 0;
   const now = new Date();
@@ -35,7 +36,7 @@ export function SchedulesPage(): ReactElement {
         {trouble > 0 && <span className="chip tone-bad">{trouble} need a look</span>}
       </header>
       {error && <p className="error">{error}</p>}
-      {all && <AllSchedules sources={all} picked={source?.key} now={now} onPick={setPicked} />}
+      {all && <AllSchedules sources={all} picked={source?.key} now={now} onPick={show} />}
       {all && (
         <div className="schedules-split">
           <Rail
@@ -45,10 +46,11 @@ export function SchedulesPage(): ReactElement {
             now={now}
             onPick={(key) => {
               setEditing(undefined);
-              setPicked(key);
+              show(key);
             }}
             onNew={(kind) => {
               setEditing({ form: newTriggerForm(kind), created: true });
+              scrollToOnPhone('.schedules-pane');
             }}
           />
           <Pane
@@ -57,7 +59,7 @@ export function SchedulesPage(): ReactElement {
             now={now}
             onEdit={setEditing}
             onDone={(kind, name) => {
-              if (name !== undefined) setPicked(`${kind}:${name}`);
+              if (name !== undefined) show(`${kind}:${name}`);
               setEditing(undefined);
               refresh();
             }}
@@ -69,7 +71,10 @@ export function SchedulesPage(): ReactElement {
   );
 }
 
-/** The picked source and the form open on it, if any; a jump to `#schedule:<name>` picks that one. */
+/**
+ * The picked source and the form open on it, if any; a jump to `#schedule:<name>` picks that one. `show` picks one
+ * and, on a phone, where the list stands above it, scrolls down to it.
+ */
 function usePickedSource() {
   const [picked, setPicked] = useState<string>();
   const [editing, setEditing] = useState<Editing>();
@@ -78,7 +83,11 @@ function usePickedSource() {
     setPicked(key);
   }, []);
   useHashPick(pickFromHash);
-  return { picked, setPicked, editing, setEditing };
+  const show = (key: string) => {
+    setPicked(key);
+    scrollToOnPhone('.schedules-pane');
+  };
+  return { picked, show, editing, setEditing };
 }
 
 /** The sources of the project picked in the sidebar, with each project's name and colour by its name. */

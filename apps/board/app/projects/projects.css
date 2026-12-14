@@ -284,3 +284,95 @@
   height: 18px;
   border-radius: 50%;
 }
+
+/*
+ * A phone: the page scrolls as a whole, the projects are a row of tiles that scrolls sideways above the picked one,
+ * and each branch is a block with its tick on the left rather than a row of seven columns. The width is PHONE_QUERY
+ * in lib/board.ts. It comes last in the file, so it wins over the rules for every width.
+ */
+@media (max-width: 640px) {
+  .projects-head {
+    padding: 10px 12px;
+  }
+
+  .projects-rail {
+    gap: 6px;
+    padding: 8px 12px;
+    scrollbar-width: none;
+  }
+
+  .projects-rail::-webkit-scrollbar {
+    display: none;
+  }
+
+  .projects-page .projects-rail button {
+    flex: none;
+    max-width: 200px;
+    min-height: 44px;
+  }
+
+  .projects-page .projects-rail button.on {
+    box-shadow: inset 0 -3px 0 var(--accent);
+  }
+
+  .projects-pane {
+    padding: 14px 12px 48px;
+    overflow-y: visible;
+    overflow-wrap: anywhere;
+  }
+
+  .project-actions,
+  .project-tool-servers li,
+  .project-toolchains li,
+  .project-review li {
+    flex-wrap: wrap;
+  }
+
+  .projects-page button {
+    min-height: 40px;
+  }
+
+  .projects-page .project-swatches .swatch {
+    min-height: 0;
+  }
+
+  .branch-table,
+  .branch-table thead,
+  .branch-table tbody {
+    display: block;
+  }
+
+  .branch-table tr {
+    display: grid;
+    grid-template-columns: 32px minmax(0, 1fr);
+    padding: 8px 8px 8px 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .branch-table th,
+  .branch-table td {
+    grid-column: 2;
+    padding: 1px 0;
+    border-bottom: 0;
+  }
+
+  .branch-table th:first-child,
+  .branch-table td:first-child {
+    grid-column: 1;
+    grid-row: 1 / span 6;
+    justify-self: center;
+  }
+
+  .branch-table th:nth-child(n + 3) {
+    display: none;
+  }
+
+  .branch-table input[type='checkbox'] {
+    width: 20px;
+    height: 20px;
+  }
+
+  .branches-foot {
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+  }
+}
