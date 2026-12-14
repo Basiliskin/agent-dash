@@ -11,6 +11,7 @@ import { stopListeners } from '../file-task-ports.js';
 import { NO_SERVERS, agentEnv, mcpConfig, sessionArgs, sessionSettings, sessionTools } from './session-settings.js';
 import { attachmentFolder } from '../data-dir-attachment-files.js';
 import { withoutSecrets, type SecretVariables } from '../secret-variables.js';
+import { withoutPasswordHash } from '../../domain/remote-access.js';
 
 export interface ClaudeCliRunnerOptions {
   /** The `claude` executable; tests point this at the fake. */
@@ -113,10 +114,10 @@ export class ClaudeCliRunner extends TaskRunner implements OnApplicationShutdown
     this.report(spec.taskId, session, listener, { limitMs, usedMs: spec.usedMs ?? 0 });
   }
 
-  /** The server's environment without its secrets, with the agent's own variables over it. */
+  /** The server's environment without its secrets, with the agent's own variables over it, and never the password hash. */
   private async sessionEnv(own: Record<string, string>): Promise<NodeJS.ProcessEnv> {
     const secrets = (await this.options.secrets?.()) ?? new Set<string>();
-    return { ...withoutSecrets(process.env, secrets), ...own };
+    return withoutPasswordHash({ ...withoutSecrets(process.env, secrets), ...own });
   }
 
   private report(

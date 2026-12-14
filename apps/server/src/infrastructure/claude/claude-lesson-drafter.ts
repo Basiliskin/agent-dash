@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { LessonDrafter, type DraftAnswer } from '../../application/sessions/ports.js';
 import { readAnswer } from './session-answer.js';
+import { withoutPasswordHash } from '../../domain/remote-access.js';
 
 export interface ClaudeLessonDrafterOptions {
   /** The `claude` executable; tests point this at the fake. */
@@ -30,6 +31,7 @@ export class ClaudeLessonDrafter extends LessonDrafter {
     await mkdir(cwd, { recursive: true });
     const { stdout } = await promisify(execFile)(this.options.claudeBin, draftArgs(prompt, this.options.model), {
       cwd,
+      env: withoutPasswordHash(process.env),
       timeout: this.options.timeoutMs,
       maxBuffer: 10 * 1024 * 1024,
     });

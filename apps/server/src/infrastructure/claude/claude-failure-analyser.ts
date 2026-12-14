@@ -5,6 +5,7 @@ import { promisify } from 'node:util';
 import { FailureAnalyser, type DraftAnswer } from '../../application/sessions/ports.js';
 import { NO_SERVERS } from './session-settings.js';
 import { readAnswer } from './session-answer.js';
+import { withoutPasswordHash } from '../../domain/remote-access.js';
 
 export interface ClaudeFailureAnalyserOptions {
   /** The `claude` executable; tests point this at the fake. */
@@ -38,6 +39,7 @@ export class ClaudeFailureAnalyser extends FailureAnalyser {
       const args = analysisArgs({ prompt: input.prompt, settingsPath, model, maxTurns });
       const { stdout } = await promisify(execFile)(claudeBin, args, {
         cwd: input.checkoutPath,
+        env: withoutPasswordHash(process.env),
         timeout: timeoutMs,
         maxBuffer: 10 * 1024 * 1024,
       });

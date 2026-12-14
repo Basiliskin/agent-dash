@@ -2,7 +2,7 @@
 const LOCAL_HOSTS = ['localhost', '127.0.0.1'];
 
 /** The hostname of a `Host`-style header, lower case and without its port: `[::1]:4311` gives `::1`. */
-function hostname(header: string): string {
+export function hostname(header: string): string {
   const host = header.trim().toLowerCase();
   if (host.startsWith('[')) return host.slice(1, host.indexOf(']'));
   const colon = host.indexOf(':');

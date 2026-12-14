@@ -3,6 +3,8 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { LOOPBACK, loadConfig } from './config.js';
 
+const HASH = `scrypt:32768:8:1:${'s'.repeat(22)}:${'k'.repeat(43)}`;
+
 describe('loadConfig', () => {
   it('keeps the server on this machine', () => {
     expect(LOOPBACK).toBe('127.0.0.1');
@@ -39,6 +41,7 @@ describe('loadConfig', () => {
       loadConfig({
         PORT: '4000',
         AGENT_BOARD_REMOTE_HOST: 'mac.tail.ts.net',
+        AGENT_BOARD_PASSWORD_HASH: HASH,
         AGENT_BOARD_DATA_DIR: '/d',
         AGENT_BOARD_DB: '/db.sqlite',
         AGENT_BOARD_AGENTS_DIR: '/a',
@@ -63,6 +66,8 @@ describe('loadConfig', () => {
     ).toEqual({
       port: 4000,
       remoteHost: 'mac.tail.ts.net',
+      passwordHash: HASH,
+      remoteAccessNote: 'Remote access is on for mac.tail.ts.net: requests for it need the password.',
       dataDir: '/d',
       databasePath: '/db.sqlite',
       agentsDir: '/a',
@@ -89,7 +94,19 @@ describe('loadConfig', () => {
 
   it('has no remote host unless one is set', () => {
     expect(loadConfig({})).not.toHaveProperty('remoteHost');
-    expect(loadConfig({ AGENT_BOARD_REMOTE_HOST: '  ' })).not.toHaveProperty('remoteHost');
+    expect(loadConfig({ AGENT_BOARD_REMOTE_HOST: '  ', AGENT_BOARD_PASSWORD_HASH: HASH })).not.toHaveProperty(
+      'remoteHost',
+    );
+  });
+
+  it('turns remote access on only with a password hash too, and says why it is off', () => {
+    const hostOnly = loadConfig({ AGENT_BOARD_REMOTE_HOST: 'mac.tail.ts.net' });
+    expect(hostOnly).not.toHaveProperty('remoteHost');
+    expect(hostOnly).not.toHaveProperty('passwordHash');
+    expect(hostOnly.remoteAccessNote).toBe(
+      'Remote access is off: AGENT_BOARD_REMOTE_HOST is set but AGENT_BOARD_PASSWORD_HASH is not.',
+    );
+    expect(loadConfig({ AGENT_BOARD_PASSWORD_HASH: HASH })).not.toHaveProperty('passwordHash');
   });
 
   it('puts the database in the data folder when only that is given', () => {

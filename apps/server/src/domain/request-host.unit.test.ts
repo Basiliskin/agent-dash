@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { isAllowedHost, requestHostAllowed } from './request-host.js';
+import { hostname, isAllowedHost, requestHostAllowed } from './request-host.js';
+
+describe(hostname.name, () => {
+  it('gives the name without its port, in lower case', () => {
+    expect(hostname(' MAC.tail.ts.net:443 ')).toBe('mac.tail.ts.net');
+    expect(hostname('[fd7a::1]:443')).toBe('fd7a::1');
+    expect(hostname('localhost')).toBe('localhost');
+  });
+});
 
 describe(isAllowedHost.name, () => {
   it('allows localhost and 127.0.0.1 on any port, in any case', () => {

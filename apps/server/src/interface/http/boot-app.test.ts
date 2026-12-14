@@ -8,9 +8,12 @@ import { cpSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { AppModule } from '../../app.module.js';
+import { REMOTE_LOGIN } from '../../remote-access.module.js';
+import type { RemoteLogin } from '../../domain/login.js';
 import { makeTestRepo } from '../../test-support/test-repo.test.js';
 import { allowAttachmentBodies } from './body-limit.js';
 import { refuseForeignHosts } from './host-check.js';
+import { requireLogin } from './login-check.js';
 
 export interface BootedApp {
   readonly app: INestApplication;
@@ -34,7 +37,7 @@ const REPO_AGENTS = join(import.meta.dirname, '../../../../../agents');
  */
 export async function bootApp(
   fakeEnv: Record<string, string> = {},
-  options: { readonly auto?: boolean } = {},
+  options: { readonly auto?: boolean; readonly now?: () => number } = {},
 ): Promise<BootedApp> {
   const repo = makeTestRepo();
   const agentsDir = join(mkdtempSync(join(tmpdir(), 'board-agents-')), 'agents');
@@ -54,8 +57,10 @@ export async function bootApp(
   });
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { logger: false });
   allowAttachmentBodies(app);
-  // Behind the host check, as main.ts is.
-  refuseForeignHosts(app, process.env['AGENT_BOARD_REMOTE_HOST']);
+  // Behind the host check and the login, as main.ts is.
+  const remote = app.get<RemoteLogin | null>(REMOTE_LOGIN);
+  refuseForeignHosts(app, remote?.remoteHost);
+  requireLogin(app, remote, options.now);
   // On loopback only, as main.ts listens.
   await app.listen(0, '127.0.0.1');
   const url = await app.getUrl();

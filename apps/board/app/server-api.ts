@@ -38,6 +38,7 @@ import type { NewTemplateBody } from '../lib/chain-composer';
 import type { NewAgentBody } from '../lib/new-agent';
 import type { LimitKey } from '../lib/settings';
 import { API_PREFIX } from '../lib/forwarding';
+import { loginRedirect } from '../lib/login';
 
 /** Limits to save: a number sets one, and null clears it so it follows the next scope. */
 type LimitsBody = Partial<Record<LimitKey, number | null>>;
@@ -170,9 +171,27 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
     ...init,
     headers: { 'content-type': 'application/json' },
   });
+  // From another device the server wants a login: go to the login page, which comes back here afterwards.
+  const login = loginRedirect(response.status, window.location);
+  if (login !== undefined) window.location.assign(login);
   const body = (await response.json()) as T & { message?: string };
   if (!response.ok) throw new Error(body.message ?? `Server answered ${String(response.status)}`);
   return body;
+}
+
+/**
+ * Sends the password; the server sets the login cookie. A wrong password, or logins waiting after too many, throws
+ * the server's message, without the 401 redirect of other calls.
+ */
+export async function logIn(password: string): Promise<void> {
+  const response = await fetch(`${SERVER_URL}/login`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ password }),
+  });
+  if (response.ok) return;
+  const body = (await response.json().catch(() => ({}))) as { message?: string };
+  throw new Error(body.message ?? `Server answered ${String(response.status)}`);
 }
 
 export const serverApi: ServerApi = {
