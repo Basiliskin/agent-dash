@@ -1,0 +1,546 @@
+<!doctype html>
+<!-- PROTOTYPE, not production code. Throwaway model of a per-project limit on working cards. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>PROTOTYPE · Project limit on working cards</title>
+    <style>
+      body {
+        font:
+          14px/1.4 system-ui,
+          sans-serif;
+        margin: 0;
+        background: #f5f5f4;
+        color: #1c1917;
+      }
+      header {
+        background: #7c2d12;
+        color: #fff;
+        padding: 8px 16px;
+      }
+      header b {
+        background: #fbbf24;
+        color: #000;
+        padding: 1px 6px;
+        border-radius: 4px;
+        margin-right: 8px;
+      }
+      main {
+        display: grid;
+        grid-template-columns: 330px 1fr 380px;
+        gap: 12px;
+        padding: 12px;
+      }
+      section {
+        background: #fff;
+        border: 1px solid #d6d3d1;
+        border-radius: 8px;
+        padding: 10px;
+      }
+      h2 {
+        font-size: 13px;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        margin: 0 0 8px;
+        color: #57534e;
+      }
+      .cols {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 8px;
+      }
+      .col {
+        background: #fafaf9;
+        border-radius: 6px;
+        padding: 6px;
+        min-height: 300px;
+      }
+      .col h3 {
+        margin: 0 0 6px;
+        font-size: 12px;
+        color: #44403c;
+      }
+      .card {
+        border: 1px solid #d6d3d1;
+        border-left: 5px solid var(--c);
+        border-radius: 6px;
+        background: #fff;
+        padding: 6px;
+        margin-bottom: 6px;
+      }
+      .card .t {
+        font-weight: 600;
+      }
+      .card .s {
+        font-size: 12px;
+        color: #57534e;
+      }
+      .card .wait {
+        font-size: 12px;
+        color: #b45309;
+        font-weight: 600;
+      }
+      .card button {
+        font-size: 11px;
+        margin: 3px 3px 0 0;
+      }
+      .proj {
+        border-left: 5px solid var(--c);
+        padding: 4px 8px;
+        margin-bottom: 8px;
+        background: #fafaf9;
+      }
+      .proj input[type='number'] {
+        width: 48px;
+      }
+      .full {
+        color: #b91c1c;
+        font-weight: 600;
+      }
+      label {
+        display: block;
+        margin: 3px 0;
+      }
+      pre {
+        font-size: 11px;
+        max-height: 360px;
+        overflow: auto;
+        background: #1c1917;
+        color: #e7e5e4;
+        padding: 8px;
+        border-radius: 6px;
+      }
+      .log div {
+        font-family: ui-monospace, monospace;
+        font-size: 11px;
+        border-bottom: 1px dotted #e7e5e4;
+        padding: 2px 0;
+      }
+      .log .refused {
+        color: #b91c1c;
+      }
+      .note {
+        font-size: 12px;
+        color: #57534e;
+      }
+      .scen button {
+        display: block;
+        width: 100%;
+        text-align: left;
+        margin-bottom: 4px;
+      }
+    </style>
+  </head>
+  <body>
+    <header><b>PROTOTYPE</b> Limit working cards per project · everything is in memory, reload to reset</header>
+    <main>
+      <div>
+        <section>
+          <h2>Projects and their limit</h2>
+          <div id="projects"></div>
+          <p class="note">Blank = no limit (today's behaviour). The board-wide cap still applies on top.</p>
+          <label
+            >Board-wide cap (cards running at once)
+            <input id="maxRunning" type="number" min="1" value="3" style="width: 48px"
+          /></label>
+        </section>
+        <section style="margin-top: 12px">
+          <h2>What counts as a working card?</h2>
+          <label><input type="checkbox" checked disabled /> Running, a task running</label>
+          <label><input type="checkbox" id="cPaused" checked /> Running, task paused</label>
+          <label
+            ><input type="checkbox" id="cAsking" checked /> Needs review, any reason (asking, checkpoint, findings,
+            failed, finished)</label
+          >
+          <label><input type="checkbox" id="cToMerge" /> Done, pull request not merged (To merge)</label>
+          <p class="note">
+            Presets:
+            <button data-preset="A">A · only agents at work</button>
+            <button data-preset="B">B · until approved</button>
+            <button data-preset="C">C · until merged</button>
+          </p>
+          <h2>When the project is full and you press Move to Ready</h2>
+          <label
+            ><input type="radio" name="full" value="queue" checked /> Card goes to Ready and waits ("waits for
+            project")</label
+          >
+          <label><input type="radio" name="full" value="refuse" /> Move is refused</label>
+        </section>
+        <section style="margin-top: 12px" class="scen">
+          <h2>Scenarios (reset and replay)</h2>
+          <button data-scen="1">1 · Two cards Ready in a limit-1 project, one in another</button>
+          <button data-scen="2">2 · Card stops to ask questions, next one waits?</button>
+          <button data-scen="3">3 · Send back while another card of the project runs</button>
+          <button data-scen="4">4 · Approved, PR not merged yet</button>
+          <button data-scen="5">5 · Pause to let the other card go first</button>
+        </section>
+      </div>
+      <section>
+        <h2>Board <span class="note">(scheduler runs after every action)</span></h2>
+        <div class="cols" id="board"></div>
+        <p>Add card to: <span id="addBtns"></span></p>
+      </section>
+      <div>
+        <section>
+          <h2>Events</h2>
+          <div class="log" id="log"></div>
+        </section>
+        <section style="margin-top: 12px">
+          <h2>Full state</h2>
+          <pre id="state"></pre>
+        </section>
+      </div>
+    </main>
+    <script>
+      const COLORS = { 'agent-dash': '#2563eb', shop: '#16a34a', blog: '#db2777' };
+      let S, clock, seq;
+
+      function reset() {
+        clock = 0;
+        seq = 0;
+        S = {
+          projects: { 'agent-dash': { limit: 1 }, shop: { limit: null }, blog: { limit: 1 } },
+          cards: [],
+          events: [],
+        };
+      }
+      const now = () => ++clock;
+      const rules = () => ({
+        paused: document.getElementById('cPaused').checked,
+        review: document.getElementById('cAsking').checked,
+        toMerge: document.getElementById('cToMerge').checked,
+        onFull: document.querySelector('input[name=full]:checked').value,
+        maxRunning: Number(document.getElementById('maxRunning').value) || 1,
+      });
+      function ev(type, card, extra = '', refused = false) {
+        S.events.unshift({ at: clock, type, card: card?.title ?? '', extra, refused });
+      }
+
+      function addCard(project, title) {
+        const c = {
+          id: ++seq,
+          title: title ?? `${project} #${seq}`,
+          project,
+          column: 'backlog',
+          task: null,
+          prMerged: null,
+          readyAt: null,
+          heldAt: null,
+          waitsFor: null,
+        };
+        S.cards.push(c);
+        now();
+        ev('card.created', c, project);
+        return c;
+      }
+
+      /** Does this card hold one of its project's working places? */
+      function counts(c, r) {
+        if (c.column === 'running') {
+          if (c.task === 'running') return true;
+          if (c.task === 'paused') return r.paused;
+          if (c.task === 'held') return false; // waiting to restart: it asks for a place, see below
+        }
+        if (c.column === 'review') return r.review;
+        if (c.column === 'done' && c.prMerged === false) return r.toMerge;
+        return false;
+      }
+      function busy(project, r, except) {
+        return S.cards.filter((c) => c.project === project && c !== except && counts(c, r)).length;
+      }
+      function projectFull(project, r, except) {
+        const lim = S.projects[project].limit;
+        return lim != null && busy(project, r, except) >= lim;
+      }
+      const runningCount = () => S.cards.filter((c) => c.column === 'running' && c.task === 'running').length;
+
+      /** Like cardsToStart, plus the project limit. A card blocked by its project is skipped, not a wall for the rest. */
+      function schedule() {
+        const r = rules();
+        const queue = [
+          ...S.cards
+            .filter((c) => c.column === 'running' && (c.task === 'held' || c.task === 'resume'))
+            .sort((a, b) => a.heldAt - b.heldAt),
+          ...S.cards.filter((c) => c.column === 'ready').sort((a, b) => a.readyAt - b.readyAt),
+        ];
+        for (const c of queue) {
+          c.waitsFor = null;
+          if (projectFull(c.project, r, c)) {
+            c.waitsFor = 'project';
+            continue;
+          }
+          if (runningCount() >= r.maxRunning) {
+            c.waitsFor = 'slot';
+            continue;
+          }
+          now();
+          if (c.column === 'ready') {
+            c.column = 'running';
+            c.task = 'running';
+            ev('task.started', c);
+          } else {
+            ev('task.resumed', c, c.task === 'resume' ? 'from paused' : 'held restart');
+            c.task = 'running';
+            c.heldAt = null;
+          }
+        }
+      }
+
+      const actions = {
+        toReady(c) {
+          const r = rules();
+          if (r.onFull === 'refuse' && projectFull(c.project, r)) {
+            ev('refused', c, `${c.project} is at its limit of ${S.projects[c.project].limit}`, true);
+            return;
+          }
+          c.column = 'ready';
+          c.readyAt = now();
+          ev('card.moved_to_ready', c);
+        },
+        ask(c) {
+          c.column = 'review';
+          c.task = 'asking';
+          now();
+          ev('task.asked', c, 'reason questions');
+        },
+        checkpoint(c) {
+          c.column = 'review';
+          c.task = 'done';
+          now();
+          ev('chain_finished', c, 'reason chain_finished');
+        },
+        fail(c) {
+          c.column = 'review';
+          c.task = 'failed';
+          now();
+          ev('task.failed', c, 'reason task_failed');
+        },
+        pause(c) {
+          c.task = 'paused';
+          now();
+          ev('task.paused', c);
+        },
+        resume(c) {
+          c.task = 'resume';
+          c.heldAt = now();
+          ev('task.resume_requested', c);
+        },
+        restart(c, label) {
+          // Send back / answer questions: Needs review -> Running, held if no room (as mustWaitForSlot does today).
+          const r = rules();
+          now();
+          ev(label, c);
+          c.column = 'running';
+          if (projectFull(c.project, r, c) || runningCount() >= r.maxRunning) {
+            c.task = 'held';
+            c.heldAt = clock;
+            ev('task held', c, projectFull(c.project, r, c) ? 'waits for project' : 'waits for slot');
+          } else {
+            c.task = 'running';
+            ev('task.reopened', c);
+          }
+        },
+        approve(c) {
+          c.column = 'done';
+          c.task = null;
+          c.prMerged = false;
+          now();
+          ev('card.approved', c, 'draft PR opened');
+        },
+        merge(c) {
+          c.prMerged = true;
+          now();
+          ev('card.pull_request_merged', c);
+        },
+      };
+
+      function act(fn, c, ...a) {
+        fn(c, ...a);
+        schedule();
+        render();
+      }
+
+      const COLS = [
+        ['backlog', 'Backlog'],
+        ['ready', 'Ready'],
+        ['running', 'Running'],
+        ['review', 'Needs review'],
+        ['done', 'Done'],
+      ];
+      function btn(label, f) {
+        const b = document.createElement('button');
+        b.textContent = label;
+        b.onclick = f;
+        return b;
+      }
+
+      function render() {
+        const r = rules();
+        // projects
+        const pj = document.getElementById('projects');
+        pj.innerHTML = '';
+        for (const [name, p] of Object.entries(S.projects)) {
+          const d = document.createElement('div');
+          d.className = 'proj';
+          d.style.setProperty('--c', COLORS[name]);
+          const n = busy(name, r);
+          const full = projectFull(name, r);
+          d.innerHTML = `<b>${name}</b> · at most <input type="number" min="1" value="${p.limit ?? ''}" placeholder="–"> working · now ${n}${full ? ' <span class="full">FULL</span>' : ''}`;
+          d.querySelector('input').onchange = (e) => {
+            p.limit = e.target.value === '' ? null : Math.max(1, Number(e.target.value));
+            now();
+            ev('project.limit_set', null, `${name} → ${p.limit ?? 'no limit'}`);
+            schedule();
+            render();
+          };
+          pj.appendChild(d);
+        }
+        // board
+        const b = document.getElementById('board');
+        b.innerHTML = '';
+        for (const [col, title] of COLS) {
+          const d = document.createElement('div');
+          d.className = 'col';
+          d.innerHTML = `<h3>${title}${col === 'running' ? ` (${runningCount()}/${r.maxRunning})` : ''}</h3>`;
+          for (const c of S.cards.filter((x) => x.column === col)) {
+            const e = document.createElement('div');
+            e.className = 'card';
+            e.style.setProperty('--c', COLORS[c.project]);
+            const status = c.column === 'done' ? (c.prMerged ? 'merged' : 'To merge') : (c.task ?? '');
+            e.innerHTML = `<div class="t">${c.title}</div><div class="s">${status}${counts(c, r) ? ' · <b>counts</b>' : ''}</div>`;
+            if (c.waitsFor)
+              e.innerHTML += `<div class="wait">waits for ${c.waitsFor === 'project' ? `project (${c.project} limit ${S.projects[c.project].limit})` : 'a free slot'}</div>`;
+            if (c.column === 'backlog') e.appendChild(btn('Move to Ready', () => act(actions.toReady, c)));
+            if (c.column === 'running' && c.task === 'running') {
+              e.append(
+                btn('Ask questions', () => act(actions.ask, c)),
+                btn('Finish chain', () => act(actions.checkpoint, c)),
+                btn('Fail', () => act(actions.fail, c)),
+                btn('Pause', () => act(actions.pause, c)),
+              );
+            }
+            if (c.column === 'running' && c.task === 'paused')
+              e.appendChild(btn('Resume', () => act(actions.resume, c)));
+            if (c.column === 'review') {
+              e.appendChild(
+                btn(c.task === 'asking' ? 'Answer' : 'Send back', () =>
+                  act(
+                    actions.restart,
+                    c,
+                    c.task === 'asking' ? 'card.questions_answered' : 'task.reopened (send back)',
+                  ),
+                ),
+              );
+              if (c.task === 'done') e.appendChild(btn('Approve', () => act(actions.approve, c)));
+            }
+            if (c.column === 'done' && c.prMerged === false)
+              e.appendChild(btn('Merge PR', () => act(actions.merge, c)));
+            d.appendChild(e);
+          }
+          b.appendChild(d);
+        }
+        // log + state
+        document.getElementById('log').innerHTML = S.events
+          .map((e) => `<div class="${e.refused ? 'refused' : ''}">t${e.at} ${e.type} · ${e.card} ${e.extra}</div>`)
+          .join('');
+        document.getElementById('state').textContent = JSON.stringify(
+          {
+            rules: r,
+            projects: S.projects,
+            workingNow: Object.fromEntries(Object.keys(S.projects).map((p) => [p, busy(p, r)])),
+            cards: S.cards,
+          },
+          null,
+          1,
+        );
+      }
+
+      const add = document.getElementById('addBtns');
+      for (const p of Object.keys(COLORS))
+        add.appendChild(
+          btn(p, () => {
+            addCard(p);
+            render();
+          }),
+        );
+      document.querySelectorAll('input').forEach((i) =>
+        i.addEventListener('change', () => {
+          schedule();
+          render();
+        }),
+      );
+      document.querySelectorAll('[data-preset]').forEach(
+        (bt) =>
+          (bt.onclick = () => {
+            const p = bt.dataset.preset;
+            document.getElementById('cPaused').checked = p !== 'A';
+            document.getElementById('cAsking').checked = p !== 'A';
+            document.getElementById('cToMerge').checked = p === 'C';
+            schedule();
+            render();
+          }),
+      );
+
+      const scenarios = {
+        1() {
+          const a = addCard('agent-dash', 'dash: login fix'),
+            b = addCard('agent-dash', 'dash: dark mode'),
+            c = addCard('shop', 'shop: cart');
+          actions.toReady(a);
+          actions.toReady(b);
+          actions.toReady(c);
+        },
+        2() {
+          const a = addCard('agent-dash', 'dash: login fix'),
+            b = addCard('agent-dash', 'dash: dark mode');
+          actions.toReady(a);
+          actions.toReady(b);
+          schedule();
+          actions.ask(a);
+        },
+        3() {
+          document.getElementById('cAsking').checked = false;
+          const a = addCard('agent-dash', 'dash: login fix'),
+            b = addCard('agent-dash', 'dash: dark mode');
+          actions.toReady(a);
+          actions.toReady(b);
+          schedule();
+          actions.checkpoint(a);
+          schedule();
+        },
+        4() {
+          document.getElementById('cToMerge').checked = true;
+          const a = addCard('blog', 'blog: new post'),
+            b = addCard('blog', 'blog: rss');
+          actions.toReady(a);
+          actions.toReady(b);
+          schedule();
+          actions.checkpoint(a);
+          schedule();
+          actions.approve(a);
+        },
+        5() {
+          document.getElementById('cPaused').checked = true;
+          const a = addCard('agent-dash', 'dash: big refactor'),
+            b = addCard('agent-dash', 'dash: urgent fix');
+          actions.toReady(a);
+          actions.toReady(b);
+          schedule();
+          actions.pause(a);
+        },
+      };
+      document.querySelectorAll('[data-scen]').forEach(
+        (bt) =>
+          (bt.onclick = () => {
+            reset();
+            scenarios[bt.dataset.scen]();
+            schedule();
+            render();
+          }),
+      );
+
+      reset();
+      render();
+    </script>
+  </body>
+</html>
