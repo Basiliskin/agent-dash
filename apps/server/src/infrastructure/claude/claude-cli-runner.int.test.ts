@@ -100,6 +100,19 @@ describe(ClaudeCliRunner.name, () => {
     expect(seen.env).not.toHaveProperty('AGENT_BOARD_PASSWORD_HASH');
   });
 
+  it('points a board the session starts at no env file, even when the server names one', async () => {
+    const record = join(mkdtempSync(join(tmpdir(), 'rec-')), 'record.json');
+    vi.stubEnv('FAKE_CLAUDE_RECORD', record);
+    vi.stubEnv('AGENT_BOARD_ENV_FILE', '/home/user/.config/agent-board/env');
+    const { runner, spec } = await setup();
+    const toolchain = { read: [], write: [], websites: [], env: { AGENT_BOARD_ENV_FILE: '/from/a/toolchain' } };
+    await new Promise<SessionExit>((resolve) => {
+      runner.start({ ...spec, toolchain }, { onLine: () => undefined, onExit: resolve });
+    });
+    const seen = JSON.parse(readFileSync(record, 'utf8')) as { env: Record<string, string> };
+    expect(seen.env['AGENT_BOARD_ENV_FILE']).toBe('/dev/null');
+  });
+
   it('starts claude in the worktree with the isolation flags, a settings file and the agent’s git identity', async () => {
     const record = join(mkdtempSync(join(tmpdir(), 'rec-')), 'record.json');
     vi.stubEnv('FAKE_CLAUDE_RECORD', record);

@@ -153,7 +153,8 @@ export function sessionArgs(input: SessionArgsInput): string[] {
 
 /**
  * Git identity for the agent's commits, which wins over anything the agent tries to set, and its own cache and
- * config folders, so git and npm never reach for the user's (which the sandbox would refuse to read).
+ * config folders, so git and npm never reach for the user's (which the sandbox would refuse to read). A board the
+ * agent starts from its worktree reads no env file: not the user's, which the sandbox refuses, nor one the server names.
  */
 export function agentEnv(agent: string, folders: { npmCache: string; configHome: string }): Record<string, string> {
   const email = `${agent}@agent-board.local`;
@@ -165,5 +166,6 @@ export function agentEnv(agent: string, folders: { npmCache: string; configHome:
     GIT_CONFIG_GLOBAL: '/dev/null',
     npm_config_cache: folders.npmCache,
     XDG_CONFIG_HOME: folders.configHome,
+    AGENT_BOARD_ENV_FILE: '/dev/null',
   };
 }
