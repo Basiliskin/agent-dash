@@ -20,6 +20,41 @@ The board's pages call the server through the board's own `/api`, which the boar
 
 The board cannot run with `npm run dev` inside a sandbox that blocks file watching (Turbopack stops with "unable to start FSEvent stream"; webpack runs out of file watchers); there, in `apps/board`, use `AGENT_BOARD_SERVER_PORT=<server port> npx next build` and `npx next start -H 127.0.0.1 -p <port>` with the built server. `board-forwarding.e2e.test.ts` does this, into its own `.next-e2e-*` folder.
 
+`npm run serve` is that build-then-start for a board that stays up: it builds the server, the MCP and the board (into `apps/board/.next/serve`, beside the `.next/dev` that `next dev` uses, so neither cleans away the other; a plain `next build` into `.next` would), then runs `next start -H 127.0.0.1` beside the server. It also runs inside the sandbox. Both commands are `scripts/board.mjs`, with the mode `dev` or `serve`. Starting it at login with launchd, and Tailscale, are in [Use the board from your phone](help/phone.md).
+
+### Trying remote access locally
+
+The remote path can be tried without a phone or Tailscale: `phone.localhost` resolves to this machine, and curl can send any `Host` or `X-Forwarded-For`.
+
+1. Make a hash: `npm run board:password` (or `npm run build -w apps/server`, then `node -e "import('./apps/server/dist/infrastructure/password.js').then(m=>console.log(m.hashPassword('pw-test')))"`).
+2. Start a throwaway board on spare ports, with the env file off so the real one is not read:
+
+   ```sh
+   AGENT_BOARD_REMOTE_HOST=phone.localhost AGENT_BOARD_PASSWORD_HASH='scrypt:…' AGENT_BOARD_ENV_FILE=/dev/null \
+     AGENT_BOARD_DATA_DIR=<temp>/data PORT=4521 BOARD_PORT=4520 npm run serve
+   ```
+
+   The server's start says `Remote access is on for phone.localhost: requests for it need the password.`
+
+3. Call it through the board:
+
+   ```sh
+   B=http://127.0.0.1:4520/api
+   curl -si $B/capacity -H 'Host: localhost:4520'                                  # 200: this machine needs no login
+   curl -si $B/capacity -H 'Host: phone.localhost:4520'                            # 401: the remote host
+   curl -si $B/capacity -H 'Host: localhost:4520' -H 'X-Forwarded-For: 100.64.0.9' # 401: forwarded, as tailscale serve does
+   curl -si $B/capacity -H 'Host: evil.example'                                    # 403: a foreign host
+   curl -si $B/login -H 'Host: phone.localhost:4520' -H 'Content-Type: application/json' -d '{"password":"pw-test"}'
+                                                                                   # 204 and set-cookie: board_session=…
+   curl -si $B/capacity -H 'Host: phone.localhost:4520' -H 'Cookie: board_session=…' # 200
+   ```
+
+   Send the cookie as a header: curl's cookie jar does not send a `Secure` cookie over `http://`.
+
+4. Ctrl-C, and delete `<temp>`.
+
+Unverified here: a real phone through `tailscale serve`, and a phone browser keeping the `Secure` cookie.
+
 ### A trial run that costs little
 
 To try a change against real `claude` without touching the real board or the committed agents:
@@ -155,6 +190,16 @@ A rerun after a rejection starts its branch afresh from the task before it.
 ### A card that does not start
 
 Check `npm run status`: the capacity line says whether it waits for a slot or for plan usage ([A card does not start](help/card-does-not-start.md)).
+
+### Remote access and login
+
+- The server's first lines say whether remote access is on and, if off, which variable is missing (`domain/remote-access.ts`).
+- A 401 `Log in to use the board from here.` is a request that needs a login and has none, or an expired one: one sent to `AGENT_BOARD_REMOTE_HOST`, or any carrying `X-Forwarded-For` ([ADR 0006](adr/0006-board-forwards-api-to-server.md)). The board's pages turn it into the `/login` page.
+- A 403 is the host check (`interface/http/host-check.ts`): the `Host` or `X-Forwarded-Host` is none of `localhost`, `127.0.0.1` or the remote host. A wrong `AGENT_BOARD_REMOTE_HOST`, or a board not restarted after setting it, looks like this.
+- Logins and wrong passwords are lines from `[Login]` in the server's output, or in the launchd log file (`~/Library/Logs/agent-board.log` in the help's example), with the `X-Forwarded-For` they came from.
+- After 5 wrong passwords, logins get 429 for 1 minute, doubling up to 1 hour. The count is in memory: restarting the server clears it.
+- A new hash changes the cookie's signing key, so every device is logged out.
+- `tailscale serve status` shows what Tailscale forwards to which port.
 
 ### What the build folder cleanup freed
 

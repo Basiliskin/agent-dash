@@ -29,4 +29,4 @@ Click **Move to Ready**. The card starts when a slot is free. Open it while it r
 
 ## Review what it did
 
-When the card reaches **Needs review**, read its handoff note, then approve it or send it back with a comment. See [When a card needs you](needs-you.md).
+When the card reaches **Needs review**, read its handoff note, then approve it or send it back with a comment. See [When a card needs you](needs-you.md). To review from your phone too, see [Use the board from your phone](phone.md).
