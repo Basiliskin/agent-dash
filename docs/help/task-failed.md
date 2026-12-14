@@ -31,7 +31,7 @@ A tool the sandbox refused shows as an error in the task's session, right after 
 
 ## Prevention cards
 
-A task that failed on its turns or time, a crash, a restart or a missing handoff note also gets a **failure analysis**. In the background, a short session reads the failed session against the project's latest main and proposes up to 3 **prevention cards**, so the same failure does not happen again. They land in Backlog with the build chain; the failed card lists them, with any ideas it dropped and why.
+A task that failed on its turns or time, a crash, a restart or a missing handoff note also gets a **failure analysis**. In the background, a short session reads the failed session against the project's latest main and proposes up to 3 **prevention cards**, so the same failure does not happen again. They land in Backlog with the build chain, and wait there unless the project's Backlog setting ticks **Prevention cards** ([Projects](projects.md)); the failed card lists them, with any ideas it dropped and why.
 
 Nothing starts by itself. Read each prevention card's goal and move the ones you want to Ready, or delete them.
 
