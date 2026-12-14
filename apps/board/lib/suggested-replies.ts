@@ -60,6 +60,10 @@ const BOARD_REPLIES: Record<Exclude<CardReviewView['reason'], 'questions'>, read
   ],
   // The send-back with the findings comes first, from the card's own findings; see `suggestedReplies`.
   blocking_findings: [{ action: 'approve', text: 'The findings are not blocking: go on as is' }],
+  review_notes: [
+    { action: 'approve', text: 'Noted: go on as is' },
+    { action: 'send_back', text: 'Fix the review notes, then hand off again' },
+  ],
 };
 
 /**
@@ -169,6 +173,7 @@ function findingsReply(card: ReplyCard, review: CardReviewView): Reply[] {
 function approveWords(card: ReplyCard, review: CardReviewView): { tag: string; toast: string } {
   if (review.reason === 'plan_edit') return { tag: 'Approve plan edits', toast: 'Plan edits applied' };
   if (review.reason === 'blocking_findings') return { tag: 'Approve anyway', toast: 'Approved despite the findings' };
+  if (review.reason === 'review_notes') return { tag: 'Approve, notes noted', toast: 'Approved past the notes' };
   if (card.pullRequestUrl !== undefined) return { tag: 'Approve & update PR', toast: 'Pull request updated' };
   return card.work === 'repo'
     ? { tag: 'Approve & open PR', toast: 'Pull request opened' }

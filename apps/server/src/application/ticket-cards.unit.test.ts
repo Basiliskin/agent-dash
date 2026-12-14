@@ -86,6 +86,29 @@ describe(TicketCards.name, () => {
     expect(spec[0]).toContain('### Done\n\nThe spec');
   });
 
+  it('gives each card the review steps and strictness of the project as it is when they are made', async () => {
+    const app = fakeApp();
+    app.agents.reviews.add('investigator');
+    const project = await app.projects.create({ name: 'shop', description: '', folder: '/repo' });
+    app.projects.setReview(
+      project.id,
+      { steps: [{ agent: 'investigator' }], strictness: 'light' },
+      new Set(['investigator']),
+    );
+    const source = { ...(await proposing(app)), projectId: project.id };
+    const chains = await app.tickets.chains(source);
+    expect(chains[0]).toEqual({
+      tasks: [
+        { agent: 'builder', title: 'Build it' },
+        { agent: 'reviewer', title: 'Review it' },
+        { agent: 'investigator', title: 'Review the change as investigator', projectStep: true },
+      ],
+      strictness: 'light',
+    });
+    const [made] = await app.tickets.make(source, chains, app.cards.context());
+    expect(made?.card.strictness).toBe('light');
+  });
+
   it('refuses the approval before anything is pushed when a proposed template is gone', async () => {
     const app = fakeApp();
     const source = await proposing(app);

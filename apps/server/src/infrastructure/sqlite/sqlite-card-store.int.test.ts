@@ -228,6 +228,29 @@ describe(SqliteCardStore.name, () => {
     expect(store.get(made.card.id)).not.toHaveProperty('auto');
   });
 
+  it('keeps a card’s strictness and its tasks’ review marks', () => {
+    const store = new SqliteCardStore(openDatabase(':memory:'));
+    const tasks = [
+      { agent: 'builder', title: 'Build' },
+      { agent: 'reviewer', title: 'Review', projectStep: true as const, strictness: 'light' as const },
+    ];
+    const made = createCard(
+      { title: 'T', goal: 'G', work: { kind: 'repo', repoPath: '/r' }, tasks, strictness: 'strict' },
+      context(),
+    );
+    store.save(made);
+    const saved = store.get(made.card.id);
+    expect(saved?.strictness).toBe('strict');
+    expect(saved?.tasks.map((t) => [t.projectStep, t.strictness])).toEqual([
+      [undefined, undefined],
+      [true, 'light'],
+    ]);
+    expect(saved?.tasks[0]).not.toHaveProperty('projectStep');
+    expect(store.history(made.card.id)[0]).toMatchObject({ strictness: 'strict' });
+    store.save(newChange());
+    expect(store.list().find((c) => c.id !== made.card.id)).not.toHaveProperty('strictness');
+  });
+
   it('keeps a card’s Auto merge switch', () => {
     const store = new SqliteCardStore(openDatabase(':memory:'));
     const made = newChange();

@@ -19,6 +19,7 @@ import type {
   SuggestedReply,
   Attachment,
   CardAttachment,
+  ReviewRequestReason,
 } from './base.js';
 import type { JiraProject, ProjectId } from './projects.js';
 import type { SessionLineSummary } from './session.js';
@@ -101,8 +102,7 @@ export interface CardOriginView {
 
 /** Why a card waits for review. */
 export interface CardReviewView {
-  reason:
-    'chain_finished' | 'plan_edit' | 'task_failed' | 'resume_failed' | 'checkpoint' | 'questions' | 'blocking_findings';
+  reason: ReviewRequestReason['kind'];
   /** One line: the last handoff note's "done", the failure, the proposed plan edit, or the blocking findings. */
   summary: string;
   rejectsTo?: AgentName;
@@ -120,6 +120,14 @@ export interface CardReviewView {
   sendBackDraft?: SendBackDraft;
   /** When the card waits on blocking findings: each finding, and the send-back comment that carries them all. */
   blocking?: BlockingView;
+  /** When the card waits on a strict review step's notes: each note, for the user to weigh. */
+  notes?: ReviewNotesView;
+}
+
+/** The notes a review step at Strict stopped the card with. */
+export interface ReviewNotesView {
+  agent: AgentName;
+  notes: string[];
 }
 
 /** Blocking findings a card waits on, and the comment a send-back for them sends: the one Auto sends. */

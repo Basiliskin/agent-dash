@@ -133,6 +133,7 @@ export class TaskBriefs {
       task,
       role: kit.profile.role,
       changesFiles: changesFiles(kit.profile),
+      reviews: kit.profile.reviews === true,
       ...port,
       ...templates,
       ...findings,

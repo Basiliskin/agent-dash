@@ -350,6 +350,7 @@ const REVIEW_REASONS: Record<ReviewRequestReason['kind'], string> = {
   checkpoint: 'a checkpoint: try the work, then pass it or stop here',
   questions: 'questions for you to answer',
   blocking_findings: 'blocking findings to send back',
+  review_notes: 'a strict review’s notes for you to weigh',
 };
 const reviewReason = (reason: ReviewRequestReason): string => REVIEW_REASONS[reason.kind];
 

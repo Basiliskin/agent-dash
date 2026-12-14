@@ -117,6 +117,15 @@ describe('suggestedReplies', () => {
     ]);
   });
 
+  it('approves past a strict review’s notes, or sends them back to be fixed', () => {
+    const list = replies({ reason: 'review_notes', summary: 's', rejectsTo: 'builder' });
+    expect(short(list)).toEqual([
+      'board Approve, notes noted: Noted: go on as is',
+      'board Send back: Fix the review notes, then hand off again',
+    ]);
+    expect(list[0]).toMatchObject({ call: { kind: 'approve' }, toast: 'Approved past the notes' });
+  });
+
   it('answers one question with its recommended answer, another the agent gave, or leaves it to the agent', () => {
     const review: CardReviewView = {
       reason: 'questions',

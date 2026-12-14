@@ -10,6 +10,7 @@ import {
   SetProjectColorCommand,
   SetProjectIssuesCommand,
   SetProjectToolServersCommand,
+  SetProjectReviewCommand,
   SetProjectToolchainsCommand,
 } from '../../application/project-commands.js';
 import { BoardErrorFilter } from './board-error.filter.js';
@@ -19,6 +20,7 @@ import {
   parseProjectColorBody,
   parseProjectIssuesBody,
   parseProjectToolServersBody,
+  parseProjectReviewBody,
   parseProjectToolchainsBody,
 } from './request-bodies.js';
 
@@ -74,6 +76,15 @@ export class ProjectsController {
   @Put(':id/tool-servers')
   setToolServers(@Param('id') id: string, @Body() body: unknown): Promise<ProjectView> {
     return this.commands.execute(new SetProjectToolServersCommand(id, parseProjectToolServersBody(body)));
+  }
+
+  /**
+   * Sets the project's review steps and strictness, `{ steps: [{ agent, strictness? }], strictness }`. Refused for an
+   * agent that does not review. Only cards made after it get them.
+   */
+  @Put(':id/review')
+  setReview(@Param('id') id: string, @Body() body: unknown): Promise<ProjectView> {
+    return this.commands.execute(new SetProjectReviewCommand(id, parseProjectReviewBody(body)));
   }
 
   /**

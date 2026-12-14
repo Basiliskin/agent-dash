@@ -44,6 +44,25 @@ The board ships `rust` and `python-uv`. Every other folder in your home folder, 
 
 A change applies from each task's next session.
 
+## Review steps
+
+A project's **Review steps** are the review agents every new repo card in it gets after its work, in order, such as `reviewer` and then `security-reviewer`. Add, move or remove them in the project's **Review steps** section and save. Only agents whose `agent.json` says `"reviews": true` can be steps ([Agents and templates](agents.md)).
+
+- A card's template that already has a step's agent after its work keeps that task and marks it; the other steps are added at the end.
+- A chain that changes no files, a chain whose last task proposes cards, and general work get no steps.
+- A card keeps the steps it was made with: saving changes only cards made after it. You can still edit a card's chain by hand.
+- A plan edit may move a step, but cannot cancel or split it.
+
+**Strictness** says how hard the steps hold a card:
+
+| Strictness | What sends the work back |
+| --- | --- |
+| **Light** | Only proven bugs and security holes |
+| **Normal** (the default) | Those, and a broken written project rule, such as one in CLAUDE.md or a design guide |
+| **Strict** | As Normal. Every other note the reviewer lists stops the card for you as **Review notes**, without sending it back ([When a card needs you](needs-you.md)) |
+
+A blocking finding needs proof at every level. A step can have its own strictness, such as Strict for `security-reviewer` while the project stays Normal.
+
 ## Branches
 
 Each project's **Branches** table lists the branches tasks left behind and lets you delete the safe ones. See [Cleaning up](cleaning-up.md).

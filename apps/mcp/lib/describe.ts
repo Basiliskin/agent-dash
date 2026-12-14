@@ -28,6 +28,7 @@ const REASONS: Record<CardReviewView['reason'], string> = {
   checkpoint: 'Checkpoint',
   questions: 'Questions',
   blocking_findings: 'Blocking findings',
+  review_notes: 'Review notes',
 };
 
 /** The start of a card's id, enough to name it to the Board MCP's tools. */
@@ -83,10 +84,18 @@ function noteLines(note: HandoffNote): string[] {
   return [`Done: ${note.done}`, `Found: ${note.found}`, `Left: ${note.left}`, `Risks: ${note.risks}`];
 }
 
+/** What the card's review steps found: blocking findings and a strict review's notes. */
+function reviewFindings(review: CardReviewView): string[] {
+  return [
+    ...numbered('Blocking findings', review.blocking?.findings ?? []),
+    ...numbered('Review notes', review.notes?.notes ?? []),
+  ];
+}
+
 function waiting(card: CardDetailView, review: CardReviewView): string[] {
   return [
     `Waits on you: ${REASONS[review.reason]}: ${review.summary}`,
-    ...numbered('Blocking findings', review.blocking?.findings ?? []),
+    ...reviewFindings(review),
     ...numbered(
       'Questions',
       (review.questions ?? []).map(
@@ -135,6 +144,7 @@ const ACTIONS: Record<CardReviewView['reason'], (review: CardReviewView) => stri
   checkpoint: () => ['approve (with a note, passes the checkpoint)', 'stop_at_checkpoint (with a note)', 'send_back'],
   questions: () => ['answer_questions'],
   blocking_findings: () => ['send_back (with the findings)', 'approve (goes on despite them)'],
+  review_notes: () => ['approve (goes on, the notes noted)', 'send_back (with the notes you want fixed)'],
 };
 
 /** What a new card can be: the projects to put it in, the templates and agents to run on it. */

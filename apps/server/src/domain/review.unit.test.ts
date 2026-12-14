@@ -21,7 +21,7 @@ import {
   runningCard,
 } from './fixtures.test.js';
 import {
-  blockingStop,
+  findingsStopTask,
   branchOf,
   approveCard,
   continueChain,
@@ -246,7 +246,7 @@ describe('reviewing blocking findings', () => {
 
   it('sends the findings back to the task that made the work, then reviews again', () => {
     const card = finished(finished(runningCard(BUILD)), BLOCKING);
-    expect(blockingStop(card)?.agent).toBe('reviewer');
+    expect(findingsStopTask(card)?.agent).toBe('reviewer');
     expect(taskToContinueWith(card)).toBeUndefined();
     const { card: after, events } = rejectCard(card, 'Fix them', context(), canChangeFiles);
     expect(after.tasks.map((t) => [t.agent, t.status])).toEqual([
@@ -254,7 +254,7 @@ describe('reviewing blocking findings', () => {
       ['reviewer', 'pending'],
     ]);
     expect(events[0]).toMatchObject({ type: 'card.rejected', returnedToTaskId: card.tasks[0]?.id });
-    expect(blockingStop(after)).toBeUndefined();
+    expect(findingsStopTask(after)).toBeUndefined();
   });
 
   it('publishes the work when the user approves it anyway at the end of the chain', () => {
@@ -276,10 +276,20 @@ describe('reviewing blocking findings', () => {
     expect(() => approveCard(card, {}, context())).toThrow('continues its chain');
   });
 
+  it('goes on past a strict review’s notes with tasks left, and sees no stop in notes below Strict', () => {
+    const NOTED = `${HANDOFF}\n## Notes\n1. A weak name`;
+    const strict = { ...runningCard(CHECKED), strictness: 'strict' as const };
+    const card = finished(finished(strict), NOTED);
+    expect(findingsStopTask(card)?.agent).toBe('reviewer');
+    expect(taskToContinueWith(card)?.agent).toBe('checker');
+    const normal = { ...card, strictness: 'normal' as const };
+    expect(findingsStopTask(normal)).toBeUndefined();
+  });
+
   it('is no stop while the card runs, after a failure, or without findings', () => {
-    expect(blockingStop(runningCard(BUILD))).toBeUndefined();
-    expect(blockingStop(finishedChain())).toBeUndefined();
-    expect(blockingStop(reviewCard('no note'))).toBeUndefined();
+    expect(findingsStopTask(runningCard(BUILD))).toBeUndefined();
+    expect(findingsStopTask(finishedChain())).toBeUndefined();
+    expect(findingsStopTask(reviewCard('no note'))).toBeUndefined();
   });
 });
 

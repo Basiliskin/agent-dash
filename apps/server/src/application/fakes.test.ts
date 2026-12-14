@@ -322,6 +322,8 @@ export class FakeAgents extends AgentCatalog {
   readonly findings = new Set<string>();
   /** The agents the card stops after by default; none unless a test adds one. */
   readonly stops = new Set<string>();
+  /** The agents that review, so they can be a project's review steps; none unless a test adds one. */
+  readonly reviews = new Set<string>();
   failList = false;
   list(): Promise<AgentProfile[]> {
     if (this.failList) return Promise.reject(new Error('agents folder unreadable'));
@@ -339,6 +341,7 @@ export class FakeAgents extends AgentCatalog {
       ...(this.makesCards.has(agent) ? { makesCards: true } : {}),
       ...(this.findings.has(agent) ? { makesCards: 'findings' as const } : {}),
       ...(this.stops.has(agent) ? { checkpoint: 'fresh' as const } : {}),
+      ...(this.reviews.has(agent) ? { reviews: true as const } : {}),
       ...Object.fromEntries(
         [...this.taskCost].filter(([name]) => name === agent).map(([, usd]) => ['taskCostUsd', usd]),
       ),
@@ -783,7 +786,7 @@ export function fakeApp(): FakeApp {
   const drafting = new LessonDrafting(cards, store, agents, drafter);
   const instructions = new FakeInstructions(agents);
   const schedules = new FakeSchedules();
-  const chains = new ChainPicker(agents, templates);
+  const chains = new ChainPicker(agents, templates, projects);
   const newCards = new NewCards(cards, chains, folders, projects);
   const tickets = new TicketCards(cards, chains, attachments, scheduler);
   const scheduleRunner = new ScheduleRunner(schedules, newCards, cards, scheduler);

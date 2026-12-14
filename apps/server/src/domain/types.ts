@@ -3,6 +3,7 @@
 import type {
   AgentName,
   CardId,
+  Strictness,
   FailureAnalysisResult,
   FailureAnalysisStatus,
   HandoffNote,
@@ -16,6 +17,7 @@ import type {
   CardWork,
   ChainStep,
   EventId,
+  PlanEdit,
   IssueLink,
   PreventionLink,
   ProjectId,
@@ -97,8 +99,37 @@ export interface NewCard {
   readonly blockedBy?: readonly CardId[];
   /** The user ticked Auto merge; general work, which opens no pull request, never has it. */
   readonly autoMerge?: boolean;
+  /** How hard its review steps hold it, from its project. */
+  readonly strictness?: Strictness;
 }
 
 /** How a held task starts: `launch` a new session, `note` after its first prompt; `resume` its own with `prompt`. */
 export type HeldStart =
   { readonly kind: 'launch'; readonly note?: string } | { readonly kind: 'resume'; readonly prompt: string };
+
+/** The issue behind an issue card: whether it has left (closed or unlabelled), and the comment made on approve. */
+export interface CardIssue extends IssueLink {
+  readonly left?: 'closed' | 'unlabelled';
+  readonly commentUrl?: string;
+}
+
+/** Which schedule made a card, for which due time, and the latest later run skipped because the card was open. */
+export interface CardSchedule {
+  readonly name: string;
+  readonly dueAt: IsoTimestamp;
+  readonly skippedAt?: IsoTimestamp;
+}
+
+/** Plan edits one task proposed. They apply, in order, only when the user approves. */
+export interface Proposal {
+  readonly taskId: TaskId;
+  readonly agent: AgentName;
+  readonly edits: readonly ProposedEdit[];
+}
+
+interface ProposedEdit {
+  /** The `chain.plan_edit_proposed` event that recorded it. */
+  readonly eventId: EventId;
+  readonly edit: PlanEdit;
+  readonly reason: string;
+}

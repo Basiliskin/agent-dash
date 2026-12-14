@@ -30,6 +30,7 @@ describe(BoardController.name, () => {
       'planner',
       'prototyper',
       'reviewer',
+      'security-reviewer',
       'spec-writer',
       'ticket-writer',
     ]);

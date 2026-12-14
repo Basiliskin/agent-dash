@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ChainStep, ProposedCard } from '@agent-board/events';
+import type { ProposedCard } from '@agent-board/events';
 import type { Card } from './card.js';
 import { finishTask } from './chain.js';
 import { approveCard, rejectCard } from './review.js';
@@ -7,6 +7,7 @@ import {
   cardInstructions,
   isCleared,
   makeTicketCards,
+  type NewChain,
   MAX_CARDS,
   MAX_FINDINGS,
   maxCards,
@@ -227,7 +228,10 @@ describe('ticketSpec', () => {
   });
 });
 
-const CHAINS: ChainStep[][] = [[{ agent: 'builder', title: 'Build it' }], [...BUILD]];
+const CHAINS: NewChain[] = [
+  { tasks: [{ agent: 'builder', title: 'Build it' }] },
+  { tasks: [...BUILD], strictness: 'strict' },
+];
 
 describe('makeTicketCards', () => {
   it('makes each card in the card’s project and work: unblocked ones in Ready, the rest in Backlog', () => {

@@ -29,6 +29,7 @@ import { parseHandoffNote } from './handoff-note.js';
 import { readPlanEdits } from './plan-edits.js';
 import { CHECK_AGAIN_REASON, checksAgain, resolvePlanEdits } from './plan.js';
 import { askQuestions, readQuestions } from './questions.js';
+import { findingsStop } from './review-steps.js';
 import { maxCards, proposeCards, readCards, type CardsKind } from './ticket-cards.js';
 
 /** What the chain asks of the world outside the domain when a task ends. */
@@ -63,7 +64,8 @@ export interface ChainRules {
  * Ends the card's running task. A task whose agent asked questions waits on the user's answers, and the card stops
  * for them. A failed task stops the card for review, unless its agent can fix the failure and
  * has not been asked to yet in this run: then the task keeps running and the server asks it to. A finished task with plan edits
- * stops it too, with the edits as a proposal, and so does a task whose note has blocking findings, and a finished
+ * stops it too, with the edits as a proposal, and so does a task whose note has blocking findings, a strict review
+ * step's task whose note has notes for the user, and a finished
  * checkpoint. A last task that proposed cards ends
  * the chain with them waiting on the card. Otherwise the next pending task
  * starts, or, at the end of the chain, the card goes to Needs review.
@@ -84,9 +86,8 @@ export function finishTask(card: Card, outcome: TaskOutcome, ctx: EventContext, 
     return stop({ ...card, tasks }, events, { kind: 'questions', taskId: task.id }, ctx);
   }
   if (ending.edits.length > 0) return propose({ card: { ...card, tasks }, events }, settled.task, ending.edits, ctx);
-  if (settled.task.handoffNote?.blocking !== undefined) {
-    return stop({ ...card, tasks }, events, { kind: 'blocking_findings', taskId: task.id }, ctx);
-  }
+  const found = findingsStop(card, settled.task);
+  if (found) return stop({ ...card, tasks }, events, found, ctx);
   const next = tasks.find((t) => t.status === 'pending');
   if (!next) return endChain({ card: { ...card, tasks }, events }, task, ending.cards, { ctx, rules });
   if (task.checkpoint !== undefined)

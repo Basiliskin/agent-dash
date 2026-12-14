@@ -18,6 +18,7 @@ import type {
   LimitsView,
   ProjectFields,
   ProjectIssueSettings,
+  ProjectReview,
   ProjectBranchesView,
   ProjectView,
   PullRequestView,
@@ -126,6 +127,8 @@ interface ServerApi {
   toolchains(): Promise<ToolchainView[]>;
   /** Turns the project's toolchains on, and picks whether each task builds in its own folder. */
   setProjectToolchains(id: string, toolchains: readonly string[], buildPerTask: boolean): Promise<ProjectView>;
+  /** Sets the review steps every new repo card of the project gets, and how strict they are. */
+  setProjectReview(id: string, review: ProjectReview): Promise<ProjectView>;
   /** Picks the project's colour, `#rrggbb`, or with `undefined` goes back to the one worked out from its id. */
   setProjectColor(id: string, color: string | undefined): Promise<ProjectView>;
   /** Makes (`name` in the body) or changes a schedule's or webhook's file; answers with every one of its kind. */
@@ -229,6 +232,7 @@ export const serverApi: ServerApi = {
   toolchains: () => call('/toolchains'),
   setProjectToolchains: (id, toolchains, buildPerTask) =>
     call(`/projects/${id}/toolchains`, { method: 'PUT', body: JSON.stringify({ toolchains, buildPerTask }) }),
+  setProjectReview: (id, review) => call(`/projects/${id}/review`, { method: 'PUT', body: JSON.stringify(review) }),
   saveTrigger: (kind, name, body) =>
     call(name === undefined ? `/${kind}s` : `/${kind}s/${encodeURIComponent(name)}`, {
       method: name === undefined ? 'POST' : 'PUT',

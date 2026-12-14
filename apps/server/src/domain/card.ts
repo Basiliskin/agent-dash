@@ -4,17 +4,15 @@ import type {
   CardCreated,
   CheckpointDecided,
   CheckpointThen,
+  Strictness,
   CardColumn,
   CardId,
   CardWork,
-  EventId,
   HandoffNote,
   IsoTimestamp,
   ProjectId,
-  PlanEdit,
   Question,
   ReviewRequestReason,
-  IssueLink,
   TaskFailureReason,
   TaskId,
   TaskStatus,
@@ -25,7 +23,20 @@ import type {
   TicketLink,
 } from '@agent-board/events';
 import { DomainError } from './domain-error.js';
-import type { CardsProposal, FailureAnalysis, HeldStart, Lesson, NewCard, TaskToolServers } from './types.js';
+import { stepMarks, strictnessField } from './review-steps.js';
+import type {
+  CardIssue,
+  CardSchedule,
+  CardsProposal,
+  Proposal,
+  FailureAnalysis,
+  HeldStart,
+  Lesson,
+  NewCard,
+  TaskToolServers,
+} from './types.js';
+
+export type { CardIssue, CardSchedule, Proposal } from './types.js';
 
 export type { FailureAnalysis, HeldStart, Lesson, NewCard, TaskToolServers } from './types.js';
 
@@ -55,6 +66,10 @@ export interface Task {
   readonly bumped?: true;
   /** The card stops for the user's review after this task, and what the next task starts from. */
   readonly checkpoint?: CheckpointThen;
+  /** One of the project's review steps: a plan edit may not cancel or split it. */
+  readonly projectStep?: true;
+  /** How hard this task holds the card, over the card's own strictness. */
+  readonly strictness?: Strictness;
   /** The user's note when they passed or stopped at this checkpoint, and the record of its work. */
   readonly checkpointPassed?: CheckpointPassed;
   /** The branch this task merges into the card's approved work, resolving its conflicts, such as "main". */
@@ -110,33 +125,8 @@ export interface Card {
   readonly ticket?: TicketLink;
   /** The ticket cards that must be cleared before the server moves this one to Ready. */
   readonly blockedBy?: readonly CardId[];
-}
-
-/** The issue behind an issue card: whether it has left (closed or unlabelled), and the comment made on approve. */
-export interface CardIssue extends IssueLink {
-  readonly left?: 'closed' | 'unlabelled';
-  readonly commentUrl?: string;
-}
-
-/** Which schedule made a card, for which due time, and the latest later run skipped because the card was open. */
-export interface CardSchedule {
-  readonly name: string;
-  readonly dueAt: IsoTimestamp;
-  readonly skippedAt?: IsoTimestamp;
-}
-
-/** Plan edits one task proposed. They apply, in order, only when the user approves. */
-export interface Proposal {
-  readonly taskId: TaskId;
-  readonly agent: AgentName;
-  readonly edits: readonly ProposedEdit[];
-}
-
-interface ProposedEdit {
-  /** The `chain.plan_edit_proposed` event that recorded it. */
-  readonly eventId: EventId;
-  readonly edit: PlanEdit;
-  readonly reason: string;
+  /** How hard its review steps hold it, taken from its project when it was made; Normal when absent. */
+  readonly strictness?: Strictness;
 }
 
 /** Time and ids for the events one change produces. Passed in so the domain stays pure. */
@@ -187,17 +177,13 @@ export function createCard(input: NewCard, ctx: EventContext): Change {
       agent: t.agent,
       title: t.title,
       status: 'pending',
-      ...(t.checkpoint === undefined ? {} : { checkpoint: t.checkpoint }),
+      ...stepMarks(t),
     })),
     ...origin(input).card,
     ...(input.autoMerge === true ? { autoMerge: true } : {}),
+    ...strictnessField(input),
   };
-  const tasks = card.tasks.map((t) => ({
-    taskId: t.id,
-    agent: t.agent,
-    title: t.title,
-    ...(t.checkpoint === undefined ? {} : { checkpoint: t.checkpoint }),
-  }));
+  const tasks = card.tasks.map((t) => ({ taskId: t.id, agent: t.agent, title: t.title, ...stepMarks(t) }));
   const event: BoardEvent = {
     id: ctx.nextId(),
     type: 'card.created',
@@ -212,6 +198,7 @@ export function createCard(input: NewCard, ctx: EventContext): Change {
     tasks,
     ...origin(input).event,
     ...(card.autoMerge === true ? { autoMerge: true } : {}),
+    ...strictnessField(card),
   };
   return { card, events: [event] };
 }

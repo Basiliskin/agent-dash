@@ -68,6 +68,11 @@ export interface HandoffNote {
    * stops the card so the work goes back to the agent that made it.
    */
   blocking?: string[];
+  /**
+   * Review notes: what a review step at Strict found that is not blocking. A note with any stops the card for the
+   * user's review, without sending the work back.
+   */
+  notes?: string[];
 }
 
 /**
@@ -158,6 +163,12 @@ export interface IssueLink {
 /** What follows a checkpoint: the next task starts from the default branch, or builds on the checkpoint's work. */
 export type CheckpointThen = 'fresh' | 'continue';
 
+/**
+ * How hard a review step holds a card. Light: only proven bugs and security holes send the work back. Normal: a
+ * broken written project rule does too. Strict: as Normal, and every other note stops the card for the user's review.
+ */
+export type Strictness = 'light' | 'normal' | 'strict';
+
 /** What passing or stopping at a checkpoint keeps of its work: the branch, and its link once pushed to GitHub. */
 export interface CheckpointRecord {
   /** The checkpoint task's branch; absent for general work. */
@@ -172,3 +183,22 @@ export interface CheckpointDecided extends CheckpointRecord {
   /** Files the user added to the note; every task after the checkpoint reads them with it. */
   attachments?: Attachment[];
 }
+
+/** Why a card stopped for the user's review. */
+export type ReviewRequestReason =
+  /** The last task in the chain finished. */
+  | { kind: 'chain_finished'; lastTaskId: TaskId }
+  /** A task finished proposing plan edits; each edit's own event carries the details. */
+  | { kind: 'plan_edit'; taskId: TaskId; planEditEventIds: EventId[] }
+  /** A task was interrupted, resumed once, and failed again. */
+  | { kind: 'resume_failed'; taskId: TaskId }
+  /** A task failed (limit reached, session error, incomplete handoff note); the user decides what next. */
+  | { kind: 'task_failed'; taskId: TaskId }
+  /** A checkpoint's task finished, and tasks remain: the user tries the work before the chain goes on. */
+  | { kind: 'checkpoint'; taskId: TaskId }
+  /** A task's agent asked the user questions; its task waits on the answers. */
+  | { kind: 'questions'; taskId: TaskId }
+  /** A task finished with blocking findings in its handoff note: the work goes back before the chain goes on. */
+  | { kind: 'blocking_findings'; taskId: TaskId }
+  /** A review step at Strict finished with notes: the user reads them before the chain goes on. */
+  | { kind: 'review_notes'; taskId: TaskId };

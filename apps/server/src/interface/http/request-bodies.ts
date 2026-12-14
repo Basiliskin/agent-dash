@@ -5,7 +5,10 @@ import type {
   EditedChainStep,
   ProjectFields,
   ProjectIssueSettings,
+  ProjectReview,
+  ReviewStep,
   ScheduleFields,
+  Strictness,
   TriggerFields,
 } from '@agent-board/events';
 import type { NewAgentInput, SkillFile } from '../../domain/new-agent.js';
@@ -176,6 +179,23 @@ export function parseProjectToolchainsBody(body: unknown): { toolchains: string[
   }
   if (typeof buildPerTask !== 'boolean') throw new BadRequestException('buildPerTask must be true or false');
   return { toolchains: toolchains as string[], buildPerTask };
+}
+
+/** The review steps the Projects page set: `{ steps: [{ agent, strictness? }], strictness }`; the domain checks the names. */
+export function parseProjectReviewBody(body: unknown): ProjectReview {
+  const { steps, strictness } = asObject(body);
+  if (!Array.isArray(steps)) throw new BadRequestException('steps must be a list of { agent, strictness? }');
+  if (typeof strictness !== 'string') throw new BadRequestException('strictness must be light, normal or strict');
+  return { steps: steps.map(reviewStepOf), strictness: strictness as Strictness };
+}
+
+function reviewStepOf(step: unknown): ReviewStep {
+  const { agent, strictness } = asObject(step);
+  if (typeof agent !== 'string') throw new BadRequestException('Each step needs an agent');
+  if (strictness === undefined) return { agent };
+  if (typeof strictness !== 'string')
+    throw new BadRequestException('A step’s strictness must be light, normal or strict');
+  return { agent, strictness: strictness as Strictness };
 }
 
 /** Checks the body of `PUT /projects/:id/color`: `{ color }`, a colour such as "#db2777", or null for the worked-out one. */

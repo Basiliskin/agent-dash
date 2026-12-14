@@ -151,6 +151,16 @@ export function autoMergeStopped(card: Card, history: readonly BoardEvent[]): st
   return message;
 }
 
+/** The stops Auto always leaves to the user, and why. */
+const HOLDS: Record<'checkpoint' | 'review_notes', string> = {
+  checkpoint: 'Checkpoints stop for you, even with Auto on',
+  review_notes: 'A strict review’s notes stop for you, even with Auto on',
+};
+
+function isHeld(reason: ReviewRequestReason): reason is Extract<ReviewRequestReason, { kind: keyof typeof HOLDS }> {
+  return reason.kind in HOLDS;
+}
+
 function replyTo(
   card: Card,
   at: { stop: EventId; reason: Exclude<ReviewRequestReason, { kind: 'blocking_findings' }> },
@@ -159,7 +169,8 @@ function replyTo(
   const { stop, reason } = at;
   const hold = (why: string): AutoDecision => ({ kind: 'hold', stop, why });
   const reply = (r: AutoReply, words: string): AutoDecision => ({ kind: 'reply', stop, reply: r, words });
-  if (atCheckpoint(card)) return hold('Checkpoints stop for you, even with Auto on');
+  if (atCheckpoint(card)) return hold(HOLDS.checkpoint);
+  if (isHeld(reason)) return hold(HOLDS[reason.kind]);
   switch (reason.kind) {
     case 'questions':
       return answer(card, { stop, reason }, facts);
@@ -167,8 +178,6 @@ function replyTo(
       return cancelsATask(card)
         ? hold('Plan edits that cancel a task stop for you, even with Auto on')
         : reply({ kind: 'approve' }, 'Apply the plan edits');
-    case 'checkpoint':
-      return hold('Checkpoints stop for you, even with Auto on');
     case 'chain_finished':
       return reply(
         { kind: 'approve' },

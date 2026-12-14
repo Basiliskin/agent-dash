@@ -7,6 +7,7 @@ import {
   editProject,
   setProjectColor,
   setProjectIssues,
+  setProjectReview,
   setProjectToolServers,
   setProjectToolchains,
 } from '../../domain/project.js';
@@ -22,6 +23,17 @@ function context(): EventContext {
 const SHOP = { name: 'shop', description: 'Carts.', folder: '/code/shop' };
 
 describe(SqliteProjectStore.name, () => {
+  it('keeps a project’s review steps and strictness, Normal with no steps by default', () => {
+    const store = new SqliteProjectStore(openDatabase(':memory:'));
+    const made = createProject(SHOP, context());
+    store.save(made);
+    expect(store.get(made.project.id)?.review).toEqual({ steps: [], strictness: 'normal' });
+    const review = { steps: [{ agent: 'reviewer', strictness: 'strict' as const }], strictness: 'light' as const };
+    store.save(setProjectReview(made.project, review, new Set(['reviewer']), context()));
+    expect(store.get(made.project.id)?.review).toEqual(review);
+    expect(store.history(made.project.id).at(-1)).toMatchObject({ type: 'project.review_set', review });
+  });
+
   it('keeps projects in the order they were made, with each change and its event', () => {
     const store = new SqliteProjectStore(openDatabase(':memory:'));
     const made = createProject(SHOP, context());

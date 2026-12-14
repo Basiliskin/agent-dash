@@ -5,9 +5,11 @@ import type {
   ProjectFields,
   ProjectId,
   ProjectIssueSettings,
+  ProjectReview,
 } from '@agent-board/events';
 import { DomainError, SERVER, USER, type Card, type Change, type EventContext } from './card.js';
 import { DEFAULT_ISSUE_TEMPLATE } from './issue-cards.js';
+import { checkReviewSteps, DEFAULT_STRICTNESS } from './review-steps.js';
 
 /** A new project's issue sync: on, with the default chain. */
 export const DEFAULT_ISSUE_SETTINGS: ProjectIssueSettings = { on: true, chain: DEFAULT_ISSUE_TEMPLATE };
@@ -23,6 +25,8 @@ export interface Project extends ProjectFields {
   readonly toolchains: readonly string[];
   /** Each task builds in its own folder instead of each toolchain's shared one. */
   readonly buildPerTask: boolean;
+  /** The review steps and strictness its new repo cards take. */
+  readonly review: ProjectReview;
   /** The colour the user picked, `#rrggbb`; absent while the board works one out from the id. */
   readonly color?: string;
 }
@@ -52,6 +56,7 @@ export function createProject(input: ProjectFields, ctx: EventContext, byServer 
     toolServers: [],
     toolchains: [],
     buildPerTask: false,
+    review: { steps: [], strictness: DEFAULT_STRICTNESS },
   };
   return {
     project,
@@ -183,6 +188,25 @@ export function setProjectToolchains(
       toolchains,
       buildPerTask,
     },
+  };
+}
+
+/**
+ * The user sets the project's review steps and strictness. `reviewers` names every agent that changes no files: only
+ * those can be a step. Cards already made keep the steps they took.
+ */
+export function setProjectReview(
+  project: Project,
+  input: ProjectReview,
+  reviewers: ReadonlySet<string>,
+  ctx: EventContext,
+): ProjectChange {
+  const review = { steps: checkReviewSteps(input.steps, input.strictness, reviewers), strictness: input.strictness };
+  if (JSON.stringify(review) === JSON.stringify(project.review))
+    throw new DomainError('The review steps are already so');
+  return {
+    project: { ...project, review },
+    event: { id: ctx.nextId(), type: 'project.review_set', at: ctx.at, projectId: project.id, actor: USER, review },
   };
 }
 

@@ -212,6 +212,28 @@ describe('finishTask', () => {
     ]);
   });
 
+  it('stops for the user on a strict review’s notes, even with tasks left, and not below Strict', () => {
+    const noted = `${HANDOFF}\n## Notes\n1. The name hides what it does`;
+    const strict = { ...runningCard(BUILD), strictness: 'strict' as const };
+    const { card, events } = finishTask(strict, succeeded(noted), laterContext(), RULES);
+    expect(card.column).toBe('needs_review');
+    expect(card.tasks[0]?.handoffNote?.notes).toEqual(['The name hides what it does']);
+    expect(events.at(-1)).toMatchObject({ reason: { kind: 'review_notes', taskId: 'id-2' } });
+    const goneOn = continueChain(card, WORKSPACE, laterContext()).card;
+    expect(goneOn.tasks.map((t) => t.status)).toEqual(['done', 'running']);
+    const normal = finishTask(runningCard(BUILD), succeeded(noted), laterContext(), RULES);
+    expect(normal.card.column).toBe('running');
+    const ownStrict = runningCard(BUILD.map((t, i) => (i === 0 ? { ...t, strictness: 'strict' as const } : t)));
+    expect(finishTask(ownStrict, succeeded(noted), laterContext(), RULES).card.column).toBe('needs_review');
+  });
+
+  it('sends blocking findings back before a strict review’s notes', () => {
+    const both = `${HANDOFF}\n## Blocking\n1. A bug\n## Notes\n1. A note`;
+    const strict = { ...runningCard(BUILD), strictness: 'strict' as const };
+    const { events } = finishTask(strict, succeeded(both), laterContext(), RULES);
+    expect(events.at(-1)).toMatchObject({ reason: { kind: 'blocking_findings' } });
+  });
+
   it('fails a task whose blocking findings come with plan edits or cards', () => {
     const blocking = `${HANDOFF}\n## Blocking\n- A bug`;
     const edits = finishTask(

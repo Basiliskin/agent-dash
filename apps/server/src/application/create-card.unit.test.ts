@@ -11,7 +11,7 @@ function handler(app = fakeApp()): { app: ReturnType<typeof fakeApp>; create: Cr
     app,
     create: new CreateCardHandler(
       app.cards,
-      new NewCards(app.cards, new ChainPicker(app.agents, app.templates), app.folders, app.projects),
+      new NewCards(app.cards, new ChainPicker(app.agents, app.templates, app.projects), app.folders, app.projects),
       app.attachments,
     ),
   };

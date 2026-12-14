@@ -19,6 +19,8 @@ import {
   GetToolServersQuery,
   GetToolchainsHandler,
   GetToolchainsQuery,
+  SetProjectReviewCommand,
+  SetProjectReviewHandler,
   SetProjectToolchainsCommand,
   SetProjectToolchainsHandler,
 } from './project-commands.js';
@@ -37,6 +39,7 @@ describe('project commands', () => {
       toolServers: [],
       toolchains: [],
       buildPerTask: false,
+      review: { steps: [], strictness: 'normal' },
       cards: 0,
       openCards: 0,
     });
@@ -103,6 +106,21 @@ describe('project commands', () => {
       handler.execute(new SetProjectToolchainsCommand(made.id, { toolchains: ['go'], buildPerTask: true })),
     ).rejects.toThrow('There is no toolchain file toolchains/go.json');
     expect(app.projects.get(made.id)).toMatchObject({ toolchains: ['rust'], buildPerTask: true });
+  });
+
+  it('sets a project’s review steps, refusing an agent whose folder does not say it reviews', async () => {
+    const app = fakeApp();
+    const made = await app.projects.create(SHOP);
+    app.agents.reviews.add('reviewer');
+    const handler = new SetProjectReviewHandler(app.projects, app.agents);
+    const review = { steps: [{ agent: 'reviewer' }], strictness: 'strict' as const };
+    expect(await handler.execute(new SetProjectReviewCommand(made.id, review))).toMatchObject({ review });
+    await expect(
+      handler.execute(
+        new SetProjectReviewCommand(made.id, { steps: [{ agent: 'investigator' }], strictness: 'normal' }),
+      ),
+    ).rejects.toThrow('investigator cannot be a review step');
+    expect(app.projects.get(made.id).review).toEqual(review);
   });
 
   it('picks a project’s colour and goes back to the worked-out one', async () => {

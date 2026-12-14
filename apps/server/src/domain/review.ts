@@ -16,6 +16,7 @@ import {
 } from './card.js';
 import { atCheckpoint, wallIndex } from './checkpoint.js';
 import { applyProposal, proposedChain } from './plan.js';
+import { findingsStop, reviewMarks } from './review-steps.js';
 
 /** A task that ran, with the workspace it ran in. */
 export type WorkedTask = Task & { readonly sessionId: string; readonly worktreePath: string };
@@ -61,17 +62,17 @@ export function taskToApprove(card: Card): WorkedTask {
 export function taskToContinueWith(card: Card): Task | undefined {
   requireColumn(card, 'needs_review', 'approve');
   if (card.proposal) return proposedChain(card).find((t) => t.status === 'pending');
-  return blockingStop(card) ? card.tasks.find((t) => t.status === 'pending') : undefined;
+  return findingsStopTask(card) ? card.tasks.find((t) => t.status === 'pending') : undefined;
 }
 
 /**
- * The task whose blocking findings the card waits on: the last task that ran finished with some in its note. None
- * while a task waits on answers.
+ * The task whose findings the card waits on: the last task that ran finished with blocking findings in its note, or
+ * with notes at Strict. None while a task waits on answers.
  */
-export function blockingStop(card: Card): Task | undefined {
+export function findingsStopTask(card: Card): Task | undefined {
   if (card.column !== 'needs_review' || waitsOnAnswers(card)) return undefined;
   const last = [...card.tasks].reverse().find((t) => t.status === 'done' || t.status === 'failed');
-  return last?.status === 'done' && last.handoffNote?.blocking !== undefined ? last : undefined;
+  return last?.status === 'done' && findingsStop(card, last) !== undefined ? last : undefined;
 }
 
 /**
@@ -204,7 +205,7 @@ function requeuedTask(task: Task): Task {
 /** What a task was planned as, before it ran: kept when it runs again. */
 function planned(task: Task): Omit<Task, 'status'> {
   const { id, agent, title, checkpoint } = task;
-  return { id, agent, title, ...(checkpoint === undefined ? {} : { checkpoint }) };
+  return { id, agent, title, ...(checkpoint === undefined ? {} : { checkpoint }), ...reviewMarks(task) };
 }
 
 /** The task a rejection's comment goes to: at a checkpoint, the checkpoint's task. */

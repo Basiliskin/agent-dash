@@ -166,6 +166,13 @@ describe('decideAuto', () => {
     expect(decideAuto(card(), facts([stop({ kind: 'checkpoint', taskId: 'b' })]))).toMatchObject({ why });
   });
 
+  it('leaves a strict review’s notes to the user', () => {
+    expect(decideAuto(card(), facts([stop({ kind: 'review_notes', taskId: 'b' })]))).toMatchObject({
+      kind: 'hold',
+      why: 'A strict review’s notes stop for you, even with Auto on',
+    });
+  });
+
   it('leaves plan edits that cancel a task to the user, and applies adds, splits and reorders', () => {
     const pending = (id: string, agent: string): Task => ({ id, agent, title: id, status: 'pending' });
     const edit = (e: PlanEdit, eventId = 'e') => ({ eventId, edit: e, reason: 'Not needed' });

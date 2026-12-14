@@ -158,6 +158,25 @@ describe('reviewOf', () => {
     expect(reviewOf(blocked, requested({ kind: 'chain_finished', lastTaskId: 't2' }))).not.toHaveProperty('blocking');
   });
 
+  it('carries a strict review’s notes the card waits on', () => {
+    const notes = ['A weak name', 'A slow loop'];
+    const reviewer = { ...finished, agent: 'reviewer', handoffNote: { ...finished.handoffNote, notes } };
+    const noted = { ...card, tasks: [pending, reviewer] };
+    expect(reviewOf(noted, requested({ kind: 'review_notes', taskId: 't2' }))).toMatchObject({
+      reason: 'review_notes',
+      summary: 'reviewer has 2 notes for you',
+      notes: { agent: 'reviewer', notes },
+    });
+    const one = { ...card, tasks: [{ ...reviewer, handoffNote: { ...finished.handoffNote, notes: ['One'] } }] };
+    expect(reviewOf(one, requested({ kind: 'review_notes', taskId: 't2' }))?.summary).toBe(
+      'reviewer has 1 note for you',
+    );
+    const gone = reviewOf(card, requested({ kind: 'review_notes', taskId: 'nobody' }));
+    expect(gone).toMatchObject({ summary: 'The reviewer has 0 notes for you' });
+    expect(gone).not.toHaveProperty('notes');
+    expect(reviewOf(card, requested({ kind: 'review_notes', taskId: 't2' }))).not.toHaveProperty('notes');
+  });
+
   it('describes the first proposed plan edit with its reason', () => {
     const edit = { kind: 'cancel_task', taskId: 't1' } as const;
     const proposal = { taskId: 't2', agent: 'planner', edits: [{ eventId: 'e1', edit, reason: 'not needed' }] };

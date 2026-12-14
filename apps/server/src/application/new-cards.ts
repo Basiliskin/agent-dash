@@ -2,9 +2,12 @@ import { Injectable } from '@nestjs/common';
 import type { CardWork, IssueLink, ChainStep, ProjectId, ScheduledRun, WebhookCall } from '@agent-board/events';
 import { createCard, moveCardToReady, SERVER, type Change } from '../domain/card.js';
 import { chainSteps } from '../domain/new-template.js';
+import { withReviewSteps } from '../domain/review-steps.js';
+import type { NewChain } from '../domain/ticket-cards.js';
+import { changesFiles } from './chain-policy.js';
 import { CardAccess } from './card-access.js';
 import { AgentCatalog, TemplateCatalog, WorkFolders, type CardSpec } from './ports.js';
-import { Projects } from './projects.js';
+import { Projects, type CardPlace } from './projects.js';
 
 /** The agent a card gets when neither a template nor an agent is picked. */
 export const DEFAULT_AGENT = 'builder';
@@ -48,6 +51,7 @@ export class ChainPicker {
   constructor(
     private readonly agents: AgentCatalog,
     private readonly templates: TemplateCatalog,
+    private readonly projects: Projects,
   ) {}
 
   /** A single agent's task carries the card's title. Refuses an agent that has no folder. */
@@ -60,6 +64,22 @@ export class ChainPicker {
           : [...(await this.templates.template(pick.template)).tasks];
     await Promise.all(tasks.map((t) => this.agents.profile(t.agent)));
     return tasks;
+  }
+
+  /**
+   * A repo card's chain with its project's review steps, and the strictness its project holds it to, as the project
+   * has them now. General work and a card in no project get neither. Refuses a step whose agent has no folder.
+   */
+  async reviewed(tasks: readonly ChainStep[], place: CardPlace): Promise<NewChain> {
+    if (place.work.kind !== 'repo' || place.projectId === undefined) return { tasks };
+    const { steps, strictness } = this.projects.get(place.projectId).review;
+    const names = [...new Set([...tasks, ...steps].map((t) => t.agent))];
+    const known = await Promise.all(names.map(async (name) => ({ name, profile: await this.agents.profile(name) })));
+    const rules = {
+      changesFiles: (agent: string) => known.some((k) => k.name === agent && changesFiles(k.profile)),
+      makesCards: (agent: string) => known.some((k) => k.name === agent && k.profile.makesCards !== undefined),
+    };
+    return { tasks: withReviewSteps(tasks, steps, rules), strictness };
   }
 
   /** Refuses a name that is neither a template nor an agent with a folder. */
@@ -93,11 +113,13 @@ export class NewCards {
     const { template, agent, tasks: composed, projectId, work, ...rest } = input;
     const card = { ...rest, ...this.projects.placeFor(work, projectId) };
     // Refuses an agent that has no folder, before anything is recorded.
-    const tasks = await this.chains.tasks(card.title, { template, agent, tasks: composed });
+    const picked = await this.chains.tasks(card.title, { template, agent, tasks: composed });
+    const { tasks, ...held } = await this.chains.reviewed(picked, card);
     const change = createCard(
       {
         ...card,
         tasks,
+        ...held,
         ...(template === undefined ? {} : { template }),
         ...origin,
       },

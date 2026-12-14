@@ -104,6 +104,10 @@ describe('describeCard', () => {
       ].join('\n'),
     );
     expect(describeCard(detail({ review: review('chain_finished') }))).toContain('You can: approve, send_back');
+    const noted = review('review_notes', { notes: { agent: 'reviewer', notes: ['A weak name'] } });
+    expect(describeCard(detail({ column: 'needs_review', review: noted }))).toContain(
+      'Waits on you: Review notes: Why it stopped\nReview notes:\n1. A weak name',
+    );
   });
 });
 
@@ -116,6 +120,10 @@ describe('actions', () => {
     expect(actions(room, review('task_failed', { fixable: true }))).toEqual(['ask_to_fix', 'send_back']);
     expect(actions(room, review('resume_failed'))).toEqual(['send_back']);
     expect(actions(room, review('questions'))).toEqual(['answer_questions']);
+    expect(actions(room, review('review_notes'))).toEqual([
+      'approve (goes on, the notes noted)',
+      'send_back (with the notes you want fixed)',
+    ]);
     expect(actions(room, review('checkpoint'))).toEqual([
       'approve (with a note, passes the checkpoint)',
       'stop_at_checkpoint (with a note)',

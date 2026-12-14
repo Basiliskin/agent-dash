@@ -1,14 +1,10 @@
-import type { DatabaseSync, SQLOutputValue } from 'node:sqlite';
+import type { DatabaseSync } from 'node:sqlite';
 import type {
   BoardEvent,
   CardAttachment,
   CardColumn,
-  FailureAnalysisResult,
-  FailureAnalysisStatus,
   CardId,
   HandoffNote,
-  LessonDraft,
-  LessonStatus,
   Question,
   SendBackDraft,
   TaskFailureReason,
@@ -19,18 +15,18 @@ import type {
   Card,
   Change,
   CheckpointPassed,
+  FailureAnalysis,
   HeldStart,
   Lesson,
   Proposal,
   Task,
   CardIssue,
   CardSchedule,
-  FailureAnalysis,
   TaskToolServers,
 } from '../../domain/card.js';
+import { isStrictness } from '../../domain/review-steps.js';
 import { inTransaction } from './database.js';
-
-type Row = Record<string, SQLOutputValue>;
+import { jsonOrNull, optional, optionalJson, reviewJson, reviewOf, toAnalysis, toLesson, type Row } from './rows.js';
 
 /** Cards and tasks as state tables, with every domain event appended in the same transaction (ADR 0001). */
 export class SqliteCardStore extends CardStore {
@@ -134,14 +130,15 @@ export class SqliteCardStore extends CardStore {
       .prepare(
         `INSERT INTO cards (id, title, goal, work, repo_path, column_id, pull_request_url, ready_at, proposal, schedule,
            issue, webhook, project_id, cost_limit_usd, pull_request_merged_at, attachments, away, prevention, rules_check,
-           auto, cards_proposal, ticket, blocked_by, auto_merge, created_seq)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COUNT(*) FROM cards))
+           auto, cards_proposal, ticket, blocked_by, auto_merge, strictness, created_seq)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COUNT(*) FROM cards))
          ON CONFLICT(id) DO UPDATE SET title = excluded.title, goal = excluded.goal, column_id = excluded.column_id,
            pull_request_url = excluded.pull_request_url, ready_at = excluded.ready_at, proposal = excluded.proposal,
            schedule = excluded.schedule, issue = excluded.issue, project_id = excluded.project_id,
            cost_limit_usd = excluded.cost_limit_usd, pull_request_merged_at = excluded.pull_request_merged_at,
            attachments = excluded.attachments, away = excluded.away, rules_check = excluded.rules_check,
-           auto = excluded.auto, cards_proposal = excluded.cards_proposal, auto_merge = excluded.auto_merge`,
+           auto = excluded.auto, cards_proposal = excluded.cards_proposal, auto_merge = excluded.auto_merge,
+           strictness = excluded.strictness`,
       )
       .run(
         card.id,
@@ -168,6 +165,7 @@ export class SqliteCardStore extends CardStore {
         jsonOrNull(card.ticket),
         jsonOrNull(card.blockedBy),
         card.autoMerge === true ? 1 : 0,
+        card.strictness ?? null,
       );
   }
 
@@ -184,8 +182,8 @@ export class SqliteCardStore extends CardStore {
       .prepare(
         `INSERT INTO tasks (id, card_id, position, agent, title, status, session_id, worktree_path, branch, handoff_note,
            failure, resumed, ran_ms, resume_requested_at, checkpoint, checkpoint_passed, fix_asked, updates_from,
-           questions, send_back_draft, tool_servers, held_start, bumped)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           questions, send_back_draft, tool_servers, held_start, bumped, review)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET position = excluded.position, title = excluded.title, status = excluded.status,
            session_id = excluded.session_id, worktree_path = excluded.worktree_path, branch = excluded.branch,
            handoff_note = excluded.handoff_note, failure = excluded.failure, resumed = excluded.resumed,
@@ -193,7 +191,7 @@ export class SqliteCardStore extends CardStore {
            checkpoint = excluded.checkpoint, checkpoint_passed = excluded.checkpoint_passed,
            fix_asked = excluded.fix_asked, updates_from = excluded.updates_from, questions = excluded.questions,
            send_back_draft = excluded.send_back_draft, tool_servers = excluded.tool_servers,
-           held_start = excluded.held_start, bumped = excluded.bumped`,
+           held_start = excluded.held_start, bumped = excluded.bumped, review = excluded.review`,
       )
       .run(
         task.id,
@@ -219,6 +217,7 @@ export class SqliteCardStore extends CardStore {
         jsonOrNull(task.toolServers),
         jsonOrNull(task.heldStart),
         Number(task.bumped === true),
+        reviewJson(task),
       );
   }
 
@@ -249,6 +248,7 @@ export class SqliteCardStore extends CardStore {
       ...optionalJson<NonNullable<Card['cardsProposal']>>('cardsProposal', row['cards_proposal']),
       ...optionalJson<NonNullable<Card['ticket']>>('ticket', row['ticket']),
       ...optionalJson<NonNullable<Card['blockedBy']>>('blockedBy', row['blocked_by']),
+      ...(isStrictness(row['strictness']) ? { strictness: row['strictness'] } : {}),
       tasks,
     };
   }
@@ -277,44 +277,6 @@ function toTask(row: Row): Task {
     ...optionalJson<TaskToolServers>('toolServers', row['tool_servers']),
     ...optionalJson<HeldStart>('heldStart', row['held_start']),
     ...(row['bumped'] === 1 ? { bumped: true } : {}),
+    ...reviewOf(row['review']),
   };
-}
-
-function toLesson(row: Row): Lesson {
-  return {
-    id: String(row['id']),
-    cardId: String(row['card_id']),
-    taskId: String(row['task_id']),
-    agent: String(row['agent']),
-    comment: String(row['comment']),
-    status: String(row['status']) as LessonStatus,
-    requestedAt: String(row['requested_at']),
-    ...optionalJson<HandoffNote>('handoffNote', row['handoff_note']),
-    ...optionalJson<LessonDraft>('draft', row['draft']),
-  };
-}
-
-function toAnalysis(row: Row): FailureAnalysis {
-  return {
-    id: String(row['id']),
-    cardId: String(row['card_id']),
-    taskId: String(row['task_id']),
-    agent: String(row['agent']),
-    failure: JSON.parse(String(row['failure'])) as TaskFailureReason,
-    status: String(row['status']) as FailureAnalysisStatus,
-    requestedAt: String(row['requested_at']),
-    ...optionalJson<FailureAnalysisResult>('result', row['result']),
-  };
-}
-
-function optional<K extends string>(key: K, value: SQLOutputValue | undefined): Partial<Record<K, string>> {
-  return value === null || value === undefined ? {} : ({ [key]: String(value) } as Record<K, string>);
-}
-
-function jsonOrNull(value: object | undefined): string | null {
-  return value === undefined ? null : JSON.stringify(value);
-}
-
-function optionalJson<T>(key: string, value: SQLOutputValue | undefined): Record<string, T> {
-  return value === null || value === undefined ? {} : { [key]: JSON.parse(String(value)) as T };
 }

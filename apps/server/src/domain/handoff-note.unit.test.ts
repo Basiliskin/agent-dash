@@ -125,4 +125,17 @@ describe('parseHandoffNote', () => {
     });
     expect(parseHandoffNote(`${parts}\n### **Blocking:**\n* one`)).toMatchObject({ note: { blocking: ['one'] } });
   });
+
+  it('reads a strict review’s notes beside its blocking findings, and leaves an empty notes section out', () => {
+    const parts = '## Done\nX\n## Found\nY\n## Left\nZ\n## Risks\nW';
+    expect(parseHandoffNote(`${parts}\n## Blocking\n1. A bug\n## Notes\n1. A weak name\n2. A slow loop`)).toMatchObject(
+      {
+        note: { blocking: ['A bug'], notes: ['A weak name', 'A slow loop'] },
+      },
+    );
+    expect(parseHandoffNote(`${parts}\n## Notes\nnone`)).toEqual({
+      ok: true,
+      note: { done: 'X', found: 'Y', left: 'Z', risks: 'W' },
+    });
+  });
 });

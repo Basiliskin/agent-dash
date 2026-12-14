@@ -1,9 +1,9 @@
 import type { HandoffNote, ReplyAction, SuggestedReply } from '@agent-board/events';
 
-type Part = Exclude<keyof HandoffNote, 'replies' | 'blocking'>;
+type Part = Exclude<keyof HandoffNote, 'replies' | 'blocking' | 'notes'>;
 
 /** The optional sections after the four parts. */
-type Extra = 'replies' | 'blocking';
+type Extra = 'replies' | 'blocking' | 'notes';
 
 const PARTS: readonly Part[] = ['done', 'found', 'left', 'risks'];
 
@@ -13,16 +13,25 @@ const MAX_REPLIES = 3;
 /** A heading line such as "## Done", "**Found**", "Left:" or "### Risks:", with optional text after it. */
 const HEADING = /^\s*(?:#{1,6}\s*)?(?:\*\*)?\s*(done|found|left|risks)\s*(?:\*\*)?\s*:?\s*(?:\*\*)?\s*(.*)$/i;
 
+/** A heading for an optional section, alone on its line, as strict as the Replies one. */
+function headingFor(word: string): RegExp {
+  return new RegExp(
+    `^\\s*(?:#{1,6}\\s*(?:\\*\\*)?\\s*${word}\\s*:?\\s*(?:\\*\\*)?|\\*\\*\\s*${word}\\s*:?\\s*\\*\\*|${word}\\s*:)\\s*:?\\s*$`,
+    'i',
+  );
+}
+
 /**
  * The optional Replies heading, alone on its line: "## Replies", "**Replies**" or "Replies:". Stricter than the
  * four parts, so an ordinary sentence such as "Replies now show on tiles." stays in the part it is written in.
  */
-const REPLIES_HEADING =
-  /^\s*(?:#{1,6}\s*(?:\*\*)?\s*replies\s*:?\s*(?:\*\*)?|\*\*\s*replies\s*:?\s*\*\*|replies\s*:)\s*:?\s*$/i;
+const REPLIES_HEADING = headingFor('replies');
 
-/** The optional Blocking heading, alone on its line, as strict as the Replies one. */
-const BLOCKING_HEADING =
-  /^\s*(?:#{1,6}\s*(?:\*\*)?\s*blocking\s*:?\s*(?:\*\*)?|\*\*\s*blocking\s*:?\s*\*\*|blocking\s*:)\s*:?\s*$/i;
+/** The optional Blocking heading. */
+const BLOCKING_HEADING = headingFor('blocking');
+
+/** The optional Notes heading: a strict review step's notes for the user. */
+const NOTES_HEADING = headingFor('notes');
 
 /** The start of one item in a list: "- ", "* ", "1. " or "2) ". */
 const ITEM = /^\s*(?:[-*]|\d+[.)])\s+(.*)$/;
@@ -44,16 +53,18 @@ export type HandoffNoteParse = { ok: true; note: HandoffNote } | { ok: false; mi
  * replies are optional: lines that do not read as one are left out, and the note stands without them.
  */
 export function parseHandoffNote(text: string): HandoffNoteParse {
-  const { replies, blocking, ...sections } = collectSections(text);
+  const { replies, blocking, notes, ...sections } = collectSections(text);
   if (!isComplete(sections)) return { ok: false, missing: PARTS.filter((part) => !sections[part]) };
   const read = readReplies(replies ?? '');
   const findings = readItems(blocking ?? '');
+  const forUser = readItems(notes ?? '');
   return {
     ok: true,
     note: {
       ...sections,
       ...(read.length === 0 ? {} : { replies: read }),
       ...(findings.length === 0 ? {} : { blocking: findings }),
+      ...(forUser.length === 0 ? {} : { notes: forUser }),
     },
   };
 }
@@ -84,6 +95,7 @@ function collectSections(text: string): Partial<Record<Part | Extra, string>> {
 
 function extraHeading(line: string): Extra | undefined {
   if (REPLIES_HEADING.test(line)) return 'replies';
+  if (NOTES_HEADING.test(line)) return 'notes';
   return BLOCKING_HEADING.test(line) ? 'blocking' : undefined;
 }
 

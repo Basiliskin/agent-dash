@@ -14,6 +14,7 @@ A card stops in **Needs review** when an agent cannot go on without you. Open it
 | **A checkpoint** | A step in the chain where you try the work before the rest runs. **Pass checkpoint** with a note for the next task, or **Stop here**. After an agent that changes no files, such as architect or inventor, there is nothing to run or open, so the board gives no command to copy: pick one of its options from the handoff note and say which in your note |
 | **Finished work** | Read the handoff notes and the change. **Approve** it, or **Send back** with a comment. If the last agent proposed cards, approving makes them ([Spec to cards](spec-to-cards.md)) |
 | **Blocking findings** | The reviewer found problems it could prove, such as a bug or a broken project rule; the task's handoff lists each one with its proof. **Send back** with the findings returns the work to the agent that wrote the code, and the reviewer checks again after it. **Approve anyway** if they are not blocking: the chain goes on, or the work is published at its end |
+| **Review notes** | A review step held at **Strict** listed notes worth your time that it could not prove are blocking, such as a risk or a weaker design. Read them in the Overview. **Approve, notes noted** goes on as is; **Send back** with the notes you want fixed returns the work to the agent that wrote the code. Auto always leaves this stop to you |
 | **A failed task** | See why it failed ([A task failed](task-failed.md)), then send it back with a comment, or stop |
 
 ## Suggested replies

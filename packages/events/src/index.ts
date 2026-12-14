@@ -10,6 +10,7 @@ import type {
   AgentName,
   CheckpointRecord,
   CheckpointThen,
+  Strictness,
   EventId,
   IsoTimestamp,
   IssueLink,
@@ -20,6 +21,7 @@ import type {
   AnsweredQuestion,
   Attachment,
   CardId,
+  ReviewRequestReason,
 } from './base.js';
 
 export type * from './base.js';
@@ -43,6 +45,10 @@ export interface PlannedTask {
   title: string;
   /** The card stops for the user's review after this task, although tasks remain. */
   checkpoint?: CheckpointThen;
+  /** One of the project's review steps, which a plan edit may not cancel or split. */
+  projectStep?: true;
+  /** The task's own strictness, over the card's. */
+  strictness?: Strictness;
 }
 
 /** Which run of a schedule made a card: the schedule's name and the time the run was due. */
@@ -89,6 +95,8 @@ export interface CardCreated extends EventBase<'card.created', UserActor | Serve
   blockedBy?: CardId[];
   /** The user ticked Auto merge: the card merges its own pull request once GitHub can and every check passed. */
   autoMerge?: true;
+  /** How hard its review steps hold the card, from its project when it was made; absent means Normal. */
+  strictness?: Strictness;
 }
 
 /**
@@ -165,23 +173,6 @@ export interface CardIssueCommented extends EventBase<'card.issue_commented', Se
 export interface CardStarted extends CardTransition<'card.started', 'ready', 'running', ServerActor> {
   firstTaskId: TaskId;
 }
-
-/** Why a card stopped for the user's review. */
-export type ReviewRequestReason =
-  /** The last task in the chain finished. */
-  | { kind: 'chain_finished'; lastTaskId: TaskId }
-  /** A task finished proposing plan edits; each edit's own event carries the details. */
-  | { kind: 'plan_edit'; taskId: TaskId; planEditEventIds: EventId[] }
-  /** A task was interrupted, resumed once, and failed again. */
-  | { kind: 'resume_failed'; taskId: TaskId }
-  /** A task failed (limit reached, session error, incomplete handoff note); the user decides what next. */
-  | { kind: 'task_failed'; taskId: TaskId }
-  /** A checkpoint's task finished, and tasks remain: the user tries the work before the chain goes on. */
-  | { kind: 'checkpoint'; taskId: TaskId }
-  /** A task's agent asked the user questions; its task waits on the answers. */
-  | { kind: 'questions'; taskId: TaskId }
-  /** A task finished with blocking findings in its handoff note: the work goes back before the chain goes on. */
-  | { kind: 'blocking_findings'; taskId: TaskId };
 
 /**
  * Running → Needs review. Needs review → Needs review when the user kills a task waiting on answers: the card
@@ -387,6 +378,10 @@ export interface NewTask {
 /** A step of a new card's chain, as a template plans it. */
 export interface ChainStep extends NewTask {
   checkpoint?: CheckpointThen;
+  /** The task is one of the project's review steps: a plan edit may not cancel or split it. */
+  projectStep?: true;
+  /** The step's own strictness, over the card's. */
+  strictness?: Strictness;
 }
 
 /** A task of a card's chain as the Edit form sends it: an existing task by its id, or a new one without. */

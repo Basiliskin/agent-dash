@@ -32,6 +32,7 @@ describe('Projects', () => {
       toolServers: [],
       toolchains: [],
       buildPerTask: false,
+      review: { steps: [], strictness: 'normal' },
     });
     expect(app.projectStore.events.map((e) => e.type)).toEqual(['project.created']);
     await expect(app.projects.create({ ...SHOP, name: 'TINY-SHOP' })).rejects.toThrow(
@@ -104,6 +105,7 @@ describe('Projects', () => {
         toolServers: [],
         toolchains: [],
         buildPerTask: false,
+        review: { steps: [], strictness: 'normal' },
         cards: 2,
         openCards: 1,
       },

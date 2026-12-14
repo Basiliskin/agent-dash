@@ -1,6 +1,6 @@
 /** Projects: the named repos the board's cards work on. Types only. */
 
-import type { AgentName, CardColumn, CardId, EventId, IsoTimestamp, TaskId } from './base.js';
+import type { AgentName, CardColumn, CardId, EventId, IsoTimestamp, Strictness, TaskId } from './base.js';
 
 export type ProjectId = string;
 
@@ -80,6 +80,26 @@ export interface ProjectColorSet extends ProjectEventBase<'project.color_set'> {
   color: string | null;
 }
 
+/** A review agent every repo card in the project gets after its work, with its own strictness when it has one. */
+export interface ReviewStep {
+  agent: AgentName;
+  strictness?: Strictness;
+}
+
+/** What the project's cards get after their work: its review steps, in order, and how hard they hold a card. */
+export interface ProjectReview {
+  steps: ReviewStep[];
+  strictness: Strictness;
+}
+
+/**
+ * The user set the project's review steps and strictness on the Projects page. New cards take them when they are
+ * made; cards already made keep theirs.
+ */
+export interface ProjectReviewSet extends ProjectEventBase<'project.review_set'> {
+  review: ProjectReview;
+}
+
 /** A task branch the user deleted, with the commit it pointed at: `git branch <name> <sha>` brings it back. */
 export interface DeletedBranch {
   name: string;
@@ -102,6 +122,7 @@ export type ProjectEvent =
   | ProjectIssuesSet
   | ProjectToolServersSet
   | ProjectToolchainsSet
+  | ProjectReviewSet
   | ProjectColorSet
   | ProjectBranchesDeleted;
 
@@ -116,6 +137,8 @@ export interface ProjectView extends ProjectFields {
   toolchains: string[];
   /** Each task builds in its own folder instead of the toolchain's shared one. */
   buildPerTask: boolean;
+  /** The review steps and strictness its new repo cards take. */
+  review: ProjectReview;
   /** The colour the user picked, `#rrggbb`; absent while the board works one out from the id. */
   color?: string;
   /** How many cards the project has, Done included. */

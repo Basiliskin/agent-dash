@@ -8,8 +8,9 @@ import { AGENT_NAME, SKILL_FILE } from '../domain/new-agent.js';
  * agent.json holds `tools` (a list) and, optionally, `model`, `mcp` (the names of the tool servers under `tools/` its
  * sessions get), `maxTurns` and `timeLimitMinutes` (positive numbers; the default limits apply when left out), and
  * `skills`: the names of the skill folders under `agents/<name>/skills/`, each with its SKILL.md, that its sessions get,
- * `makesCards`: true when its tasks are told how to propose cards ("findings" for an audit's, which all wait in Backlog), and `checkpoint`: true when the card stops after its
- * tasks by default, with `then` ("fresh", the default, or "continue") for how the next task starts.
+ * `makesCards`: true when its tasks are told how to propose cards ("findings" for an audit's, which all wait in Backlog),
+ * `reviews`: true when its tasks report findings, sorted at the card's review strictness, and `checkpoint`: true when the
+ * card stops after its tasks by default, with `then` ("fresh", the default, or "continue") for how the next task starts.
  */
 export class FileAgentCatalog extends AgentFiles {
   constructor(private readonly agentsDir: string) {
@@ -67,7 +68,18 @@ function readSettings(
 ): Omit<AgentFile, 'name' | 'role' | 'skills'> & { skills: string[] } {
   const fields = (typeof config === 'object' && config !== null ? config : {}) as Record<string, unknown>;
   const problem = (what: string) => new Error(`agents/${agent}/agent.json needs ${what}`);
-  const { tools, model, maxTurns, timeLimitMinutes, mcp = [], skills = [], makesCards, checkpoint, then } = fields;
+  const {
+    tools,
+    model,
+    maxTurns,
+    timeLimitMinutes,
+    mcp = [],
+    skills = [],
+    makesCards,
+    checkpoint,
+    then,
+    reviews,
+  } = fields;
   if (!isTextList(tools)) throw problem('"tools": a list of tool names');
   const limits = {
     ...optionalLimit('maxTurns', maxTurns, problem),
@@ -80,6 +92,7 @@ function readSettings(
     limits,
     skills,
     ...optionalMakesCards(makesCards, problem),
+    ...optionalReviews(reviews, problem),
     ...optionalCheckpoint(checkpoint, then, problem),
     ...optionalSettings(model, mcp, problem),
   };
@@ -92,6 +105,12 @@ function optionalMakesCards(makesCards: unknown, problem: (what: string) => Erro
     throw problem('"makesCards" to be true, false or "findings", when given');
   }
   return { makesCards };
+}
+
+/** Whether the agent's tasks report findings, sorted at the card's review strictness; left out, they do not. */
+function optionalReviews(reviews: unknown, problem: (what: string) => Error): Pick<AgentFile, 'reviews'> {
+  if (reviews !== undefined && typeof reviews !== 'boolean') throw problem('"reviews" to be true or false, when given');
+  return reviews === true ? { reviews } : {};
 }
 
 /** Whether the card stops after the agent's tasks by default, and how the next task starts; left out, it does not. */

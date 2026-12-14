@@ -64,6 +64,22 @@ describe(FileAgentCatalog.name, () => {
     await expect(catalog.file('odd')).rejects.toThrow('needs "makesCards" to be true, false or "findings", when given');
   });
 
+  it('reads whether an agent reviews, and refuses any other value', async () => {
+    const catalog = new FileAgentCatalog(
+      agentsDir({
+        'judge/role.md': 'You review.',
+        'judge/agent.json': settings({ reviews: true }),
+        'plain/role.md': 'You build.',
+        'plain/agent.json': settings({ reviews: false }),
+        'odd/role.md': 'r',
+        'odd/agent.json': settings({ reviews: 'yes' }),
+      }),
+    );
+    expect(await catalog.file('judge')).toMatchObject({ reviews: true });
+    expect(await catalog.file('plain')).not.toHaveProperty('reviews');
+    await expect(catalog.file('odd')).rejects.toThrow('needs "reviews" to be true or false, when given');
+  });
+
   it('reads whether the card stops after an agent by default, and how the next task starts', async () => {
     const catalog = new FileAgentCatalog(
       agentsDir({
@@ -166,9 +182,11 @@ describe(FileAgentCatalog.name, () => {
       'planner',
       'prototyper',
       'reviewer',
+      'security-reviewer',
       'spec-writer',
       'ticket-writer',
     ]);
+    expect(agents.filter((a) => a.reviews).map((a) => a.name)).toEqual(['reviewer', 'security-reviewer']);
     expect(agents.map((a) => a.limits)).toEqual(agents.map(() => ({})));
     const web = agents.filter((a) => a.tools.includes('WebFetch')).map((a) => a.name);
     expect(web).toEqual(['architect', 'investigator', 'planner']);

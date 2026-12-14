@@ -69,6 +69,29 @@ describe('resolvePlanEdits', () => {
     });
   });
 
+  it('refuses to cancel or split one of the project’s review steps, and lets it be moved', () => {
+    const stepped = {
+      ...card(),
+      tasks: card().tasks.map((t) => (t.id === 'e' ? { ...t, projectStep: true as const } : t)),
+    };
+    const ctx = { proposer: 'b', isAgent: () => true, nextId: () => 'n' };
+    const refusal = "Task 5 is one of the project's review steps: it cannot be cancelled or split";
+    expect(resolvePlanEdits(stepped, [{ kind: 'cancel', position: 5, reason: 'r' }], ctx)).toEqual({
+      ok: false,
+      message: refusal,
+    });
+    expect(
+      resolvePlanEdits(
+        stepped,
+        [{ kind: 'split', position: 5, into: [{ agent: 'builder', title: 'P' }], reason: 'r' }],
+        ctx,
+      ),
+    ).toEqual({ ok: false, message: refusal });
+    expect(resolvePlanEdits(stepped, [{ kind: 'reorder', order: [5, 4], reason: 'r' }], ctx)).toMatchObject({
+      ok: true,
+    });
+  });
+
   it('makes a new task a checkpoint when its agent stops by default', () => {
     let n = 0;
     const result = resolvePlanEdits(
@@ -256,6 +279,21 @@ describe('checksAgain', () => {
       { kind: 'add_task', task: { agent: 'checker', title: 'Tk', checkpoint: 'continue' }, newTaskId: 'again-2' },
     ]);
     expect(CHECK_AGAIN_REASON).toMatch(/checks again/);
+  });
+
+  it('runs a review step again as a review step, at its own strictness', () => {
+    n = 0;
+    const stepped: Card = {
+      ...checked,
+      tasks: [task('a', 'done'), { ...task('r', 'done', 'reviewer'), projectStep: true, strictness: 'strict' }],
+    };
+    expect(checksAgain(stepped, [add('builder', 'r')], rules)).toEqual([
+      {
+        kind: 'add_task',
+        task: { agent: 'reviewer', title: 'Tr', projectStep: true, strictness: 'strict' },
+        newTaskId: 'again-1',
+      },
+    ]);
   });
 
   it('adds nothing when the checks still follow the new work', () => {

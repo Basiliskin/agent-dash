@@ -107,5 +107,6 @@ export function toAgentView(
     servers: agentServerStatus(profile, servers),
     ...(profile.skills === undefined ? {} : { skills: [...profile.skills.names] }),
     ...(profile.checkpoint === undefined ? {} : { checkpoint: profile.checkpoint }),
+    ...(profile.reviews === true ? { reviews: true } : {}),
   };
 }

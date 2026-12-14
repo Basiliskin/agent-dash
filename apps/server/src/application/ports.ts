@@ -238,6 +238,8 @@ export interface AgentFile {
    * added for it in the composer, the chain editor or a plan edit gets this checkpoint. Absent for most agents.
    */
   readonly checkpoint?: CheckpointThen;
+  /** Set when its tasks report findings, sorted at the card's review strictness. Absent for most agents. */
+  readonly reviews?: true;
 }
 
 /** One agent with the limits its tasks run with now: its own settings, its file, or the defaults. */

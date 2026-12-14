@@ -1,6 +1,7 @@
 import type { BoardEvent, ChainStep, CheckpointThen, EventId, NewTask, PlanEdit, TaskId } from '@agent-board/events';
 import { DomainError, USER, type Card, type EventContext, type Proposal, type Task } from './card.js';
 import type { WrittenEdit } from './plan-edits.js';
+import { reviewMarks } from './review-steps.js';
 
 /** Turns written edits into plan edits on the card's tasks, or says why one cannot apply. */
 export function resolvePlanEdits(
@@ -30,6 +31,14 @@ function resolve(card: Card, edit: WrittenEdit, rules: ResolveRules): PlanEdit {
     if (task.status !== 'pending') throw new DomainError(`Task ${String(position)} has already started`);
     return task.id;
   };
+  const removable = (position: number): TaskId => {
+    if (taskAt(card, position).projectStep) {
+      throw new DomainError(
+        `Task ${String(position)} is one of the project's review steps: it cannot be cancelled or split`,
+      );
+    }
+    return pending(position);
+  };
   switch (edit.kind) {
     case 'add':
       return resolveAdd(card, edit, rules);
@@ -39,14 +48,14 @@ function resolve(card: Card, edit: WrittenEdit, rules: ResolveRules): PlanEdit {
       });
       return {
         kind: 'split_task',
-        taskId: pending(edit.position),
+        taskId: removable(edit.position),
         into: edit.into.map((task) => ({ task: withDefaultStop(task, rules), newTaskId: rules.nextId() })),
       };
     case 'reorder':
       if (new Set(edit.order).size !== edit.order.length) throw new DomainError('A reorder names a task twice');
       return { kind: 'reorder', order: edit.order.map(pending) };
     case 'cancel':
-      return { kind: 'cancel_task', taskId: pending(edit.position) };
+      return { kind: 'cancel_task', taskId: removable(edit.position) };
   }
 }
 
@@ -108,7 +117,7 @@ export function checksAgain(card: Card, edits: readonly PlanEdit[], rules: Check
   if (checks.length === before.length || !lastIsNew || checks.every((c) => behind.has(c.agent))) return [];
   return checks.map((check) => ({
     kind: 'add_task',
-    task: withDefaultStop({ agent: check.agent, title: check.title }, rules),
+    task: { ...withDefaultStop({ agent: check.agent, title: check.title }, rules), ...reviewMarks(check) },
     newTaskId: rules.nextId(),
   }));
 }

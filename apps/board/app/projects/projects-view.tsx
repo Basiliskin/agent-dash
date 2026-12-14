@@ -10,6 +10,7 @@ import { ProjectBranches } from './project-branches';
 import { ProjectColor } from './project-color';
 import { ProjectPane } from './project-pane';
 import { ProjectToolServers } from './project-tool-servers';
+import { ProjectReview } from './project-review';
 import { ProjectToolchains } from './project-toolchains';
 import './projects.css';
 
@@ -63,6 +64,7 @@ function ProjectSections({ project, onSaved }: { readonly project: ProjectView; 
       />
       <ProjectToolServers key={`tools-${project.id}`} project={project} onSaved={onSaved} />
       <ProjectToolchains key={`toolchains-${project.id}`} project={project} onSaved={onSaved} />
+      <ProjectReview key={`review-${project.id}`} project={project} onSaved={onSaved} />
       {!project.archived && <ProjectBranches key={`branches-${project.id}`} project={project} />}
     </>
   );

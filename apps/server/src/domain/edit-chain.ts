@@ -1,6 +1,7 @@
 import type { ChainStep, EditedChainStep } from '@agent-board/events';
 import { DomainError, USER, type Card, type Change, type EventContext, type Task } from './card.js';
 import { chainSteps } from './new-template.js';
+import { reviewMarks } from './review-steps.js';
 
 /**
  * Why the card's waiting tasks cannot be changed by hand, or undefined when they can: a card still on the Board, not
@@ -58,6 +59,7 @@ export function editChain(card: Card, steps: readonly EditedChainStep[], ctx: Ev
           agent: t.agent,
           title: t.title,
           ...(t.checkpoint === undefined ? {} : { checkpoint: t.checkpoint }),
+          ...reviewMarks(t),
         })),
         addedTaskIds: tasks.filter((t) => !before.has(t.id)).map((t) => t.id),
         removedTaskIds: removed.map((t) => t.id),

@@ -15,6 +15,7 @@ import {
   parseProjectBody,
   parseProjectIssuesBody,
   parseProjectToolServersBody,
+  parseProjectReviewBody,
   parseProjectToolchainsBody,
   parseProjectColorBody,
   parseRejectCardBody,
@@ -237,6 +238,22 @@ describe('parseProjectToolServersBody', () => {
     expect(parseProjectToolServersBody({ toolServers: [] })).toEqual([]);
     expect(() => parseProjectToolServersBody({ toolServers: [1] })).toThrow('toolServers must be a list');
     expect(() => parseProjectToolServersBody({})).toThrow('toolServers must be a list');
+  });
+});
+
+describe('parseProjectReviewBody', () => {
+  it('takes the steps in order and the strictness, leaving the names and levels to the domain', () => {
+    const review = {
+      steps: [{ agent: 'reviewer' }, { agent: 'security-reviewer', strictness: 'strict' }],
+      strictness: 'normal',
+    };
+    expect(parseProjectReviewBody(review)).toEqual(review);
+    expect(() => parseProjectReviewBody({ strictness: 'normal' })).toThrow('steps must be a list');
+    expect(() => parseProjectReviewBody({ steps: [] })).toThrow('strictness must be light, normal or strict');
+    expect(() => parseProjectReviewBody({ steps: [{}], strictness: 'normal' })).toThrow('Each step needs an agent');
+    expect(() => parseProjectReviewBody({ steps: [{ agent: 'a', strictness: 2 }], strictness: 'normal' })).toThrow(
+      'A step’s strictness must be light, normal or strict',
+    );
   });
 });
 

@@ -28,6 +28,29 @@ describe(NewCards.name, () => {
     expect(change.events[0]).toMatchObject({ repoPath: '/code/shop', projectId: project.id });
   });
 
+  it('gives a repo card its project’s review steps and strictness, as the project has them when the card is made', async () => {
+    const app = fakeApp();
+    app.agents.reviews.add('reviewer');
+    app.agents.reviews.add('investigator');
+    const project = await app.projects.create({ name: 'shop', description: '', folder: '/code/shop' });
+    const steps = [{ agent: 'investigator', strictness: 'light' as const }, { agent: 'reviewer' }];
+    app.projects.setReview(project.id, { steps, strictness: 'strict' }, new Set(['reviewer', 'investigator']));
+    const repo = { ...input, work: { kind: 'repo', repoPath: '/repo' }, projectId: project.id } as const;
+    const change = await app.newCards.change({ ...repo, template: 'build' });
+    expect(change.card.strictness).toBe('strict');
+    expect(change.events[0]).toMatchObject({ strictness: 'strict' });
+    expect(change.card.tasks.map((t) => [t.agent, t.projectStep, t.strictness])).toEqual([
+      ['builder', undefined, undefined],
+      ['reviewer', true, undefined],
+      ['investigator', true, 'light'],
+    ]);
+    const general = await app.newCards.change({ ...input, projectId: project.id });
+    expect(general.card.tasks).toHaveLength(1);
+    expect(general.card.strictness).toBeUndefined();
+    const loose = await app.newCards.change({ ...input, work: { kind: 'repo', repoPath: '/elsewhere' } });
+    expect(loose.card.strictness).toBeUndefined();
+  });
+
   it(`refuses an agent without a folder before anything is made (the ${ChainPicker.name})`, async () => {
     const app = fakeApp();
     await expect(app.newCards.change({ ...input, agent: 'ghost' })).rejects.toThrow('ghost');

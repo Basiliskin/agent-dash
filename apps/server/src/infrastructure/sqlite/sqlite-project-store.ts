@@ -1,5 +1,5 @@
 import type { DatabaseSync, SQLOutputValue } from 'node:sqlite';
-import type { JiraProject, ProjectEvent, ProjectId } from '@agent-board/events';
+import type { JiraProject, ProjectEvent, ProjectId, ProjectReview } from '@agent-board/events';
 import { ProjectStore } from '../../application/ports.js';
 import type { Project, ProjectChange } from '../../domain/project.js';
 import { inTransaction } from './database.js';
@@ -28,12 +28,13 @@ export class SqliteProjectStore extends ProjectStore {
       this.db
         .prepare(
           `INSERT INTO projects (id, name, description, folder, archived, issues_on, issues_chain, issues_jira,
-             tool_servers, toolchains, build_per_task, color, created_seq)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COUNT(*) FROM projects))
+             tool_servers, toolchains, build_per_task, review, color, created_seq)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COUNT(*) FROM projects))
            ON CONFLICT(id) DO UPDATE SET name = excluded.name, description = excluded.description,
              folder = excluded.folder, archived = excluded.archived, issues_on = excluded.issues_on,
              issues_chain = excluded.issues_chain, issues_jira = excluded.issues_jira, tool_servers = excluded.tool_servers,
-             toolchains = excluded.toolchains, build_per_task = excluded.build_per_task, color = excluded.color`,
+             toolchains = excluded.toolchains, build_per_task = excluded.build_per_task, review = excluded.review,
+             color = excluded.color`,
         )
         .run(
           project.id,
@@ -47,6 +48,7 @@ export class SqliteProjectStore extends ProjectStore {
           JSON.stringify(project.toolServers),
           JSON.stringify(project.toolchains),
           project.buildPerTask ? 1 : 0,
+          JSON.stringify(project.review),
           project.color ?? null,
         );
       this.db
@@ -78,6 +80,7 @@ function toProject(row: Record<string, SQLOutputValue>): Project {
     toolServers: JSON.parse(String(row['tool_servers'])) as string[],
     toolchains: JSON.parse(String(row['toolchains'])) as string[],
     buildPerTask: row['build_per_task'] === 1,
+    review: JSON.parse(String(row['review'])) as ProjectReview,
     ...(typeof row['color'] === 'string' ? { color: row['color'] } : {}),
   };
 }

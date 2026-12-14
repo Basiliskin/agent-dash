@@ -1,5 +1,12 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
-import type { CardWork, ProjectFields, ProjectId, ProjectIssueSettings, ProjectView } from '@agent-board/events';
+import type {
+  CardWork,
+  ProjectFields,
+  ProjectId,
+  ProjectIssueSettings,
+  ProjectReview,
+  ProjectView,
+} from '@agent-board/events';
 import { DomainError } from '../domain/card.js';
 import {
   archiveProject,
@@ -9,6 +16,7 @@ import {
   setProjectColor,
   setProjectIssues,
   setProjectToolServers,
+  setProjectReview,
   setProjectToolchains,
   type Project,
   type ProjectChange,
@@ -140,6 +148,13 @@ export class Projects implements OnModuleInit {
     known: readonly string[],
   ): Project {
     const change = setProjectToolchains(this.get(id), input, known, this.cards.context());
+    this.store.save(change);
+    return change.project;
+  }
+
+  /** Sets the project's review steps and strictness; `reviewers` names the agents that can be a step now. */
+  setReview(id: ProjectId, review: ProjectReview, reviewers: ReadonlySet<string>): Project {
+    const change = setProjectReview(this.get(id), review, reviewers, this.cards.context());
     this.store.save(change);
     return change.project;
   }

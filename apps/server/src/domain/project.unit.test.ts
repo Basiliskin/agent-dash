@@ -10,6 +10,7 @@ import {
   projectFields,
   setProjectColor,
   setProjectIssues,
+  setProjectReview,
   setProjectToolServers,
   setProjectToolchains,
 } from './project.js';
@@ -41,6 +42,7 @@ describe('createProject', () => {
       toolServers: [],
       toolchains: [],
       buildPerTask: false,
+      review: { steps: [], strictness: 'normal' },
     });
     expect(DEFAULT_ISSUE_SETTINGS).toEqual({ on: true, chain: 'build' });
     expect(event).toEqual({
@@ -138,6 +140,24 @@ describe('setProjectIssues', () => {
     expect(set('acme.atlassian.net', 'S')).toThrow('The Jira project key must be letters and digits');
     const back = setProjectIssues(followed, { on: true, chain: 'build' }, laterContext());
     expect(back.project.issues).toEqual({ on: true, chain: 'build' });
+  });
+});
+
+describe('setProjectReview', () => {
+  it('sets the review steps and strictness as the user, refusing an agent that does not review and a change to nothing', () => {
+    const { project } = createProject(FIELDS, context());
+    const reviewers = new Set(['reviewer', 'security-reviewer']);
+    const review = {
+      steps: [{ agent: 'security-reviewer' }, { agent: 'reviewer', strictness: 'light' as const }],
+      strictness: 'strict' as const,
+    };
+    const { project: set, event } = setProjectReview(project, review, reviewers, laterContext());
+    expect(set.review).toEqual(review);
+    expect(event).toMatchObject({ type: 'project.review_set', actor: { kind: 'user' }, projectId: project.id, review });
+    expect(() => setProjectReview(set, review, reviewers, laterContext())).toThrow('The review steps are already so');
+    expect(() =>
+      setProjectReview(project, { steps: [{ agent: 'builder' }], strictness: 'normal' }, reviewers, laterContext()),
+    ).toThrow('builder cannot be a review step');
   });
 });
 

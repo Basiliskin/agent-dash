@@ -1,5 +1,6 @@
-import type { BoardEvent, CardId, ChainStep, ProposedCard, TemplateView } from '@agent-board/events';
+import type { BoardEvent, CardId, ChainStep, ProposedCard, Strictness, TemplateView } from '@agent-board/events';
 import { createCard, moveCardToReady, SERVER, type Card, type Change, type EventContext, type Task } from './card.js';
+import { strictnessField } from './review-steps.js';
 
 // Ticket cards: the chain's last task proposes cards, approving its card makes them, and a ticket card blocked by
 // others waits in Backlog until each of them is cleared.
@@ -215,24 +216,32 @@ export function ticketSpec(card: Card): string {
   return [`# ${card.title}`, '', card.goal.trim(), '', ...notes].join('\n');
 }
 
+/** A new card's chain, with the project's review steps in it, and the strictness its project holds it to. */
+export interface NewChain {
+  readonly tasks: readonly ChainStep[];
+  readonly strictness?: Strictness;
+}
+
 /**
  * Makes the cards of the card's proposal, in its order, in the card's project and kind of work, each with the chain
  * of its template. A card nothing blocks moves to Ready in the same change; the rest, and every card made from
  * findings, wait in Backlog.
  */
-export function makeTicketCards(card: Card, chains: readonly (readonly ChainStep[])[], ctx: EventContext): Change[] {
+export function makeTicketCards(card: Card, chains: readonly NewChain[], ctx: EventContext): Change[] {
   const proposal = card.cardsProposal;
   if (!proposal) return [];
   const ids: CardId[] = [];
   return proposal.cards.map((proposed, i) => {
     const blockedBy = proposed.blockedBy.map((n) => String(ids[n - 1]));
+    const chain = chains[i] ?? { tasks: [] };
     const made = createCard(
       {
         title: proposed.title,
         goal: proposed.goal,
         work: card.work,
         ...(card.projectId === undefined ? {} : { projectId: card.projectId }),
-        tasks: chains[i] ?? [],
+        tasks: chain.tasks,
+        ...strictnessField(chain),
         template: proposed.template,
         ticket: { cardId: card.id, taskId: proposal.taskId, number: i + 1 },
         ...(blockedBy.length === 0 ? {} : { blockedBy }),

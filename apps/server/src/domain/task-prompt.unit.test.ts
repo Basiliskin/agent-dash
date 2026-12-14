@@ -28,6 +28,15 @@ describe('buildTaskPrompt', () => {
       '## Done\n## Found\n## Left\n## Risks\n\nAfter the note you may add a "## Replies" section',
     );
     expect(prompt.endsWith('The user can send any of them in one click.')).toBe(true);
+    expect(prompt).not.toContain('How to sort what you find');
+  });
+
+  it('tells an agent that reviews how to sort what it finds, at its task’s strictness or its card’s', () => {
+    const reviewing = buildTaskPrompt({ card: { ...card, strictness: 'light' }, task, role: 'R', reviews: true });
+    expect(reviewing).toContain('## How to sort what you find (strictness: Light)');
+    const own = buildTaskPrompt({ card, task: { ...task, strictness: 'strict' }, role: 'R', reviews: true });
+    expect(own).toContain('(strictness: Strict)');
+    expect(own.indexOf('`## Notes`')).toBeLessThan(own.indexOf('"## Replies"'));
   });
 });
 

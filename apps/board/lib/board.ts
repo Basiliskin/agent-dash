@@ -125,6 +125,7 @@ const REVIEW_LABELS: Record<CardReviewView['reason'], string> = {
   checkpoint: 'Try it: checkpoint',
   questions: 'Questions for you',
   blocking_findings: 'Blocking findings',
+  review_notes: 'Review notes',
 };
 
 /** The coloured label on a card that waits for review. */
@@ -147,6 +148,7 @@ const REVIEW_TONES: Record<CardReviewView['reason'], Tone> = {
   checkpoint: 'plan',
   questions: 'info',
   blocking_findings: 'bad',
+  review_notes: 'warn',
 };
 
 /** The card's tone: what colours its top edge. Only cards that want attention have one. */

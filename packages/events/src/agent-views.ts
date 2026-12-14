@@ -26,6 +26,8 @@ export interface AgentView {
   skills?: string[];
   /** Set when the card stops after this agent's tasks by default, and how the next task starts then. */
   checkpoint?: CheckpointThen;
+  /** Set when its tasks report findings at the card's strictness, so it can be one of a project's review steps. */
+  reviews?: true;
 }
 
 /** How an agent's tasks went: how many ran, finished and failed, how often the user sent one back, and the cost. */

@@ -5,6 +5,7 @@ import { checkpointThen } from './checkpoint.js';
 import { whatToFix, type FixableFailure } from './fix.js';
 import { PLAN_EDIT_INSTRUCTIONS } from './plan-edits.js';
 import { QUESTION_INSTRUCTIONS } from './questions.js';
+import { reviewInstructions, strictnessOf } from './review-steps.js';
 import { cardInstructions, openCardLines, type CardsKind } from './ticket-cards.js';
 
 /**
@@ -28,6 +29,8 @@ export function buildTaskPrompt(input: {
   openCards?: readonly { title: string; goal: string }[];
   /** Whether the agent can change files; one that cannot has nothing to run, so it gives no Try it. True when absent. */
   changesFiles?: boolean;
+  /** Whether the agent reports findings, which it sorts at its task's strictness. */
+  reviews?: boolean;
 }): string {
   const { card, task, role, project, port, attachmentsFolder, cardTemplates } = input;
   const changesFiles = input.changesFiles ?? true;
@@ -51,6 +54,7 @@ export function buildTaskPrompt(input: {
     '',
     ...HANDOFF_INSTRUCTIONS,
     '',
+    ...(input.reviews === true ? [...reviewInstructions(strictnessOf(card, task)), ''] : []),
     ...REPLY_INSTRUCTIONS,
     ...(card.tasks.length > 1 ? ['', ...PLAN_EDIT_INSTRUCTIONS] : []),
     ...(cardTemplates === undefined ? [] : ['', ...cardInstructions(cardTemplates, input.cardsKind)]),

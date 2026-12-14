@@ -98,7 +98,19 @@ export function reviewOf(
     ...suggestionSources(card, reason),
     ...sendBackDraftOf(card, reason),
     ...blockingOf(card, reason),
+    ...notesOf(card, reason),
   };
+}
+
+/** The notes a strict review step stopped the card with. */
+function notesOf(
+  card: Card,
+  reason: Extract<BoardEvent, { type: 'card.review_requested' }>['reason'],
+): Pick<CardReviewView, 'notes'> {
+  if (reason.kind !== 'review_notes') return {};
+  const task = card.tasks.find((t) => t.id === reason.taskId);
+  const notes = task?.handoffNote?.notes;
+  return task === undefined || notes === undefined ? {} : { notes: { agent: task.agent, notes: [...notes] } };
 }
 
 /** The blocking findings the card waits on, with the send-back comment for them. */
@@ -214,10 +226,17 @@ function reviewSummary(card: Card, reason: Extract<BoardEvent, { type: 'card.rev
       return questionsSummary(card.tasks.find((t) => t.id === reason.taskId));
     case 'blocking_findings':
       return blockingSummary(card.tasks.find((t) => t.id === reason.taskId));
+    case 'review_notes':
+      return notesSummary(card.tasks.find((t) => t.id === reason.taskId));
     case 'task_failed':
     case 'resume_failed':
       return failedSummary(card.tasks.find((t) => t.id === reason.taskId));
   }
+}
+
+function notesSummary(task: Task | undefined): string {
+  const count = task?.handoffNote?.notes?.length ?? 0;
+  return `${task?.agent ?? 'The reviewer'} has ${String(count)} note${count === 1 ? '' : 's'} for you`;
 }
 
 function blockingSummary(task: Task | undefined): string {

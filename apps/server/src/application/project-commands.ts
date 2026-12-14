@@ -3,11 +3,13 @@ import type {
   ProjectFields,
   ProjectId,
   ProjectIssueSettings,
+  ProjectReview,
   ProjectView,
   ToolchainView,
   ToolServerView,
 } from '@agent-board/events';
 import { ChainPicker } from './new-cards.js';
+import { AgentCatalog } from './ports.js';
 import { ToolchainCatalog } from './toolchain-ports.js';
 import { toolchainViews } from './toolchains.js';
 import { ToolServerCatalog } from './tool-server-ports.js';
@@ -56,6 +58,14 @@ export class SetProjectToolchainsCommand {
   constructor(
     readonly projectId: ProjectId,
     readonly input: { readonly toolchains: readonly string[]; readonly buildPerTask: boolean },
+  ) {}
+}
+
+/** The user sets the review steps every new repo card of a project gets, and how strict they are. */
+export class SetProjectReviewCommand {
+  constructor(
+    readonly projectId: ProjectId,
+    readonly review: ProjectReview,
   ) {}
 }
 
@@ -146,6 +156,20 @@ export class SetProjectToolchainsHandler implements ICommandHandler<SetProjectTo
   async execute(command: SetProjectToolchainsCommand): Promise<ProjectView> {
     const known = (await this.toolchains.list()).map((file) => file.name);
     return this.projects.view(this.projects.setToolchains(command.projectId, command.input, known));
+  }
+}
+
+@CommandHandler(SetProjectReviewCommand)
+export class SetProjectReviewHandler implements ICommandHandler<SetProjectReviewCommand, ProjectView> {
+  constructor(
+    private readonly projects: Projects,
+    private readonly agents: AgentCatalog,
+  ) {}
+
+  /** Refuses a step whose agent is not one that reviews, as the agents' folders say now, before anything is recorded. */
+  async execute(command: SetProjectReviewCommand): Promise<ProjectView> {
+    const reviewers = new Set((await this.agents.list()).filter((a) => a.reviews === true).map((a) => a.name));
+    return this.projects.view(this.projects.setReview(command.projectId, command.review, reviewers));
   }
 }
 

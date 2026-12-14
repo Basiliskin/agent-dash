@@ -61,12 +61,16 @@ A repo on the user's machine that cards work on, with a name and a description i
 _Avoid_: Repo (the folder itself), workspace
 
 **Review steps**:
-A project's default list of review agents that every card in it gets after its work, such as the reviewer, security reviewer and design reviewer agents. The planner may propose more in a plan edit; it never removes one the project sets.
+A project's list of review agents that every new card in it gets after its work, in order, such as the reviewer, security reviewer and design reviewer agents. A card keeps the steps its project had when it was made. A plan edit may add more, or move one; it never cancels or splits one the project set.
 _Avoid_: Review (that word is reserved for the user's decision), review pipeline, gates
 
 **Review strictness**:
 How hard a project's review steps hold a card: Light (only proven bugs and security holes send work back), Normal (also a broken written project rule, a written design guide included) or Strict (as Normal, and every other note stops the card for the user's review rather than sending it back). Set once for the project, Normal unless changed, and a single review step may set its own.
 _Avoid_: Review level, severity, gate mode
+
+**Review note**:
+Something a review step at Strict thinks worth the user's time that is not a blocking finding, such as an unproven risk or a weaker design. Notes stop the card for the user's review; they never send the work back.
+_Avoid_: Warning, minor finding, suggestion
 
 **Toolchain**:
 What a project's agents need to use one language's tools, such as Rust: the programs they may run, the download caches and build folder they may write, the websites they may reach, and the install the board runs before a task starts. Each is a file kept with the board; a project turns on the toolchains it uses. It only ever adds named folders: everything else in the user's home folder stays closed.

@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import type { BoardEvent, ChainStep } from '@agent-board/events';
+import type { BoardEvent } from '@agent-board/events';
 import type { Card, Change, EventContext } from '../domain/card.js';
-import { makeTicketCards, ticketSpec, unblockedCards } from '../domain/ticket-cards.js';
+import { makeTicketCards, ticketSpec, unblockedCards, type NewChain } from '../domain/ticket-cards.js';
 import { Attachments } from './attachments.js';
 import { CardAccess } from './card-access.js';
 import { ChainPicker } from './new-cards.js';
@@ -34,14 +34,21 @@ export class TicketCards {
     });
   }
 
-  /** The chain of each card the card's last task proposed, from its template; none when it proposed none. */
-  chains(card: Card): Promise<ChainStep[][]> {
+  /**
+   * The chain of each card the card's last task proposed, from its template, with the project's review steps; none when
+   * it proposed none.
+   */
+  chains(card: Card): Promise<NewChain[]> {
     const proposed = card.cardsProposal?.cards ?? [];
-    return Promise.all(proposed.map((p) => this.picker.tasks(p.title, { template: p.template, agent: undefined })));
+    return Promise.all(
+      proposed.map(async (p) =>
+        this.picker.reviewed(await this.picker.tasks(p.title, { template: p.template, agent: undefined }), card),
+      ),
+    );
   }
 
   /** The proposed cards, each with the card's handoff notes attached as its spec, not yet saved. */
-  make(card: Card, chains: readonly (readonly ChainStep[])[], ctx: EventContext): Promise<Change[]> {
+  make(card: Card, chains: readonly NewChain[], ctx: EventContext): Promise<Change[]> {
     const bytes = new TextEncoder().encode(ticketSpec(card));
     const spec = { number: 1, name: SPEC_FILE, mediaType: 'text/markdown', bytes };
     return Promise.all(
