@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Prototype · Limit working cards per project</title>
+<link rel="stylesheet" href="../app/theme.css" />
+<link rel="stylesheet" href="../app/shell.css" />
+<link rel="stylesheet" href="../app/board.css" />
+<link rel="stylesheet" href="../app/projects/projects.css" />
+<style>
+  /* Only what the prototype adds: the variant bar, the simulate button, the limit section and the event log. */
+  body { margin: 0; background: var(--bg); }
+  .proto-bar {
+    position: fixed; inset: 0 0 auto 0; z-index: 50; height: 58px;
+    display: flex; gap: 6px; align-items: stretch; padding: 6px 10px;
+    background: var(--panel); border-bottom: 1px solid var(--line);
+    font: 13px/1.3 var(--sans); color: var(--ink);
+  }
+  .proto-bar .proto-q { align-self: center; color: var(--dim); margin-right: 8px; max-width: 220px; font-size: 12px; }
+  .proto-bar button {
+    display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px;
+    padding: 4px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel);
+    color: var(--ink); font: inherit; cursor: pointer; text-align: left;
+  }
+  .proto-bar button[aria-pressed='true'] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--panel)); }
+  .proto-bar button b { font-weight: 600; }
+  .proto-bar button small { color: var(--dim); font-size: 11.5px; }
+  .app-shell { height: calc(100vh - 58px); margin-top: 58px; }
+  .board-page { height: 100%; display: flex; flex-direction: column; }
+  .ui button.sim { border-style: dashed; color: var(--dim); }
+  .project-limit label { display: flex; gap: 8px; align-items: center; }
+  .project-limit input[type='number'] { width: 70px; }
+  .project-limit .saved { color: var(--ok); margin-left: 8px; }
+  .sidebar-capacity small { display: block; color: var(--dim); }
+  .proto-log { position: fixed; right: 14px; bottom: 14px; z-index: 40; font: 12px/1.4 var(--sans); color: var(--ink); }
+  .proto-log > button { padding: 5px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--dim); cursor: pointer; font: inherit; }
+  .proto-log ol {
+    position: absolute; right: 0; bottom: 34px; width: 460px; max-height: 50vh; overflow-y: auto; margin: 0;
+    padding: 10px 10px 10px 30px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+    box-shadow: 0 6px 24px rgba(0,0,0,.15); font-family: ui-monospace, monospace;
+  }
+  .proto-log li { margin: 2px 0; }
+  .proto-log li.new { color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="proto-bar" id="bar"></div>
+<div class="app-shell">
+  <aside class="sidebar" aria-label="Pages" id="sidebar"></aside>
+  <div class="app-main" id="main"></div>
+</div>
+<div class="proto-log" id="log"></div>
+
+<script>
+const SLOTS = 3;
+const VARIANTS = [
+  { n: 1, name: 'One running at a time', trade: 'simplest; cards in review don’t hold the project' },
+  { n: 2, name: 'One open until merged', trade: 'no PR conflicts; project idles while you review' },
+  { n: 3, name: 'A number per project', trade: 'most flexible; one more number to set' },
+];
+
+function freshState(v) {
+  const limit = (one, n) => (v === 3 ? n : one);
+  return {
+    page: 'board', project: 'all', selected: 'c3', pickedProject: 'p1', saved: false, logOpen: false, clock: 10,
+    projects: [
+      { id: 'p1', name: 'agent-dash', color: '#4f46e5', folder: '~/workspace/Projects/agent-dash', description: 'The Agent Board: a local board that runs Claude Code agents on cards.', limit: limit(true, 1) },
+      { id: 'p2', name: 'billing-api', color: '#0d9488', folder: '~/workspace/billing-api', description: 'Charges, refunds and Stripe webhooks.', limit: limit(false, 2) },
+      { id: 'p3', name: 'docs-site', color: '#d97706', folder: '~/workspace/docs-site', description: 'The public docs.', limit: limit(false, null) },
+      { id: 'p4', name: 'mobile-app', color: '#db2777', folder: '~/workspace/mobile-app', description: '', limit: limit(false, null) },
+    ],
+    cards: [
+      card('c1', 'p1', 'Phone layout for the Fleet page', 'running', ['done', 'running', 'pending'], { readyAt: 0, cost: 1.84, goal: 'The Fleet page is unusable on a phone: make its table a list of rows.' }),
+      card('c3', 'p1', 'Show cost per agent on the Stats page', 'ready', ['pending', 'pending', 'pending'], { readyAt: 1, goal: 'A table of spend per agent over the picked window.' }),
+      card('c4', 'p1', 'Retry a failed push with a fresh GitHub token, and tell the user in a toast when GitHub refuses it twice in a row instead of failing the card silently', 'ready', ['pending', 'pending', 'pending'], { readyAt: 3, goal: 'Pushes fail when the token expires mid-run.' }),
+      card('c9', 'p1', 'Dark mode for the Archive page', 'backlog', ['pending', 'pending', 'pending'], { goal: 'The Archive ignores the dark theme.' }),
+      card('c5', 'p2', 'Upgrade the Stripe SDK to v18', 'running', ['running', 'pending', 'pending'], { readyAt: 0, cost: 0.62, goal: 'v17 is deprecated.' }),
+      card('c6', 'p2', 'Add idempotency keys to POST /charges', 'ready', ['pending', 'pending', 'pending'], { readyAt: 2, goal: 'A retried request must not charge twice.' }),
+      card('c2', 'p2', 'Log webhook signature failures with the event id', 'needs_review', ['done', 'done', 'done'], { cost: 2.1, pr: true, goal: 'We cannot tell bad webhooks apart in the logs.' }),
+      card('c7', 'p3', 'Write the Toolchains help article', 'ready', ['pending', 'pending'], { readyAt: 4, goal: 'Explain what a toolchain is and how a project turns one on.' }),
+      card('c8', 'p3', 'Fix broken links on the Install page', 'done', ['done', 'done'], { cost: 0.4, pr: true, goal: 'Three links 404.' }),
+    ],
+    log: [],
+  };
+}
+function card(id, project, title, column, statuses, extra) {
+  const agents = statuses.length === 2 ? ['builder', 'reviewer'] : ['builder', 'reviewer', 'checker'];
+  return { id, project, title, column, chain: statuses.map((s, i) => ({ agent: agents[i], status: s })), cost: 0, pr: false, merged: false, ...extra };
+}
+
+let v = Number(location.hash.slice(1)) || 1;
+if (v < 1 || v > 3) v = 1;
+const states = {};
+function S() {
+  if (!states[v]) { states[v] = freshState(v); schedule(states[v], true); }
+  return states[v];
+}
+
+/* ---------- the rule each variant tries ---------- */
+function holds(s, c) {
+  if (v === 2) return c.column === 'running' || c.column === 'needs_review' || (c.column === 'done' && c.pr && !c.merged);
+  return c.column === 'running';
+}
+function cap(p) {
+  if (v === 3) return p.limit == null || p.limit === '' ? Infinity : Number(p.limit);
+  return p.limit ? 1 : Infinity;
+}
+function proj(s, id) { return s.projects.find((p) => p.id === id); }
+function holders(s, pid) { return s.cards.filter((c) => c.project === pid && holds(s, c)); }
+function runningCount(s) { return s.cards.filter((c) => c.column === 'running').length; }
+function readyQueue(s) { return s.cards.filter((c) => c.column === 'ready').sort((a, b) => a.readyAt - b.readyAt); }
+
+/** Why a Ready card waits: its project, or a slot. */
+function waitReason(s, c) {
+  const p = proj(s, c.project);
+  const h = holders(s, c.project);
+  if (h.length >= cap(p)) return { kind: 'project', p, h };
+  return { kind: 'slot' };
+}
+
+function log(s, text, quiet) { s.log.push({ text, at: ++s.clock, quiet }); }
+
+/** The scheduler: start Ready cards in order while slots are free, skipping a card whose project is full. */
+function schedule(s, quiet) {
+  for (const c of readyQueue(s)) {
+    if (runningCount(s) >= SLOTS) break;
+    const w = waitReason(s, c);
+    if (w.kind === 'project') {
+      if (!c.loggedWait) log(s, `card.waits_for_project  ${c.title.slice(0, 40)} (${w.p.name} ${w.h.length}/${cap(w.p)})`, quiet);
+      c.loggedWait = true;
+      continue;
+    }
+    c.column = 'running';
+    c.chain[0].status = 'running';
+    c.loggedWait = false;
+    log(s, `task.started  ${c.chain[0].agent} on ${c.title.slice(0, 40)}`, quiet);
+  }
+}
+
+/* ---------- actions ---------- */
+function act(id, kind) {
+  const s = S();
+  const c = s.cards.find((x) => x.id === id);
+  if (kind === 'ready') { c.column = 'ready'; c.readyAt = ++s.clock; log(s, `card.moved_to_ready  ${c.title.slice(0, 40)}`); }
+  if (kind === 'finish') {
+    c.chain.forEach((t) => (t.status = 'done'));
+    c.column = 'needs_review'; c.pr = true; c.cost += 1.2;
+    log(s, `chain.finished  ${c.title.slice(0, 40)} → Needs review`);
+  }
+  if (kind === 'approve') { c.column = 'done'; log(s, `card.approved  ${c.title.slice(0, 40)} · pull request opened`); }
+  if (kind === 'merge') { c.merged = true; log(s, `pull_request.merged  ${c.title.slice(0, 40)}`); }
+  if (kind === 'archive') { s.cards = s.cards.filter((x) => x !== c); log(s, `card.archived  ${c.title.slice(0, 40)}`); }
+  schedule(s);
+  render();
+}
+
+/* ---------- rendering ---------- */
+const esc = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
+const money = (n) => (n ? `$${n.toFixed(2)}` : '—');
+
+function groupOf(c) {
+  if (c.column === 'done') return c.pr && !c.merged ? 'to_merge' : 'done';
+  return c.column;
+}
+const GROUPS = [['needs_review', 'Needs review'], ['running', 'Running'], ['ready', 'Ready'], ['backlog', 'Backlog'], ['to_merge', 'To merge'], ['done', 'Done']];
+
+function limitWords(p) {
+  const n = cap(p);
+  if (n === Infinity) return '';
+  if (v === 2) return 'one open card at a time';
+  return n === 1 ? 'one card at a time' : `${n} cards at a time`;
+}
+
+function badges(s, c) {
+  const out = [];
+  if (c.column === 'needs_review') out.push(['Ready to approve', 'ok']);
+  if (c.column === 'ready') {
+    const w = waitReason(s, c);
+    if (w.kind === 'project') out.push([v === 3 ? `Project full ${w.h.length}/${cap(w.p)}` : 'Project busy', 'warn']);
+    else {
+      const line = readyQueue(s).filter((x) => waitReason(s, x).kind === 'slot');
+      out.push([`#${line.indexOf(c) + 1} in line`, 'info']);
+    }
+  }
+  if (c.pr) out.push([c.merged ? 'Merged' : 'Pull request', 'quiet']);
+  return out;
+}
+
+function waitLine(s, c) {
+  if (c.column !== 'ready') return '';
+  const w = waitReason(s, c);
+  if (w.kind !== 'project') return '';
+  const first = w.h[0];
+  const until = v === 2 ? (first.column === 'running' ? 'is merged' : first.column === 'needs_review' ? 'is approved and merged' : 'is merged') : 'finishes';
+  if (v === 3 && w.h.length > 1) return `${w.p.name} runs ${limitWords(w.p)}: starts when one of its ${w.h.length} running cards finishes.`;
+  return `${w.p.name} runs ${limitWords(w.p)}: starts when “${first.title}” ${until}.`;
+}
+
+function tile(s, c) {
+  const p = proj(s, c.project);
+  const tone = c.column === 'needs_review' ? ' tone-ok' : '';
+  const why = waitLine(s, c);
+  let action = '';
+  if (c.column === 'backlog') action = `<button class="primary" data-act="ready" data-id="${c.id}">Move to Ready</button>`;
+  if (c.column === 'running') action = `<button class="sim" data-act="finish" data-id="${c.id}" title="Prototype only: pretend the chain finished">▸ Simulate: chain finishes</button>`;
+  if (c.column === 'needs_review') action = `<button class="primary" data-act="approve" data-id="${c.id}">Approve</button>`;
+  if (groupOf(c) === 'to_merge') action = `<button class="primary" data-act="merge" data-id="${c.id}">Merge PR</button>`;
+  if (groupOf(c) === 'done') action = `<button data-act="archive" data-id="${c.id}">Archive</button>`;
+  return `<article class="tile tinted${tone}${s.selected === c.id ? ' selected' : ''}" style="--pc:${p.color}" data-select="${c.id}">
+    <div class="tile-top">${badges(s, c).map(([t, tn]) => `<span class="chip tone-${tn}">${esc(t)}</span>`).join('')}
+      <span class="project-pill tile-project" style="--pc:${p.color}" title="Project ${esc(p.name)}">${esc(p.name)}</span></div>
+    <h3 class="tile-title">${esc(c.title)}</h3>
+    ${why ? `<p class="tile-why">${esc(why)}</p>` : ''}
+    ${c.column === 'running' ? `<p class="tile-now">${esc(c.chain.find((t) => t.status === 'running').agent)} is working</p>` : ''}
+    <div class="tile-foot"><span class="pips">${c.chain.map((t) => `<span class="pip ${t.status}" title="${t.agent}: ${t.status}">${t.agent[0].toUpperCase()}</span>`).join('')}</span>
+      <span class="tile-facts">${money(c.cost)} · ${c.column === 'running' ? '3m ago' : '1h ago'}</span></div>
+    ${action ? `<div class="tile-actions">${action}</div>` : ''}
+  </article>`;
+}
+
+function detail(s) {
+  const c = s.cards.find((x) => x.id === s.selected);
+  if (!c) return '';
+  const p = proj(s, c.project);
+  const why = waitLine(s, c);
+  const colLabel = { backlog: 'Backlog', ready: 'Ready', running: 'Running', needs_review: 'Needs review', done: 'Done' }[c.column];
+  return `<aside class="detail" aria-label="Selected card">
+    <div class="detail-top"><span class="chip">${colLabel}</span> <span class="project-pill" style="--pc:${p.color}">${esc(p.name)}</span></div>
+    <h2>${esc(c.title)}</h2>
+    <p class="detail-goal">${esc(c.goal)}</p>
+    ${why ? `<div class="detail-review tone-warn"><strong>Waits for its project</strong> ${esc(why)} <a href="#${v}" data-goto-project="${p.id}">Change the limit</a></div>` : ''}
+    <ol class="detail-chain">${c.chain.map((t) => `<li class="step ${t.status}"><span class="step-agent">${t.agent}</span> <span class="dim">· ${t.status}</span></li>`).join('')}</ol>
+    <p class="detail-facts">${money(c.cost)} spent · updated 1h ago</p>
+  </aside>`;
+}
+
+function boardPage(s) {
+  const cards = s.cards.filter((c) => s.project === 'all' || c.project === s.project);
+  const filters = [['Needs you', cards.filter((c) => c.column === 'needs_review').length], ['Running', cards.filter((c) => c.column === 'running').length], ['Queued', cards.filter((c) => c.column === 'ready' || c.column === 'backlog').length], ['To merge', cards.filter((c) => groupOf(c) === 'to_merge').length], ['Done', cards.filter((c) => groupOf(c) === 'done').length], ['All', cards.length]];
+  const groups = GROUPS.map(([id, label]) => [id, label, cards.filter((c) => groupOf(c) === id)]).filter((g) => g[2].length);
+  return `<div class="ui board-page">
+    <header class="board-header"><nav class="filters" aria-label="Filter">${filters.map(([l, n]) => `<a href="#${v}" ${l === 'All' ? 'aria-current="page"' : ''}>${l} <span>${n}</span></a>`).join('')}</nav>
+      <button type="button" class="jump-button">Jump ⌘K</button><button type="button" class="primary">+ New card</button></header>
+    <main class="board-split"><div class="board-list">
+      ${groups.map(([id, label, list]) => `<section><h2 class="group-heading">${label} <span>${list.length}</span></h2>${list.map((c) => tile(s, c)).join('')}</section>`).join('')}
+      ${groups.length ? '' : '<p class="empty">Nothing here.</p>'}
+    </div>${detail(s)}</main></div>`;
+}
+
+function limitSection(s, p) {
+  const saved = s.saved ? '<span class="saved">Saved</span>' : '';
+  if (v === 3) {
+    return `<section class="project-review project-limit"><h2>Cards at once</h2>
+      <p class="hint">How many of this project's cards may run at the same time. A Ready card past it waits, and the next card of another project starts in its place. Empty: only the board's limit of ${SLOTS}.</p>
+      <label>At most <input type="number" min="1" max="${SLOTS}" id="limit-n" value="${p.limit ?? ''}" placeholder="—"> running at once</label>
+      <p class="dim">Cards waiting on you, in review or to merge don't count.</p>
+      <div><button type="button" id="save-limit">Save</button>${saved}</div></section>`;
+  }
+  const text = v === 1
+    ? ['One card at a time', 'While one of this project\'s cards is running, its other Ready cards wait, and the next card of another project starts in their place. A card waiting on you, in review or to merge does not hold the project.']
+    : ['One card at a time, until merged', 'Once one of this project\'s cards starts, its other Ready cards wait until that card\'s pull request is merged, or it is put away. Its pull requests never conflict with each other, but the project waits while you review.'];
+  return `<section class="project-review project-limit"><h2>Cards at once</h2>
+    <p class="hint">${text[1]}</p>
+    <label><input type="checkbox" id="limit-on" ${p.limit ? 'checked' : ''}> ${text[0]}</label>
+    <div><button type="button" id="save-limit">Save</button>${saved}</div></section>`;
+}
+
+function projectsPage(s) {
+  const p = proj(s, s.pickedProject);
+  const line = (x) => `${s.cards.filter((c) => c.project === x.id).length} cards on the board${limitWords(x) ? ' · ' + limitWords(x) : ''}`;
+  return `<main class="ui projects-page">
+    <header class="projects-head"><h1>Projects</h1><span class="dim">4 projects</span></header>
+    <div class="projects-split">
+      <nav class="projects-rail">${s.projects.map((x) => `<button type="button" class="${x.id === p.id ? 'on' : ''}" data-pick-project="${x.id}"><b><i class="project-dot" style="background:${x.color}" aria-hidden></i> ${esc(x.name)}</b><small>${esc(line(x))}</small></button>`).join('')}
+        <button type="button"><b>+ New project</b></button></nav>
+      <section class="projects-pane">
+        <form class="project-form" onsubmit="return false"><h2>${esc(p.name)}</h2><p class="dim">${esc(line(p))}</p>
+          <label class="project-field"><span>Name</span><input value="${esc(p.name)}"></label>
+          <label class="project-field"><span>Description</span><textarea rows="3">${esc(p.description)}</textarea><small class="hint">Shown on the board and given to every agent working on this project.</small></label>
+          <label class="project-field"><span>Folder</span><input value="${esc(p.folder)}"></label>
+          <div class="project-actions"><button type="button" class="primary">Save</button><button type="button">Archive</button></div>
+        </form>
+        ${limitSection(s, p)}
+        <section class="project-review"><h2>Review steps</h2><p class="hint">Added after the work on every new repo card in this project, in this order.</p><ol><li><span>reviewer</span></li><li><span>security-reviewer</span></li></ol></section>
+      </section>
+    </div></main>`;
+}
+
+function sidebar(s) {
+  const counts = (id) => s.cards.filter((c) => id === 'all' || c.project === id).length;
+  const items = [{ value: 'all', label: 'All projects' }, ...s.projects.map((p) => ({ value: p.id, label: p.name, color: p.color }))];
+  const pages = [['board', 'Board', '▦'], ['archive', 'Archive', '▭'], ['projects', 'Projects', '▤'], ['fleet', 'Fleet', '⚙'], ['stats', 'Stats', '▥'], ['agents', 'Agents', '◉'], ['schedules', 'Schedules', '⏱'], ['settings', 'Settings', '⚒'], ['help', 'Help', '?']];
+  const full = s.projects.filter((p) => cap(p) !== Infinity).map((p) => `${p.name} ${holders(s, p.id).length} of ${cap(p)}${v === 2 ? ' open' : ''}`);
+  return `<div class="sidebar-top"><strong class="brand">Agent Board</strong><button type="button" class="sidebar-toggle">«</button></div>
+    <nav class="sidebar-projects" aria-label="Projects"><span class="sidebar-heading">Projects</span>
+      ${items.map((p) => `<button type="button" class="${p.value === s.project ? 'on' : ''}" data-filter-project="${p.value}"><i class="project-dot${p.color ? '' : ' all'}" ${p.color ? `style="background:${p.color}"` : ''} aria-hidden></i><span class="sidebar-label">${esc(p.label)}</span><span class="sidebar-count">${counts(p.value)}</span></button>`).join('')}
+    </nav>
+    <nav class="sidebar-nav">${pages.map(([id, label, icon]) => `<a href="#${v}" data-page="${id}" class="${id === s.page ? 'on' : ''}"><span class="sidebar-icon" aria-hidden>${icon}</span><span class="sidebar-label">${label}</span></a>`).join('')}</nav>
+    <div class="sidebar-foot"><a href="#${v}" class="sidebar-capacity">Running ${runningCount(s)} of ${SLOTS} · plan usage 41%${full.length ? `<small>${esc(full.join(' · '))}</small>` : ''}</a></div>`;
+}
+
+function bar() {
+  return `<span class="proto-q">How should a project limit its working cards?</span>` + VARIANTS.map((x) => `<button type="button" data-variant="${x.n}" aria-pressed="${x.n === v}"><b>${x.n} · ${x.name}</b><small>${x.trade}</small></button>`).join('') +
+    `<button type="button" data-reset><b>↺ Reset</b><small>this variant's cards</small></button>`;
+}
+
+function logDrawer(s) {
+  return `<button type="button" data-log>Event log (${s.log.length}) ${s.logOpen ? '▾' : '▸'}</button>` +
+    (s.logOpen ? `<ol>${s.log.map((e) => `<li class="${e.quiet ? '' : 'new'}">${esc(e.text)}</li>`).join('') || '<li>Nothing yet.</li>'}</ol>` : '');
+}
+
+function render() {
+  const s = S();
+  document.getElementById('bar').innerHTML = bar();
+  document.getElementById('sidebar').innerHTML = sidebar(s);
+  document.getElementById('main').innerHTML = s.page === 'projects' ? projectsPage(s) : boardPage(s);
+  document.getElementById('log').innerHTML = logDrawer(s);
+}
+
+function setVariant(n) { v = n; history.replaceState(null, '', `#${n}`); render(); }
+
+document.addEventListener('click', (e) => {
+  const s = S();
+  const t = e.target.closest('[data-act],[data-select],[data-variant],[data-page],[data-filter-project],[data-pick-project],[data-goto-project],[data-log],[data-reset],#save-limit');
+  if (!t) return;
+  if (t.dataset.act) { e.stopPropagation(); act(t.dataset.id, t.dataset.act); return; }
+  if (t.dataset.variant) return setVariant(Number(t.dataset.variant));
+  if ('reset' in t.dataset) { delete states[v]; return render(); }
+  if ('log' in t.dataset) { s.logOpen = !s.logOpen; return render(); }
+  e.preventDefault();
+  if (t.dataset.select) s.selected = t.dataset.select;
+  if (t.dataset.page) { if (['board', 'projects'].includes(t.dataset.page)) s.page = t.dataset.page; }
+  if (t.dataset.filterProject) { s.project = t.dataset.filterProject; s.page = 'board'; }
+  if (t.dataset.pickProject) { s.pickedProject = t.dataset.pickProject; s.saved = false; }
+  if (t.dataset.gotoProject) { s.page = 'projects'; s.pickedProject = t.dataset.gotoProject; s.saved = false; }
+  if (t.id === 'save-limit') {
+    const p = proj(s, s.pickedProject);
+    if (v === 3) { const val = document.getElementById('limit-n').value; p.limit = val === '' ? null : Math.max(1, Number(val)); }
+    else p.limit = document.getElementById('limit-on').checked;
+    log(s, `project.limit_set  ${p.name} → ${limitWords(p) || 'no limit'}`);
+    s.cards.forEach((c) => (c.loggedWait = false));
+    schedule(s);
+    s.saved = true;
+  }
+  render();
+});
+document.addEventListener('keydown', (e) => {
+  if (e.target.closest && e.target.closest('input, textarea, select')) return;
+  const n = Number(e.key);
+  if (n >= 1 && n <= VARIANTS.length) setVariant(n);
+});
+window.addEventListener('hashchange', () => { const n = Number(location.hash.slice(1)); if (n >= 1 && n <= 3 && n !== v) { v = n; render(); } });
+render();
+</script>
+</body>
+</html>
