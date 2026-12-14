@@ -20,6 +20,7 @@ describe(ScryptSecretBox.name, () => {
     expect(await box.open({ ...sealed, n: 2 ** 18 }, 'correct horse battery')).toBeUndefined();
     expect(await box.open({ ...sealed, r: 9 }, 'correct horse battery')).toBeUndefined();
     expect(await box.open({ ...sealed, p: 2 }, 'correct horse battery')).toBeUndefined();
+    expect(await box.open({ ...sealed, n: 3 }, 'correct horse battery')).toBeUndefined();
   });
 
   it('uses a slow cost unless told otherwise, and says when scrypt itself fails', async () => {

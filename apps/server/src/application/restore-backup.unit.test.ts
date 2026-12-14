@@ -170,6 +170,24 @@ describe('restoring a webhook secret', () => {
     expect(t.log.events.map((e) => e.type)).toEqual(['board.restored']);
   });
 
+  it('is restored when only a schedule of the same name failed', async () => {
+    const t = backupApp();
+    await t.webhooks.save('sentry', { title: 'Look', goal: 'Look into it', work: 'general' });
+    t.webhooks.secrets.set('sentry', 'this-mac-secret');
+    const file = {
+      ...LOCKED,
+      webhooks: [],
+      schedules: [{ name: 'sentry', fields: { cron: '0 3 * * *', title: 'A', goal: 'A', work: 'general' as const } }],
+    };
+    t.bus.refuse.set(SaveScheduleCommand.name, 'bad cron');
+    const result = await t.restore.execute(
+      new RestoreBackupCommand(file, PASS, [{ key: 'schedule:sentry' }, { key: 'webhook-secret:sentry' }]),
+    );
+    expect(t.webhooks.secrets.get('sentry')).toBe('old-sentry-secret');
+    expect(result.failed).toEqual([{ name: 'sentry', reason: 'bad cron' }]);
+    expect(result.restored).toEqual(['sentry’s webhook secret']);
+  });
+
   it('is refused when its webhook is not on the board as the step runs', async () => {
     const t = backupApp();
     // The bus records the webhook's command without making its file, as when the file write is lost.

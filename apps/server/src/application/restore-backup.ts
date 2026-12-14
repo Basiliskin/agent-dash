@@ -142,14 +142,17 @@ export class RestoreBackupHandler implements ICommandHandler<RestoreBackupComman
     const plan = restorePlan(opened, takes);
     const done: RestoreStep[] = [];
     const failed = [...plan.refused];
+    // Webhooks whose own step failed, by name: a schedule or project of the same name is another thing.
+    const failedWebhooks = new Set<string>();
     for (const step of plan.steps) {
       try {
-        if (step.kind === 'webhook-secret' && failed.some((f) => f.name === step.webhook)) {
+        if (step.kind === 'webhook-secret' && failedWebhooks.has(step.webhook)) {
           throw new Error('its webhook was not restored');
         }
         await this.steps.make(step);
         done.push(step);
       } catch (error) {
+        if (step.kind === 'webhook') failedWebhooks.add(step.name);
         failed.push({ name: step.name, reason: (error as Error).message });
       }
     }

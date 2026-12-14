@@ -92,6 +92,20 @@ describe(BackupController.name, () => {
     expect(readFileSync(envFile, 'utf8')).toBe("# mine\nATLASSIAN_TOKEN='tok-1'\n");
   });
 
+  it('refuses with a reason a backup whose secrets ask for a cost scrypt cannot take', async () => {
+    const secrets = { kdf: 'scrypt', n: 3, r: 1, p: 1, salt: 'AAAA', iv: 'AAAA', tag: 'AAAA', data: 'AAAA' };
+    const file = { format: 'agent-board-backup', version: 1, madeAt: 'x', secrets };
+    const answer = await fetch(`${booted.url}/restore/preview`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ file, passphrase: 'whatever123' }),
+    });
+    expect(answer.status).toBe(409);
+    expect(((await answer.json()) as { message: string }).message).toBe(
+      'secrets.n must be a power of two, as scrypt needs',
+    );
+  });
+
   it('refuses a body that is not shaped as the page sends it', async () => {
     expect((await post(booted.url, '/backup', [])).status).toBe(400);
     expect((await post(booted.url, '/backup', { picks: 'all' })).status).toBe(400);

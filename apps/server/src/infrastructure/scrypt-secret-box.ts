@@ -41,8 +41,9 @@ export class ScryptSecretBox extends SecretBox {
     const { n, r, p } = sealed;
     if (n > MOST.n || r > MOST.r || p > MOST.p) return undefined;
     const bytes = (text: string) => Buffer.from(text, 'base64');
-    const key = await deriveKey(passphrase, bytes(sealed.salt), { n, r, p });
     try {
+      // A cost scrypt cannot take, from a file made elsewhere, opens nothing rather than failing the request.
+      const key = await deriveKey(passphrase, bytes(sealed.salt), { n, r, p });
       const decipher = createDecipheriv(CIPHER, key, bytes(sealed.iv));
       decipher.setAuthTag(bytes(sealed.tag));
       return Buffer.concat([decipher.update(bytes(sealed.data)), decipher.final()]).toString('utf8');

@@ -152,6 +152,9 @@ function sealed(value: unknown): SealedSecrets {
   };
   const part = (key: 'salt' | 'iv' | 'tag' | 'data') => text(v[key], `secrets.${key}`);
   const out = { n: whole('n'), r: whole('r'), p: whole('p') };
+  if (out.n < 2 || !Number.isInteger(Math.log2(out.n))) {
+    throw new DomainError('secrets.n must be a power of two, as scrypt needs');
+  }
   return { kdf: 'scrypt', ...out, salt: part('salt'), iv: part('iv'), tag: part('tag'), data: part('data') };
 }
 
