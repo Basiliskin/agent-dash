@@ -611,3 +611,87 @@
     animation: none;
   }
 }
+
+/*
+ * A phone: the title beside the back arrow, the actions on full-width rows below it, Send back's box in the page
+ * rather than over it, and the rail and the tabs scrolling sideways. The width is PHONE_QUERY in lib/board.ts. It
+ * comes last in the file, so it wins over the rules for every width that have the same selectors.
+ */
+@media (max-width: 640px) {
+  .card-page {
+    overflow-wrap: anywhere;
+  }
+
+  .card-head {
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 12px;
+  }
+
+  .card-back {
+    padding: 2px 4px;
+    line-height: 1.6;
+  }
+
+  .card-head-title {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .card-actions {
+    flex-basis: 100%;
+  }
+
+  .card-page .card-actions button {
+    min-height: 40px;
+  }
+
+  .send-back {
+    position: static;
+    width: 100%;
+    flex-basis: 100%;
+    box-shadow: none;
+  }
+
+  .card-page .card-rail button {
+    flex: none;
+    max-width: 70vw;
+  }
+
+  .card-pane {
+    padding: 12px 12px 48px;
+  }
+
+  .tabs {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .card-page .tabs button {
+    flex: none;
+    min-height: 40px;
+    white-space: nowrap;
+  }
+
+  .card-page .session-filters input {
+    flex: 1 0 100%;
+    width: auto;
+    margin-left: 0;
+  }
+
+  .trace {
+    display: block;
+    overflow-x: auto;
+  }
+
+  .handoff div {
+    grid-template-columns: 64px minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  /* The page scrolls under the sidebar's bar here, which would cover the pinned turn. */
+  .session-turns .turn.latest {
+    position: static;
+    max-height: none;
+  }
+}

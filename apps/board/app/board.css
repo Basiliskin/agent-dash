@@ -1,4 +1,7 @@
-/* The Board page: a bar of filters, the card list grouped by column, and the selected card beside it. */
+/*
+ * The Board page: a bar of filters, the card list grouped by column, and the selected card beside it. On a phone the
+ * filters are tabs, the list takes the full width, and a tapped card opens as a full-screen sheet.
+ */
 .board-page {
   display: flex;
   flex-direction: column;
@@ -27,11 +30,20 @@
   gap: 6px;
 }
 
-.board-header .filters button {
+.board-header .filters a {
+  padding: 5px 11px;
+  border: 1px solid var(--line);
   border-radius: 999px;
+  background: var(--panel);
+  color: var(--ink);
+  text-decoration: none;
 }
 
-.board-header .filters button[aria-pressed='true'] {
+.board-header .filters a:hover {
+  border-color: var(--dim);
+}
+
+.board-header .filters a[aria-current='page'] {
   background: var(--ink);
   color: var(--bg);
   border-color: var(--ink);
@@ -712,5 +724,135 @@
 
   .board-header .jump-button {
     margin-left: 0;
+  }
+}
+
+/*
+ * A phone: the filters are tabs in one row under Search and New card, scrolling sideways; the list takes the full
+ * width; the selected card shows only when tapped, as a sheet over the whole screen with its own back button.
+ * The width is PHONE_QUERY in lib/board.ts.
+ */
+@media (max-width: 640px) {
+  .board-header {
+    gap: 8px;
+    padding: 8px 12px 0;
+  }
+
+  .board-header .jump-button {
+    flex: 1;
+    min-height: 40px;
+    text-align: left;
+    color: var(--dim);
+  }
+
+  .board-header .jump-button kbd {
+    display: none;
+  }
+
+  .board-header > .primary {
+    min-height: 40px;
+  }
+
+  .board-header .filters {
+    order: 1;
+    flex: 1 0 100%;
+    flex-wrap: nowrap;
+    gap: 0;
+    margin: 0 -12px;
+    padding: 0 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .board-header .filters::-webkit-scrollbar {
+    display: none;
+  }
+
+  .board-header .filters a,
+  .board-header .filters a[aria-current='page'] {
+    flex: none;
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 10px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    background: none;
+    color: var(--dim);
+    white-space: nowrap;
+  }
+
+  .board-header .filters a[aria-current='page'] {
+    border-bottom-color: var(--accent);
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  .board-list {
+    padding: 0 12px 32px;
+  }
+
+  .group-heading {
+    margin-top: 14px;
+  }
+
+  .ui .group-heading .group-switch button {
+    padding: 5px 10px;
+  }
+
+  .tile {
+    gap: 8px;
+  }
+
+  .ui .tile button {
+    min-height: 36px;
+    padding: 6px 12px;
+  }
+
+  .detail:not(.sheet) {
+    display: none;
+  }
+
+  .detail.sheet {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    padding: 0 16px 32px;
+    border: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    overflow-wrap: anywhere;
+  }
+
+  .detail.sheet .detail-top {
+    justify-content: flex-start;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    gap: 10px;
+    margin: 0 -16px;
+    padding: 8px 16px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .detail.sheet .detail-top a {
+    margin-left: auto;
+    padding: 8px 0;
+  }
+
+  .ui .detail-back {
+    min-height: 40px;
+    font-weight: 600;
+  }
+
+  .detail-actions .row,
+  .detail-actions.row {
+    flex-wrap: wrap;
+  }
+
+  .ui .detail-actions button {
+    min-height: 40px;
   }
 }

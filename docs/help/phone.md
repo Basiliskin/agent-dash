@@ -2,7 +2,7 @@
 title: Use the board from your phone
 group: Set up
 order: 35
-pages: settings
+pages: settings, board
 ---
 
 The board stays on your Mac. A phone reaches it over a private network you run, such as Tailscale, set up below, and never over the open internet. Remote access is off until you turn it on. Until then, only the Mac itself can use the board.
@@ -130,6 +130,13 @@ Tailscale makes a private network between your own devices, called a tailnet. Th
 6. **Keep the Mac awake.** In System Settings, under Battery (or Energy), turn on preventing automatic sleep when the display is off, for when it is on power. Or run `sudo pmset -c sleep 0`. A laptop with its lid closed still sleeps, unless it has an external display attached.
 7. **Keep the phone on the tailnet.** On Android, turn on Always-on VPN for Tailscale, usually under Settings → Network → VPN, then the gear next to Tailscale. Set the Tailscale app's battery use to Unrestricted, so the phone does not stop it in the background. Menu names vary from phone to phone.
 8. **Open `https://my-mac.example-tailnet.ts.net/` on the phone** and log in.
+
+## On the phone
+
+- **Add it to your home screen** to open the board like an app, without the browser's bars. On an iPhone, tap Share, then **Add to Home Screen**. On Android, open the browser's menu and tap **Add to Home screen** or **Install app**. The board still needs your Mac: nothing works offline.
+- **Menu**, at the top of every page, opens the projects, the pages, help and the rest of the sidebar.
+- **The Board** shows its filters as tabs across the top, each with its count; swipe them sideways to see them all. Each tab is a link, so you can bookmark one. Tap a card to open it over the whole screen, with the same buttons as the panel beside the list on the Mac: answer its questions, use a suggested reply, **Approve** or send it back. **← Board**, or your phone's own back, takes you back to the list. **Open card ↗** opens the card's page, which works on the phone too.
+- The Agents, Schedules and Projects pages, the **New card** form and changing a card's chain are still made for the Mac.
 
 ## When it does not work
 

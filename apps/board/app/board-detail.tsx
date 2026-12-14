@@ -27,18 +27,20 @@ interface DetailProps {
   readonly now: Date;
   /** Runs the panel's buttons, shared with the page, so one call runs at a time and says it is working. */
   readonly server: ServerAction;
+  /** On a phone, where the panel is a full-screen sheet over the list: closes it, back to the list. */
+  readonly onBack?: (() => void) | undefined;
 }
 
-/** The selected card beside the list: its goal, why it waits, its chain with what each task did, and its actions. */
-export function BoardDetail({ tile, now, server }: DetailProps): ReactElement {
+/**
+ * The selected card beside the list, or over it as a full-screen sheet on a phone: its goal, why it waits, its chain
+ * with what each task did, and its actions.
+ */
+export function BoardDetail({ tile, now, server, onBack }: DetailProps): ReactElement {
   const card = useCardDetail(tile);
   const tone = cardTone(tile);
   return (
-    <aside className="detail" aria-label="Selected card">
-      <div className="detail-top">
-        <span className={`chip${tone ? ` tone-${tone}` : ''}`}>{columnLabel(tile.column)}</span>
-        <Link href={`/cards/${tile.id}`}>Open card ↗</Link>
-      </div>
+    <aside className={`detail${onBack ? ' sheet' : ''}`} aria-label="Selected card">
+      <DetailTop tile={tile} onBack={onBack} />
       <h2>{tile.title}</h2>
       {card && <p className="detail-goal">{card.goal}</p>}
       {card && <AttachmentList cardId={card.id} attachments={goalAttachments(card.attachments)} />}
@@ -64,6 +66,22 @@ export function BoardDetail({ tile, now, server }: DetailProps): ReactElement {
       <SuggestedReplies card={tile} />
       {card && <DetailActions key={card.id} card={card} server={server} />}
     </aside>
+  );
+}
+
+/** The card's column and a link to its page, with the sheet's back button on a phone. */
+function DetailTop({ tile, onBack }: { readonly tile: CardTileView; readonly onBack?: (() => void) | undefined }) {
+  const tone = cardTone(tile);
+  return (
+    <div className="detail-top">
+      {onBack && (
+        <button type="button" className="detail-back" onClick={onBack}>
+          ← Board
+        </button>
+      )}
+      <span className={`chip${tone ? ` tone-${tone}` : ''}`}>{columnLabel(tile.column)}</span>
+      <Link href={`/cards/${tile.id}`}>Open card ↗</Link>
+    </div>
   );
 }
 

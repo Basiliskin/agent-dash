@@ -614,3 +614,26 @@ body {
 .ui .chain-editor .error {
   margin: 0;
 }
+
+/*
+ * A phone: fields at 16px, so the phone does not zoom in when one is tapped, and rows of buttons that wrap. The width
+ * is PHONE_QUERY in lib/board.ts.
+ */
+@media (max-width: 640px) {
+  .ui input,
+  .ui textarea,
+  .ui select {
+    font-size: 16px;
+  }
+
+  .checkpoint .row,
+  .questions .row {
+    flex-wrap: wrap;
+  }
+
+  .ui .checkpoint button,
+  .ui .questions button,
+  .ui .replies button {
+    min-height: 40px;
+  }
+}
