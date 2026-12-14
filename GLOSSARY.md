@@ -34,6 +34,18 @@ _Avoid_: Tool server (that one the board gives to agents), remote control
 The agent that checks a card's work before the user's review. A blocking finding stops the card so the work goes back to the agent that made it; other findings are only reported.
 _Avoid_: Review (that word is reserved for the user's decision)
 
+**Security reviewer agent**:
+An optional agent that checks a card's work for security holes only, such as leaked secrets, missing access checks or unsafe input, before the user's review. It sits beside the scanners in a project's CI and does not replace them. Like the reviewer agent, only a finding it can prove is blocking.
+_Avoid_: Security scan (that is the CI's automatic check), pentester
+
+**Product reviewer agent**:
+An optional agent that checks a card's plan before it is built: that it solves the card's goal for the people who will use it, and what they do next. It changes no files.
+_Avoid_: Product owner, PM agent, griller (that one asks the user questions)
+
+**Design reviewer agent**:
+An optional agent that looks at a card's finished screens and checks they fit the app's own look and are easy to use. It changes no files. Unlike the checker agent, it judges the design, not whether the page is broken.
+_Avoid_: UX agent, designer, checker
+
 **Auditor agent**:
 The agent that reviews a whole project, not one card's work, for bugs, weak designs and copied code, and proposes a card for each finding it can prove, at most five a run. Its cards wait in Backlog until the user moves them. It changes no files.
 _Avoid_: Scanner, linter, guardrails auditor (that one looks only for unchecked rules)
@@ -47,6 +59,22 @@ _Avoid_: Critical issue, error
 **Project**:
 A repo on the user's machine that cards work on, with a name and a description its agents are told, and a colour that tints its cards: worked out from the project until the user picks one. Projects are archived, never deleted. The sidebar's project list narrows the Board, Archive, Fleet, Stats and Schedules to one project.
 _Avoid_: Repo (the folder itself), workspace
+
+**Review steps**:
+A project's default list of review agents that every card in it gets after its work, such as the reviewer, security reviewer and design reviewer agents. The planner may propose more in a plan edit; it never removes one the project sets.
+_Avoid_: Review (that word is reserved for the user's decision), review pipeline, gates
+
+**Review strictness**:
+How hard a project's review steps hold a card: Light (only proven bugs and security holes send work back), Normal (also a broken written project rule, a written design guide included) or Strict (as Normal, and every other note stops the card for the user's review rather than sending it back). Set once for the project, Normal unless changed, and a single review step may set its own.
+_Avoid_: Review level, severity, gate mode
+
+**Toolchain**:
+The programs, folders and websites a project's agents may use beyond what every project gets, such as cargo and crates.io for a Rust project.
+_Avoid_: Environment, dependencies, allowlist
+
+**Shared toolchain**:
+The toolchain every project gets. A card's agents may use the shared toolchain plus its own project's toolchain.
+_Avoid_: Global toolchain, defaults
 
 **Card**:
 One piece of work the user asked for, shown as a single item on the board.
