@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { createCard, type Card, type Task } from '../domain/card.js';
 import { workedTask } from '../domain/review.js';
-import { FakeWorkFolders, FakeWorkspaces } from './fakes.test.js';
+import { fakeApp, FakeWorkFolders, FakeWorkspaces } from './fakes.test.js';
 import { WorkPlaces } from './work-places.js';
 
 function places() {
   const workspaces = new FakeWorkspaces();
   const folders = new FakeWorkFolders();
-  return { workspaces, folders, places: new WorkPlaces(workspaces, folders) };
+  return { workspaces, folders, places: new WorkPlaces(workspaces, folders, fakeApp().builds) };
 }
 
 const tasks = [

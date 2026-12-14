@@ -99,7 +99,7 @@ describe('ChainPolicy cost limit', () => {
     expect(app.policy.costLimitUsd({ costLimitUsd: 9 })).toBe(9);
     const policy = new ChainPolicy(
       new Catalogs(app.agents, app.templates),
-      new WorkPlaces(app.workspaces, app.folders),
+      new WorkPlaces(app.workspaces, app.folders, app.builds),
       app.cards,
       new CardCost({ cardCostUsd: () => 12 }, app.log),
     );

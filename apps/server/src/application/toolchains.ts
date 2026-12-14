@@ -1,5 +1,11 @@
 import type { ToolchainView } from '@agent-board/events';
-import type { InstallStep, Toolchain, ToolchainAccess, ToolchainFile } from './toolchain-ports.js';
+import type {
+  InstallStep,
+  Toolchain,
+  ToolchainAccess,
+  ToolchainBuildFolder,
+  ToolchainFile,
+} from './toolchain-ports.js';
 
 /**
  * The toolchains a project turned on, from the files in `toolchains/`. Throws when one of them cannot be used, so
@@ -39,6 +45,15 @@ export function toolchainAccess(
 /** The installs to run before a task starts, one for each toolchain that has one, in the order they were turned on. */
 export function installSteps(toolchains: readonly Toolchain[]): InstallStep[] {
   return toolchains.flatMap((t) => (t.install ? [{ ...t.install, toolchain: t.name, env: t.env }] : []));
+}
+
+/** The shared build folders a project's tasks write, by toolchain; none when each task builds in its own folder. */
+export function sharedBuildFolders(
+  toolchains: readonly Toolchain[],
+  buildPerTask: boolean,
+): { toolchain: string; buildFolder: ToolchainBuildFolder }[] {
+  if (buildPerTask) return [];
+  return toolchains.flatMap((t) => (t.buildFolder ? [{ toolchain: t.name, buildFolder: t.buildFolder }] : []));
 }
 
 /** Every file in `toolchains/`, as the Projects page's picker lists them. */

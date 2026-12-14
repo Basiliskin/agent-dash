@@ -13,6 +13,7 @@ The board keeps work on disk until you decide to remove it.
 | --- | --- |
 | A task's copy of the repo (`<repo>-worktrees/<taskId>`) | Removed when you approve the card. Cards you never approve keep theirs |
 | A task's branch (`task/<taskId>`) | Kept after approval; delete it from the Branches table |
+| A Rust project's builds in the shared build folder (`~/.cache/cargo-target`) | Removed when you approve a card or stop it at a checkpoint, unless another task of the project is running; then at the project's next approve or stop. Downloaded crates stay built |
 | A no-repo card's folder | Never removed by the board. Delete it yourself when you no longer need it |
 | A card's attachments | Kept, even after you delete the card |
 
@@ -31,6 +32,16 @@ Every delete is recorded with each branch's last commit, so a deleted branch can
 ```sh
 git branch task/<taskId> <commit>
 ```
+
+## The shared build folder
+
+Cargo builds a project's own crates again for every worktree, so each task adds a full set to `~/.cache/cargo-target`. The board deletes them after each approve, but a project with tasks always running, or cards you never approve, can still let the folder grow. It is safe to delete it by hand while no Rust task runs; the next build is only slower:
+
+```sh
+rm -rf ~/.cache/cargo-target
+```
+
+A project that ticks **Build folder per task** builds inside each worktree, so its builds go with the worktree.
 
 ## A worktree you never approved
 

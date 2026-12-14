@@ -26,6 +26,7 @@ import type { Project, ProjectChange } from '../domain/project.js';
 import type { PlanUsage } from '../domain/scheduling.js';
 import { Projects, StartRepo } from './projects.js';
 import { CardAccess } from './card-access.js';
+import { BuildFolderCleanup } from './build-folder-cleanup.js';
 import { CardCost, Catalogs, ChainPolicy } from './chain-policy.js';
 import { WorkPlaces } from './work-places.js';
 import type {
@@ -43,7 +44,13 @@ import type {
   Template,
   WorktreeSpec,
 } from './ports.js';
-import { ToolchainCatalog, type ToolchainFile } from './toolchain-ports.js';
+import {
+  BuildFolders,
+  ToolchainCatalog,
+  type CleanedFiles,
+  type ToolchainBuildFolder,
+  type ToolchainFile,
+} from './toolchain-ports.js';
 import { ToolServerCatalog, type ToolServerFile } from './tool-server-ports.js';
 import { NOTHING_SAVED, type LimitsChange, type SavedLimits } from '../domain/limits.js';
 import {
@@ -398,6 +405,35 @@ export class FakeToolchains extends ToolchainCatalog {
   }
 }
 
+/**
+ * Shared build folders in memory. Every checkout's own names are `names`, unless it is in `unreadable`; each clean
+ * deletes `result`, or rejects with `fail`, and is remembered. While `hold` is set, a clean waits for `release()`.
+ */
+export class FakeBuildFolders extends BuildFolders {
+  readonly read: string[] = [];
+  readonly cleaned: { buildFolder: ToolchainBuildFolder; names: readonly string[] }[] = [];
+  names: readonly string[] | undefined = ['rent_core'];
+  readonly unreadable = new Set<string>();
+  result: CleanedFiles = { files: 3, bytes: 3000 };
+  fail = false;
+  hold = false;
+  private waiting: (() => void)[] = [];
+  ownNames(input: { checkout: string }): Promise<readonly string[] | undefined> {
+    if (this.unreadable.has(input.checkout)) return Promise.reject(new Error('could not find Cargo.toml'));
+    this.read.push(input.checkout);
+    return Promise.resolve(this.names);
+  }
+  async clean(input: { buildFolder: ToolchainBuildFolder; names: readonly string[] }): Promise<CleanedFiles> {
+    if (this.hold) await new Promise<void>((resolve) => this.waiting.push(resolve));
+    if (this.fail) throw new Error('EACCES');
+    this.cleaned.push(input);
+    return this.result;
+  }
+  release(): void {
+    for (const resolve of this.waiting.splice(0)) resolve();
+  }
+}
+
 /** Gives every task port 4517, counting the asks. */
 export class FakeTaskPorts extends TaskPorts {
   asked = 0;
@@ -742,6 +778,8 @@ export interface FakeApp {
   readonly projects: Projects;
   readonly toolServers: FakeToolServers;
   readonly toolchains: FakeToolchains;
+  readonly buildFolders: FakeBuildFolders;
+  readonly builds: BuildFolderCleanup;
   readonly ports: FakeTaskPorts;
   readonly chains: ChainPicker;
   readonly attachmentFiles: FakeAttachmentFiles;
@@ -762,15 +800,17 @@ export function fakeApp(): FakeApp {
   const agents = new FakeAgents();
   const templates = new FakeTemplates();
   const folders = new FakeWorkFolders();
-  const places = new WorkPlaces(workspaces, folders);
+  const projectStore = new InMemoryProjectStore();
+  const toolchains = new FakeToolchains();
+  const buildFolders = new FakeBuildFolders();
+  const builds = new BuildFolderCleanup(cards, projectStore, toolchains, buildFolders);
+  const places = new WorkPlaces(workspaces, folders, builds);
   const cost = new CardCost({ cardCostUsd: () => 5 }, log);
   const policy = new ChainPolicy(new Catalogs(agents, templates), places, cards, cost);
   const session = new TaskSession(cards, log, feed, policy);
-  const projectStore = new InMemoryProjectStore();
   const repos = new FakeRepoCheck();
   const projects = new Projects(projectStore, cards, repos, new StartRepo('/repo'));
   const toolServers = new FakeToolServers();
-  const toolchains = new FakeToolchains();
   const ports = new FakeTaskPorts();
   const attachmentFiles = new FakeAttachmentFiles();
   const attachments = new Attachments(attachmentFiles);
@@ -812,6 +852,8 @@ export function fakeApp(): FakeApp {
       projects,
       toolServers,
       toolchains,
+      buildFolders,
+      builds,
       ports,
       chains,
       attachmentFiles,

@@ -203,9 +203,13 @@ export class TaskLauncher {
    * Creates the worktree and starts the session. A setup failure fails the task, so the card never hangs.
    * The kit is read before setup, so a missing tool server fails the task at once, and again after it, so limits
    * saved while the worktree was set up apply: the runner had no session to retime then. `note` follows the prompt.
+   * It first waits while the project's shared build folders are cleaned.
    */
   async launch(card: Card, task: WorkedTask, note?: string): Promise<void> {
     try {
+      // Only while the project's shared build folder is cleaned: no other start waits a tick for it.
+      const cleaning = this.policy.buildFolderOpen(card);
+      if (cleaning) await cleaning;
       const first = await this.briefs.kit(card, task);
       const setup = await this.policy.prepare(card, task, installsOf(first));
       if (!this.session.isRunning(card.id, task.id)) return;
@@ -221,9 +225,11 @@ export class TaskLauncher {
     }
   }
 
-  /** Continues the task's own session with `prompt` as the next input. */
+  /** Continues the task's own session with `prompt` as the next input, once no build folder of its project is cleaned. */
   async resume(card: Card, task: WorkedTask, prompt: string): Promise<void> {
     try {
+      const cleaning = this.policy.buildFolderOpen(card);
+      if (cleaning) await cleaning;
       this.start(card, task, await this.briefs.kit(card, task), { prompt, resume: true });
     } catch (error) {
       await this.session.fail(card.id, `Could not resume the task: ${String(error)}`);
