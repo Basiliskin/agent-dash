@@ -6,6 +6,7 @@ import { promisify } from 'node:util';
 import type { TaskId } from '@agent-board/events';
 import { Workspaces, type WorktreeSpec } from '../application/ports.js';
 import type { InstallStep } from '../application/toolchain-ports.js';
+import { freshStart } from './git-base.js';
 import { withoutSecrets, type SecretVariables } from './secret-variables.js';
 
 const run = promisify(execFile);
@@ -30,8 +31,8 @@ const INSTALLS: readonly { lock: string; tool: string; args: (npmCache: string) 
 ];
 
 /**
- * One git worktree per task, on its own `task/<taskId>` branch from the previous task's branch, or the
- * repo's current HEAD for a chain's first task.
+ * One git worktree per task, on its own `task/<taskId>` branch from the previous task's branch, or for a chain's
+ * first task from the default branch fresh from origin (the repo's HEAD without one). The branch tracks nothing.
  * The repo's git-ignored `.env*` files are copied in, and Node projects get their dependencies installed with the
  * package manager their lock file names, npm from the shared npm cache, before the agent starts. Then each install
  * of the project's toolchains runs whose lock file is there, such as `cargo fetch` for `Cargo.lock`.
@@ -58,10 +59,11 @@ export class GitWorkspaces extends Workspaces {
       spec.repoPath,
       'worktree',
       'add',
+      '--no-track',
       '-B',
       spec.branch,
       spec.worktreePath,
-      spec.base ?? 'HEAD',
+      spec.base ?? (await freshStart(spec.repoPath)),
     ]);
     const conflicted = spec.merge === undefined ? [] : await startMerge(spec.worktreePath, spec.merge);
     await copyEnvFiles(spec.repoPath, spec.worktreePath);

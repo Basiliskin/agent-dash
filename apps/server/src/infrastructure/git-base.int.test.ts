@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { addGitHubLikeOrigin, makeTestRepo } from '../test-support/test-repo.test.js';
-import { defaultBranch, git, lastLines } from './git-base.js';
+import { defaultBranch, freshStart, git, hasOrigin, lastLines } from './git-base.js';
 
 describe(defaultBranch.name, () => {
   it("is origin's HEAD when set, else the current branch", async () => {
@@ -29,5 +31,33 @@ describe(lastLines.name, () => {
     expect(lastLines({ stderr: `hint: try again\n${esc}[31mfatal: no remote${esc}[0m\n` })).toBe('fatal: no remote');
     expect(lastLines({ stderr: 'a\nb\nc\nd\n' })).toBe('b c d');
     expect(lastLines(new Error('boom'))).toBe('Error: boom');
+  });
+});
+
+describe(freshStart.name, () => {
+  it('is origin’s default branch, fetched afresh, when origin can be reached', async () => {
+    const repo = makeTestRepo();
+    addGitHubLikeOrigin(repo);
+    expect(await freshStart(repo)).toBe('origin/main');
+  });
+
+  it('starts from origin’s branch as last fetched when origin cannot be reached', async () => {
+    const repo = makeTestRepo();
+    addGitHubLikeOrigin(repo);
+    execFileSync('git', ['remote', 'set-url', 'origin', join(tmpdir(), 'no-such-remote.git')], { cwd: repo });
+    expect(await hasOrigin(repo)).toBe(true);
+    expect(await freshStart(repo)).toBe('origin/main');
+  });
+
+  it('starts from the repo’s HEAD without an origin', async () => {
+    const repo = makeTestRepo();
+    expect(await hasOrigin(repo)).toBe(false);
+    expect(await freshStart(repo)).toBe('HEAD');
+  });
+
+  it('starts from the repo’s HEAD when origin has never had the default branch', async () => {
+    const repo = makeTestRepo();
+    execFileSync('git', ['remote', 'add', 'origin', join(tmpdir(), 'no-such-remote.git')], { cwd: repo });
+    expect(await freshStart(repo)).toBe('HEAD');
   });
 });

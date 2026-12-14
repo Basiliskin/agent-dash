@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { makeTestRepo } from '../test-support/test-repo.test.js';
+import { addGitHubLikeOrigin, makeTestRepo } from '../test-support/test-repo.test.js';
 import { GitWorkspaces, withoutNpmSettings, worktreesDirFor } from './git-workspaces.js';
 
 const cache = mkdtempSync(join(tmpdir(), 'npm-cache-'));
@@ -232,6 +232,29 @@ describe(GitWorkspaces.name, () => {
     const { workspaces, spec } = planned(repo);
     await workspaces.prepare(spec);
     await expect(workspaces.prepare({ ...spec, worktreePath: `${spec.worktreePath}-2` })).rejects.toThrow();
+  });
+});
+
+/** A repo with an origin that has a commit, `merged.txt`, the local copy has not pulled yet. */
+function repoBehindOrigin(): { repo: string; remote: string } {
+  const repo = makeTestRepo();
+  const remote = addGitHubLikeOrigin(repo);
+  const other = join(mkdtempSync(join(tmpdir(), 'board-clone-')), 'clone');
+  execFileSync('git', ['clone', '-q', remote, other]);
+  commitFile(other, 'merged.txt');
+  execFileSync('git', ['push', '-q', 'origin', 'main'], { cwd: other });
+  return { repo, remote };
+}
+
+describe('GitWorkspaces starting a chain’s first task', () => {
+  it('starts from the default branch fresh from origin, with work merged there the local copy lacks', async () => {
+    const { repo } = repoBehindOrigin();
+    const { workspaces, spec } = planned(repo);
+    await workspaces.prepare(spec);
+    expect(existsSync(join(spec.worktreePath, 'merged.txt'))).toBe(true);
+    expect(existsSync(join(repo, 'merged.txt'))).toBe(false);
+    // No upstream: git exits 1 for a setting that is not there.
+    expect(() => execFileSync('git', ['config', '--get', 'branch.task/t1.merge'], { cwd: repo })).toThrow();
   });
 });
 

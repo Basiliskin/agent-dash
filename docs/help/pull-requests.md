@@ -21,6 +21,8 @@ For a repo whose `origin` is not on GitHub, or a branch with no commits, approvi
 
 **Merge PR** on a card under To merge marks the pull request ready and squash-merges it on GitHub, with your `gh` login. The card moves into Done. If GitHub refuses, the reason shows under the button.
 
+Whichever way it is merged, here or on GitHub, the next card starts from main as it is on GitHub: the board fetches main before a card's first task, so you don't need to pull first. Your own copy of the repo stays as it is.
+
 ## Auto merge
 
 Tick **Auto merge** in the New card form, or turn on the **Auto merge** switch on a repo card at any time until its pull request is merged, and the board merges the card's pull request for you, as **Merge PR** would. It works whether **Auto** is on or off, and after your approval or Auto's.

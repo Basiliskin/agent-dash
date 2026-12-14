@@ -15,6 +15,30 @@ export async function defaultBranch(repoPath: string): Promise<string> {
   return head ? head.replace(/^origin\//, '') : git(repoPath, ['branch', '--show-current']);
 }
 
+/** Whether the repo has a remote named `origin`. */
+export async function hasOrigin(repoPath: string): Promise<boolean> {
+  return git(repoPath, ['remote', 'get-url', 'origin']).then(
+    () => true,
+    () => false,
+  );
+}
+
+/**
+ * Where new work starts when it follows no other task: with an `origin`, its default branch fetched afresh, so work
+ * merged on GitHub is in it whatever the local copy holds; when the fetch fails, as offline, origin's branch as last
+ * fetched. Without an `origin`, or a default branch it has, the repo's HEAD.
+ */
+export async function freshStart(repoPath: string): Promise<string> {
+  const base = (await hasOrigin(repoPath)) ? await defaultBranch(repoPath) : '';
+  if (base === '') return 'HEAD';
+  await git(repoPath, ['fetch', '--no-tags', 'origin', base]).catch(() => undefined);
+  const known = await git(repoPath, ['rev-parse', '--verify', '--quiet', `refs/remotes/origin/${base}`]).then(
+    () => true,
+    () => false,
+  );
+  return known ? `origin/${base}` : 'HEAD';
+}
+
 /** Terminal colour codes, which hooks and git write around their output. */
 const COLOUR_CODES = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, 'g');
 

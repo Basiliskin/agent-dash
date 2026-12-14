@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { MainCheckout, type Checkout } from '../application/sessions/ports.js';
-import { defaultBranch, git, lastLines } from './git-base.js';
+import { defaultBranch, git, hasOrigin, lastLines } from './git-base.js';
 
 /**
  * A fresh, detached checkout of a repo's default branch for one failure analysis, in the board's own data folder
@@ -32,13 +32,6 @@ export class GitMainCheckout extends MainCheckout {
     const commit = await git(path, ['rev-parse', 'HEAD']);
     return { path, base, commit, close: () => remove(repoPath, path) };
   }
-}
-
-async function hasOrigin(repoPath: string): Promise<boolean> {
-  return git(repoPath, ['remote', 'get-url', 'origin']).then(
-    () => true,
-    () => false,
-  );
 }
 
 /** Fetches the base from origin: the ref to check out. */

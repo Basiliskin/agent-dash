@@ -6,7 +6,10 @@ export interface WorktreeSpec {
   readonly repoPath: string;
   readonly worktreePath: string;
   readonly branch: string;
-  /** The branch the new one starts from: the previous task's in a chain. The repo's HEAD when absent. */
+  /**
+   * The branch the new one starts from: the previous task's in a chain. When absent, the default branch as it is on
+   * origin now, fetched first, or the repo's HEAD when it has no origin.
+   */
   readonly base?: string;
   /**
    * A ref to merge into the new branch before the agent starts, such as "origin/main". Conflicts are left in the

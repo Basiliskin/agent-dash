@@ -13,7 +13,7 @@ Every rule here was verified by the spike on 2026-11-13 (see "Spike results" in 
 
 ## Workspace
 
-- One worktree per task, outside the repo, on branch `task/<taskId>`, created from the card's base branch.
+- One worktree per task, outside the repo, on branch `task/<taskId>`, created from the previous task's branch. A chain's first task, and one after a fresh checkpoint, starts from the default branch fetched afresh from `origin` (`origin/<branch>`, so work merged on GitHub is in it even if the user never pulled; origin's branch as last fetched when the fetch fails), or the repo's HEAD when it has no `origin`. The branch tracks nothing.
 - The task's agent works only in that worktree. On a successful finish the branch stays for review. The worktree is removed only after the card is Done or the task is cancelled.
 - **General work** has no repo, worktree or branch. Every task of the card runs with `cwd` = the card's folder, `<dataDir>/work/<cardId>`, created with the card and never removed. The prompt gets a "Working without a repo" section, and the reject and resume prompts point at the folder instead of git.
 
