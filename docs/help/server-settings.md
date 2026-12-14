@@ -5,7 +5,7 @@ order: 200
 pages: settings
 ---
 
-Most settings are on the **Settings** page. A few are set when you start the board, as environment variables before `npm run dev`:
+Most settings are on the **Settings** page. A few are set when you start the board, as environment variables before `npm run dev` or `npm run serve`:
 
 ```sh
 AGENT_BOARD_MAX_RUNNING=5 npm run dev
@@ -29,6 +29,8 @@ Keep secrets, such as `JIRA_API_TOKEN` or a webhook's `secretEnv`, in the env fi
 | `AGENT_BOARD_ISSUE_SYNC_MINUTES` | 5 | How often GitHub and Jira issues are read; 0 turns it off |
 | `JIRA_EMAIL`, `JIRA_API_TOKEN` | none | Your Atlassian account's email and API token, named by `tools/atlassian.json` ([Jira](jira.md)). Keep them in the env file |
 | `AGENT_BOARD_ENV_FILE` | `~/.config/agent-board/env` | The board's env file. The default may be missing; a file named here must be there |
+| `AGENT_BOARD_REMOTE_HOST` | none | The name other devices open the board by, such as `my-mac.example-tailnet.ts.net`. Requests for it need a login. Remote access is on only with the password hash set too ([Use the board from your phone](phone.md)) |
+| `AGENT_BOARD_PASSWORD_HASH` | none | The login password's hash, printed by `npm run board:password`. Keep it in the env file. Agents and the installs run for them never get it |
 | `AGENT_BOARD_DATA_DIR` | `.agent-board/` | Where the board keeps its data |
 | `AGENT_BOARD_AGENTS_DIR` | `agents/` | Where agents are read from |
 | `AGENT_BOARD_TEMPLATES_DIR` | `templates/` | Where templates are read from |

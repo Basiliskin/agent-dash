@@ -25,7 +25,7 @@ npm ci
 npm run dev
 ```
 
-The board opens at <http://localhost:4310>. Its pages reach the server, at <http://localhost:4311>, through the board's own address. Both answer only this machine.
+The board opens at <http://localhost:4310>. Its pages reach the server, at <http://localhost:4311>, through the board's own address. Both answer only this machine. To use the board from your phone too, see [Use the board from your phone](phone.md).
 
 **Ctrl-C** stops both. Tasks that were running stop too, and pick up where they left off the next time you start the board.
 
@@ -34,6 +34,8 @@ If those ports are taken, pick others:
 ```sh
 PORT=4401 BOARD_PORT=4400 npm run dev
 ```
+
+For a board that stays up, run `npm run serve` instead: it builds the board first and does not rebuild it as its code changes. [Use the board from your phone](phone.md) shows how to start it at login.
 
 Other settings, such as how many cards run at once, are listed in [Server settings](server-settings.md).
 

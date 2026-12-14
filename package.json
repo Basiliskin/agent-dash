@@ -28,7 +28,8 @@
   },
   "type": "module",
   "scripts": {
-    "dev": "node scripts/dev.mjs",
+    "dev": "node scripts/board.mjs dev",
+    "serve": "node scripts/board.mjs serve",
     "status": "node scripts/status.mjs",
     "board:password": "node scripts/board-password.mjs",
     "typecheck": "npm run typecheck --workspaces --if-present",
