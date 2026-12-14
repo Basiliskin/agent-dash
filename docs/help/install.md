@@ -25,7 +25,7 @@ npm ci
 npm run dev
 ```
 
-The board opens at <http://localhost:4310>. Its server runs at <http://localhost:4311> and only accepts calls from this machine.
+The board opens at <http://localhost:4310>. Its pages reach the server, at <http://localhost:4311>, through the board's own address. Both answer only this machine.
 
 **Ctrl-C** stops both. Tasks that were running stop too, and pick up where they left off the next time you start the board.
 

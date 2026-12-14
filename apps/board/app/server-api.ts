@@ -37,12 +37,19 @@ import type { NewCardInput } from '../lib/new-card';
 import type { NewTemplateBody } from '../lib/chain-composer';
 import type { NewAgentBody } from '../lib/new-agent';
 import type { LimitKey } from '../lib/settings';
+import { API_PREFIX } from '../lib/forwarding';
 
 /** Limits to save: a number sets one, and null clears it so it follows the next scope. */
 type LimitsBody = Partial<Record<LimitKey, number | null>>;
 
-/** The NestJS server. The board holds no rules: it only calls these endpoints. */
-export const SERVER_URL = process.env['NEXT_PUBLIC_SERVER_URL'] ?? 'http://localhost:4311';
+/**
+ * The NestJS server, through the board's own address: the board forwards /api to it, so the browser sees one address.
+ * The board holds no rules: it only calls these endpoints.
+ */
+export const SERVER_URL = API_PREFIX;
+
+/** The server's own address, for the curl line a webhook is called with from this machine. */
+export const WEBHOOK_SERVER_URL = 'http://localhost:4311';
 
 /** What the Edit form saves: the title and goal, and the whole chain when it is edited. */
 interface CardEditBody {

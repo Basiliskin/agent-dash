@@ -16,7 +16,9 @@ What `.agent-board/` holds, for debugging: `board.db`, per-task `settings/`, `po
 
 `npm run status` prints every card (column, chain with each task's status, failures, proposed plan edits, pull request) and the capacity line from a running server. Point it elsewhere with `SERVER_URL=http://localhost:4401`.
 
-The board cannot run with `npm run dev` inside a sandbox that blocks file watching (Turbopack stops with "unable to start FSEvent stream"); there, use `npx next build apps/board` and `npx next start apps/board -p <port>` with the built server.
+The board's pages call the server through the board's own `/api`, which the board forwards to the server ([ADR 0006](adr/0006-board-forwards-api-to-server.md)); the server refuses a request sent to any host but `localhost`, `127.0.0.1` or `AGENT_BOARD_REMOTE_HOST`, so a script that calls it sends `Host: localhost`. Next fixes where `/api` goes when the board is built, so build it with the server's port in `AGENT_BOARD_SERVER_PORT` (default 4311), and run `next` inside `apps/board`: it resolves `next.config.ts`'s imports from the folder it runs in.
+
+The board cannot run with `npm run dev` inside a sandbox that blocks file watching (Turbopack stops with "unable to start FSEvent stream"; webpack runs out of file watchers); there, in `apps/board`, use `AGENT_BOARD_SERVER_PORT=<server port> npx next build` and `npx next start -H 127.0.0.1 -p <port>` with the built server. `board-forwarding.e2e.test.ts` does this, into its own `.next-e2e-*` folder.
 
 ### A trial run that costs little
 

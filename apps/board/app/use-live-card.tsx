@@ -16,6 +16,12 @@ export function useLiveCard(id: string): { card?: CardDetailView; error?: string
       });
     };
     const source = new EventSource(serverApi.liveUrl(id));
+    // After the stream drops and reconnects, load the card again, so nothing sent in the gap is missed.
+    let opened = false;
+    source.onopen = () => {
+      if (opened) load();
+      opened = true;
+    };
     source.onmessage = (message: MessageEvent<string>) => {
       const item = JSON.parse(message.data) as LiveItem;
       setCard((current) => (current ? applyLiveItem(current, item).card : current));

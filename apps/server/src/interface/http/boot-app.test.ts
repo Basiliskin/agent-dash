@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { AppModule } from '../../app.module.js';
 import { makeTestRepo } from '../../test-support/test-repo.test.js';
 import { allowAttachmentBodies } from './body-limit.js';
+import { refuseForeignHosts } from './host-check.js';
 
 export interface BootedApp {
   readonly app: INestApplication;
@@ -53,6 +54,8 @@ export async function bootApp(
   });
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { logger: false });
   allowAttachmentBodies(app);
+  // Behind the host check, as main.ts is.
+  refuseForeignHosts(app, process.env['AGENT_BOARD_REMOTE_HOST']);
   // On loopback only, as main.ts listens.
   await app.listen(0, '127.0.0.1');
   const url = await app.getUrl();
