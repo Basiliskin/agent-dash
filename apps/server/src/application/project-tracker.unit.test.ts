@@ -14,6 +14,7 @@ const project: Project = {
   toolchains: [],
   buildPerTask: false,
   review: { steps: [], strictness: 'normal' },
+  oneAtATime: false,
 };
 const jira = { site: 'acme.atlassian.net', key: 'SHOP' };
 

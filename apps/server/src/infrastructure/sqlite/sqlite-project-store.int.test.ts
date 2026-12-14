@@ -6,6 +6,7 @@ import {
   createProject,
   editProject,
   setProjectColor,
+  setProjectOneAtATime,
   setProjectIssues,
   setProjectReview,
   setProjectToolServers,
@@ -50,6 +51,10 @@ describe(SqliteProjectStore.name, () => {
     store.save(colored);
     expect(store.get(made.project.id)?.color).toBe('#db2777');
     store.save(setProjectColor(colored.project, undefined, context()));
+    const solo = setProjectOneAtATime(store.get(made.project.id) ?? made.project, true, context());
+    store.save(solo);
+    expect(store.get(made.project.id)?.oneAtATime).toBe(true);
+    store.save(setProjectOneAtATime(solo.project, false, context()));
 
     expect(store.get(made.project.id)).toEqual({
       ...edited.project,
@@ -67,6 +72,8 @@ describe(SqliteProjectStore.name, () => {
       'project.tool_servers_set',
       'project.color_set',
       'project.color_set',
+      'project.one_at_a_time_set',
+      'project.one_at_a_time_set',
     ]);
   });
 

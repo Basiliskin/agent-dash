@@ -15,6 +15,7 @@ import {
   editProject,
   setProjectColor,
   setProjectIssues,
+  setProjectOneAtATime,
   setProjectToolServers,
   setProjectReview,
   setProjectToolchains,
@@ -162,6 +163,13 @@ export class Projects implements OnModuleInit {
   /** Picks the project's colour, `#rrggbb`, or with `undefined` goes back to the one worked out from its id. */
   setColor(id: ProjectId, color: string | undefined): Project {
     const change = setProjectColor(this.get(id), color, this.cards.context());
+    this.store.save(change);
+    return change.project;
+  }
+
+  /** Turns "Run one card at a time" on or off for the project. */
+  setOneAtATime(id: ProjectId, oneAtATime: boolean): Project {
+    const change = setProjectOneAtATime(this.get(id), oneAtATime, this.cards.context());
     this.store.save(change);
     return change.project;
   }

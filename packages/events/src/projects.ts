@@ -80,6 +80,15 @@ export interface ProjectColorSet extends ProjectEventBase<'project.color_set'> {
   color: string | null;
 }
 
+/**
+ * The user ticked or cleared "Run one card at a time" on the Projects page. While it is on, only one of the project's
+ * cards has a task running at once; its other cards wait in Ready, and paused cards or cards in Needs review do not
+ * hold the project.
+ */
+export interface ProjectOneAtATimeSet extends ProjectEventBase<'project.one_at_a_time_set'> {
+  oneAtATime: boolean;
+}
+
 /** A review agent every repo card in the project gets after its work, with its own strictness when it has one. */
 export interface ReviewStep {
   agent: AgentName;
@@ -142,6 +151,7 @@ export type ProjectEvent =
   | ProjectToolchainsSet
   | ProjectReviewSet
   | ProjectColorSet
+  | ProjectOneAtATimeSet
   | ProjectBranchesDeleted
   | ProjectBuildFolderCleaned;
 
@@ -160,6 +170,8 @@ export interface ProjectView extends ProjectFields {
   review: ProjectReview;
   /** The colour the user picked, `#rrggbb`; absent while the board works one out from the id. */
   color?: string;
+  /** Only one of its cards runs at a time; the others wait in Ready. */
+  oneAtATime: boolean;
   /** How many cards the project has, Done included. */
   cards: number;
   /** How many of them are open: not Done. */

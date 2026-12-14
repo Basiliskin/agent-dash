@@ -17,13 +17,16 @@ import {
   cardsToStart,
   heldForUsage,
   mustWaitForSlot,
+  oneAtATimeOf,
   queuedCards,
   runningCount,
+  waitsForProject,
   type SchedulingLimits,
+  type StartLimits,
 } from '../domain/scheduling.js';
 import { CardAccess } from './card-access.js';
 import { buildResumePrompt } from '../domain/task-prompt.js';
-import { SessionLog } from './ports.js';
+import { ProjectStore, SessionLog } from './ports.js';
 import { TaskLauncher } from './task-launcher.js';
 
 /** How many cards may run at once, and the plan usage at which new starts wait. Set from the server's config. */
@@ -34,10 +37,26 @@ export class SchedulingSettings implements SchedulingLimits {
   ) {}
 }
 
+/** The board's limits from its config, and the projects whose cards run one at a time, from their settings. */
+@Injectable()
+export class SchedulingRules {
+  constructor(
+    readonly settings: SchedulingSettings,
+    private readonly projects: ProjectStore,
+  ) {}
+
+  /** The limits on starting cards now. */
+  limits(): StartLimits {
+    const oneAtATime = oneAtATimeOf(this.projects.list());
+    return { maxRunning: this.settings.maxRunning, usageHold: this.settings.usageHold, oneAtATime };
+  }
+}
+
 /**
  * Starts Ready cards, and resumes paused tasks the user asked to continue, when there is room: when a card is moved
  * to Ready, when a task settles or is paused, resumed or killed, and on a timer (see `SchedulerTimer`). They wait
- * while all slots are taken or plan usage is too high.
+ * while all slots are taken or plan usage is too high, and a card of a project that runs one card at a time waits
+ * while another of its cards runs.
  */
 @Injectable()
 export class TaskScheduler {
@@ -45,7 +64,7 @@ export class TaskScheduler {
     private readonly cards: CardAccess,
     private readonly log: SessionLog,
     private readonly launcher: TaskLauncher,
-    private readonly settings: SchedulingSettings,
+    private readonly rules: SchedulingRules,
   ) {
     launcher.whenTaskSettles(() => {
       this.fill();
@@ -55,7 +74,14 @@ export class TaskScheduler {
   /** Starts as many waiting cards as the limits allow. */
   fill(): void {
     const now = this.cards.context().at;
-    for (const card of cardsToStart(this.cards.all(), this.settings, this.log.latestUsage(), now)) this.start(card.id);
+    for (const card of cardsToStart(this.cards.all(), this.rules.limits(), this.log.latestUsage(), now)) {
+      this.start(card.id);
+    }
+  }
+
+  /** Whether the card's project runs one card at a time and another of its cards runs now. */
+  private waitsForProject(card: Card): boolean {
+    return waitsForProject(card, this.cards.all(), this.rules.limits().oneAtATime);
   }
 
   /** Where a task the card restarts with will work; nothing is created until it starts. */
@@ -65,11 +91,13 @@ export class TaskScheduler {
 
   /**
    * Saves a change that restarts a card from Needs review or Done, then starts its running task as `start` says.
-   * When it must wait for a slot, the task is held instead and starts ahead of Ready cards once one frees.
+   * When it must wait for a slot, or for its project, the task is held instead and starts ahead of Ready cards once
+   * one frees.
    */
   restart(change: Change, start: HeldStart): Card {
     const ctx = this.cards.context();
-    if (mustWaitForSlot(this.cards.all(), this.settings, this.log.latestUsage(), ctx.at)) {
+    const waits = mustWaitForSlot(this.cards.all(), this.rules.settings, this.log.latestUsage(), ctx.at);
+    if (waits || this.waitsForProject(change.card)) {
       return this.cards.save(holdForSlot(change, start, ctx));
     }
     return this.startNow(change, start);
@@ -97,13 +125,15 @@ export class TaskScheduler {
    * Like `restart`, for a card in To merge reopened with a conflict task, which goes ahead of every other card: it
    * takes a free slot even when paused tasks wait for one, and with none free the server pauses the running task
    * least far through its chain (bumps it) to make room. That task resumes first once a slot frees. The conflict task
-   * is held only while plan usage holds new starts, or when every running card is itself resolving conflicts.
+   * is held only while plan usage holds new starts, when every running card is itself resolving conflicts, or while
+   * another card of its project runs and the project runs one card at a time.
    */
   async restartFirst(change: Change, start: HeldStart): Promise<Card> {
     const ctx = this.cards.context();
     const cards = this.cards.all();
-    const usageHolds = heldForUsage(this.log.latestUsage(), this.settings, ctx.at);
-    if (!usageHolds && runningCount(cards) < this.settings.maxRunning) return this.startNow(change, start);
+    if (this.waitsForProject(change.card)) return this.cards.save(holdForSlot(change, start, ctx));
+    const usageHolds = heldForUsage(this.log.latestUsage(), this.rules.settings, ctx.at);
+    if (!usageHolds && runningCount(cards) < this.rules.settings.maxRunning) return this.startNow(change, start);
     const victim = usageHolds ? undefined : cardToBump(cards);
     if (!victim) return this.cards.save(holdForSlot(change, start, ctx));
     await this.bump(victim, change.card.id);
@@ -115,17 +145,17 @@ export class TaskScheduler {
     const resetsAt = usage?.fiveHourResetsAt;
     return {
       running: runningCount(this.cards.all()),
-      limit: this.settings.maxRunning,
+      limit: this.rules.settings.maxRunning,
       ...(usage ? { fiveHourUtilization: usage.fiveHourUtilization } : {}),
       ...(resetsAt === undefined ? {} : { fiveHourResetsAt: resetsAt }),
-      usageHold: this.settings.usageHold,
-      heldForUsage: heldForUsage(usage, this.settings, this.cards.context().at),
+      usageHold: this.rules.settings.usageHold,
+      heldForUsage: heldForUsage(usage, this.rules.settings, this.cards.context().at),
     };
   }
 
   /** The Ready cards in the order they start, and what each waits for. */
   queue(): QueuedCardView[] {
-    return queuedCards(this.cards.all(), this.capacity().heldForUsage);
+    return queuedCards(this.cards.all(), this.capacity().heldForUsage, this.rules.limits().oneAtATime);
   }
 
   private start(cardId: CardId): void {

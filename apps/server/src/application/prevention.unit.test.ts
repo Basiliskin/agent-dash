@@ -222,6 +222,7 @@ describe(Prevention.name, () => {
       toolchains: [],
       buildPerTask: false,
       review: { steps: [], strictness: 'normal' },
+      oneAtATime: false,
     };
     app.projectStore.projects.set('p1', { ...project, archived: true });
     await failOnTurns(app, running(app, { projectId: 'p1' }));

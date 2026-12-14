@@ -5,13 +5,16 @@ import {
   cardsToStart,
   heldForUsage,
   mustWaitForSlot,
+  oneAtATimeOf,
   queuedCards,
   readyQueue,
   runningCount,
+  waitsForProject,
 } from './scheduling.js';
 
 const NOW = '2026-11-13T12:00:00.000Z';
-const limits = { maxRunning: 2, usageHold: 0.8 };
+const NONE: ReadonlySet<string> = new Set();
+const limits = { maxRunning: 2, usageHold: 0.8, oneAtATime: NONE };
 
 function card(id: string, column: Card['column'], readyAt?: string): Card {
   const tasks: Task[] =
@@ -144,7 +147,7 @@ describe('queuedCards', () => {
 
   it('lists the Ready cards in start order with their first agent and what they wait for', () => {
     const cards = [ready('late', '2026-11-13T11:00:00.000Z'), ready('early', '2026-11-13T10:00:00.000Z')];
-    expect(queuedCards(cards, false)).toEqual([
+    expect(queuedCards(cards, false, NONE)).toEqual([
       {
         cardId: 'early',
         cardTitle: 'early',
@@ -160,6 +163,70 @@ describe('queuedCards', () => {
         waitsFor: 'slot',
       },
     ]);
-    expect(queuedCards([ready('x')], true)).toMatchObject([{ readyAt: '', waitsFor: 'usage' }]);
+    expect(queuedCards([ready('x')], true, NONE)).toMatchObject([{ readyAt: '', waitsFor: 'usage' }]);
+  });
+});
+
+describe('one card at a time in a project', () => {
+  const LIMITED: ReadonlySet<string> = new Set(['solo']);
+  const inProject = (c: Card, projectId: string): Card => ({ ...c, projectId });
+  const roomy = { ...limits, maxRunning: 3, oneAtATime: LIMITED };
+
+  it('passes over a Ready card while another card of its project runs, so another project gets the slot', () => {
+    const cards = [
+      inProject(card('running', 'running'), 'solo'),
+      inProject(card('held', 'ready', '2026-11-13T10:00:00.000Z'), 'solo'),
+      inProject(card('other', 'ready', '2026-11-13T11:00:00.000Z'), 'free'),
+      card('loose', 'ready', '2026-11-13T12:00:00.000Z'),
+    ];
+    expect(cardsToStart(cards, roomy, undefined, NOW).map((c) => c.id)).toEqual(['other', 'loose']);
+    const unlimited = { ...roomy, oneAtATime: NONE };
+    expect(cardsToStart(cards, unlimited, undefined, NOW).map((c) => c.id)).toEqual(['held', 'other']);
+  });
+
+  it('starts only the first of the project’s waiting cards, and a resume counts as its start', () => {
+    const cards = [
+      inProject(paused('resuming', '2026-11-13T09:00:00.000Z'), 'solo'),
+      inProject(card('first', 'ready', '2026-11-13T10:00:00.000Z'), 'solo'),
+      inProject(card('second', 'ready', '2026-11-13T11:00:00.000Z'), 'solo'),
+    ];
+    expect(cardsToStart(cards, roomy, undefined, NOW).map((c) => c.id)).toEqual(['resuming']);
+    expect(cardsToStart(cards.slice(1), roomy, undefined, NOW).map((c) => c.id)).toEqual(['first']);
+  });
+
+  it('lets paused cards and cards waiting for review leave the project free', () => {
+    const cards = [
+      inProject(paused('paused'), 'solo'),
+      inProject(card('review', 'needs_review'), 'solo'),
+      inProject(card('next', 'ready', NOW), 'solo'),
+    ];
+    expect(cardsToStart(cards, roomy, undefined, NOW).map((c) => c.id)).toEqual(['next']);
+  });
+
+  it('picks out the projects that run one card at a time', () => {
+    const projects = [
+      { id: 'solo', oneAtATime: true },
+      { id: 'free', oneAtATime: false },
+    ];
+    expect([...oneAtATimeOf(projects)]).toEqual(['solo']);
+  });
+
+  it('says which card waits for its project, never for its own running task', () => {
+    const running = inProject(card('running', 'running'), 'solo');
+    const waiting = inProject(card('waiting', 'ready', NOW), 'solo');
+    expect(waitsForProject(waiting, [running, waiting], LIMITED)).toBe(true);
+    expect(waitsForProject(running, [running, waiting], LIMITED)).toBe(false);
+    expect(waitsForProject(waiting, [running, waiting], NONE)).toBe(false);
+    expect(waitsForProject(card('loose', 'ready'), [running], LIMITED)).toBe(false);
+  });
+
+  it('shows a Ready card held by its project as waiting for it, unless usage holds every start', () => {
+    const waiting: Card = {
+      ...inProject(card('waiting', 'ready', NOW), 'solo'),
+      tasks: [{ id: 'w-t', agent: 'builder', title: 'T', status: 'pending' }],
+    };
+    const cards = [inProject(card('running', 'running'), 'solo'), waiting];
+    expect(queuedCards(cards, false, LIMITED)).toMatchObject([{ cardId: 'waiting', waitsFor: 'project' }]);
+    expect(queuedCards(cards, true, LIMITED)).toMatchObject([{ cardId: 'waiting', waitsFor: 'usage' }]);
   });
 });

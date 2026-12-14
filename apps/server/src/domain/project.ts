@@ -29,6 +29,8 @@ export interface Project extends ProjectFields {
   readonly review: ProjectReview;
   /** The colour the user picked, `#rrggbb`; absent while the board works one out from the id. */
   readonly color?: string;
+  /** Only one of its cards has a task running at a time; the others wait in Ready. */
+  readonly oneAtATime: boolean;
 }
 
 /** A project's new state and the event that explains it. Saved together or not at all. */
@@ -57,6 +59,7 @@ export function createProject(input: ProjectFields, ctx: EventContext, byServer 
     toolchains: [],
     buildPerTask: false,
     review: { steps: [], strictness: DEFAULT_STRICTNESS },
+    oneAtATime: false,
   };
   return {
     project,
@@ -231,6 +234,27 @@ export function setProjectColor(project: Project, input: string | undefined, ctx
       projectId: project.id,
       actor: USER,
       color: color ?? null,
+    },
+  };
+}
+
+/**
+ * The user turns "Run one card at a time" on or off for the project. It applies from the next start: a card already
+ * running keeps running.
+ */
+export function setProjectOneAtATime(project: Project, oneAtATime: boolean, ctx: EventContext): ProjectChange {
+  if (project.oneAtATime === oneAtATime) {
+    throw new DomainError(oneAtATime ? 'The project already runs one card at a time' : 'The project has no such limit');
+  }
+  return {
+    project: { ...project, oneAtATime },
+    event: {
+      id: ctx.nextId(),
+      type: 'project.one_at_a_time_set',
+      at: ctx.at,
+      projectId: project.id,
+      actor: USER,
+      oneAtATime,
     },
   };
 }

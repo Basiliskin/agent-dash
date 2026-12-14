@@ -185,6 +185,7 @@ describe('a card’s look', () => {
   it('shows why it waits, its flag, the queue, where it came from and its kind of work', () => {
     const full = tile('x', 'ready', {
       queuePlace: 2,
+      projectBusy: true,
       review: review('resume_failed'),
       flag: 'looks_stuck',
       origin: { kind: 'webhook', label: 'build-failed' },
@@ -195,6 +196,7 @@ describe('a card’s look', () => {
       { text: 'Task failed', tone: 'bad' },
       { text: 'Looks stuck', tone: 'warn' },
       { text: '#2 in line', tone: 'info' },
+      { text: 'Project busy', tone: 'warn' },
       { text: 'Webhook build-failed', tone: 'quiet' },
       { text: 'No repo', tone: 'quiet' },
       { text: 'Pull request', tone: 'quiet' },

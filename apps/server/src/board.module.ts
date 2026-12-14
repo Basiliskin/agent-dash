@@ -19,7 +19,7 @@ import { WorkPlaces } from './application/work-places.js';
 import { archiveProviders } from './archive.module.js';
 import { sessionProviders } from './sessions.module.js';
 import { toolchainProviders } from './toolchains.module.js';
-import { GetBoardHandler, GetCardHandler, GetCardTraceHandler } from './application/card-queries.js';
+import { BoardStores, GetBoardHandler, GetCardHandler, GetCardTraceHandler } from './application/card-queries.js';
 import { ListCardFilesHandler, ReadCardFileHandler } from './application/card-files.js';
 import { KillTaskHandler, PauseTaskHandler, ResumeTaskHandler } from './application/control-task.js';
 import { CreateCardHandler } from './application/create-card.js';
@@ -49,18 +49,8 @@ import {
 import { ToolServerCatalog } from './application/tool-server-ports.js';
 import { ChainPicker, NewCards } from './application/new-cards.js';
 import { Attachments, ReadAttachmentHandler } from './application/attachments.js';
-import { Projects, StartRepo } from './application/projects.js';
-import {
-  ArchiveProjectHandler,
-  SetProjectIssuesHandler,
-  SetProjectToolServersHandler,
-  SetProjectColorHandler,
-  SetProjectReviewHandler,
-  GetToolServersHandler,
-  CreateProjectHandler,
-  EditProjectHandler,
-  GetProjectsHandler,
-} from './application/project-commands.js';
+import { StartRepo } from './application/projects.js';
+import { projectProviders } from './projects.module.js';
 import { GitRepoCheck } from './infrastructure/git-repo-check.js';
 import { branchProviders } from './branches.module.js';
 import { SqliteProjectStore } from './infrastructure/sqlite/sqlite-project-store.js';
@@ -89,7 +79,7 @@ import { FileScheduleCatalog } from './infrastructure/file-schedule-catalog.js';
 import { CardBackground, TaskBriefs, TaskLauncher } from './application/task-launcher.js';
 import { TaskRecovery } from './application/task-recovery.js';
 import { TaskSession } from './application/task-session.js';
-import { SchedulingSettings, TaskScheduler } from './application/task-scheduler.js';
+import { SchedulingRules, SchedulingSettings, TaskScheduler } from './application/task-scheduler.js';
 import { boardQueryProviders } from './board-queries.module.js';
 import { StuckSettings, TaskWatch } from './application/task-watch.js';
 import { MergePullRequestHandler } from './application/merge-pull-request.js';
@@ -152,16 +142,7 @@ const DATABASE = Symbol('DATABASE');
     { provide: ProjectStore, useFactory: (db: DatabaseSync) => new SqliteProjectStore(db), inject: [DATABASE] },
     { provide: RepoCheck, useClass: GitRepoCheck },
     { provide: StartRepo, useFactory: (c: ServerConfig) => new StartRepo(c.defaultRepoPath), inject: [CONFIG] },
-    Projects,
-    CreateProjectHandler,
-    EditProjectHandler,
-    ArchiveProjectHandler,
-    SetProjectIssuesHandler,
-    SetProjectToolServersHandler,
-    SetProjectColorHandler,
-    SetProjectReviewHandler,
-    GetToolServersHandler,
-    GetProjectsHandler,
+    ...projectProviders(),
     ...branchProviders(),
     { provide: SessionLog, useFactory: (db: DatabaseSync) => new SqliteSessionLog(db), inject: [DATABASE] },
     { provide: TriggerLog, useFactory: (db: DatabaseSync) => new SqliteTriggerLog(db), inject: [DATABASE] },
@@ -224,6 +205,7 @@ const DATABASE = Symbol('DATABASE');
       useFactory: (c: ServerConfig) => new SchedulingSettings(c.maxRunning, c.usageHold),
       inject: [CONFIG],
     },
+    SchedulingRules,
     {
       provide: StuckSettings,
       useFactory: (c: ServerConfig) => new StuckSettings(c.stuckQuietMinutes, c.stuckRepeats),
@@ -287,6 +269,7 @@ const DATABASE = Symbol('DATABASE');
     PauseTaskHandler,
     ResumeTaskHandler,
     KillTaskHandler,
+    BoardStores,
     GetBoardHandler,
     GetCardHandler,
     GetCardTraceHandler,

@@ -39,6 +39,7 @@ function project(id: string, name: string, more: Partial<ProjectView> = {}): Pro
     toolchains: [],
     buildPerTask: false,
     review: { steps: [], strictness: 'normal' },
+    oneAtATime: false,
     cards: 0,
     openCards: 0,
     ...more,

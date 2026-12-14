@@ -63,6 +63,26 @@ describe(AnswerQuestionsHandler.name, () => {
     expect(app.runner.started[0]?.spec.prompt).toContain(`[image 1] menu.png: /attachments/${card.id}/1-menu.png`);
   });
 
+  it('holds the answers while another card of its one-at-a-time project runs, though a slot is free', async () => {
+    const app = fakeApp();
+    const project = app.projects.setOneAtATime(
+      (await app.projects.create({ name: 'solo', description: '', folder: '/repo' })).id,
+      true,
+    );
+    const asked = asking(app);
+    const card = app.cards.save({ card: { ...asked, projectId: project.id }, events: [] });
+    const other = app.cards.load(ready(app, 'A'));
+    app.cards.save({ card: { ...other, projectId: project.id }, events: [] });
+    app.scheduler.fill();
+    await settle();
+
+    await handler(app).execute(new AnswerQuestionsCommand(card.id, ['Yes, slim']));
+    await settle();
+
+    expect(app.store.get(card.id)?.tasks[0]).toMatchObject({ status: 'paused', heldStart: { kind: 'resume' } });
+    expect(app.scheduler.capacity().running).toBe(1);
+  });
+
   it('holds the answers until a slot frees when every slot is taken, then resumes ahead of Ready cards', async () => {
     const app = fakeApp();
     const card = asking(app);

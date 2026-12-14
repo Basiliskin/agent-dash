@@ -221,8 +221,12 @@ The user stopping a running task to continue it later in the same session. A pau
 _Avoid_: Suspend
 
 **Held**:
-A card restarted from Needs review or Done, by the user or Auto, while every slot is taken or plan usage holds new starts. Its task waits as paused, ahead of Ready cards, and starts once a slot frees: in a new session, or in its own session with the answers or comment it was restarted with. The user did not pause it.
+A card restarted from Needs review or Done, by the user or Auto, while every slot is taken, plan usage holds new starts, or its project runs one card at a time and another of its cards runs. Its task waits as paused, ahead of Ready cards, and starts once a slot frees: in a new session, or in its own session with the answers or comment it was restarted with. The user did not pause it.
 _Avoid_: Queued (that is a Ready card waiting), suspended
+
+**One card at a time**:
+A project setting, ticked under Cards at once on the Projects page. While one of the project's cards has a task running, its other cards wait in Ready with a Project busy chip, and other projects' cards behind them take the free slots. A paused card, or one in Needs review or To merge, does not hold the project. A held restart and a conflict task from To merge wait for the project too.
+_Avoid_: Project limit, lock, serial
 
 **Bumped**:
 A running task the server paused to give its slot to a card from To merge whose Update from main hit conflicts, when every slot was taken. The board bumps the running card least far through its chain, never another conflict task. The bumped task resumes in its own session as soon as a slot frees, ahead of held tasks and Ready cards. The user did not pause it.
