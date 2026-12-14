@@ -1,0 +1,323 @@
+<!doctype html>
+<!--
+  PROTOTYPE — throwaway, not production code.
+  Question: what should a board backup hold, and how should restoring it onto another Mac or PC behave
+  (secrets, project folders that live somewhere else, a board that is already in use, history)?
+  Open in a browser; all state is in memory.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>PROTOTYPE · Backup / Restore</title>
+<style>
+  body { font: 13px/1.45 -apple-system, system-ui, sans-serif; margin: 0; background: #f4f4f6; color: #222; }
+  header { background: #2b2140; color: #fff; padding: 10px 16px; }
+  header b { background: #ffcc00; color: #000; padding: 1px 6px; border-radius: 3px; margin-right: 8px; }
+  main { display: grid; grid-template-columns: 1fr 380px 1fr; gap: 12px; padding: 12px; }
+  section { background: #fff; border: 1px solid #ddd; border-radius: 6px; padding: 10px; }
+  h2 { font-size: 14px; margin: 0 0 6px; } h3 { font-size: 12px; margin: 10px 0 4px; text-transform: uppercase; color: #666; }
+  pre { font: 11px/1.35 ui-monospace, Menlo, monospace; background: #fafafa; border: 1px solid #eee; padding: 6px; overflow: auto; max-height: 70vh; margin: 0; }
+  pre .add { background: #d9f7d9; display: block; } pre .warn { background: #fff1c2; display: block; }
+  label { display: block; margin: 2px 0; } .row { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0; }
+  button { font: inherit; padding: 4px 10px; border-radius: 4px; border: 1px solid #888; background: #fff; cursor: pointer; }
+  button.primary { background: #5b3fd1; color: #fff; border-color: #5b3fd1; } button:disabled { opacity: .4; cursor: default; }
+  button.on { background: #e5ddff; border-color: #5b3fd1; }
+  .note { color: #666; font-size: 12px; } .bad { color: #b00020; } .ok { color: #187a2f; } .warnTxt { color: #8a5a00; }
+  .plan li { margin: 2px 0; } input[type=text], input[type=password] { font: inherit; width: 100%; box-sizing: border-box; padding: 2px 4px; }
+  .remap { border: 1px dashed #bbb; padding: 4px 6px; margin: 4px 0; border-radius: 4px; }
+  #log { font: 11px ui-monospace, Menlo, monospace; max-height: 160px; overflow: auto; }
+</style>
+</head>
+<body>
+<header><b>PROTOTYPE</b> Backup and restore the board's configuration: from the old Mac (left) to another machine (right)</header>
+<main>
+  <section>
+    <h2>Old Mac: the board you back up</h2>
+    <div class="note">Settings and projects are in SQLite; files are those differing from the repo; env is <code>~/.config/agent-board/env</code>.</div>
+    <pre id="src"></pre>
+  </section>
+
+  <section>
+    <h2>1 · Make a backup <span class="note">(Settings page → Backup)</span></h2>
+    <h3>What goes in</h3>
+    <label><input type="checkbox" checked disabled /> Settings: Auto, default and per-agent limits</label>
+    <label><input type="checkbox" id="inProjects" checked /> Projects (name, folder, description, toolchains, tool servers, review steps, issue sync, colour)</label>
+    <label><input type="checkbox" id="inFiles" checked /> Agent, schedule and webhook files you changed or added</label>
+    <label><input type="checkbox" id="inHistory" /> History: cards, events, session output, attachments</label>
+    <h3>Env file secrets</h3>
+    <div class="row" id="secretModes"></div>
+    <div class="note" id="secretNote"></div>
+    <label><input type="checkbox" id="inMachine" /> Also carry this machine's own variables (<code>AGENT_BOARD_REMOTE_HOST</code>)</label>
+    <div class="row"><button class="primary" id="makeBackup">Make backup</button></div>
+    <div id="backupInfo" class="note"></div>
+
+    <h3>2 · The other machine</h3>
+    <div class="row" id="targets"></div>
+
+    <h3>3 · Restore</h3>
+    <div class="row" id="modes"></div>
+    <div class="note" id="modeNote"></div>
+    <div id="passBox" style="display:none"><label>Passphrase <input type="password" id="pass" placeholder="what you typed when backing up" /></label></div>
+    <div class="row"><button id="preview">Check the backup (preview)</button><button class="primary" id="restore" disabled>Restore</button></div>
+    <div id="plan"></div>
+    <h3>What happened</h3>
+    <div id="log"></div>
+  </section>
+
+  <section>
+    <h2 id="tgtTitle">Other machine</h2>
+    <div class="note">Green lines changed with the restore; yellow ones still need you.</div>
+    <pre id="tgt"></pre>
+  </section>
+</main>
+
+<script>
+const clone = (x) => JSON.parse(JSON.stringify(x));
+
+const SOURCE = {
+  machine: { os: 'mac', home: '/Users/dimitry' },
+  settings: {
+    auto: true,
+    defaults: { maxTurns: 100, timeLimitMinutes: 60, cardCostLimitUsd: 8 },
+    agents: { builder: { maxTurns: 120 }, reviewer: { cardCostLimitUsd: 2 } },
+  },
+  projects: [
+    { name: 'agent-dash', folder: '/Users/dimitry/workspace/Projects/agent-dash', description: 'The board itself',
+      toolchains: [], toolServers: ['playwright'], review: { steps: ['reviewer', 'security-reviewer'], strictness: 'normal' },
+      issues: { on: true, chain: 'build' }, color: '#7c5cff', archived: false },
+    { name: 'rentbook', folder: '/Users/dimitry/workspace/rentbook', description: 'Rust rent tracker',
+      toolchains: ['rust'], toolServers: [], review: { steps: ['reviewer'], strictness: 'strict' },
+      issues: { on: false, chain: 'build' }, color: '#e07a1f', archived: false },
+    { name: 'old-site', folder: '/Users/dimitry/archive/old-site', description: '',
+      toolchains: [], toolServers: [], review: { steps: [], strictness: 'normal' },
+      issues: { on: false, chain: 'build' }, archived: true },
+  ],
+  files: {
+    'agents/builder/role.md': 'changed: 2 accepted lessons',
+    'agents/ux-writer/': 'new: made from a skill',
+    'schedules/nightly-audit.json': 'new',
+    'webhooks/github.json': 'new (secretEnv GITHUB_WEBHOOK_SECRET)',
+  },
+  env: {
+    AGENT_BOARD_MAX_RUNNING: { value: '5' },
+    JIRA_EMAIL: { value: 'me@example.com' },
+    JIRA_API_TOKEN: { value: 'ATATT3x…f9', secret: true },
+    GITHUB_WEBHOOK_SECRET: { value: 'whsec_…41', secret: true },
+    AGENT_BOARD_PASSWORD_HASH: { value: 'scrypt$16384$…', secret: true },
+    AGENT_BOARD_REMOTE_HOST: { value: 'old-mac.tailnet.ts.net', machineOnly: true },
+  },
+  history: { cards: 214, events: 18432, attachmentsMb: 38 },
+};
+
+const EMPTY_SETTINGS = { auto: false, defaults: {}, agents: {} };
+const firstProject = (folder) => ({ name: 'agent-dash', folder, description: '', toolchains: [], toolServers: [],
+  review: { steps: [], strictness: 'normal' }, issues: { on: true, chain: 'build' }, archived: false });
+
+const TARGETS = {
+  freshMac: { label: 'New Mac, fresh install', state: {
+    machine: { os: 'mac', home: '/Users/dima' },
+    foldersOnDisk: ['/Users/dima/workspace/Projects/agent-dash', '/Users/dima/code/rentbook'],
+    settings: clone(EMPTY_SETTINGS), projects: [firstProject('/Users/dima/workspace/Projects/agent-dash')],
+    files: {}, env: {}, history: { cards: 0, events: 1, attachmentsMb: 0 }, events: [] } },
+  freshPc: { label: 'Windows PC, fresh install', state: {
+    machine: { os: 'windows', home: 'C:\\Users\\dima' },
+    foldersOnDisk: ['C:\\Users\\dima\\workspace\\Projects\\agent-dash'],
+    settings: clone(EMPTY_SETTINGS), projects: [firstProject('C:\\Users\\dima\\workspace\\Projects\\agent-dash')],
+    files: {}, env: {}, history: { cards: 0, events: 1, attachmentsMb: 0 }, events: [] } },
+  usedMac: { label: 'Mac already in use', state: {
+    machine: { os: 'mac', home: '/Users/dimitry' },
+    foldersOnDisk: ['/Users/dimitry/workspace/Projects/agent-dash', '/Users/dimitry/workspace/rentbook', '/Users/dimitry/client-app'],
+    settings: { auto: false, defaults: { maxTurns: 60 }, agents: { builder: { timeLimitMinutes: 30 } } },
+    projects: [firstProject('/Users/dimitry/workspace/Projects/agent-dash'),
+      { ...firstProject('/Users/dimitry/client-app'), name: 'client-app', description: 'Work project' }],
+    files: { 'agents/builder/role.md': 'changed: 1 accepted lesson (different)' },
+    env: { JIRA_EMAIL: { value: 'me@work.example' }, JIRA_API_TOKEN: { value: 'ATATT3x…22', secret: true } },
+    history: { cards: 37, events: 2210, attachmentsMb: 4 }, events: [] } },
+};
+
+const SECRET_MODES = {
+  names: ['Names only', 'Secrets stay out. The backup lists their names; after restoring, the board shows which to add to the env file.'],
+  encrypted: ['Encrypted', 'Secrets go in, encrypted with a passphrase you type now and again when restoring.'],
+  plain: ['Plain text', 'Secrets go in as they are. Anyone who gets the file can use your Jira token.'],
+};
+const MODES = {
+  merge: ['Merge, backup wins', 'Adds what is missing and overwrites what both have. Keeps what only this machine has.'],
+  mergeKeep: ['Merge, keep mine', 'Adds only what is missing. Never changes anything this machine already has.'],
+  replace: ['Replace', 'This machine ends up like the backup. Projects not in it are archived (never deleted).'],
+};
+
+let secretMode = 'names', mode = 'merge', targetKey = 'freshMac';
+let backup = null, target = clone(TARGETS.freshMac.state), before = null, plan = null, remaps = {};
+const log = [];
+
+function say(msg, cls = '') { log.unshift(`<div class="${cls}">${new Date().toLocaleTimeString()} ${msg}</div>`); render(); }
+
+function makeBackup() {
+  const env = {}, missingSecrets = [];
+  for (const [k, v] of Object.entries(SOURCE.env)) {
+    if (v.machineOnly && !document.getElementById('inMachine').checked) continue;
+    if (v.secret && secretMode === 'names') { env[k] = { secret: true, value: null }; continue; }
+    if (v.secret && secretMode === 'encrypted') { env[k] = { secret: true, encrypted: 'aes-gcm:' + btoa(v.value).slice(0, 10) + '…' }; continue; }
+    env[k] = { ...v };
+  }
+  backup = {
+    kind: 'agent-board-backup', version: 1, madeAt: '2026-12-14T10:00:00Z', from: SOURCE.machine,
+    secrets: secretMode, passphrase: secretMode === 'encrypted' ? 'opensesame' : undefined,
+    settings: clone(SOURCE.settings),
+    projects: document.getElementById('inProjects').checked ? clone(SOURCE.projects) : undefined,
+    files: document.getElementById('inFiles').checked ? clone(SOURCE.files) : undefined,
+    env,
+    history: document.getElementById('inHistory').checked ? clone(SOURCE.history) : undefined,
+  };
+  const big = backup.history ? `.zip, about ${backup.history.attachmentsMb + 12} MB` : '.json, about 9 KB';
+  document.getElementById('backupInfo').innerHTML =
+    `Saved <b>agent-board-backup-2026-12-14${backup.history ? '.zip' : '.json'}</b> (${big}) to Downloads.` +
+    (secretMode === 'encrypted' ? ' Passphrase for this demo: <code>opensesame</code>.' : '') +
+    (secretMode === 'plain' ? ' <span class="bad">Holds your secrets in plain text.</span>' : '');
+  plan = null; remaps = {};
+  say(`backup made: secrets=${secretMode}, projects=${!!backup.projects}, files=${!!backup.files}, history=${!!backup.history}`);
+}
+
+/** Where a backup project's folder is on this machine: same path, same path under the new home, or same name. */
+function matchFolder(p) {
+  const disk = target.foldersOnDisk;
+  if (remaps[p.name] !== undefined) return remaps[p.name] === '' ? { folder: null, how: 'skipped by you' } : { folder: remaps[p.name], how: 'picked by you' };
+  if (disk.includes(p.folder)) return { folder: p.folder, how: 'same path' };
+  let moved = target.machine.home + p.folder.slice(backup.from.home.length);
+  if (target.machine.os === 'windows') moved = moved.replace(/\//g, '\\');
+  if (disk.includes(moved)) return { folder: moved, how: 'same path under your new home folder' };
+  const base = p.folder.split('/').pop();
+  const byName = disk.find((f) => f.split(/[\\/]/).pop() === base);
+  if (byName) return { folder: byName, how: `a folder named ${base}` };
+  return { folder: null, how: 'not found' };
+}
+
+function makePlan() {
+  if (!backup) return say('make a backup first', 'bad');
+  const steps = [], todo = [];
+  const keep = mode === 'mergeKeep';
+  // settings
+  if (mode === 'replace') steps.push({ what: 'Settings replaced by the backup\'s', event: 'settings.auto_saved, limits.saved ×' + (1 + Object.keys(backup.settings.agents).length) });
+  else {
+    const changes = [];
+    if (!keep || target.settings.auto === EMPTY_SETTINGS.auto) changes.push('Auto');
+    for (const [k] of Object.entries(backup.settings.defaults)) if (!keep || target.settings.defaults[k] === undefined) changes.push('default ' + k);
+    for (const [a, l] of Object.entries(backup.settings.agents)) for (const k of Object.keys(l)) if (!keep || target.settings.agents[a]?.[k] === undefined) changes.push(`${a}.${k}`);
+    steps.push({ what: `Settings: ${changes.length ? changes.join(', ') : 'nothing changes'}`, event: changes.length ? 'settings.auto_saved / limits.saved' : null });
+  }
+  // projects
+  if (backup.projects) for (const p of backup.projects) {
+    const m = matchFolder(p);
+    const existing = target.projects.find((t) => t.name === p.name || (m.folder && t.folder === m.folder));
+    if (!m.folder && m.how === 'not found') todo.push(p);
+    if (!m.folder) { steps.push({ what: `Project ${p.name}: ${m.how === 'not found' ? '<span class="warnTxt">folder not found, pick one or skip</span>' : 'skipped'}`, event: null, project: p, m }); continue; }
+    if (existing && keep) steps.push({ what: `Project ${p.name}: already here, kept as it is`, event: null });
+    else if (existing) steps.push({ what: `Project ${p.name}: settings taken from the backup (${m.how})`, event: 'project.edited, project.toolchains_set, project.review_set…', project: p, m, existing });
+    else steps.push({ what: `Project ${p.name}: added at ${m.folder} (${m.how})${p.archived ? ', archived' : ''}`, event: 'project.created' + (p.archived ? ', project.archived' : ''), project: p, m });
+  }
+  if (backup.projects && mode === 'replace') for (const t of target.projects)
+    if (!backup.projects.some((p) => p.name === t.name) && !t.archived) steps.push({ what: `Project ${t.name}: not in the backup, archived`, event: 'project.archived', archive: t });
+  // files
+  if (backup.files) for (const [f, why] of Object.entries(backup.files)) {
+    if (target.files[f] && keep) steps.push({ what: `${f}: yours differs, kept; backup's saved beside it as ${f.replace(/(\.\w+)?$/, '.from-backup$1')}`, event: 'agent.files_restored' });
+    else steps.push({ what: `${f}: ${target.files[f] ? 'yours differs, overwritten' : 'written'} (${why})`, event: f.startsWith('agents/') ? 'agent.files_restored' : f.startsWith('schedules') ? 'schedule.restored' : 'webhook.restored' });
+  }
+  // env
+  const passOk = backup.secrets !== 'encrypted' || document.getElementById('pass').value === backup.passphrase;
+  for (const [k, v] of Object.entries(backup.env)) {
+    const has = target.env[k];
+    if (v.secret && backup.secrets === 'names') { if (!has) steps.push({ what: `<span class="warnTxt">env ${k}: not in the backup; add it to the env file yourself</span>`, event: null }); continue; }
+    if (v.secret && backup.secrets === 'encrypted' && !passOk) { steps.push({ what: `<span class="bad">env ${k}: wrong passphrase, left out</span>`, event: null }); continue; }
+    if (has && keep) continue;
+    steps.push({ what: `env ${k}: ${has ? 'overwritten' : 'added'} in the env file${v.secret ? ' (secret)' : ''}`, event: null });
+  }
+  // history
+  if (backup.history) {
+    if (mode === 'replace' && target.history.cards === 0) steps.push({ what: `History: ${backup.history.cards} cards and ${backup.history.events} events copied, read only; no worktrees or branches come with them`, event: '(events copied as they were)' });
+    else steps.push({ what: `<span class="warnTxt">History left out: it goes only onto a board with no cards, in Replace mode</span>`, event: null });
+  }
+  steps.push({ what: 'Restart needed for env changes', event: 'board.backup_restored (one summary event)' });
+  plan = { steps, todo };
+  say(`preview: ${steps.length} steps, ${todo.length} projects need a folder`);
+}
+
+function applyPlan() {
+  if (!plan || plan.todo.some((p) => remaps[p.name] === undefined)) return say('pick a folder or skip for every project first', 'bad');
+  makePlan();
+  before = JSON.stringify(view(target), null, 2);
+  const keep = mode === 'mergeKeep', ev = (type, data) => target.events.push({ type, ...data, via: 'restore' });
+  if (mode === 'replace') { target.settings = clone(backup.settings); ev('settings.auto_saved', { auto: backup.settings.auto }); ev('limits.saved', { scope: 'all' }); }
+  else {
+    const s = target.settings, b = backup.settings;
+    if (!keep) s.auto = b.auto;
+    for (const [k, v] of Object.entries(b.defaults)) if (!keep || s.defaults[k] === undefined) s.defaults[k] = v;
+    for (const [a, l] of Object.entries(b.agents)) for (const [k, v] of Object.entries(l)) if (!keep || s.agents[a]?.[k] === undefined) (s.agents[a] ??= {})[k] = v;
+    ev('limits.saved', { scope: 'merged' });
+  }
+  for (const st of plan.steps) {
+    if (st.archive) { st.archive.archived = true; ev('project.archived', { name: st.archive.name }); }
+    if (!st.project || !st.m?.folder) continue;
+    if (st.existing) { if (keep) continue; Object.assign(st.existing, { ...clone(st.project), folder: st.m.folder }); ev('project.edited', { name: st.project.name }); }
+    else { target.projects.push({ ...clone(st.project), folder: st.m.folder }); ev('project.created', { name: st.project.name }); }
+  }
+  if (backup.files) for (const [f, why] of Object.entries(backup.files)) {
+    if (target.files[f] && keep) target.files[f.replace(/(\.\w+)?$/, '.from-backup$1')] = why; else target.files[f] = why;
+  }
+  const passOk = backup.secrets !== 'encrypted' || document.getElementById('pass').value === backup.passphrase;
+  for (const [k, v] of Object.entries(backup.env)) {
+    if (v.secret && (backup.secrets === 'names' || !passOk)) { if (!target.env[k]) target.env[k] = { value: '⚠ MISSING: add it', secret: true }; continue; }
+    if (target.env[k] && keep) continue;
+    target.env[k] = { value: v.encrypted ? SOURCE.env[k].value : v.value, ...(v.secret ? { secret: true } : {}), ...(v.machineOnly ? { machineOnly: true, note: '⚠ names the OLD machine' } : {}) };
+  }
+  if (backup.history && mode === 'replace' && target.history.cards === 0) target.history = { ...clone(backup.history), note: 'read only; worktrees and branches stayed on the old Mac' };
+  ev('board.backup_restored', { mode, from: backup.from.os, madeAt: backup.madeAt });
+  say('restored', 'ok'); plan = null;
+}
+
+function view(t) { const { foldersOnDisk, ...rest } = t; return rest; }
+
+function render() {
+  document.getElementById('src').textContent = JSON.stringify(SOURCE, null, 2);
+  const now = JSON.stringify(view(target), null, 2), old = before ? new Set(before.split('\n')) : null;
+  document.getElementById('tgt').innerHTML = now.split('\n').map((l) => {
+    const esc = l.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    return l.includes('⚠') ? `<span class="warn">${esc}</span>` : old && !old.has(l) ? `<span class="add">${esc}</span>` : esc + '\n';
+  }).join('') + '\n\nfolders on disk: ' + target.foldersOnDisk.join(', ');
+  document.getElementById('tgtTitle').textContent = TARGETS[targetKey].label;
+  const btns = (id, opts, cur, set) => { const el = document.getElementById(id); el.innerHTML = '';
+    for (const [k, [label]] of Object.entries(opts)) { const b = document.createElement('button'); b.textContent = label; b.className = k === cur ? 'on' : '';
+      b.onclick = () => { set(k); plan = null; render(); }; el.appendChild(b); } };
+  btns('secretModes', SECRET_MODES, secretMode, (k) => (secretMode = k));
+  btns('modes', MODES, mode, (k) => (mode = k));
+  btns('targets', Object.fromEntries(Object.entries(TARGETS).map(([k, v]) => [k, [v.label]])), targetKey,
+    (k) => { targetKey = k; target = clone(TARGETS[k].state); before = null; remaps = {}; say(`switched to: ${TARGETS[k].label}`); });
+  document.getElementById('secretNote').textContent = SECRET_MODES[secretMode][1];
+  document.getElementById('modeNote').textContent = MODES[mode][1];
+  document.getElementById('passBox').style.display = backup?.secrets === 'encrypted' ? '' : 'none';
+  const pl = document.getElementById('plan');
+  if (!plan) pl.innerHTML = '';
+  else {
+    pl.innerHTML = '<ul class="plan">' + plan.steps.map((s) => `<li>${s.what}${s.event ? ` <span class="note">→ ${s.event}</span>` : ''}</li>`).join('') + '</ul>';
+    for (const p of plan.todo) {
+      const d = document.createElement('div'); d.className = 'remap';
+      d.innerHTML = `<b>${p.name}</b> was at <code>${p.folder}</code>. Where is it here?<input type="text" placeholder="${target.machine.home}${target.machine.os === 'windows' ? '\\' : '/'}…" value="${remaps[p.name] ?? ''}" />`;
+      const row = document.createElement('div'); row.className = 'row';
+      const use = document.createElement('button'); use.textContent = 'Use this folder';
+      use.onclick = () => { const v = d.querySelector('input').value.trim(); if (!v) return; target.foldersOnDisk.push(v); remaps[p.name] = v; makePlan(); };
+      const skip = document.createElement('button'); skip.textContent = 'Skip this project';
+      skip.onclick = () => { remaps[p.name] = ''; makePlan(); };
+      row.append(use, skip); d.appendChild(row); pl.appendChild(d);
+    }
+  }
+  document.getElementById('restore').disabled = !plan || plan.todo.some((p) => remaps[p.name] === undefined);
+  document.getElementById('log').innerHTML = log.join('');
+}
+
+document.getElementById('makeBackup').onclick = makeBackup;
+document.getElementById('preview').onclick = makePlan;
+document.getElementById('restore').onclick = applyPlan;
+document.getElementById('pass').oninput = () => { if (plan) makePlan(); };
+render();
+</script>
+</body>
+</html>
