@@ -1,5 +1,6 @@
 {
   "command": "node_modules/.bin/playwright-mcp",
+  "check": ["node", "tools/playwright-browser.mjs"],
   "args": [
     "--headless",
     "--isolated",
