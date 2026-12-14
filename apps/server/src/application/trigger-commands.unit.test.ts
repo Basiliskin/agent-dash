@@ -26,7 +26,7 @@ function setup() {
     app,
     webhooks,
     log,
-    types: () => log.events.map((e) => `${e.type} ${e.name}`),
+    types: () => log.events.map((e) => `${e.type} ${'name' in e ? e.name : ''}`),
     saveSchedule: new SaveScheduleHandler(...deps),
     saveWebhook: new SaveWebhookHandler(...deps),
     remove: new DeleteTriggerHandler(...deps),
@@ -80,6 +80,14 @@ describe('schedule commands', () => {
 });
 
 describe('webhook commands', () => {
+  it('make a restored webhook that names the variable its secret is in, with no secret of the board’s', async () => {
+    const t = setup();
+    await t.saveWebhook.execute(new SaveWebhookCommand('ci', CARD, true, 'CI_HOOK_SECRET'));
+    expect(t.webhooks.secrets.has('ci')).toBe(false);
+    expect(await t.webhooks.secretEnv('ci')).toBe('CI_HOOK_SECRET');
+    expect(t.types()).toEqual(['webhook.saved ci']);
+  });
+
   it('give a new webhook a secret the board keeps, renew it, and delete the file with its secret', async () => {
     const t = setup();
     await t.saveWebhook.execute(new SaveWebhookCommand('build-failed', CARD, true));

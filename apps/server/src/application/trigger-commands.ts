@@ -32,12 +32,16 @@ export class SaveScheduleCommand {
   ) {}
 }
 
-/** Makes `webhooks/<name>.json`, or changes the one there. A new webhook gets a secret the board keeps. */
+/**
+ * Makes `webhooks/<name>.json`, or changes the one there. A new webhook gets a secret the board keeps, unless a
+ * restore names the variable that holds it (`secretEnv`).
+ */
 export class SaveWebhookCommand {
   constructor(
     readonly name: string,
     readonly fields: TriggerFields,
     readonly created: boolean,
+    readonly secretEnv?: string,
   ) {}
 }
 
@@ -111,14 +115,15 @@ export class SaveScheduleHandler extends TriggerChange implements ICommandHandle
 
 @CommandHandler(SaveWebhookCommand)
 export class SaveWebhookHandler extends TriggerChange implements ICommandHandler<SaveWebhookCommand, void> {
-  async execute({ name, fields, created }: SaveWebhookCommand): Promise<void> {
+  async execute({ name, fields, created, secretEnv }: SaveWebhookCommand): Promise<void> {
     await this.named('webhook', name, created);
     const checked = await this.checks.card(triggerFields(fields));
-    if (created) await this.webhooks.makeSecret(name);
-    await this.webhooks.save(name, checked);
+    const made = created && secretEnv === undefined;
+    if (made) await this.webhooks.makeSecret(name);
+    await this.webhooks.save(name, checked, secretEnv);
     const ctx = this.checks.context();
     this.log.append(webhookSaved(name, checked, created, ctx));
-    if (created) this.log.append(triggerChanged('webhook.secret_made', name, ctx));
+    if (made) this.log.append(triggerChanged('webhook.secret_made', name, ctx));
   }
 }
 

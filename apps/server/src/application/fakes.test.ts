@@ -14,6 +14,7 @@ import type {
   TriggerEvent,
   AgentEvent,
   TemplateEvent,
+  BackupEvent,
   TriggerFields,
   WorkFileContentView,
   WorkFileView,
@@ -603,9 +604,9 @@ export class FakeWebhooks extends WebhookCatalog {
   list(): Promise<WebhookFile[]> {
     return Promise.resolve(this.files);
   }
-  save(name: string, fields: TriggerFields): Promise<void> {
+  save(name: string, fields: TriggerFields, given?: string): Promise<void> {
     const old = this.files.find((f) => f.name === name);
-    const secretEnv = old !== undefined && 'webhook' in old ? old.webhook.secretEnv : undefined;
+    const secretEnv = given ?? (old !== undefined && 'webhook' in old ? old.webhook.secretEnv : undefined);
     const secret = secretEnv === undefined ? (this.secrets.get(name) ?? '') : 'from-env';
     const webhook = { name, ...(secretEnv === undefined ? {} : { secretEnv }), secret, card: cardSpec(fields) };
     this.files = [...this.files.filter((f) => f.name !== name), { name, webhook }];
@@ -621,6 +622,10 @@ export class FakeWebhooks extends WebhookCatalog {
     this.secrets.set(name, secret);
     return Promise.resolve(secret);
   }
+  keepSecret(name: string, secret: string): Promise<void> {
+    this.secrets.set(name, secret);
+    return Promise.resolve();
+  }
   secretEnv(name: string): Promise<string | undefined> {
     const file = this.files.find((f) => f.name === name);
     return Promise.resolve(file !== undefined && 'webhook' in file ? file.webhook.secretEnv : undefined);
@@ -629,8 +634,8 @@ export class FakeWebhooks extends WebhookCatalog {
 
 /** The record of schedule, webhook and agent changes, in memory. */
 export class FakeTriggerLog extends TriggerLog {
-  readonly events: (TriggerEvent | AgentEvent | TemplateEvent)[] = [];
-  append(event: TriggerEvent | AgentEvent | TemplateEvent): void {
+  readonly events: (TriggerEvent | AgentEvent | TemplateEvent | BackupEvent)[] = [];
+  append(event: TriggerEvent | AgentEvent | TemplateEvent | BackupEvent): void {
     this.events.push(event);
   }
 }

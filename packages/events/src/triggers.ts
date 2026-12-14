@@ -51,4 +51,8 @@ export type WebhookDeleted = TriggerEventBase<'webhook.deleted'>;
 /** The board made a new secret for the webhook; the old one stops working. The secret itself is never recorded. */
 export type WebhookSecretMade = TriggerEventBase<'webhook.secret_made'>;
 
-export type TriggerEvent = ScheduleSaved | ScheduleDeleted | WebhookSaved | WebhookDeleted | WebhookSecretMade;
+/** A restore gave the webhook the secret the board kept for it on another Mac. The secret itself is never recorded. */
+export type WebhookSecretRestored = TriggerEventBase<'webhook.secret_restored'>;
+
+export type TriggerEvent =
+  ScheduleSaved | ScheduleDeleted | WebhookSaved | WebhookDeleted | WebhookSecretMade | WebhookSecretRestored;

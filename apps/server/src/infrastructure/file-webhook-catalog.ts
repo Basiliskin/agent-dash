@@ -39,8 +39,8 @@ export class FileWebhookCatalog extends WebhookCatalog {
     return files.map((file) => ('item' in file ? { name: file.name, webhook: file.item } : file));
   }
 
-  async save(name: string, fields: TriggerFields): Promise<void> {
-    const secretEnv = await this.secretEnv(name);
+  async save(name: string, fields: TriggerFields, given?: string): Promise<void> {
+    const secretEnv = given ?? (await this.secretEnv(name));
     const json = { ...(secretEnv === undefined ? {} : { secretEnv }), ...cardJson(fields) };
     await writeCardFile(this.webhooksDir, name, json, (read) => read.card());
   }
@@ -52,9 +52,13 @@ export class FileWebhookCatalog extends WebhookCatalog {
 
   async makeSecret(name: string): Promise<string> {
     const secret = randomBytes(24).toString('base64url');
+    await this.keepSecret(name, secret);
+    return secret;
+  }
+
+  async keepSecret(name: string, secret: string): Promise<void> {
     await mkdir(this.secretsDir, { recursive: true, mode: 0o700 });
     await writeFile(this.secretPath(name), secret, { mode: 0o600 });
-    return secret;
   }
 
   async secretEnv(name: string): Promise<string | undefined> {

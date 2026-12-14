@@ -1,5 +1,10 @@
 import type {
   AgentView,
+  BackupFile,
+  BackupPicks,
+  RestorePreviewView,
+  RestoreResultView,
+  RestoreTake,
   AutoBoardView,
   BranchesDeletedView,
   BranchUpdateView,
@@ -155,6 +160,12 @@ interface ServerApi {
   auto(): Promise<AutoBoardView>;
   /** Turns Auto on or off in Settings. */
   saveAuto(on: boolean): Promise<AutoBoardView>;
+  /** A backup of the parts picked; secrets need the passphrase that locks them. */
+  backup(picks: BackupPicks, passphrase: string): Promise<BackupFile>;
+  /** What restoring the backup would do; with the passphrase, its secrets too. */
+  previewRestore(file: unknown, passphrase: string): Promise<RestorePreviewView>;
+  /** Restores the items taken from the backup. */
+  restore(file: unknown, passphrase: string, take: readonly RestoreTake[]): Promise<RestoreResultView>;
   /** Sets the card's own Auto switch; null makes it follow Settings again. */
   setCardAuto(id: string, auto: boolean | null): Promise<AutoBoardView>;
   /** Turns the card's Auto merge on or off. */
@@ -276,6 +287,11 @@ export const serverApi: ServerApi = {
     }),
   auto: () => call('/auto'),
   saveAuto: (on) => call('/auto', { method: 'PUT', body: JSON.stringify({ on }) }),
+  backup: (picks, passphrase) => call('/backup', { method: 'POST', body: JSON.stringify({ picks, passphrase }) }),
+  previewRestore: (file, passphrase) =>
+    call('/restore/preview', { method: 'POST', body: JSON.stringify({ file, passphrase }) }),
+  restore: (file, passphrase, take) =>
+    call('/restore', { method: 'POST', body: JSON.stringify({ file, passphrase, take }) }),
   setCardAuto: (id, auto) => call(`/cards/${id}/auto`, { method: 'PUT', body: JSON.stringify({ auto }) }),
   setCardAutoMerge: (id, on) => call(`/cards/${id}/auto-merge`, { method: 'PUT', body: JSON.stringify({ on }) }),
   undoAuto: (id) => call(`/cards/${id}/auto/undo`, { method: 'POST' }),
