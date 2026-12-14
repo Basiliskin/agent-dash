@@ -1,0 +1,721 @@
+<!doctype html>
+<!--
+  PROTOTYPE, throwaway. Question: how should a project's setting move cards from Backlog to Ready without the user?
+  Open it in a browser; keys 1–4 switch variants. Nothing here is wired to the server.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Prototype · Start cards from Backlog</title>
+    <link rel="stylesheet" href="../app/theme.css" />
+    <link rel="stylesheet" href="../app/shell.css" />
+    <link rel="stylesheet" href="../app/board.css" />
+    <link rel="stylesheet" href="../app/projects/projects.css" />
+    <style>
+      body {
+        margin: 0;
+        background: var(--bg);
+      }
+      /* The variant bar, outside the app. */
+      .proto-bar {
+        position: fixed;
+        inset: 0 0 auto 0;
+        height: 58px;
+        z-index: 50;
+        display: flex;
+        gap: 6px;
+        align-items: stretch;
+        padding: 6px 10px;
+        background: var(--ink);
+        color: var(--bg);
+        font: 13px/1.3 var(--sans);
+      }
+      .proto-bar .q {
+        flex: 0 0 210px;
+        align-self: center;
+        font-size: 12px;
+        opacity: 0.75;
+      }
+      .proto-bar button {
+        flex: 1;
+        text-align: left;
+        padding: 5px 10px;
+        border-radius: 8px;
+        border: 1px solid transparent;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+      }
+      .proto-bar button:hover {
+        background: rgba(255, 255, 255, 0.08);
+      }
+      .proto-bar button.on {
+        background: var(--bg);
+        color: var(--ink);
+      }
+      .proto-bar b {
+        display: block;
+      }
+      .proto-bar small {
+        display: block;
+        opacity: 0.7;
+        font-size: 11.5px;
+      }
+      .app-shell {
+        margin-top: 58px;
+        height: calc(100vh - 58px);
+      }
+      .sidebar-nav a {
+        cursor: pointer;
+      }
+      .board-split.single {
+        grid-template-columns: minmax(0, 760px);
+      }
+      .group-note {
+        margin-left: 10px;
+        font-size: 11.5px;
+        font-weight: 500;
+        text-transform: none;
+        letter-spacing: normal;
+        color: var(--accent);
+      }
+      .tile.arrived {
+        animation: flash 1.4s ease-out;
+      }
+      @keyframes flash {
+        from {
+          box-shadow: 0 0 0 4px var(--accent);
+        }
+        to {
+          box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+        }
+      }
+      .tile-actions .order {
+        padding: 2px 7px;
+      }
+      /* The new Projects section. */
+      .project-backlog {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+        max-width: 640px;
+        margin-top: 32px;
+      }
+      .project-backlog h2 {
+        margin: 0;
+        font-size: 16px;
+      }
+      .project-backlog p {
+        margin: 0;
+      }
+      .project-backlog ul {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      .project-backlog label {
+        display: flex;
+        gap: 8px;
+        align-items: baseline;
+      }
+      .project-backlog label small {
+        margin-left: 4px;
+      }
+      .project-backlog .now {
+        padding: 6px 10px;
+        border-radius: 8px;
+        background: var(--quiet-bg);
+        font-size: 12.5px;
+      }
+      /* The simulation panel, outside the app. */
+      .proto-sim {
+        position: fixed;
+        right: 14px;
+        bottom: 14px;
+        z-index: 40;
+        width: 270px;
+        padding: 10px 12px;
+        border-radius: 12px;
+        background: var(--panel);
+        border: 1px dashed var(--dim);
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+        font-size: 12.5px;
+      }
+      .proto-sim h4 {
+        margin: 0 0 6px;
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--dim);
+      }
+      .proto-sim .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 5px;
+        margin-bottom: 6px;
+      }
+      .proto-sim button {
+        font-size: 12px;
+        padding: 3px 8px;
+      }
+      .proto-sim select {
+        font-size: 12px;
+        padding: 2px 4px;
+      }
+      .proto-sim details {
+        margin-top: 4px;
+      }
+      .proto-sim pre {
+        max-height: 180px;
+        overflow: auto;
+        margin: 6px 0 0;
+        font-size: 11px;
+        white-space: pre-wrap;
+      }
+      .proto-toast {
+        position: fixed;
+        left: 50%;
+        bottom: 20px;
+        transform: translateX(-50%);
+        z-index: 60;
+        padding: 8px 14px;
+        border-radius: 8px;
+        background: var(--ink);
+        color: var(--bg);
+        font: 13px var(--sans);
+        opacity: 0;
+        transition: opacity 0.2s;
+        pointer-events: none;
+      }
+      .proto-toast.show {
+        opacity: 1;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="proto-bar" id="bar"></div>
+    <div id="app"></div>
+    <div class="proto-toast" id="toast"></div>
+
+    <script>
+      const VARIANTS = [
+        { name: 'Per-project switch', trade: 'simplest; every new Backlog card in the project starts' },
+        { name: 'Pick which cards', trade: 'per kind: yours, issues, findings… more ticks to set' },
+        { name: 'Keep Ready filled', trade: 'Backlog is an ordered queue; feeds N cards as slots free' },
+        { name: 'Start after a wait', trade: 'time to edit or hold first; cards start later' },
+      ];
+      const PROJECTS = [
+        {
+          id: 'agent-dash',
+          name: 'agent-dash',
+          color: '#4f46e5',
+          folder: '~/workspace/Projects/agent-dash',
+          desc: 'A local board where moving a card to Ready starts Claude Code agents on it.',
+        },
+        {
+          id: 'rentbook',
+          name: 'rentbook',
+          color: '#0d9488',
+          folder: '~/code/rentbook',
+          desc: 'Rent ledger and tenant reminders, in Rust.',
+        },
+        {
+          id: 'shop-api',
+          name: 'shop-api',
+          color: '#ea580c',
+          folder: '~/code/shop-api',
+          desc: 'The shop’s order and receipt API.',
+        },
+        { id: 'notes', name: 'notes-scripts', color: '#a16207', folder: '~/code/notes-scripts', desc: '' },
+      ];
+      const KINDS = {
+        mine: { label: 'Cards you add', hint: 'from + New card or the Board MCP', chip: null },
+        issue: { label: 'Issue cards', hint: 'from GitHub or Jira issues with the agent-board label', chip: 'Issue' },
+        finding: { label: 'Auditor findings', hint: 'the auditor’s cards, up to five a run', chip: 'Finding' },
+        prevention: { label: 'Prevention cards', hint: 'made from a failure analysis', chip: 'Prevention' },
+        rules_check: {
+          label: 'Rule check card',
+          hint: 'collects merges; starting it ends the collecting',
+          chip: 'Rule check',
+        },
+      };
+      const NEW_TITLES = {
+        mine: [
+          'Show cost per project on the Stats page',
+          'Sort the Archive by merge date',
+          'Rename “Looks stuck” to say how long it has been quiet',
+        ],
+        issue: [
+          '#231 Receipt PDF cuts off long product names',
+          '#232 Login page ignores dark mode',
+          '#240 Webhook trigger accepts an empty title',
+        ],
+        finding: [
+          'Copied retry logic in runner and lesson drafter',
+          'Missing auth check on GET /attachments/:id',
+          'Card list re-sorts on every poll',
+        ],
+        prevention: [
+          'Prevent: handoff note without Risks after a turn limit',
+          'Prevent: builder starts the dev server with nohup',
+        ],
+        rules_check: ['Rule check: 3 merged cards'],
+      };
+      const SLOTS = 2;
+      let uid = 100;
+
+      function seed() {
+        const c = (title, project, column, extra = {}) => ({
+          id: String(++uid),
+          title,
+          project,
+          column,
+          kind: 'mine',
+          age: 30,
+          ...extra,
+        });
+        return {
+          clock: 0,
+          log: [],
+          settings: Object.fromEntries(PROJECTS.map((p) => [p.id, blankSetting()])),
+          draft: null,
+          cards: [
+            c('Fix flaky worktree cleanup test', 'agent-dash', 'running', {
+              now: 'Bash npm run test:int -- worktree',
+              step: 2,
+            }),
+            c('Rent reminder sent twice when the lease starts on the 29th', 'rentbook', 'running', {
+              kind: 'issue',
+              now: 'Edit src/reminders/schedule.rs',
+              step: 1,
+            }),
+            c('Phone layout for the Stats page', 'agent-dash', 'ready'),
+            c(
+              'Export receipts as CSV with the tax lines split by rate, so the accountant can import a whole quarter at once',
+              'shop-api',
+              'backlog',
+            ),
+            c('Copied retry logic in runner and lesson drafter', 'agent-dash', 'backlog', {
+              kind: 'finding',
+              age: 1440,
+            }),
+            c('Prevent: handoff note without Risks after a turn limit', 'agent-dash', 'backlog', {
+              kind: 'prevention',
+              age: 300,
+            }),
+            c('#212 Tenant email shows the wrong currency', 'rentbook', 'backlog', { kind: 'issue', age: 90 }),
+            c('Rule check: 2 merged cards', 'agent-dash', 'backlog', { kind: 'rules_check', age: 2880 }),
+            c('Add Jira site picker to the Schedules page', 'agent-dash', 'done'),
+          ],
+        };
+      }
+      function blankSetting() {
+        return {
+          on: false,
+          kinds: { mine: true, issue: true, finding: false, prevention: false, rules_check: false },
+          keep: 0,
+          wait: 0,
+        };
+      }
+
+      const ui = { variant: 1, page: 'projects', pane: 'agent-dash', simProject: 'agent-dash', arrived: null };
+      const states = { 1: seed(), 2: seed(), 3: seed(), 4: seed() };
+      const S = () => states[ui.variant];
+      const proj = (id) => PROJECTS.find((p) => p.id === id);
+
+      // ---- what the server would do -------------------------------------------------------------
+      function log(type, card, extra = '') {
+        S().log.unshift(`${String(S().clock).padStart(3)}m  ${type}  “${card.title.slice(0, 40)}”${extra}`);
+      }
+
+      function startsByItself(card) {
+        const s = S().settings[card.project];
+        if (ui.variant === 1) return s.on;
+        if (ui.variant === 2) return s.on && s.kinds[card.kind];
+        return false;
+      }
+
+      function arrive(kind, project) {
+        const titles = NEW_TITLES[kind];
+        const title = titles[Math.floor(Math.random() * titles.length)];
+        const card = { id: String(++uid), title, project, column: 'backlog', kind, age: 0, arrivedAt: S().clock };
+        S().cards.push(card);
+        ui.arrived = card.id;
+        log('card.created', card, `  kind=${kind}`);
+        if (startsByItself(card)) {
+          card.column = 'ready';
+          card.byProject = true;
+          log('card.moved_to_ready', card, '  by=project setting');
+          toast(
+            `Added and moved to Ready: ${proj(project).name} starts ${ui.variant === 2 ? KINDS[kind].label.toLowerCase() : 'new cards'} by itself`,
+          );
+        } else if (ui.variant === 4 && S().settings[project].wait > 0) {
+          card.startsAt = S().clock + S().settings[project].wait;
+          toast(`Added to Backlog: starts in ${S().settings[project].wait} min unless you hold it`);
+        } else {
+          toast('Added to Backlog');
+        }
+        tick();
+      }
+
+      /** Ready cards start when a slot frees; variant 3 refills Ready from the top of each project's Backlog. */
+      function tick() {
+        const st = S();
+        if (ui.variant === 4) {
+          for (const c of st.cards)
+            if (c.column === 'backlog' && c.startsAt !== undefined && !c.held && st.clock >= c.startsAt) {
+              c.column = 'ready';
+              c.byProject = true;
+              delete c.startsAt;
+              log('card.moved_to_ready', c, '  by=project setting (wait over)');
+            }
+        }
+        if (ui.variant === 3) {
+          for (const p of PROJECTS) {
+            const keep = st.settings[p.id].keep;
+            while (keep > 0) {
+              const ready = st.cards.filter((c) => c.project === p.id && c.column === 'ready').length;
+              const next = st.cards.find((c) => c.project === p.id && c.column === 'backlog');
+              if (ready >= keep || !next) break;
+              next.column = 'ready';
+              next.byProject = true;
+              log('card.moved_to_ready', next, `  by=project setting (keep ${keep} in Ready)`);
+            }
+          }
+        }
+        let running = st.cards.filter((c) => c.column === 'running').length;
+        for (const c of st.cards.filter((c) => c.column === 'ready')) {
+          if (running >= SLOTS) break;
+          c.column = 'running';
+          c.now = 'Read docs/agents-board-spec.md';
+          c.step = 0;
+          running++;
+          log('task.started', c);
+          if (ui.variant === 3) return tick();
+        }
+        render();
+      }
+
+      function finishOne() {
+        const c = S().cards.find((c) => c.column === 'running');
+        if (!c) return toast('Nothing is running');
+        c.column = 'done';
+        log('card.approved', c);
+        toast(`“${c.title.slice(0, 30)}…” finished: a slot is free`);
+        tick();
+      }
+      function advance(min) {
+        S().clock += min;
+        for (const c of S().cards) c.age += min;
+        tick();
+        toast(`${min} minutes later`);
+      }
+      function moveToReady(id) {
+        const c = S().cards.find((c) => c.id === id);
+        c.column = 'ready';
+        delete c.startsAt;
+        log('card.moved_to_ready', c, '  by=user');
+        toast('Moved to Ready');
+        tick();
+      }
+      function hold(id, on) {
+        const c = S().cards.find((c) => c.id === id);
+        c.held = on;
+        log(on ? 'card.held_in_backlog' : 'card.hold_released', c);
+        if (!on) c.startsAt = S().clock + Math.max(5, S().settings[c.project].wait);
+        tick();
+      }
+      function reorder(id, d) {
+        const cards = S().cards;
+        const c = cards.find((x) => x.id === id);
+        const same = cards.filter((x) => x.project === c.project && x.column === 'backlog');
+        const j = same.indexOf(c) + d;
+        if (j < 0 || j >= same.length) return;
+        const other = same[j];
+        const a = cards.indexOf(c),
+          b = cards.indexOf(other);
+        cards[a] = other;
+        cards[b] = c;
+        log('card.backlog_reordered', c);
+        render();
+      }
+
+      // ---- rendering ----------------------------------------------------------------------------
+      const esc = (s) =>
+        String(s).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
+      const ago = (m) => (m < 60 ? `${m}m` : m < 1440 ? `${Math.round(m / 60)}h` : `${Math.round(m / 1440)}d`);
+
+      function renderBar() {
+        document.getElementById('bar').innerHTML =
+          `<span class="q"><b>Start cards from Backlog</b>How should a project move cards to Ready by itself?</span>` +
+          VARIANTS.map(
+            (v, i) =>
+              `<button class="${ui.variant === i + 1 ? 'on' : ''}" onclick="pick(${i + 1})"><b>${i + 1} · ${v.name}</b><small>${v.trade}</small></button>`,
+          ).join('');
+      }
+
+      function sidebar() {
+        const counts = (id) =>
+          S().cards.filter((c) => c.column !== 'done' && (id === 'all' || c.project === id)).length;
+        const nav = [
+          ['board', 'Board', '▦'],
+          ['archive', 'Archive', '▭'],
+          ['projects', 'Projects', '▤'],
+          ['fleet', 'Fleet', '⚙'],
+          ['stats', 'Stats', '▥'],
+          ['agents', 'Agents', '◉'],
+          ['schedules', 'Schedules', '⏱'],
+          ['settings', 'Settings', '⚒'],
+          ['help', 'Help', '?'],
+        ];
+        const running = S().cards.filter((c) => c.column === 'running').length;
+        return `<aside class="sidebar"><div class="sidebar-top"><strong class="brand">Agent Board</strong><button class="sidebar-toggle">«</button></div>
+    <nav class="sidebar-projects"><span class="sidebar-heading">Projects</span>
+      <button class="on"><i class="project-dot all"></i><span class="sidebar-label">All projects</span><span class="sidebar-count">${counts('all')}</span></button>
+      ${PROJECTS.map((p) => `<button><i class="project-dot" style="background:${p.color}"></i><span class="sidebar-label">${p.name}</span><span class="sidebar-count">${counts(p.id)}</span></button>`).join('')}
+    </nav>
+    <nav class="sidebar-nav">${nav.map(([id, label, icon]) => `<a class="${ui.page === id ? 'on' : ''}" onclick="go('${id}')"><span class="sidebar-icon">${icon}</span><span class="sidebar-label">${label}</span></a>`).join('')}</nav>
+    <div class="sidebar-foot"><a class="sidebar-capacity">${running} of ${SLOTS} running</a></div></aside>`;
+      }
+
+      function settingLine(p) {
+        const s = S().settings[p.id];
+        if (ui.variant === 1) return s.on ? 'Starts new cards at once' : null;
+        if (ui.variant === 2) {
+          const n = Object.values(s.kinds).filter(Boolean).length;
+          return s.on && n ? `Starts ${n} kind${n > 1 ? 's' : ''} of card at once` : null;
+        }
+        if (ui.variant === 3) return s.keep ? `Keeps ${s.keep} in Ready` : null;
+        return s.wait ? `Starts cards after ${s.wait} min` : null;
+      }
+
+      // ---- Board
+      function tile(c) {
+        const p = proj(c.project);
+        const chips = [];
+        if (c.column === 'running') chips.push(['Running', 'info']);
+        if (KINDS[c.kind].chip) chips.push([KINDS[c.kind].chip, 'quiet']);
+        if (c.byProject && c.column === 'ready') chips.push(['Started by project', 'plan']);
+        const ready = S().cards.filter((x) => x.column === 'ready');
+        if (c.column === 'ready') chips.push([`#${ready.indexOf(c) + 1} in line`, 'info']);
+        const backlog = S().cards.filter((x) => x.column === 'backlog' && x.project === c.project);
+        const s = S().settings[c.project];
+        if (ui.variant === 3 && c.column === 'backlog' && s.keep)
+          chips.push([
+            backlog.indexOf(c) === 0 ? 'Next to start' : `#${backlog.indexOf(c) + 1} in Backlog`,
+            backlog.indexOf(c) === 0 ? 'plan' : 'quiet',
+          ]);
+        if (ui.variant === 4 && c.column === 'backlog') {
+          if (c.held) chips.push(['Held', 'warn']);
+          else if (c.startsAt !== undefined) chips.push([`Starts in ${c.startsAt - S().clock} min`, 'plan']);
+        }
+        const steps = 4;
+        const pips = Array.from({ length: steps }, (_, i) => {
+          const cls =
+            c.column === 'done'
+              ? 'done'
+              : c.column === 'running'
+                ? i < c.step
+                  ? 'done'
+                  : i === c.step
+                    ? 'running'
+                    : ''
+                : '';
+          return `<span class="pip ${cls}">${i + 1}</span>`;
+        }).join('');
+        let actions = '';
+        if (c.column === 'backlog') {
+          actions += `<button class="primary" onclick="event.stopPropagation();moveToReady('${c.id}')">Move to Ready</button>`;
+          if (ui.variant === 4 && c.startsAt !== undefined && !c.held)
+            actions += `<button onclick="event.stopPropagation();hold('${c.id}',true)">Hold</button>`;
+          if (ui.variant === 4 && c.held)
+            actions += `<button onclick="event.stopPropagation();hold('${c.id}',false)">Let it start</button>`;
+          if (ui.variant === 3 && s.keep)
+            actions += `<button class="order" title="Earlier" onclick="event.stopPropagation();reorder('${c.id}',-1)">↑</button><button class="order" title="Later" onclick="event.stopPropagation();reorder('${c.id}',1)">↓</button>`;
+          actions += `<button>Delete</button>`;
+        }
+        if (c.column === 'running') actions = `<button class="danger">Kill</button>`;
+        const why = ui.variant === 4 && c.held ? `<p class="tile-why">Held: it waits until you move it.</p>` : '';
+        return `<article class="tile tinted${c.column === 'done' ? ' tone-ok' : ''}${ui.arrived === c.id ? ' arrived' : ''}" style="--pc:${p.color}">
+    <div class="tile-top">${chips.map(([t, tone]) => `<span class="chip tone-${tone}">${t}</span>`).join('')}<span class="project-pill tile-project" style="--pc:${p.color}">${p.name}</span></div>
+    <h3 class="tile-title">${esc(c.title)}</h3>${why}
+    ${c.column === 'running' ? `<p class="tile-now">${esc(c.now)}</p>` : ''}
+    <div class="tile-foot"><span class="pips">${pips}</span><span class="tile-facts">build · ${ago(c.age)} ago</span></div>
+    ${actions ? `<div class="tile-actions">${actions}</div>` : ''}</article>`;
+      }
+
+      function boardPage() {
+        const cards = S().cards;
+        const groups = [
+          ['running', 'Running'],
+          ['ready', 'Ready'],
+          ['backlog', 'Backlog'],
+          ['done', 'Done'],
+        ];
+        const count = (f) => cards.filter(f).length;
+        const filters = [
+          ['Needs you', 0],
+          ['Running', count((c) => c.column === 'running')],
+          ['Queued', count((c) => c.column === 'ready' || c.column === 'backlog')],
+          ['To merge', 0],
+          ['Done', count((c) => c.column === 'done')],
+          ['All', cards.length],
+        ];
+        const on = PROJECTS.map((p) => [p, settingLine(p)]).filter(([, l]) => l);
+        const note = on.length
+          ? `<span class="group-note">${on.map(([p, l]) => `${p.name}: ${l.toLowerCase()}`).join(' · ')}</span>`
+          : '';
+        return `<div class="ui board-page"><header class="board-header"><nav class="filters">${filters.map(([l, n]) => `<a ${l === 'All' ? 'aria-current="page"' : ''}>${l} <span>${n}</span></a>`).join('')}</nav>
+    <button class="jump-button">Jump ⌘K</button><button class="primary" onclick="arrive('mine', ui.simProject)">+ New card</button></header>
+    <main class="board-split single"><div class="board-list">${groups
+      .map(([col, label]) => {
+        const list = cards.filter((c) => c.column === col);
+        return `<section><h2 class="group-heading">${label} <span>${list.length}</span>${col === 'backlog' ? note : ''}</h2>${list.length ? list.map(tile).join('') : '<p class="empty">Nothing here.</p>'}</section>`;
+      })
+      .join('')}</div></main></div>`;
+      }
+
+      // ---- Projects
+      function backlogSection(p) {
+        const s = ui.draft;
+        const waiting = S().cards.filter((c) => c.project === p.id && c.column === 'backlog').length;
+        let body = '';
+        if (ui.variant === 1) {
+          body = `<label><input type="checkbox" ${s.on ? 'checked' : ''} onchange="setDraft('on', this.checked)"> Move new cards to Ready at once</label>
+      <p class="hint">Every card that lands in this project’s Backlog starts without you: yours, issue cards, auditor findings, prevention and rule check cards. A ticket card still waits for its blockers.</p>`;
+        } else if (ui.variant === 2) {
+          body = `<label><input type="checkbox" ${s.on ? 'checked' : ''} onchange="setDraft('on', this.checked)"> Move these cards to Ready at once</label>
+      <ul style="margin-left:22px;${s.on ? '' : 'opacity:.5'}">${Object.entries(KINDS)
+        .map(
+          ([k, v]) =>
+            `<li><label><input type="checkbox" ${s.kinds[k] ? 'checked' : ''} ${s.on ? '' : 'disabled'} onchange="setKind('${k}', this.checked)"> ${v.label}<small class="dim">${v.hint}</small></label></li>`,
+        )
+        .join('')}</ul>
+      <p class="hint">Cards you did not tick wait in Backlog as now. A ticket card still waits for its blockers.</p>`;
+        } else if (ui.variant === 3) {
+          body = `<label>Keep in Ready <select onchange="setDraft('keep', +this.value)">${[0, 1, 2, 3].map((n) => `<option value="${n}" ${s.keep === n ? 'selected' : ''}>${n === 0 ? 'Off: you move every card' : `${n} card${n > 1 ? 's' : ''}`}</option>`).join('')}</select></label>
+      <p class="hint">Whenever this project has fewer cards in Ready, the server moves the top Backlog card there. Order the Backlog with ↑ ↓ on the Board; cards you add go to the bottom. Turn it off to stop the flow.</p>`;
+        } else {
+          body = `<label>Start new cards <select onchange="setDraft('wait', +this.value)">${[
+            [0, 'Off: you move every card'],
+            [5, 'after 5 minutes'],
+            [15, 'after 15 minutes'],
+            [60, 'after an hour'],
+          ]
+            .map(([n, l]) => `<option value="${n}" ${s.wait === n ? 'selected' : ''}>${l}</option>`)
+            .join('')}</select></label>
+      <p class="hint">A new card waits in Backlog this long, so you can change its goal or chain or drop files in, then moves to Ready. Hold on a card keeps it there.</p>`;
+        }
+        const now =
+          waiting && ui.variant !== 3
+            ? `<p class="now dim">${waiting} card${waiting > 1 ? 's' : ''} already in Backlog stay${waiting > 1 ? '' : 's'} there: this applies to cards made from now on.</p>`
+            : waiting && ui.variant === 3
+              ? `<p class="now dim">${waiting} card${waiting > 1 ? 's' : ''} in Backlog now: saving starts feeding them, top first.</p>`
+              : '';
+        return `<section class="project-backlog"><h2>Backlog</h2><p class="hint">Whether cards in this project wait for you to move them to Ready.</p>${body}${now}
+    <button onclick="saveDraft()">Save Backlog setting</button></section>`;
+      }
+
+      function projectsPage() {
+        const p = proj(ui.pane);
+        if (!ui.draft || ui.draft.for !== `${ui.variant}:${p.id}`)
+          ui.draft = { ...structuredClone(S().settings[p.id]), for: `${ui.variant}:${p.id}` };
+        const line = (x) => {
+          const n = S().cards.filter((c) => c.project === x.id && c.column !== 'done').length;
+          const l = settingLine(x);
+          return `${x.folder} · ${n} open card${n === 1 ? '' : 's'}${l ? ` · ${l}` : ''}`;
+        };
+        return `<main class="ui projects-page"><header class="projects-head"><h1>Projects</h1><span class="dim">${PROJECTS.length} active</span></header>
+    <div class="projects-split"><nav class="projects-rail">${PROJECTS.map((x) => `<button class="${x.id === p.id ? 'on' : ''}" onclick="pane('${x.id}')"><b><i class="project-dot" style="background:${x.color}"></i> ${x.name}</b><small>${esc(line(x))}</small></button>`).join('')}<button><b>+ New project</b></button></nav>
+    <section class="projects-pane"><form class="project-form" onsubmit="return false"><h2>${p.name}</h2><p class="dim">${esc(line(p))}</p>
+      <label class="project-field"><span>Name</span><input value="${p.name}"></label>
+      <label class="project-field"><span>Description</span><textarea rows="3">${esc(p.desc)}</textarea><small class="hint">Shown on the board and given to every agent working on this project.</small></label>
+      <label class="project-field"><span>Folder</span><input value="${p.folder}"></label>
+      <div class="project-actions"><button class="primary">Save</button><button>Archive</button></div></form>
+      ${backlogSection(p)}
+      <section class="project-review"><h2>Review steps</h2><p class="hint">Added after the work on every new repo card in this project, in this order.</p>
+        <ol><li><span>reviewer</span></li><li><span>checker</span></li><li><span>security-reviewer</span></li></ol></section>
+    </section></div></main>`;
+      }
+
+      function simPanel() {
+        return `<div class="proto-sim"><h4>Try it (not part of the app)</h4>
+    <div class="row">Cards arrive in <select onchange="ui.simProject=this.value">${PROJECTS.map((p) => `<option value="${p.id}" ${ui.simProject === p.id ? 'selected' : ''}>${p.name}</option>`).join('')}</select></div>
+    <div class="row">${Object.entries(KINDS)
+      .map(
+        ([k, v]) => `<button onclick="arrive('${k}', ui.simProject)">+ ${k === 'mine' ? 'Your card' : v.chip}</button>`,
+      )
+      .join('')}</div>
+    <div class="row"><button onclick="finishOne()">A running card finishes</button>${ui.variant === 4 ? '<button onclick="advance(5)">+5 min</button>' : ''}</div>
+    <details><summary class="dim">Events (${S().log.length})</summary><pre>${esc(S().log.join('\n')) || 'none yet'}</pre></details></div>`;
+      }
+
+      function render() {
+        renderBar();
+        document.getElementById('app').innerHTML =
+          `<div class="app-shell">${sidebar()}<div class="app-main">${ui.page === 'board' ? boardPage() : ui.page === 'projects' ? projectsPage() : `<div class="ui" style="padding:40px"><p class="dim">Not part of this prototype: open Board or Projects.</p></div>`}</div></div>${simPanel()}`;
+        ui.arrived = null;
+      }
+
+      // ---- actions from the page
+      function pick(n) {
+        ui.variant = n;
+        ui.draft = null;
+        location.hash = `#${n}`;
+        render();
+      }
+      function go(page) {
+        ui.page = page;
+        render();
+      }
+      function pane(id) {
+        ui.pane = id;
+        ui.draft = null;
+        render();
+      }
+      function setDraft(key, value) {
+        ui.draft[key] = value;
+        render();
+      }
+      function setKind(k, on) {
+        ui.draft.kinds[k] = on;
+        render();
+      }
+      function saveDraft() {
+        const { for: _, ...saved } = ui.draft;
+        S().settings[ui.pane] = saved;
+        S().log.unshift(
+          `${String(S().clock).padStart(3)}m  project.backlog_setting_changed  ${ui.pane} ${JSON.stringify(saved)}`,
+        );
+        toast('Backlog setting saved');
+        ui.draft = null;
+        tick();
+      }
+      let toastTimer;
+      function toast(text) {
+        const t = document.getElementById('toast');
+        t.textContent = text;
+        t.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+      }
+
+      addEventListener('keydown', (e) => {
+        if (e.target.closest && e.target.closest('input, textarea, select')) return;
+        const n = Number(e.key);
+        if (n >= 1 && n <= VARIANTS.length) pick(n);
+      });
+      addEventListener('hashchange', () => {
+        const n = Number(location.hash.slice(1));
+        if (n >= 1 && n <= VARIANTS.length && n !== ui.variant) pick(n);
+      });
+      ui.variant = Math.min(VARIANTS.length, Math.max(1, Number(location.hash.slice(1)) || 1));
+      render();
+    </script>
+  </body>
+</html>
