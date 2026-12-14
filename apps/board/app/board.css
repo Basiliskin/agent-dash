@@ -321,6 +321,11 @@
   margin-left: auto;
 }
 
+/* Cancel, shown only on a phone, where the dialog fills the screen and there is no Esc or backdrop to close it. */
+.ui .new-card-cancel {
+  display: none;
+}
+
 /* List and detail */
 .board-split {
   flex: 1;
@@ -853,6 +858,96 @@
   }
 
   .ui .detail-actions button {
+    min-height: 40px;
+  }
+
+  /*
+   * The New card dialog fills the screen and scrolls in itself, one column, with its foot kept at the bottom: the
+   * kind of work and Auto merge on one row, Cancel and Add to Backlog on the next.
+   */
+  .board-page .new-card {
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .new-card-body {
+    padding: 12px 16px 6px;
+  }
+
+  .ui .new-card-goal {
+    min-height: 120px;
+  }
+
+  .new-card-chain {
+    padding: 12px 16px;
+  }
+
+  .ui .new-card-tiles button {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+    padding: 8px 12px;
+    white-space: normal;
+  }
+
+  .new-card-tile-name,
+  .new-card-tile-agents,
+  .new-card-tile-when {
+    overflow: visible;
+    overflow-wrap: anywhere;
+  }
+
+  .ui .new-card-alone button {
+    min-height: 36px;
+    padding: 4px 12px;
+    font-size: 13px;
+  }
+
+  .ui .new-card-step button,
+  .ui .new-card-clear,
+  .ui .new-card-verdict button {
+    min-height: 32px;
+    padding: 2px 10px;
+    font-size: 12px;
+  }
+
+  .new-card-save input,
+  .ui .new-card-place select {
+    font-size: 16px;
+  }
+
+  .new-card-save input {
+    flex-basis: 100%;
+  }
+
+  .new-card-foot {
+    position: sticky;
+    bottom: 0;
+    flex-wrap: wrap;
+    padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+    background: var(--panel);
+  }
+
+  .new-card-keys {
+    display: none;
+  }
+
+  .ui .new-card-cancel {
+    display: block;
+    margin-left: auto;
+  }
+
+  .ui .new-card-work button,
+  .ui .new-card-cancel,
+  .new-card-foot .primary {
     min-height: 40px;
   }
 }

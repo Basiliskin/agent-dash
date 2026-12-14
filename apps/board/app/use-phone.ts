@@ -19,3 +19,12 @@ export function usePhone(): boolean {
     () => false,
   );
 }
+
+/**
+ * On a phone, scrolls the page to the first element matching `selector`: where a list stands above what was picked
+ * from it, so the pick shows. Elsewhere it does nothing, as the two stand side by side.
+ */
+export function scrollToOnPhone(selector: string): void {
+  if (!window.matchMedia(PHONE_QUERY).matches) return;
+  document.querySelector(selector)?.scrollIntoView({ block: 'start' });
+}

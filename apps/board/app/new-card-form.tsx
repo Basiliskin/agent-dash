@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useState, type ReactElement } from 'react';
+import { useState, type KeyboardEvent, type ReactElement } from 'react';
 import type { AgentView, ProjectView, TemplateView } from '@agent-board/events';
 import { removePlaceholder, type AttachmentBody } from '../lib/attachments';
 import { chainPick, type ComposedStep, type NewTemplateBody } from '../lib/chain-composer';
@@ -30,7 +30,7 @@ interface NewCardFormProps {
 
 /**
  * A new card in Backlog, in a dialog over the board: its title and goal on the left, its chain on the right (one
- * column on a narrow window), and where it works. Repo work needs an active project. Esc or a click outside closes
+ * column on a narrow window, the whole screen on a phone), and where it works. Repo work needs an active project. Esc or a click outside closes
  * it; ⌘/Ctrl+Enter adds the card.
  */
 export function NewCardForm(props: NewCardFormProps): ReactElement {
@@ -53,12 +53,7 @@ export function NewCardForm(props: NewCardFormProps): ReactElement {
           const where = { general: place.general, projectId: place.project, autoMerge };
           onCreate(newCardInput(title, goal, chain, where), draft.body);
         }}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
-            event.preventDefault();
-            event.currentTarget.requestSubmit();
-          }
-        }}
+        onKeyDown={submitOnModEnter}
       >
         <div className="new-card-columns">
           <div className="new-card-body">
@@ -75,10 +70,18 @@ export function NewCardForm(props: NewCardFormProps): ReactElement {
           />
         </div>
         {props.error !== undefined && <p className="error new-card-error">{props.error}</p>}
-        <FormFoot place={place} busy={props.busy} autoMerge={autoMerge} setAutoMerge={setAutoMerge} />
+        <FormFoot place={place} busy={props.busy} autoMerge={autoMerge} setAutoMerge={setAutoMerge} onClose={onClose} />
       </form>
     </dialog>
   );
+}
+
+/** ⌘/Ctrl+Enter anywhere in the form adds the card. */
+function submitOnModEnter(event: KeyboardEvent<HTMLFormElement>): void {
+  if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+    event.preventDefault();
+    event.currentTarget.requestSubmit();
+  }
 }
 
 interface CardTextProps {
@@ -128,13 +131,14 @@ interface FormFootProps {
   readonly busy: boolean;
   readonly autoMerge: boolean;
   readonly setAutoMerge: (on: boolean) => void;
+  readonly onClose: () => void;
 }
 
 /**
  * The kind of work, Auto merge for repo work, the keys, and the add button, which takes no second click while the
- * card is being added.
+ * card is being added. On a phone the keys give way to Cancel, since the dialog fills the screen and there is no Esc.
  */
-function FormFoot({ place, busy, autoMerge, setAutoMerge }: FormFootProps): ReactElement {
+function FormFoot({ place, busy, autoMerge, setAutoMerge, onClose }: FormFootProps): ReactElement {
   return (
     <div className="new-card-foot">
       <WorkToggle place={place} />
@@ -157,6 +161,9 @@ function FormFoot({ place, busy, autoMerge, setAutoMerge }: FormFootProps): Reac
         <kbd>esc</kbd> close · <kbd>⌘</kbd>
         <kbd>↵</kbd> add
       </span>
+      <button type="button" className="new-card-cancel" onClick={onClose}>
+        Cancel
+      </button>
       <button type="submit" className="primary" disabled={place.noProject || busy} aria-busy={busy}>
         {busy ? 'Adding…' : 'Add to Backlog'}
       </button>

@@ -315,6 +315,7 @@ A card in Needs review shows the result, the diff, the handoff notes and the tra
 
 49. **Phone layouts, second part.** After milestone 48, the rest of the board still needed a desktop: the Agents, Schedules and Projects pages and editing a card's chain did not fit a phone, and the chain editor moves tasks by dragging, which a finger cannot do there.
    Decided before building: the Agents, Schedules and Projects pages, the New card dialog and the chain editor work at a phone's width, as in milestone 48, checked on a real phone; the chain editor gets a way to reorder tasks that works by touch.
+   Decided while building: at `PHONE_QUERY` the chain editor lists the tasks down the page, and ‹ and › become ↑ and ↓ buttons big enough for a finger, which is how a task moves there; nothing is draggable on a phone. Moving a task more than one place takes a tap per place, which suits chains of a few tasks. The New card and new agent dialogs fill the screen; New card keeps its foot at the bottom and gains Cancel there, since a full-screen dialog has no backdrop and a phone no Esc. The Agents and Projects rails become rows of tiles that scroll sideways, the Agents runs and a project's branches become blocks rather than table rows, and picking on the Schedules page, whose list stands above the detail, scrolls down to it. Agent from skill still needs a folder, which a phone's browser usually cannot pick. Not tried here: a real phone.
 
 ## Spike results (2026-11-13)
 

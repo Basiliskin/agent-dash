@@ -405,3 +405,62 @@
   align-self: flex-start;
   margin-top: 4px;
 }
+
+/*
+ * A phone: the timeline, the list and the picked one's detail follow each other down the page, and picking one
+ * scrolls to its detail, below the sidebar's bar. Each card it made is a block of two lines. The width is
+ * PHONE_QUERY in lib/board.ts. It comes last in the file, so it wins over the rules for every width.
+ */
+@media (max-width: 640px) {
+  .schedules-head {
+    padding: 10px 12px;
+  }
+
+  .schedules-page .error {
+    margin: 8px 12px;
+  }
+
+  .schedules-week {
+    margin: 12px 12px 0;
+    padding: 8px 10px 4px;
+  }
+
+  .schedules-page .schedules-row {
+    gap: 4px;
+    min-height: 44px;
+    padding: 8px 4px;
+  }
+
+  .schedules-row-next {
+    text-align: left;
+  }
+
+  .schedules-rail {
+    padding: 0 12px 16px;
+  }
+
+  .schedules-page .schedules-pick {
+    min-height: 44px;
+    padding: 8px 10px;
+  }
+
+  .schedules-pane {
+    padding: 14px 12px 48px;
+    overflow-wrap: anywhere;
+    scroll-margin-top: 64px;
+  }
+
+  .schedules-made li {
+    grid-template-columns: 14px minmax(0, 1fr) auto;
+    gap: 2px 8px;
+  }
+
+  .schedules-made small {
+    grid-column: 2;
+    text-align: left;
+  }
+
+  .schedules-page button {
+    min-height: 40px;
+  }
+}
