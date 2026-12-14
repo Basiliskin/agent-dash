@@ -151,6 +151,7 @@ function portLines(port: number): string[] {
     `To look at the app, start it from your working folder on port ${String(port)}, in the background with its output`,
     `sent to a file outside that folder (for example \`PORT=${String(port)} npm run dev > "$TMPDIR/app.log" 2>&1 &\`),`,
     'then wait until it answers.',
+    'Use a plain `&`, not `nohup`: the sandbox refuses it with "can\'t detach from console".',
     'Leave it running when you finish: the board stops it after your session ends.',
   ];
 }

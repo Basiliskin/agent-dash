@@ -156,6 +156,11 @@ describe('buildTaskPrompt with a port', () => {
     expect(prompt).toContain('`PORT=4517 npm run dev > "$TMPDIR/app.log" 2>&1 &`');
     expect(buildTaskPrompt({ card, task, role: 'R' })).not.toContain('Your port');
   });
+
+  it('says to start the app with a plain & and not with nohup, which the sandbox refuses', () => {
+    const prompt = buildTaskPrompt({ card, task, role: 'R', port: 4517 });
+    expect(prompt).toContain('Use a plain `&`, not `nohup`: the sandbox refuses it with "can\'t detach from console".');
+  });
 });
 
 describe('buildFixPrompt', () => {
