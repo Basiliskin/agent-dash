@@ -93,9 +93,17 @@ export class ChainPolicy {
     return this.places.prepare(card, task, installs);
   }
 
-  /** Removes the worktree of every task that ran; their branches, and a general card's folder, stay. */
+  /**
+   * Removes the worktree of every task that ran; their branches, and a general card's folder, stay. Then, in the
+   * background, deletes the project's builds those worktrees left in a shared build folder.
+   */
   removeWorktrees(card: Card): Promise<void> {
     return this.places.removeWorktrees(card);
+  }
+
+  /** While a shared build folder of the card's project is cleaned, resolves once it is done; nothing otherwise. */
+  buildFolderOpen(card: Card): Promise<void> | undefined {
+    return this.places.buildFolderOpen(card);
   }
 
   /** The rules for ending one of the card's tasks. Agents that cannot be read count as missing. */

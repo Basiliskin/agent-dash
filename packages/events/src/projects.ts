@@ -114,6 +114,24 @@ export interface ProjectBranchesDeleted extends ProjectEventBase<'project.branch
   branches: DeletedBranch[];
 }
 
+/**
+ * After a card's worktrees were removed, the server deleted the project's own builds from a toolchain's shared build
+ * folder, such as Rust's `~/.cache/cargo-target`: builds a removed worktree's path made, which no task uses again.
+ * Other projects' builds and the downloaded crates' stay.
+ */
+export interface ProjectBuildFolderCleaned extends ProjectEventBase<'project.build_folder_cleaned'> {
+  /** The toolchain whose build folder it was, such as `rust`. */
+  toolchain: string;
+  /** The shared build folder, absolute. */
+  folder: string;
+  /** The card whose approval or stop at a checkpoint started the cleanup. */
+  cardId: CardId;
+  files: number;
+  bytes: number;
+  /** Why the cleanup stopped partway; what it freed until then is counted above. */
+  error?: string;
+}
+
 export type ProjectEvent =
   | ProjectCreated
   | ProjectEdited
@@ -124,7 +142,8 @@ export type ProjectEvent =
   | ProjectToolchainsSet
   | ProjectReviewSet
   | ProjectColorSet
-  | ProjectBranchesDeleted;
+  | ProjectBranchesDeleted
+  | ProjectBuildFolderCleaned;
 
 /** A project as the board shows it. */
 export interface ProjectView extends ProjectFields {

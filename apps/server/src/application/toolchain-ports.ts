@@ -58,3 +58,24 @@ export interface InstallStep extends ToolchainInstall {
   readonly toolchain: string;
   readonly env: Readonly<Record<string, string>>;
 }
+
+/** What one cleanup deleted from a shared build folder, and why it stopped early when it did. */
+export interface CleanedFiles {
+  readonly files: number;
+  readonly bytes: number;
+  readonly error?: string;
+}
+
+/** Deletes a project's own builds from a toolchain's shared build folder, keeping everything else there. */
+export abstract class BuildFolders {
+  /**
+   * The names the builds of a checkout's own code go by in the build folder, read from the checkout. Resolves to
+   * nothing when it does not know the folder's build tool; rejects when it cannot read the checkout.
+   */
+  abstract ownNames(input: {
+    checkout: string;
+    buildFolder: ToolchainBuildFolder;
+  }): Promise<readonly string[] | undefined>;
+  /** Deletes the builds going by those names from the shared folder, counting what went until a delete fails. */
+  abstract clean(input: { buildFolder: ToolchainBuildFolder; names: readonly string[] }): Promise<CleanedFiles>;
+}

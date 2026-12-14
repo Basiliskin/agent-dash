@@ -154,6 +154,14 @@ A rerun after a rejection starts its branch afresh from the task before it.
 
 Check `npm run status`: the capacity line says whether it waits for a slot or for plan usage ([A card does not start](help/card-does-not-start.md)).
 
+### What the build folder cleanup freed
+
+After each approve or stop at a checkpoint, a Rust project's own builds are deleted from the shared build folder and recorded as `project.build_folder_cleaned`. No event means it was skipped (a task of the project was running) or cargo could not read the repo:
+
+```sh
+node -e "const {DatabaseSync}=require('node:sqlite');const db=new DatabaseSync('.agent-board/board.db',{readOnly:true});for(const r of db.prepare(\"SELECT at, body FROM domain_events WHERE type='project.build_folder_cleaned' ORDER BY seq\").all()){const e=JSON.parse(r.body);console.log(r.at, e.cardId, e.files, (e.bytes/1e9).toFixed(2)+' GB', e.error ?? '')}"
+```
+
 ### Bringing back a deleted branch
 
 Every delete in the Branches table ([Cleaning up](help/cleaning-up.md)) is recorded as `project.branches_deleted` with each branch's tip:

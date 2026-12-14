@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { Card, Task, Workspace } from '../domain/card.js';
 import { baseBranch } from '../domain/chain.js';
 import { branchOf, type WorkedTask } from '../domain/review.js';
+import { BuildFolderCleanup } from './build-folder-cleanup.js';
 import { WorkFolders, Workspaces } from './ports.js';
 import type { InstallStep } from './toolchain-ports.js';
 
@@ -14,6 +15,7 @@ export class WorkPlaces {
   constructor(
     private readonly workspaces: Workspaces,
     private readonly folders: WorkFolders,
+    private readonly builds: BuildFolderCleanup,
   ) {}
 
   /** Where the task will work, in the given session. Nothing is created until `prepare`. */
@@ -54,7 +56,8 @@ export class WorkPlaces {
 
   /**
    * Removes the worktree of every task that ran. The work stays in the branches, so a worktree that cannot be
-   * removed is only clutter, not an error. A general card's folder always stays.
+   * removed is only clutter, not an error. A general card's folder always stays. Then, in the background, deletes the
+   * project's builds those worktrees left in a toolchain's shared build folder, named from them before they go.
    */
   async removeWorktrees(card: Card): Promise<void> {
     if (card.work.kind !== 'repo') return;
@@ -62,7 +65,14 @@ export class WorkPlaces {
     const removals = card.tasks.flatMap((t) =>
       t.worktreePath && t.branch ? [{ repoPath, worktreePath: t.worktreePath, branch: t.branch }] : [],
     );
-    await Promise.all(removals.map((spec) => this.workspaces.remove(spec).catch(() => undefined)));
+    await this.builds.aroundRemoval(card, async () => {
+      await Promise.all(removals.map((spec) => this.workspaces.remove(spec).catch(() => undefined)));
+    });
+  }
+
+  /** While a shared build folder of the card's project is cleaned, resolves once it is done; nothing otherwise. */
+  buildFolderOpen(card: Card): Promise<void> | undefined {
+    return this.builds.whenOpen(card);
   }
 
   /** Whether a general card's folder holds a non-empty REPORT.md. Repo work has no report. */

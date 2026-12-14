@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Toolchain, ToolchainFile } from './toolchain-ports.js';
-import { installSteps, projectToolchains, toolchainAccess, toolchainViews } from './toolchains.js';
+import { installSteps, projectToolchains, sharedBuildFolders, toolchainAccess, toolchainViews } from './toolchains.js';
 
 const RUST: Toolchain = {
   name: 'rust',
@@ -61,6 +61,13 @@ describe('toolchainAccess', () => {
 
   it('opens nothing for a toolchain that names nothing', () => {
     expect(toolchainAccess([BARE], false, '/wt/t1')).toEqual({ read: [], write: [], websites: [], env: {} });
+  });
+});
+
+describe('sharedBuildFolders', () => {
+  it('names each toolchain with a build folder, and none when every task builds in its own', () => {
+    expect(sharedBuildFolders([RUST, BARE], false)).toEqual([{ toolchain: 'rust', buildFolder: RUST.buildFolder }]);
+    expect(sharedBuildFolders([RUST, BARE], true)).toEqual([]);
   });
 });
 
