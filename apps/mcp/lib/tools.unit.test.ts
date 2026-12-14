@@ -102,6 +102,13 @@ describe('callTool', () => {
     ]);
   });
 
+  it('sends no move to Ready for a card its project’s Backlog setting already moved there', async () => {
+    const { api, posts } = fakeBoard(ROUTES, 'ready');
+    const made = await callTool(api, 'create_card', { title: 'T', goal: 'G', project: 'shop', ready: true });
+    expect(made.text).toBe('Made and moved to Ready: Card (new-card) is in Ready.');
+    expect(posts.map((p) => p.path)).toEqual(['/cards']);
+  });
+
   it('adds a project from a folder, and points to the setup template', async () => {
     const { api, posts } = fakeBoard(ROUTES);
     const added = await callTool(api, 'add_project', { name: 'Rentbook', folder: '/repos/rentbook' });
@@ -115,7 +122,7 @@ describe('callTool', () => {
   it('makes a general card with one agent, or with a chain, and leaves it in Backlog', async () => {
     const { api, posts } = fakeBoard(ROUTES);
     expect((await callTool(api, 'create_card', { title: 'T', goal: 'G', agent: 'planner', general: true })).text).toBe(
-      'Made: Card (new-card) is in Ready.',
+      'Made: Card (new-card) is in Backlog.',
     );
     const tasks = [{ agent: 'builder', title: 'Build' }];
     await callTool(api, 'create_card', { title: 'T', goal: 'G', tasks, project: 'p1' });

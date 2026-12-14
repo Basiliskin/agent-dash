@@ -24,7 +24,7 @@ For the Claude desktop app, add the same command under `mcpServers` in its setti
 | `show_card` | One card: goal, tasks, last handoff note and, when it waits on you, why and what answers it |
 | `list_choices` | The projects, templates and agents a new card can use |
 | `add_project` | Adds a project from a repo folder on this Mac, as **+ New project** does |
-| `create_card` | Makes a card with a template, one agent or a chain of tasks, in a project named by name, and moves it to Ready if you ask |
+| `create_card` | Makes a card with a template, one agent or a chain of tasks, in a project named by name, and moves it to Ready if you ask. A project whose Backlog setting ticks **Cards you add** moves it there anyway ([Projects](projects.md)) |
 | `move_to_ready` | Starts a Backlog card when a slot is free |
 | `approve`, `send_back`, `answer_questions`, `ask_to_fix`, `stop_at_checkpoint` | The answers the card's own buttons give in Needs review |
 
