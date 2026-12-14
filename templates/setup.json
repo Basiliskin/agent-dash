@@ -1,5 +1,5 @@
 {
-  "summary": "Set up a repo for the board: find its unchecked rules, write what it is missing, review it, and propose the project's toolchains and review steps",
+  "summary": "Set up a repo for the board: find its unchecked rules, write what it is missing, review it, and propose the project's toolchains and review steps. Tick the project's toolchain first, if you know it, so its checks can run",
   "setsUpProject": true,
   "tasks": [
     { "agent": "guardrails-auditor", "title": "Find the repo's rules that nothing checks, and what it is missing" },
