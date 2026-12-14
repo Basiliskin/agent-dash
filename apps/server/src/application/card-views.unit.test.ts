@@ -61,6 +61,14 @@ describe('toTileView', () => {
     const rulesCheck = { ...card, rulesCheck: { merged } };
     expect(toTileView(rulesCheck, facts).origin).toEqual({ kind: 'rules_check', label: '1 merged' });
   });
+
+  it('says when the card’s project moved it to Ready as it was made', () => {
+    const base = { id: 'e', at: 'T', cardId: 'c1', from: 'backlog', to: 'ready' } as const;
+    const byUser: BoardEvent = { ...base, type: 'card.moved_to_ready', actor: { kind: 'user' } };
+    const byProject: BoardEvent = { ...base, type: 'card.moved_to_ready', actor: { kind: 'server' }, byProject: true };
+    expect(toTileView(card, { ...facts, history: [byUser] })).not.toHaveProperty('startedByProject');
+    expect(toTileView(card, { ...facts, history: [byProject] }).startedByProject).toBe(true);
+  });
 });
 
 function requested(reason: Extract<BoardEvent, { type: 'card.review_requested' }>['reason']): BoardEvent[] {

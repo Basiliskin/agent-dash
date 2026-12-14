@@ -47,7 +47,7 @@ An optional agent that looks at a card's finished screens and checks they fit th
 _Avoid_: UX agent, designer, checker
 
 **Auditor agent**:
-The agent that reviews a whole project, not one card's work, for bugs, weak designs and copied code, and proposes a card for each finding it can prove, at most five a run. Its cards wait in Backlog until the user moves them. It changes no files.
+The agent that reviews a whole project, not one card's work, for bugs, weak designs and copied code, and proposes a card for each finding it can prove, at most five a run. Its cards wait in Backlog until the user moves them, unless its project starts auditor findings at once (Backlog setting). It changes no files.
 _Avoid_: Scanner, linter, guardrails auditor (that one looks only for unchecked rules)
 
 **Blocking finding**:
@@ -63,6 +63,10 @@ _Avoid_: Repo (the folder itself), workspace
 **Review steps**:
 A project's list of review agents that every new card in it gets after its work, in order, such as the reviewer, security reviewer and design reviewer agents. A card keeps the steps its project had when it was made. A plan edit may add more, or move one; it never cancels or splits one the project set.
 _Avoid_: Review (that word is reserved for the user's decision), review pipeline, gates
+
+**Backlog setting**:
+A project's choice of which kinds of new card the server moves from Backlog to Ready the moment they are made, so they start without the user: cards the user adds, issue cards, auditor findings, prevention cards, the rule check card. Off for a new project; turning it on ticks the user's own cards and issue cards. The move is the server's and says it came from the project ("Started by project"). Cards already in Backlog, and ticket cards with blockers, are not moved.
+_Avoid_: Auto-start, autopilot, Auto (that is the switch that answers a card's stops)
 
 **Review strictness**:
 How hard a project's review steps hold a card: Light (only proven bugs and security holes send work back), Normal (also a broken written project rule, a written design guide included) or Strict (as Normal, and every other note stops the card for the user's review rather than sending it back). Set once for the project, Normal unless changed, and a single review step may set its own.
@@ -169,7 +173,7 @@ The read-only session the server runs once when a task fails on its limits or a 
 _Avoid_: Post-mortem, root cause analysis, retro
 
 **Prevention card**:
-A card the server makes in Backlog from a failure analysis, with the build chain, to stop a failure happening again. It names the failed card and task, the failed card lists it, and it never starts without the user. Its own failures make no more prevention cards.
+A card the server makes in Backlog from a failure analysis, with the build chain, to stop a failure happening again. It names the failed card and task, the failed card lists it, and it never starts without the user unless its project starts prevention cards at once (Backlog setting). Its own failures make no more prevention cards.
 _Avoid_: Fix card, follow-up, remediation
 
 **Prevention key**:

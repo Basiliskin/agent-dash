@@ -13,7 +13,7 @@ A card in a project is tinted with the project's colour and shows its name in a 
 
 | Where | What it means |
 | --- | --- |
-| **Backlog** | Written but not asked to run. Nothing happens here |
+| **Backlog** | Written but not asked to run. Nothing happens here, unless its project starts that kind of card at once ([Projects](projects.md)) |
 | **Ready** | Asked to run. It starts when a slot is free and plan usage allows ([A card does not start](card-does-not-start.md)) |
 | **Running** | An agent is working on one of its tasks |
 | **Needs review** | It stopped for you: a question, a plan edit, a checkpoint, finished work or a failed task |

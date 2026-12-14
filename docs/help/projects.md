@@ -52,6 +52,20 @@ The board ships `rust` and `python-uv`. Every other folder in your home folder, 
 
 A change applies from each task's next session.
 
+## Start cards from Backlog
+
+New cards wait in Backlog until you move them to Ready. To have a project start some of them without you, open it on the **Projects** page, tick **Move these cards to Ready at once** in its **Backlog** section, pick the kinds of card, and click **Save Backlog setting**:
+
+- **Cards you add**, from **+ New card** or the [Board MCP](board-mcp.md);
+- **Issue cards**, from [GitHub](github-issues.md) or [Jira](jira.md) issues;
+- **Auditor findings**, the cards an [audit](audit.md) makes;
+- **Prevention cards**, made after a [failed task](task-failed.md);
+- **Rule check card**: once it starts, the next merge begins a new one.
+
+Turning it on ticks cards you add and issue cards. The others wait by default, since they come from the board rather than from you and each one is a paid run.
+
+A ticked card moves to Ready the moment it is made, and starts when a slot is free; its tile says **Started by project** while it is Ready or Running, and its history says the project's Backlog setting moved it. That leaves no time to edit it or add files in Backlog, so add files with the card. Saving changes only cards made after it: cards already in Backlog stay there. A [ticket card](spec-to-cards.md) with blockers still waits for them, and schedules and webhooks start their cards anyway.
+
 ## Review steps
 
 A project's **Review steps** are the review agents every new repo card in it gets after its work, in order, such as `reviewer` and then `security-reviewer`. Add, move or remove them in the project's **Review steps** section and save. Only agents whose `agent.json` says `"reviews": true` can be steps ([Agents and templates](agents.md)).

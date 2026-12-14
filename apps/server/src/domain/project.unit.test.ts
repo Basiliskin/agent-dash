@@ -10,6 +10,7 @@ import {
   projectFields,
   setProjectColor,
   setProjectIssues,
+  setProjectReadyAtOnce,
   setProjectReview,
   setProjectToolServers,
   setProjectToolchains,
@@ -43,6 +44,7 @@ describe('createProject', () => {
       toolchains: [],
       buildPerTask: false,
       review: { steps: [], strictness: 'normal' },
+      readyAtOnce: [],
     });
     expect(DEFAULT_ISSUE_SETTINGS).toEqual({ on: true, chain: 'build' });
     expect(event).toEqual({
@@ -235,5 +237,27 @@ describe('setProjectColor', () => {
     expect(back.project).toEqual(project);
     expect(back.event).toMatchObject({ type: 'project.color_set', color: null });
     expect(() => setProjectColor(project, undefined, laterContext())).toThrow('The project already has that colour');
+  });
+});
+
+describe('setProjectReadyAtOnce', () => {
+  it('starts with nothing ticked, keeps the kinds in the page’s order, and refuses an unknown kind or no change', () => {
+    const { project } = createProject(FIELDS, context());
+    expect(project.readyAtOnce).toEqual([]);
+    const { project: set, event } = setProjectReadyAtOnce(project, ['issue', 'own', 'own'], laterContext());
+    expect(set.readyAtOnce).toEqual(['own', 'issue']);
+    expect(event).toMatchObject({
+      type: 'project.ready_at_once_set',
+      projectId: project.id,
+      actor: { kind: 'user' },
+      readyAtOnce: ['own', 'issue'],
+    });
+    expect(() => setProjectReadyAtOnce(set, ['own', 'issue'], laterContext())).toThrow(
+      'The Backlog setting is already so',
+    );
+    expect(() => setProjectReadyAtOnce(set, ['everything' as 'own'], laterContext())).toThrow(
+      'There is no kind of card called everything',
+    );
+    expect(setProjectReadyAtOnce(set, [], laterContext()).project.readyAtOnce).toEqual([]);
   });
 });

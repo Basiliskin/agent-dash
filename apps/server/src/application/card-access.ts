@@ -35,6 +35,7 @@ export class CardAccess {
   private readonly savedListeners: ((change: Change) => void)[] = [];
   /** Cards on which Auto is making the user's decision now: the decision's events say so. */
   private readonly byAuto = new Set<CardId>();
+  private readonly addTos: ((change: Change) => Change)[] = [];
 
   constructor(
     private readonly store: CardStore,
@@ -107,6 +108,14 @@ export class CardAccess {
     return this.ids.next();
   }
 
+  /**
+   * Lets `addTo` add to every change before it is saved, in the same transaction, such as a project moving a card it
+   * starts at once to Ready as it is made. Every new card is saved here, however it was made.
+   */
+  beforeSave(addTo: (change: Change) => Change): void {
+    this.addTos.push(addTo);
+  }
+
   /** Calls `listener` with each change once it is saved, such as a task's failure. */
   onSaved(listener: (change: Change) => void): void {
     this.savedListeners.push(listener);
@@ -137,7 +146,8 @@ export class CardAccess {
   }
 
   private marked(change: Change): Change {
-    return byAuto(change, this.byAuto.has(change.card.id));
+    const added = this.addTos.reduce((c, addTo) => addTo(c), change);
+    return byAuto(added, this.byAuto.has(change.card.id));
   }
 
   /** Tells the card's live viewers, then every `onSaved` listener. */

@@ -8,6 +8,7 @@ import { useShell } from '../shell-data';
 import { useServerError } from '../use-polling';
 import { ProjectBranches } from './project-branches';
 import { ProjectColor } from './project-color';
+import { ProjectBacklog } from './project-backlog';
 import { ProjectPane } from './project-pane';
 import { ProjectToolServers } from './project-tool-servers';
 import { ProjectReview } from './project-review';
@@ -49,7 +50,7 @@ export function ProjectsView(): ReactElement {
   );
 }
 
-/** The picked project's colour, tool servers, toolchains and, while it is active, task branches; each saves on its own. */
+/** The picked project's colour, tool servers, toolchains, Backlog setting, review steps and, while it is active, task branches; each saves on its own. */
 function ProjectSections({ project, onSaved }: { readonly project: ProjectView; readonly onSaved: () => void }) {
   const { reloadProjects } = useShell();
   return (
@@ -64,6 +65,7 @@ function ProjectSections({ project, onSaved }: { readonly project: ProjectView; 
       />
       <ProjectToolServers key={`tools-${project.id}`} project={project} onSaved={onSaved} />
       <ProjectToolchains key={`toolchains-${project.id}`} project={project} onSaved={onSaved} />
+      <ProjectBacklog key={`backlog-${project.id}`} project={project} onSaved={onSaved} />
       <ProjectReview key={`review-${project.id}`} project={project} onSaved={onSaved} />
       {!project.archived && <ProjectBranches key={`branches-${project.id}`} project={project} />}
     </>

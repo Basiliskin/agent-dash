@@ -15,7 +15,7 @@ It proposes a card only for a problem it can prove: a command that fails, a test
 
 - **At most 5 cards a run**, most serious first: a security hole, then a bug, a broken project rule, a weak design, copied code. Other proven problems are listed one line each under **Found**.
 - **No repeats.** It is told the project's cards that are not Done, and leaves out a problem one of them already covers.
-- **Every card waits in Backlog.** Approving the audit makes the cards; none starts until you move it to Ready. Delete any you do not want.
+- **Every card waits in Backlog.** Approving the audit makes the cards; none starts until you move it to Ready, unless the project's Backlog setting ticks **Auditor findings** ([Projects](projects.md)). Delete any you do not want.
 
 With **Auto** on, the audit card is approved by itself like any finished card ([Auto](auto.md)); its cards still wait in Backlog.
 

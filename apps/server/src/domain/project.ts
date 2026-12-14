@@ -1,4 +1,5 @@
 import type {
+  BacklogCardKind,
   BoardEvent,
   JiraProject,
   ProjectEvent,
@@ -27,6 +28,8 @@ export interface Project extends ProjectFields {
   readonly buildPerTask: boolean;
   /** The review steps and strictness its new repo cards take. */
   readonly review: ProjectReview;
+  /** The kinds of new card it moves from Backlog to Ready as soon as they are made; empty leaves them all in Backlog. */
+  readonly readyAtOnce: readonly BacklogCardKind[];
   /** The colour the user picked, `#rrggbb`; absent while the board works one out from the id. */
   readonly color?: string;
 }
@@ -57,6 +60,7 @@ export function createProject(input: ProjectFields, ctx: EventContext, byServer 
     toolchains: [],
     buildPerTask: false,
     review: { steps: [], strictness: DEFAULT_STRICTNESS },
+    readyAtOnce: [],
   };
   return {
     project,
@@ -207,6 +211,37 @@ export function setProjectReview(
   return {
     project: { ...project, review },
     event: { id: ctx.nextId(), type: 'project.review_set', at: ctx.at, projectId: project.id, actor: USER, review },
+  };
+}
+
+/** Every kind of card that lands in Backlog, in the order the Projects page lists them. */
+const BACKLOG_CARD_KINDS: readonly BacklogCardKind[] = ['own', 'issue', 'finding', 'prevention', 'rules_check'];
+
+/**
+ * The user picks which kinds of new card the project moves to Ready as soon as they are made; none turns it off. Only
+ * cards made after it are moved: those already in Backlog stay.
+ */
+export function setProjectReadyAtOnce(
+  project: Project,
+  kinds: readonly BacklogCardKind[],
+  ctx: EventContext,
+): ProjectChange {
+  const unknown = kinds.find((kind) => !BACKLOG_CARD_KINDS.includes(kind));
+  if (unknown !== undefined) throw new DomainError(`There is no kind of card called ${unknown}`);
+  const readyAtOnce = BACKLOG_CARD_KINDS.filter((kind) => kinds.includes(kind));
+  if (readyAtOnce.join() === BACKLOG_CARD_KINDS.filter((k) => project.readyAtOnce.includes(k)).join()) {
+    throw new DomainError('The Backlog setting is already so');
+  }
+  return {
+    project: { ...project, readyAtOnce },
+    event: {
+      id: ctx.nextId(),
+      type: 'project.ready_at_once_set',
+      at: ctx.at,
+      projectId: project.id,
+      actor: USER,
+      readyAtOnce,
+    },
   };
 }
 

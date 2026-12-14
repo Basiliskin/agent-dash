@@ -1,5 +1,5 @@
 import type { DatabaseSync, SQLOutputValue } from 'node:sqlite';
-import type { JiraProject, ProjectEvent, ProjectId, ProjectReview } from '@agent-board/events';
+import type { BacklogCardKind, JiraProject, ProjectEvent, ProjectId, ProjectReview } from '@agent-board/events';
 import { ProjectStore } from '../../application/ports.js';
 import type { Project, ProjectChange } from '../../domain/project.js';
 import { inTransaction } from './database.js';
@@ -28,13 +28,13 @@ export class SqliteProjectStore extends ProjectStore {
       this.db
         .prepare(
           `INSERT INTO projects (id, name, description, folder, archived, issues_on, issues_chain, issues_jira,
-             tool_servers, toolchains, build_per_task, review, color, created_seq)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COUNT(*) FROM projects))
+             tool_servers, toolchains, build_per_task, review, color, ready_at_once, created_seq)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COUNT(*) FROM projects))
            ON CONFLICT(id) DO UPDATE SET name = excluded.name, description = excluded.description,
              folder = excluded.folder, archived = excluded.archived, issues_on = excluded.issues_on,
              issues_chain = excluded.issues_chain, issues_jira = excluded.issues_jira, tool_servers = excluded.tool_servers,
              toolchains = excluded.toolchains, build_per_task = excluded.build_per_task, review = excluded.review,
-             color = excluded.color`,
+             color = excluded.color, ready_at_once = excluded.ready_at_once`,
         )
         .run(
           project.id,
@@ -50,6 +50,7 @@ export class SqliteProjectStore extends ProjectStore {
           project.buildPerTask ? 1 : 0,
           JSON.stringify(project.review),
           project.color ?? null,
+          JSON.stringify(project.readyAtOnce),
         );
       this.db
         .prepare('INSERT INTO domain_events (id, type, card_id, at, body) VALUES (?, ?, ?, ?, ?)')
@@ -81,6 +82,7 @@ function toProject(row: Record<string, SQLOutputValue>): Project {
     toolchains: JSON.parse(String(row['toolchains'])) as string[],
     buildPerTask: row['build_per_task'] === 1,
     review: JSON.parse(String(row['review'])) as ProjectReview,
+    readyAtOnce: JSON.parse(String(row['ready_at_once'])) as BacklogCardKind[],
     ...(typeof row['color'] === 'string' ? { color: row['color'] } : {}),
   };
 }

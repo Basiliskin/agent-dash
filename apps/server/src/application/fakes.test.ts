@@ -796,11 +796,11 @@ export function fakeApp(): FakeApp {
   const runner = new FakeRunner();
   const workspaces = new FakeWorkspaces();
   const publisher = new FakePublisher();
+  const projectStore = new InMemoryProjectStore();
   const cards = new CardAccess(store, clock, new SequentialIds(), feed);
   const agents = new FakeAgents();
   const templates = new FakeTemplates();
   const folders = new FakeWorkFolders();
-  const projectStore = new InMemoryProjectStore();
   const toolchains = new FakeToolchains();
   const buildFolders = new FakeBuildFolders();
   const builds = new BuildFolderCleanup(cards, projectStore, toolchains, buildFolders);

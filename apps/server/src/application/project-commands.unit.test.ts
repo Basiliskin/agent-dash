@@ -12,6 +12,8 @@ import {
   SetProjectColorCommand,
   SetProjectColorHandler,
   SetProjectIssuesCommand,
+  SetProjectReadyAtOnceCommand,
+  SetProjectReadyAtOnceHandler,
   SetProjectIssuesHandler,
   SetProjectToolServersCommand,
   SetProjectToolServersHandler,
@@ -40,6 +42,7 @@ describe('project commands', () => {
       toolchains: [],
       buildPerTask: false,
       review: { steps: [], strictness: 'normal' },
+      readyAtOnce: [],
       cards: 0,
       openCards: 0,
     });
@@ -130,5 +133,15 @@ describe('project commands', () => {
     expect((await handler.execute(new SetProjectColorCommand(made.id, '#0D9488'))).color).toBe('#0d9488');
     expect((await handler.execute(new SetProjectColorCommand(made.id, undefined))).color).toBeUndefined();
     expect(() => handler.execute(new SetProjectColorCommand(made.id, 'teal'))).toThrow('#rrggbb');
+  });
+
+  it('picks which kinds of new card a project moves to Ready at once, and turns it off', async () => {
+    const app = fakeApp();
+    const made = await app.projects.create(SHOP);
+    const handler = new SetProjectReadyAtOnceHandler(app.projects);
+    const set = await handler.execute(new SetProjectReadyAtOnceCommand(made.id, ['issue', 'own']));
+    expect(set.readyAtOnce).toEqual(['own', 'issue']);
+    expect(app.projectStore.history(made.id).at(-1)).toMatchObject({ type: 'project.ready_at_once_set' });
+    expect((await handler.execute(new SetProjectReadyAtOnceCommand(made.id, []))).readyAtOnce).toEqual([]);
   });
 });

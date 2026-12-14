@@ -6,6 +6,7 @@ import type {
   ProjectFields,
   ProjectIssueSettings,
   ProjectReview,
+  BacklogCardKind,
   ReviewStep,
   ScheduleFields,
   Strictness,
@@ -196,6 +197,15 @@ function reviewStepOf(step: unknown): ReviewStep {
   if (typeof strictness !== 'string')
     throw new BadRequestException('A step’s strictness must be light, normal or strict');
   return { agent, strictness: strictness as Strictness };
+}
+
+/** Checks the body of `PUT /projects/:id/ready-at-once`: `{ readyAtOnce }`, kinds of card; the domain checks each one. */
+export function parseProjectReadyAtOnceBody(body: unknown): BacklogCardKind[] {
+  const { readyAtOnce } = asObject(body);
+  if (!Array.isArray(readyAtOnce) || readyAtOnce.some((k) => typeof k !== 'string')) {
+    throw new BadRequestException('readyAtOnce must be a list of kinds of card');
+  }
+  return readyAtOnce as BacklogCardKind[];
 }
 
 /** Checks the body of `PUT /projects/:id/color`: `{ color }`, a colour such as "#db2777", or null for the worked-out one. */

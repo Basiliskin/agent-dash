@@ -113,6 +113,8 @@ export interface CardMovedToReady extends CardTransition<
 > {
   /** The blocker whose merge or approval cleared the way, for a ticket card the server moved. */
   unblockedBy?: CardId;
+  /** The server moved the card as it was made, because its project starts that kind of card at once. */
+  byProject?: true;
 }
 
 /** A schedule's run was due while this card, its previous one, was not Done, so no new card was made. */

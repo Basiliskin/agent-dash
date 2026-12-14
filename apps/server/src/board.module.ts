@@ -49,18 +49,7 @@ import {
 import { ToolServerCatalog } from './application/tool-server-ports.js';
 import { ChainPicker, NewCards } from './application/new-cards.js';
 import { Attachments, ReadAttachmentHandler } from './application/attachments.js';
-import { Projects, StartRepo } from './application/projects.js';
-import {
-  ArchiveProjectHandler,
-  SetProjectIssuesHandler,
-  SetProjectToolServersHandler,
-  SetProjectColorHandler,
-  SetProjectReviewHandler,
-  GetToolServersHandler,
-  CreateProjectHandler,
-  EditProjectHandler,
-  GetProjectsHandler,
-} from './application/project-commands.js';
+import { projectProviders } from './projects.module.js';
 import { GitRepoCheck } from './infrastructure/git-repo-check.js';
 import { branchProviders } from './branches.module.js';
 import { SqliteProjectStore } from './infrastructure/sqlite/sqlite-project-store.js';
@@ -151,17 +140,7 @@ const DATABASE = Symbol('DATABASE');
     { provide: CardStore, useFactory: (db: DatabaseSync) => new SqliteCardStore(db), inject: [DATABASE] },
     { provide: ProjectStore, useFactory: (db: DatabaseSync) => new SqliteProjectStore(db), inject: [DATABASE] },
     { provide: RepoCheck, useClass: GitRepoCheck },
-    { provide: StartRepo, useFactory: (c: ServerConfig) => new StartRepo(c.defaultRepoPath), inject: [CONFIG] },
-    Projects,
-    CreateProjectHandler,
-    EditProjectHandler,
-    ArchiveProjectHandler,
-    SetProjectIssuesHandler,
-    SetProjectToolServersHandler,
-    SetProjectColorHandler,
-    SetProjectReviewHandler,
-    GetToolServersHandler,
-    GetProjectsHandler,
+    ...projectProviders(CONFIG),
     ...branchProviders(),
     { provide: SessionLog, useFactory: (db: DatabaseSync) => new SqliteSessionLog(db), inject: [DATABASE] },
     { provide: TriggerLog, useFactory: (db: DatabaseSync) => new SqliteTriggerLog(db), inject: [DATABASE] },

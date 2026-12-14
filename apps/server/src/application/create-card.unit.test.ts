@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CreateCardCommand, CreateCardHandler, DEFAULT_AGENT } from './create-card.js';
-import { fakeApp } from './fakes.test.js';
+import { fakeApp, settle } from './fakes.test.js';
 import { ChainPicker, NewCards } from './new-cards.js';
 import { UnknownAgentError, UnknownTemplateError } from './ports.js';
 
@@ -92,5 +92,28 @@ describe(CreateCardHandler.name, () => {
       'cannot create folder',
     );
     expect(app.store.events).toEqual([]);
+  });
+
+  it('moves a card to Ready as it is made, and starts it, when its project starts the user’s own cards at once', async () => {
+    const { app, create } = handler();
+    const project = await app.projects.create({ name: 'shop', description: '', folder: '/repo' });
+    app.projects.setReadyAtOnce(project.id, ['own']);
+    const view = await create.execute(new CreateCardCommand({ ...input, projectId: project.id }));
+    await settle();
+    expect(app.store.history(view.id).map((e) => e.type)).toEqual([
+      'card.created',
+      'card.moved_to_ready',
+      'card.started',
+      'task.started',
+    ]);
+    expect(app.store.history(view.id)[1]).toMatchObject({ actor: { kind: 'server' }, byProject: true });
+  });
+
+  it('leaves the card in Backlog when its project does not start the user’s own cards', async () => {
+    const { app, create } = handler();
+    const project = await app.projects.create({ name: 'shop', description: '', folder: '/repo' });
+    app.projects.setReadyAtOnce(project.id, ['issue']);
+    const view = await create.execute(new CreateCardCommand({ ...input, projectId: project.id }));
+    expect(view.column).toBe('backlog');
   });
 });

@@ -109,6 +109,16 @@ describe(ProjectsController.name, () => {
     expect((await json<ProjectView>(back)).color).toBeUndefined();
   });
 
+  it('picks which kinds of new card a project moves to Ready at once, refusing an unknown kind', async () => {
+    const project = await json<ProjectView>(await send('POST', '/projects', { name: 'eager', folder: makeTestRepo() }));
+    expect(project.readyAtOnce).toEqual([]);
+    const set = await send('PUT', `/projects/${project.id}/ready-at-once`, { readyAtOnce: ['issue', 'own'] });
+    expect((await json<ProjectView>(set)).readyAtOnce).toEqual(['own', 'issue']);
+    expect((await send('PUT', `/projects/${project.id}/ready-at-once`, { readyAtOnce: ['all'] })).status).toBe(409);
+    expect((await send('PUT', `/projects/${project.id}/ready-at-once`, { readyAtOnce: 'own' })).status).toBe(400);
+    expect((await send('PUT', '/projects/missing/ready-at-once', { readyAtOnce: [] })).status).toBe(404);
+  });
+
   it('answers 404 for an unknown project, and 400 for a project and a repo path together', async () => {
     expect((await send('POST', '/projects/missing/archive')).status).toBe(404);
     const both = await send('POST', '/cards', { title: 'T', goal: 'G', projectId: 'p', repoPath: '/r' });

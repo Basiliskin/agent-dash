@@ -1,5 +1,6 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import type {
+  BacklogCardKind,
   CardWork,
   ProjectFields,
   ProjectId,
@@ -15,12 +16,14 @@ import {
   editProject,
   setProjectColor,
   setProjectIssues,
+  setProjectReadyAtOnce,
   setProjectToolServers,
   setProjectReview,
   setProjectToolchains,
   type Project,
   type ProjectChange,
 } from '../domain/project.js';
+import { readyAtOnce } from '../domain/ready-at-once.js';
 import { CardAccess } from './card-access.js';
 import { ProjectStore, RepoCheck } from './ports.js';
 
@@ -51,7 +54,10 @@ export class Projects implements OnModuleInit {
     private readonly cards: CardAccess,
     private readonly repos: RepoCheck,
     private readonly startRepo: StartRepo,
-  ) {}
+  ) {
+    // A new card of a kind its project starts at once is moved to Ready in the save that makes it.
+    cards.beforeSave((change) => readyAtOnce(change, (id) => this.store.get(id), cards.context()));
+  }
 
   /** Before anything starts: the board has its first project, and older cards are in theirs. */
   onModuleInit(): void {
@@ -102,7 +108,11 @@ export class Projects implements OnModuleInit {
     // A card deleted for good no longer counts; an archived one still does.
     const own = this.cards.all().filter((c) => c.projectId === project.id && c.away?.kind !== 'deleted');
     const openCards = own.filter((c) => c.column !== 'done').length;
-    const lists = { toolServers: [...project.toolServers], toolchains: [...project.toolchains] };
+    const lists = {
+      toolServers: [...project.toolServers],
+      toolchains: [...project.toolchains],
+      readyAtOnce: [...project.readyAtOnce],
+    };
     return { ...project, ...lists, cards: own.length, openCards };
   }
 
@@ -155,6 +165,13 @@ export class Projects implements OnModuleInit {
   /** Sets the project's review steps and strictness; `reviewers` names the agents that can be a step now. */
   setReview(id: ProjectId, review: ProjectReview, reviewers: ReadonlySet<string>): Project {
     const change = setProjectReview(this.get(id), review, reviewers, this.cards.context());
+    this.store.save(change);
+    return change.project;
+  }
+
+  /** Picks which kinds of new card the project moves to Ready as soon as they are made; none turns it off. */
+  setReadyAtOnce(id: ProjectId, kinds: readonly BacklogCardKind[]): Project {
+    const change = setProjectReadyAtOnce(this.get(id), kinds, this.cards.context());
     this.store.save(change);
     return change.project;
   }

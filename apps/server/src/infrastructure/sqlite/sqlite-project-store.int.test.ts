@@ -7,6 +7,7 @@ import {
   editProject,
   setProjectColor,
   setProjectIssues,
+  setProjectReadyAtOnce,
   setProjectReview,
   setProjectToolServers,
   setProjectToolchains,
@@ -32,6 +33,19 @@ describe(SqliteProjectStore.name, () => {
     store.save(setProjectReview(made.project, review, new Set(['reviewer']), context()));
     expect(store.get(made.project.id)?.review).toEqual(review);
     expect(store.history(made.project.id).at(-1)).toMatchObject({ type: 'project.review_set', review });
+  });
+
+  it('keeps which kinds of new card a project moves to Ready at once, none by default', () => {
+    const store = new SqliteProjectStore(openDatabase(':memory:'));
+    const made = createProject(SHOP, context());
+    store.save(made);
+    expect(store.get(made.project.id)?.readyAtOnce).toEqual([]);
+    store.save(setProjectReadyAtOnce(made.project, ['own', 'issue'], context()));
+    expect(store.get(made.project.id)?.readyAtOnce).toEqual(['own', 'issue']);
+    expect(store.history(made.project.id).at(-1)).toMatchObject({
+      type: 'project.ready_at_once_set',
+      readyAtOnce: ['own', 'issue'],
+    });
   });
 
   it('keeps projects in the order they were made, with each change and its event', () => {

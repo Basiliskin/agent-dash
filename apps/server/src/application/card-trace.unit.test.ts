@@ -155,6 +155,10 @@ const EVENTS: [BoardEvent, string][] = [
     "Joined its repo's project",
   ],
   [
+    { ...base, at: '0886', type: 'card.moved_to_ready', actor: server, from: 'backlog', to: 'ready', byProject: true },
+    'Moved to Ready by its project’s Backlog setting',
+  ],
+  [
     { ...base, at: '089', type: 'lesson.redraft_requested', actor: user, lessonId: 'l', agent: 'builder' },
     'Asked to draft the lesson for builder again',
   ],

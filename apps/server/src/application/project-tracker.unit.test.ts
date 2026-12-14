@@ -13,6 +13,7 @@ const project: Project = {
   toolServers: [],
   toolchains: [],
   buildPerTask: false,
+  readyAtOnce: [],
   review: { steps: [], strictness: 'normal' },
 };
 const jira = { site: 'acme.atlassian.net', key: 'SHOP' };

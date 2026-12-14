@@ -18,6 +18,7 @@ import {
   parseProjectReviewBody,
   parseProjectToolchainsBody,
   parseProjectColorBody,
+  parseProjectReadyAtOnceBody,
   parseRejectCardBody,
   parseScheduleBody,
   parseTriggerBody,
@@ -229,6 +230,15 @@ describe('parseProjectColorBody', () => {
     expect(parseProjectColorBody({ color: null })).toBeUndefined();
     expect(() => parseProjectColorBody({})).toThrow('color must be a colour');
     expect(() => parseProjectColorBody({ color: 3 })).toThrow('color must be a colour');
+  });
+});
+
+describe('parseProjectReadyAtOnceBody', () => {
+  it('takes the list of kinds, leaving each name to the domain, and refuses anything else', () => {
+    expect(parseProjectReadyAtOnceBody({ readyAtOnce: ['own', 'issue'] })).toEqual(['own', 'issue']);
+    expect(parseProjectReadyAtOnceBody({ readyAtOnce: [] })).toEqual([]);
+    expect(() => parseProjectReadyAtOnceBody({ readyAtOnce: [1] })).toThrow('readyAtOnce must be a list');
+    expect(() => parseProjectReadyAtOnceBody({})).toThrow('readyAtOnce must be a list');
   });
 });
 

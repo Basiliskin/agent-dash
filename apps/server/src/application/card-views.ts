@@ -52,6 +52,9 @@ export function toTileView(card: Card, facts: TileFacts): CardTileView {
     ...facts.glance,
     ...(facts.queuePlace === undefined ? {} : { queuePlace: facts.queuePlace }),
     ...(facts.waitsOn === undefined ? {} : { waitsOn: [...facts.waitsOn] }),
+    ...(facts.history.some((e) => e.type === 'card.moved_to_ready' && e.byProject === true)
+      ? { startedByProject: true as const }
+      : {}),
     ...(review ? { review } : {}),
     ...(origin ? { origin } : {}),
     ...pullRequestOf(card),

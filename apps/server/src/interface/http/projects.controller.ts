@@ -8,6 +8,7 @@ import {
   EditProjectCommand,
   GetProjectsQuery,
   SetProjectColorCommand,
+  SetProjectReadyAtOnceCommand,
   SetProjectIssuesCommand,
   SetProjectToolServersCommand,
   SetProjectReviewCommand,
@@ -21,6 +22,7 @@ import {
   parseProjectIssuesBody,
   parseProjectToolServersBody,
   parseProjectReviewBody,
+  parseProjectReadyAtOnceBody,
   parseProjectToolchainsBody,
 } from './request-bodies.js';
 
@@ -94,6 +96,15 @@ export class ProjectsController {
   @Put(':id/toolchains')
   setToolchains(@Param('id') id: string, @Body() body: unknown): Promise<ProjectView> {
     return this.commands.execute(new SetProjectToolchainsCommand(id, parseProjectToolchainsBody(body)));
+  }
+
+  /**
+   * Picks which kinds of new card the project moves to Ready as soon as they are made, `{ readyAtOnce: ["own",
+   * "issue"] }`; an empty list turns it off. Cards already in Backlog stay there.
+   */
+  @Put(':id/ready-at-once')
+  setReadyAtOnce(@Param('id') id: string, @Body() body: unknown): Promise<ProjectView> {
+    return this.commands.execute(new SetProjectReadyAtOnceCommand(id, parseProjectReadyAtOnceBody(body)));
   }
 
   /** Picks the project's colour, `{ color: "#rrggbb" }`, or `{ color: null }` for the one worked out from its id. */

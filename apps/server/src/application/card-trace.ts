@@ -249,11 +249,9 @@ function describeCardEvent(
     case 'card.created':
       return created(event);
     case 'card.moved_to_ready':
-      return event.unblockedBy === undefined
-        ? PLAIN[event.type]
-        : `Moved to Ready: card ${event.unblockedBy} cleared the way`;
+      return movedToReady(event);
     case 'card.started':
-      return PLAIN[event.type];
+      return 'Started';
     case 'card.review_requested':
       return `Stopped for review: ${reviewReason(event.reason)}`;
     case 'card.approved':
@@ -264,8 +262,6 @@ function describeCardEvent(
       return `Rejected: ${event.comment.trim()}`;
   }
 }
-
-const PLAIN = { 'card.moved_to_ready': 'Moved to Ready', 'card.started': 'Started' } as const;
 
 function created(event: Extract<BoardEvent, { type: 'card.created' }>): string {
   const from = event.template === undefined ? '' : `template ${event.template}: `;
@@ -358,4 +354,11 @@ const reviewReason = (reason: ReviewRequestReason): string => REVIEW_REASONS[rea
 function deletedFrom(event: Extract<CardEvent, { type: 'card.deleted' }>): string {
   if (event.wasArchived) return ' from the Archive page';
   return event.fromColumn === 'backlog' ? ' from Backlog' : '';
+}
+
+/** Who moved the card to Ready: the user, its project's Backlog setting, or the blocker that cleared last. */
+function movedToReady(event: Extract<CardEvent, { type: 'card.moved_to_ready' }>): string {
+  if (event.byProject === true) return 'Moved to Ready by its project’s Backlog setting';
+  if (event.unblockedBy !== undefined) return `Moved to Ready: card ${event.unblockedBy} cleared the way`;
+  return 'Moved to Ready';
 }

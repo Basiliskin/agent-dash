@@ -1,5 +1,6 @@
 import { CommandHandler, QueryHandler, type ICommandHandler, type IQueryHandler } from '@nestjs/cqrs';
 import type {
+  BacklogCardKind,
   ProjectFields,
   ProjectId,
   ProjectIssueSettings,
@@ -66,6 +67,14 @@ export class SetProjectReviewCommand {
   constructor(
     readonly projectId: ProjectId,
     readonly review: ProjectReview,
+  ) {}
+}
+
+/** The user picks which kinds of new card a project moves from Backlog to Ready as soon as they are made. */
+export class SetProjectReadyAtOnceCommand {
+  constructor(
+    readonly projectId: ProjectId,
+    readonly kinds: readonly BacklogCardKind[],
   ) {}
 }
 
@@ -179,6 +188,15 @@ export class SetProjectColorHandler implements ICommandHandler<SetProjectColorCo
 
   execute(command: SetProjectColorCommand): Promise<ProjectView> {
     return Promise.resolve(this.projects.view(this.projects.setColor(command.projectId, command.color)));
+  }
+}
+
+@CommandHandler(SetProjectReadyAtOnceCommand)
+export class SetProjectReadyAtOnceHandler implements ICommandHandler<SetProjectReadyAtOnceCommand, ProjectView> {
+  constructor(private readonly projects: Projects) {}
+
+  execute(command: SetProjectReadyAtOnceCommand): Promise<ProjectView> {
+    return Promise.resolve(this.projects.view(this.projects.setReadyAtOnce(command.projectId, command.kinds)));
   }
 }
 
