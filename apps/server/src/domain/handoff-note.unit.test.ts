@@ -126,6 +126,15 @@ describe('parseHandoffNote', () => {
     expect(parseHandoffNote(`${parts}\n### **Blocking:**\n* one`)).toMatchObject({ note: { blocking: ['one'] } });
   });
 
+  it('keeps a list nested under a finding, such as its proof, with that finding', () => {
+    const parts = '## Done\nX\n## Found\nY\n## Left\nZ\n## Risks\nW';
+    const blocking =
+      '## Blocking\n1. Wrong cent\n   - **Proof:** run it\n     ```\n     - not an item\n     ```\n   - **Fix:** use integers\n2. Overflow';
+    const parsed = parseHandoffNote(`${parts}\n${blocking}`);
+    expect(parsed).toMatchObject({ note: { blocking: [expect.stringContaining('Wrong cent'), 'Overflow'] } });
+    expect(parsed.ok && parsed.note.blocking?.[0]).toContain('**Fix:** use integers');
+  });
+
   it('reads a strict review’s notes beside its blocking findings, and leaves an empty notes section out', () => {
     const parts = '## Done\nX\n## Found\nY\n## Left\nZ\n## Risks\nW';
     expect(parseHandoffNote(`${parts}\n## Blocking\n1. A bug\n## Notes\n1. A weak name\n2. A slow loop`)).toMatchObject(

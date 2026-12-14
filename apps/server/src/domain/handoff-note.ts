@@ -34,7 +34,7 @@ const BLOCKING_HEADING = headingFor('blocking');
 const NOTES_HEADING = headingFor('notes');
 
 /** The start of one item in a list: "- ", "* ", "1. " or "2) ". */
-const ITEM = /^\s*(?:[-*]|\d+[.)])\s+(.*)$/;
+const ITEM = /^(\s*)(?:[-*]|\d+[.)])\s+(.*)$/;
 
 /** One suggested reply: "- send back: Cap the retries at 5", "1. **Approve:** Fine as is". */
 const REPLY =
@@ -101,14 +101,19 @@ function extraHeading(line: string): Extra | undefined {
 
 /**
  * The items of a list, each with the lines that follow it until the next item, such as a finding and its proof on
- * the line below. Text before the first item is left out.
+ * the line below or in a list nested under it. Only a marker no deeper than the first item's starts an item. Text
+ * before the first item is left out.
  */
 function readItems(body: string): string[] {
   const items: string[][] = [];
+  let depth: number | undefined;
   for (const line of body.split('\n')) {
     const item = ITEM.exec(line);
-    if (item) items.push([String(item[1])]);
-    else items.at(-1)?.push(line);
+    const indent = item ? String(item[1]).length : Infinity;
+    if (item && indent <= (depth ?? indent)) {
+      depth ??= indent;
+      items.push([String(item[2])]);
+    } else items.at(-1)?.push(line);
   }
   return items.map((lines) => lines.join('\n').trim()).filter((item) => item !== '');
 }
