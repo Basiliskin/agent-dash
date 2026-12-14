@@ -35,7 +35,7 @@ const record = process.env.FAKE_CLAUDE_RECORD;
 if (record) {
   const env = Object.fromEntries(
     Object.entries(process.env).filter(([key]) =>
-      /^(GIT_|npm_config_cache|XDG_CONFIG_HOME|FAKE_SECRET_|AGENT_BOARD_PASSWORD_HASH)/.test(key),
+      /^(GIT_|npm_config_cache|XDG_CONFIG_HOME|FAKE_SECRET_|AGENT_BOARD_PASSWORD_HASH|AGENT_BOARD_ENV_FILE)/.test(key),
     ),
   );
   const settingsFile = args.includes('--settings') ? args[args.indexOf('--settings') + 1] : undefined;
