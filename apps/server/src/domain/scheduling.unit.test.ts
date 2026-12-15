@@ -8,6 +8,7 @@ import {
   queuedCards,
   readyQueue,
   runningCount,
+  waitingForProject,
 } from './scheduling.js';
 
 const NOW = '2026-11-13T12:00:00.000Z';
@@ -195,6 +196,12 @@ describe('project limits', () => {
     const both = new Map([...projects, ['shop', 1]]);
     expect(cardsToStart(cards, { ...wide, projects: both }, undefined, NOW).map((c) => c.id)).toEqual(['first']);
     expect(queuedCards(cards, true, both).map((q) => q.waitsFor)).toEqual(['usage', 'project', 'project']);
+  });
+
+  it('names the Ready cards their project holds', () => {
+    const cards = [inProject(card('w', 'running'), 'dash'), ready('next', 'dash', 1), ready('shop', 'shop', 2)];
+    expect([...waitingForProject(cards, projects)]).toEqual(['next']);
+    expect(waitingForProject(cards, new Map()).size).toBe(0);
   });
 
   it('never holds a paused task asked to resume, and lets a project without a limit run freely', () => {

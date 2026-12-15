@@ -88,6 +88,14 @@ export interface ProjectLimitSet extends ProjectEventBase<'project.limit_set'> {
   limit: number | null;
 }
 
+/**
+ * An old event, no longer recorded: the user ticked or cleared "Run one card at a time" on the Projects page. The
+ * working cards limit (`project.limit_set`) replaced it; a project that had it on was given a limit of 1.
+ */
+export interface ProjectOneAtATimeSet extends ProjectEventBase<'project.one_at_a_time_set'> {
+  oneAtATime: boolean;
+}
+
 /** A review agent every repo card in the project gets after its work, with its own strictness when it has one. */
 export interface ReviewStep {
   agent: AgentName;
@@ -151,6 +159,7 @@ export type ProjectEvent =
   | ProjectReviewSet
   | ProjectColorSet
   | ProjectLimitSet
+  | ProjectOneAtATimeSet
   | ProjectBranchesDeleted
   | ProjectBuildFolderCleaned;
 

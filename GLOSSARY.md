@@ -62,7 +62,8 @@ _Avoid_: Repo (the folder itself), workspace
 
 **Working cards limit**:
 How many of a project's cards may be working at once, set on the Projects page; none by default. A working card is one in Running, paused or held included, or in Needs review. While the project is full, its next Ready card waits there and cards of other projects behind it start first. Cards already working are never stopped, and a card restarted from Needs review or a conflict task from To merge is not held by it.
-_Avoid_: Project concurrency, WIP limit
+Projects that had the earlier "Run one card at a time" switch on were given a limit of 1.
+_Avoid_: Project concurrency, WIP limit, One at a time
 
 **Review steps**:
 A project's list of review agents that every new card in it gets after its work, in order, such as the reviewer, security reviewer and design reviewer agents. A card keeps the steps its project had when it was made. A plan edit may add more, or move one; it never cancels or splits one the project set.

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -152,6 +153,38 @@ function addMissingColumns(db: DatabaseSync): void {
   }
 }
 
+/**
+ * A database from a version that had "Run one card at a time" (the `one_at_a_time` column) gives each project that had
+ * it on, and no limit yet, a working cards limit of 1, recorded as `project.limit_set` by the server, then drops the
+ * column so a limit the user clears later stays cleared.
+ */
+function limitOneAtATimeProjects(db: DatabaseSync): void {
+  const columns = db
+    .prepare('PRAGMA table_info(projects)')
+    .all()
+    .map((row) => row['name']);
+  if (!columns.includes('one_at_a_time')) return;
+  inTransaction(db, () => {
+    const ids = db
+      .prepare('SELECT id FROM projects WHERE one_at_a_time = 1 AND card_limit IS NULL')
+      .all()
+      .map((row) => String(row['id']));
+    const at = new Date().toISOString();
+    for (const projectId of ids) {
+      db.prepare('UPDATE projects SET card_limit = 1 WHERE id = ?').run(projectId);
+      const event = { id: randomUUID(), type: 'project.limit_set', at, projectId, actor: { kind: 'server' }, limit: 1 };
+      db.prepare('INSERT INTO domain_events (id, type, card_id, at, body) VALUES (?, ?, ?, ?, ?)').run(
+        event.id,
+        event.type,
+        projectId,
+        at,
+        JSON.stringify(event),
+      );
+    }
+    db.exec('ALTER TABLE projects DROP COLUMN one_at_a_time');
+  });
+}
+
 /** Opens (and creates, if needed) the board's SQLite file. Pass ":memory:" for a throwaway database. */
 export function openDatabase(path: string): DatabaseSync {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
@@ -159,6 +192,7 @@ export function openDatabase(path: string): DatabaseSync {
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
   db.exec(SCHEMA);
   addMissingColumns(db);
+  limitOneAtATimeProjects(db);
   return db;
 }
 

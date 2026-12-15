@@ -153,7 +153,7 @@ describe('ticket views', () => {
     const handler = new GetCardHandler(app.cards, app.log, app.policy, app.folders);
     const view = await handler.execute(new GetCardQuery(source.id));
     expect(view.proposedCards).toHaveLength(2);
-    const board = await new GetBoardHandler(app.store, app.watch, app.log, app.policy).execute();
+    const board = await new GetBoardHandler(app.reads, app.watch, app.log, app.policy).execute();
     const tile = board.find((c) => c.id === source.id);
     expect(tile?.review?.summary).toBe('investigator proposes 2 card(s), made when you approve');
     const trace = cardTrace(source, app.cards.history(source.id), []).map((t) => t.text);
@@ -169,7 +169,7 @@ describe('ticket views', () => {
     const secondView = await handler.execute(new GetCardQuery(second.id));
     expect(secondView.ticket).toEqual({ cardId: source.id, title: 'Dark mode', number: 2 });
     expect(secondView.blockedBy).toEqual([{ cardId: first.id, title: first.title, column: 'running', cleared: false }]);
-    const board = await new GetBoardHandler(app.store, app.watch, app.log, app.policy).execute();
+    const board = await new GetBoardHandler(app.reads, app.watch, app.log, app.policy).execute();
     const tile = board.find((c) => c.id === second.id);
     expect(tile).toMatchObject({ waitsOn: ['Store the setting'], origin: { kind: 'ticket', label: '2' } });
     const sourceTrace = cardTrace(source, app.cards.history(source.id), []).map((t) => t.text);

@@ -190,6 +190,7 @@ export function cardBadges(card: CardTileView): Badge[] {
   const flag = flagLabel(card.flag);
   if (flag !== undefined) badges.push({ text: flag, tone: 'warn' });
   if (card.queuePlace !== undefined) badges.push({ text: `#${String(card.queuePlace)} in line`, tone: 'info' });
+  if (card.projectFull === true) badges.push({ text: 'Project at limit', tone: 'warn' });
   if (card.origin) badges.push({ text: `${originNames[card.origin.kind]} ${card.origin.label}`, tone: 'quiet' });
   badges.push(...waitsBadge(card.waitsOn ?? []));
   if (card.work === 'general') badges.push({ text: 'No repo', tone: 'quiet' });

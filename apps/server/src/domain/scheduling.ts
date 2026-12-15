@@ -1,4 +1,4 @@
-import type { IsoTimestamp, ProjectId, QueuedCardView } from '@agent-board/events';
+import type { CardId, IsoTimestamp, ProjectId, QueuedCardView } from '@agent-board/events';
 import { nextTask, type Card } from './card.js';
 import { activeTask, resumeQueue } from './control.js';
 
@@ -125,6 +125,11 @@ export function readyQueue(cards: readonly Card[]): Card[] {
   return cards
     .filter((card) => card.column === 'ready')
     .sort((a, b) => (a.readyAt ?? '').localeCompare(b.readyAt ?? ''));
+}
+
+/** The Ready cards that wait because their project has as many working cards as its limit. */
+export function waitingForProject(cards: readonly Card[], projectLimits: ProjectLimits): ReadonlySet<CardId> {
+  return new Set([...splitByProject(cards, projectLimits).waiting].map((card) => card.id));
 }
 
 /**

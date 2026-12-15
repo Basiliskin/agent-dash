@@ -78,6 +78,8 @@ export interface CardTileView extends CardSummaryView {
   origin?: CardOriginView;
   /** The card's place in the Ready queue, from 1, while it waits there. */
   queuePlace?: number;
+  /** While it waits in Ready: its project has as many working cards (Running or Needs review) as its limit. */
+  projectFull?: true;
   /** For a ticket card in Backlog: the titles of the cards it still waits on, in its list's order. */
   waitsOn?: string[];
   /** While the card waits in Needs review: why, in words, and who a rejection goes back to. */
