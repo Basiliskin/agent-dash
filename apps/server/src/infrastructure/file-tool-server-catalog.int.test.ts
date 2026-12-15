@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -101,6 +101,28 @@ describe(FileToolServerCatalog.name, () => {
     expect(await new FileToolServerCatalog(join(dir, 'missing'), '/board', {}).list()).toEqual([]);
   });
 
+  it("lists a server whose check fails with the check's output, and runs it from the board's folder", async () => {
+    const board = folder({ 'ready.mjs': '' });
+    const dir = folder({
+      'broken.json': server({
+        check: ['node', '-e', "console.log('Install it: npx playwright install chromium'); process.exit(1)"],
+        perProject: true,
+      }),
+      'quiet.json': server({ check: ['node', '-e', 'process.exit(3)'] }),
+      'ready.json': server({
+        check: ['node', '-e', "process.exit(require('node:fs').existsSync('ready.mjs') ? 0 : 1)"],
+      }),
+      'wrong.json': server({ check: 'node -v' }),
+    });
+    const files = await new FileToolServerCatalog(dir, board, {}).list();
+    expect(files).toEqual([
+      { name: 'broken', problem: 'Install it: npx playwright install chromium', perProject: true },
+      { name: 'quiet', problem: expect.stringContaining('its check failed') as string },
+      { name: 'ready', server: expect.objectContaining({ name: 'ready', kind: 'local' }) as object },
+      { name: 'wrong', problem: '"check" must be a list of text: the command to run and its arguments' },
+    ]);
+  });
+
   it('reads a remote server with its headers from the environment, and marks per-project servers', async () => {
     const dir = folder({
       'docs.json': JSON.stringify({
@@ -184,16 +206,41 @@ describe(FileToolServerCatalog.name, () => {
 
   it('reads the Playwright server committed in this repo, holding its browser to the task’s port', async () => {
     const tools = join(import.meta.dirname, '../../../../tools');
-    const playwright = (await new FileToolServerCatalog(tools, '/board', {}).list()).find(
-      (t) => t.name === 'playwright',
-    );
+    const board = fakePlaywrightBoard(tools);
+    writeFileSync(join(board, 'chrome'), '');
+    const playwright = (await new FileToolServerCatalog(tools, board, {}).list()).find((t) => t.name === 'playwright');
     expect(playwright).toMatchObject({
       name: 'playwright',
-      server: { command: '/board/node_modules/.bin/playwright-mcp', perProject: false },
+      server: { command: join(board, 'node_modules/.bin/playwright-mcp'), perProject: false },
     });
     const args =
       playwright && 'server' in playwright && playwright.server.kind === 'local' ? playwright.server.args : [];
     expect(args).toContain('http://localhost:{{port}};http://127.0.0.1:{{port}}');
     expect(args).toContain('--isolated');
   });
+
+  it('lists the committed Playwright server with the install command while its browser is missing', async () => {
+    const tools = join(import.meta.dirname, '../../../../tools');
+    const board = fakePlaywrightBoard(tools);
+    const playwright = (await new FileToolServerCatalog(tools, board, {}).list()).find((t) => t.name === 'playwright');
+    expect(playwright).toEqual({
+      name: 'playwright',
+      problem: expect.stringContaining('run: npx playwright install chromium') as string,
+    });
+    expect(playwright).toMatchObject({ problem: expect.stringContaining(join(board, 'chrome')) as string });
+  });
 });
+
+/** A board folder with the real browser check and a Playwright, under playwright-mcp, whose browser is `<board>/chrome`. */
+function fakePlaywrightBoard(tools: string): string {
+  const board = mkdtempSync(join(tmpdir(), 'board-'));
+  mkdirSync(join(board, 'tools'));
+  copyFileSync(join(tools, 'playwright-browser.mjs'), join(board, 'tools/playwright-browser.mjs'));
+  mkdirSync(join(board, 'node_modules/@playwright/mcp'), { recursive: true });
+  mkdirSync(join(board, 'node_modules/playwright'));
+  writeFileSync(
+    join(board, 'node_modules/playwright/index.js'),
+    "module.exports = { chromium: { executablePath: () => require('node:path').join(__dirname, '../../chrome') } };",
+  );
+  return board;
+}

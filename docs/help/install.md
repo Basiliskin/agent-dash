@@ -10,11 +10,13 @@ order: 10
 - **The `claude` CLI** on your `PATH`, logged in. Agents run on your Claude plan, and the board reads your plan usage from their sessions.
 - **macOS**, or another system where Claude Code's sandbox runs. Every agent runs sandboxed. Where the sandbox cannot start, the task fails; it never runs without it.
 
-For pull requests you also need the GitHub CLI: see [Connect GitHub](github.md). For the checker agent, which looks at your app in a browser, run this once:
+For pull requests you also need the GitHub CLI: see [Connect GitHub](github.md). The checker and design reviewer look at your app in a browser. Install it once, in the board's folder:
 
 ```sh
 npx playwright install chromium
 ```
+
+Until it is installed, the **Agents** page lists the `playwright` tool server with this command as its problem, and a checker or design reviewer task stops before its session starts.
 
 ## Install and start
 
