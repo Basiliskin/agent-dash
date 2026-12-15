@@ -154,3 +154,9 @@ export function projectsHeadline(projects: readonly ProjectView[]): string {
   const count = `${String(projects.length)} ${projects.length === 1 ? 'project' : 'projects'}`;
   return archived === 0 ? count : `${count} · ${String(archived)} archived`;
 }
+
+/** The limit field as the Projects page saves it: empty for no limit, else the number typed, which the server checks. */
+export function limitToSave(text: string): number | undefined {
+  const trimmed = text.trim();
+  return trimmed === '' ? undefined : Number(trimmed);
+}

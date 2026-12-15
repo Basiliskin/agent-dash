@@ -19,7 +19,7 @@ import { WorkPlaces } from './application/work-places.js';
 import { archiveProviders } from './archive.module.js';
 import { sessionProviders } from './sessions.module.js';
 import { toolchainProviders } from './toolchains.module.js';
-import { BoardStores, GetBoardHandler, GetCardHandler, GetCardTraceHandler } from './application/card-queries.js';
+import { GetBoardHandler, GetCardHandler, GetCardTraceHandler } from './application/card-queries.js';
 import { ListCardFilesHandler, ReadCardFileHandler } from './application/card-files.js';
 import { KillTaskHandler, PauseTaskHandler, ResumeTaskHandler } from './application/control-task.js';
 import { CreateCardHandler } from './application/create-card.js';
@@ -79,7 +79,7 @@ import { FileScheduleCatalog } from './infrastructure/file-schedule-catalog.js';
 import { CardBackground, TaskBriefs, TaskLauncher } from './application/task-launcher.js';
 import { TaskRecovery } from './application/task-recovery.js';
 import { TaskSession } from './application/task-session.js';
-import { SchedulingRules, SchedulingSettings, TaskScheduler } from './application/task-scheduler.js';
+import { SchedulingSettings, TaskScheduler } from './application/task-scheduler.js';
 import { boardQueryProviders } from './board-queries.module.js';
 import { StuckSettings, TaskWatch } from './application/task-watch.js';
 import { MergePullRequestHandler } from './application/merge-pull-request.js';
@@ -202,10 +202,9 @@ const DATABASE = Symbol('DATABASE');
     },
     {
       provide: SchedulingSettings,
-      useFactory: (c: ServerConfig) => new SchedulingSettings(c.maxRunning, c.usageHold),
-      inject: [CONFIG],
+      useFactory: (c: ServerConfig, p: ProjectStore) => new SchedulingSettings(c.maxRunning, c.usageHold, p),
+      inject: [CONFIG, ProjectStore],
     },
-    SchedulingRules,
     {
       provide: StuckSettings,
       useFactory: (c: ServerConfig) => new StuckSettings(c.stuckQuietMinutes, c.stuckRepeats),
@@ -269,7 +268,6 @@ const DATABASE = Symbol('DATABASE');
     PauseTaskHandler,
     ResumeTaskHandler,
     KillTaskHandler,
-    BoardStores,
     GetBoardHandler,
     GetCardHandler,
     GetCardTraceHandler,

@@ -3,7 +3,7 @@ import { QueryHandler, type IQueryHandler } from '@nestjs/cqrs';
 import type { CardDetailView, CardId, CardTileView, TraceEntryView } from '@agent-board/events';
 import type { Card } from '../domain/card.js';
 import { cardSpendUsd } from '../domain/cost.js';
-import { oneAtATimeOf, readyQueue, waitsForProject } from '../domain/scheduling.js';
+import { readyQueue, waitingForProject } from '../domain/scheduling.js';
 import { rejectsTo } from '../domain/review.js';
 import { CardAccess } from './card-access.js';
 import { ChainPolicy } from './chain-policy.js';
@@ -11,34 +11,35 @@ import { cardTrace } from './card-trace.js';
 import { reviewOf, toDetailView, toTileView } from './card-views.js';
 import { preventionOf } from './prevention-views.js';
 import { ticketsOf, waitsOn } from './ticket-views.js';
-import { CardStore, ProjectStore, SessionLog, WorkFolders } from './ports.js';
+import { CardStore, SessionLog, WorkFolders } from './ports.js';
+import { SchedulingSettings } from './task-scheduler.js';
 import { TaskWatch } from './task-watch.js';
 
 // eslint-disable-next-line @typescript-eslint/no-extraneous-class -- Nest CQRS routes queries by class; this one needs no data.
 export class GetBoardQuery {}
 
-/** The stores the Board's list reads together: the cards, and the projects that say which run one at a time. */
+/** What the Board's list reads together: the cards, and the limits that say which Ready cards wait for their project. */
 @Injectable()
-export class BoardStores {
+export class BoardReads {
   constructor(
     readonly cards: CardStore,
-    readonly projects: ProjectStore,
+    readonly limits: SchedulingSettings,
   ) {}
 }
 
 @QueryHandler(GetBoardQuery)
 export class GetBoardHandler implements IQueryHandler<GetBoardQuery, CardTileView[]> {
   protected readonly store: CardStore;
-  private readonly projects: ProjectStore;
+  private readonly limits: SchedulingSettings;
 
   constructor(
-    stores: BoardStores,
+    reads: BoardReads,
     private readonly watch: TaskWatch,
     private readonly log: SessionLog,
     private readonly chain: ChainPolicy,
   ) {
-    this.store = stores.cards;
-    this.projects = stores.projects;
+    this.store = reads.cards;
+    this.limits = reads.limits;
   }
 
   /** The cards on the Board: every card but those archived or deleted. */
@@ -48,30 +49,33 @@ export class GetBoardHandler implements IQueryHandler<GetBoardQuery, CardTileVie
     const cards = all.filter((card) => card.away === undefined);
     const queue = readyQueue(cards).map((c) => c.id);
     const byId = new Map(all.map((c) => [c.id, c]));
-    const oneAtATime = oneAtATimeOf(this.projects.list());
-    return cards.map((card) => {
-      const place = queue.indexOf(card.id) + 1;
-      const busy = place > 0 && waitsForProject(card, cards, oneAtATime);
-      return this.tile(card, canChangeFiles, { place, busy }, waitsOn(card, byId));
-    });
+    const held = waitingForProject(cards, this.limits.projects);
+    return cards.map((card) =>
+      this.tile(
+        card,
+        canChangeFiles,
+        { place: queue.indexOf(card.id) + 1, held: held.has(card.id) },
+        waitsOn(card, byId),
+      ),
+    );
   }
 
   protected async tiles(cards: readonly Card[]): Promise<CardTileView[]> {
     const canChangeFiles = await this.chain.canChangeFiles();
-    return cards.map((card) => this.tile(card, canChangeFiles, { place: 0, busy: false }, []));
+    return cards.map((card) => this.tile(card, canChangeFiles, { place: 0, held: false }, []));
   }
 
-  /** `queue` is the card's place in the Ready queue, 0 when it is not there, and whether its project holds it. */
+  /** `queue` is the card's place in the Ready queue, 0 when it is not there, and whether its project's limit holds it. */
   private tile(
     card: Card,
     canChangeFiles: (agent: string) => boolean,
-    queue: { readonly place: number; readonly busy: boolean },
+    queue: { readonly place: number; readonly held: boolean },
     waits: readonly string[],
   ): CardTileView {
     const queuePlace = queue.place;
     return toTileView(card, {
       ...(queuePlace > 0 ? { queuePlace } : {}),
-      ...(queue.busy ? { projectBusy: true } : {}),
+      ...(queue.held ? { projectFull: true } : {}),
       ...(waits.length > 0 ? { waitsOn: [...waits] } : {}),
       history: this.store.history(card.id),
       costUsd: cardSpendUsd(this.log.resultsForCard(card.id)),

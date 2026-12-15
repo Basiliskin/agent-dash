@@ -7,13 +7,13 @@ import {
   GetToolServersHandler,
   SetProjectColorHandler,
   SetProjectIssuesHandler,
-  SetProjectOneAtATimeHandler,
+  SetProjectLimitHandler,
   SetProjectReviewHandler,
   SetProjectToolServersHandler,
 } from './application/project-commands.js';
 import { Projects } from './application/projects.js';
 
-/** Projects, for BoardModule: making, changing and listing them, and each of their settings. */
+/** Projects for BoardModule: making, changing and listing them, and their settings on the Projects page. */
 export function projectProviders(): Provider[] {
   return [
     Projects,
@@ -23,7 +23,7 @@ export function projectProviders(): Provider[] {
     SetProjectIssuesHandler,
     SetProjectToolServersHandler,
     SetProjectColorHandler,
-    SetProjectOneAtATimeHandler,
+    SetProjectLimitHandler,
     SetProjectReviewHandler,
     GetToolServersHandler,
     GetProjectsHandler,

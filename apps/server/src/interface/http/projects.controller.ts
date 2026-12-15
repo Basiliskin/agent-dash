@@ -8,8 +8,8 @@ import {
   EditProjectCommand,
   GetProjectsQuery,
   SetProjectColorCommand,
+  SetProjectLimitCommand,
   SetProjectIssuesCommand,
-  SetProjectOneAtATimeCommand,
   SetProjectToolServersCommand,
   SetProjectReviewCommand,
   SetProjectToolchainsCommand,
@@ -19,8 +19,8 @@ import {
   parseDeleteBranchesBody,
   parseProjectBody,
   parseProjectColorBody,
+  parseProjectLimitBody,
   parseProjectIssuesBody,
-  parseProjectOneAtATimeBody,
   parseProjectToolServersBody,
   parseProjectReviewBody,
   parseProjectToolchainsBody,
@@ -104,10 +104,13 @@ export class ProjectsController {
     return this.commands.execute(new SetProjectColorCommand(id, parseProjectColorBody(body)));
   }
 
-  /** Turns "Run one card at a time" on or off, `{ oneAtATime: true }`; a card it no longer holds back starts at once. */
-  @Put(':id/one-at-a-time')
-  setOneAtATime(@Param('id') id: string, @Body() body: unknown): Promise<ProjectView> {
-    return this.commands.execute(new SetProjectOneAtATimeCommand(id, parseProjectOneAtATimeBody(body)));
+  /**
+   * Sets how many of the project's cards may be working at once (Running or Needs review), `{ limit: 1 }`, or
+   * `{ limit: null }` for no limit. Its Ready cards wait while it is full; cards already working are never stopped.
+   */
+  @Put(':id/limit')
+  setLimit(@Param('id') id: string, @Body() body: unknown): Promise<ProjectView> {
+    return this.commands.execute(new SetProjectLimitCommand(id, parseProjectLimitBody(body)));
   }
 
   /** The project's local `task/*` branches, each with whether it is safe to delete; refused for an archived project. */

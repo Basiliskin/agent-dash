@@ -14,8 +14,8 @@ import {
   createProject,
   editProject,
   setProjectColor,
+  setProjectLimit,
   setProjectIssues,
-  setProjectOneAtATime,
   setProjectToolServers,
   setProjectReview,
   setProjectToolchains,
@@ -167,9 +167,9 @@ export class Projects implements OnModuleInit {
     return change.project;
   }
 
-  /** Turns "Run one card at a time" on or off for the project. */
-  setOneAtATime(id: ProjectId, oneAtATime: boolean): Project {
-    const change = setProjectOneAtATime(this.get(id), oneAtATime, this.cards.context());
+  /** Sets how many of the project's cards may be working at once, or with `undefined` takes the limit off. */
+  setLimit(id: ProjectId, limit: number | undefined): Project {
+    const change = setProjectLimit(this.get(id), limit, this.cards.context());
     this.store.save(change);
     return change.project;
   }

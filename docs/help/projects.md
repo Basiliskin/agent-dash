@@ -33,13 +33,13 @@ Each project has a colour. Its cards on the Board take a light tint of it with a
 
 Projects are archived, never deleted, so the cards that worked in them keep their history.
 
-## One card at a time
+## Working cards
 
-Some projects should have only one card worked on at once, so two agents never change the same code side by side. Tick **Run one card at a time** under **Cards at once** for that project. It saves at once.
+Some projects should have one card at work at a time, so their cards do not build on top of each other or open pull requests that conflict. Set **Limit** under **Working cards** on the project and save; leave it empty for no limit.
 
-While one of its cards is running, its other cards wait in **Ready** with a **Project busy** chip, and the **Fleet** says each waits for its project's running card. Other projects' cards behind them still take the free slots. When the running card stops (for your review, a question or a failure), the project's next card in Ready starts.
+A card counts as working while it is in **Running**, paused included, or in **Needs review**, waiting for you. Once the project has that many, its next card waits in **Ready** with a **Project at limit** chip, and the **Fleet** says it "waits for its project’s limit". It starts by itself when one of them is approved and moves to Done, or is stopped at a checkpoint. Cards of other projects behind it in Ready still start.
 
-Only a card with a task running holds the project. A paused card does not, nor does a card in **Needs review** or **To merge**, so two of its pull requests can be open at once. A card you answer, send back or update from main waits for the project like a Ready card does. Clearing the tick starts the waiting cards at once, as slots allow.
+The limit only holds cards in Ready. A card already working is never paused, and one you answer or send back goes on even when it takes the project over its limit, since it was counted all along. Slots and plan usage still apply on top ([A card does not start](card-does-not-start.md)).
 
 ## Tool servers for one project
 

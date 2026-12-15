@@ -147,7 +147,8 @@ export class ApproveCardHandler implements ICommandHandler<ApproveCardCommand, C
    * Publishes repo work first: if the push fails, the card stays in Needs review and nothing is recorded.
    * General work has nothing to publish; its folder stays as it is. The worktrees go before the card is saved as
    * Done, so no page shows Merge PR while this decision still holds the card. The cards its last task proposed are
-   * saved with it.
+   * saved with it. Leaving Needs review frees a place in a project that limits its working cards, so a Ready card
+   * waiting for it starts now.
    */
   private async publish(card: Card): Promise<CardSummaryView> {
     const ctx = this.cards.context();
@@ -161,6 +162,7 @@ export class ApproveCardHandler implements ICommandHandler<ApproveCardCommand, C
     );
     this.cards.saveAll([approved, ...made]);
     this.keeping.applySettings(settings);
+    this.scheduler.fill();
     return toSummaryView(approved.card);
   }
 }
@@ -192,6 +194,7 @@ export class StopAtCheckpointHandler implements ICommandHandler<StopAtCheckpoint
     private readonly cards: CardAccess,
     private readonly keeping: WorkKeeping,
     private readonly chain: ChainPolicy,
+    private readonly scheduler: TaskScheduler,
   ) {}
 
   execute(command: StopAtCheckpointCommand): Promise<CardSummaryView> {
@@ -207,7 +210,10 @@ export class StopAtCheckpointHandler implements ICommandHandler<StopAtCheckpoint
     );
     // As with an approval: the worktrees go first, so the card is not shown Done while still being decided.
     await this.chain.removeWorktrees(card);
-    return toSummaryView(this.cards.save(stopping));
+    const stopped = this.cards.save(stopping);
+    // Leaving Needs review frees a place in a project that limits its working cards.
+    this.scheduler.fill();
+    return toSummaryView(stopped);
   }
 }
 

@@ -81,9 +81,16 @@ export interface ProjectColorSet extends ProjectEventBase<'project.color_set'> {
 }
 
 /**
- * The user ticked or cleared "Run one card at a time" on the Projects page. While it is on, only one of the project's
- * cards has a task running at once; its other cards wait in Ready, and paused cards or cards in Needs review do not
- * hold the project.
+ * The user set how many of the project's cards may be working at once on the Projects page: cards in Running or
+ * Needs review. A Ready card of a full project waits there. `null` takes the limit off.
+ */
+export interface ProjectLimitSet extends ProjectEventBase<'project.limit_set'> {
+  limit: number | null;
+}
+
+/**
+ * An old event, no longer recorded: the user ticked or cleared "Run one card at a time" on the Projects page. The
+ * working cards limit (`project.limit_set`) replaced it; a project that had it on was given a limit of 1.
  */
 export interface ProjectOneAtATimeSet extends ProjectEventBase<'project.one_at_a_time_set'> {
   oneAtATime: boolean;
@@ -151,6 +158,7 @@ export type ProjectEvent =
   | ProjectToolchainsSet
   | ProjectReviewSet
   | ProjectColorSet
+  | ProjectLimitSet
   | ProjectOneAtATimeSet
   | ProjectBranchesDeleted
   | ProjectBuildFolderCleaned;
@@ -170,8 +178,8 @@ export interface ProjectView extends ProjectFields {
   review: ProjectReview;
   /** The colour the user picked, `#rrggbb`; absent while the board works one out from the id. */
   color?: string;
-  /** Only one of its cards runs at a time; the others wait in Ready. */
-  oneAtATime: boolean;
+  /** How many of its cards may be working at once (Running or Needs review); absent for no limit. */
+  limit?: number;
   /** How many cards the project has, Done included. */
   cards: number;
   /** How many of them are open: not Done. */

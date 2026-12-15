@@ -113,17 +113,17 @@ export function usageLine(capacity: CapacityView, now: Date): { text: string; he
   return { text: parts.join(' · '), held };
 }
 
+const WAITS_FOR: Record<QueuedCardView['waitsFor'], string> = {
+  slot: 'waits for a slot',
+  usage: 'held for plan usage',
+  project: 'waits for its project’s limit',
+};
+
 /** A queued card's agent, how long it has waited, and what for. */
 export function queueNote(card: QueuedCardView, now: Date): string {
   const waited = duration(now.getTime() - Date.parse(card.readyAt));
   return `${card.agent} · waiting ${waited} · ${WAITS_FOR[card.waitsFor]}`;
 }
-
-const WAITS_FOR: Record<QueuedCardView['waitsFor'], string> = {
-  slot: 'waits for a slot',
-  usage: 'held for plan usage',
-  project: 'waits for its project’s running card',
-};
 
 /** The task the page opens on: the one most in need of a look. */
 export function initialTask(tasks: readonly FleetTaskView[]): string | undefined {

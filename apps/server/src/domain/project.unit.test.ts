@@ -9,7 +9,7 @@ import {
   editProject,
   projectFields,
   setProjectColor,
-  setProjectOneAtATime,
+  setProjectLimit,
   setProjectIssues,
   setProjectReview,
   setProjectToolServers,
@@ -44,7 +44,6 @@ describe('createProject', () => {
       toolchains: [],
       buildPerTask: false,
       review: { steps: [], strictness: 'normal' },
-      oneAtATime: false,
     });
     expect(DEFAULT_ISSUE_SETTINGS).toEqual({ on: true, chain: 'build' });
     expect(event).toEqual({
@@ -240,15 +239,19 @@ describe('setProjectColor', () => {
   });
 });
 
-describe('setProjectOneAtATime', () => {
-  it('turns one card at a time on and off, and refuses a change to what it already is', () => {
+describe('setProjectLimit', () => {
+  it('sets a whole number of working cards, takes it off, and refuses anything else or no change', () => {
     const { project } = createProject(FIELDS, context());
-    expect(project.oneAtATime).toBe(false);
-    const { project: solo, event } = setProjectOneAtATime(project, true, laterContext());
-    expect(solo.oneAtATime).toBe(true);
-    expect(event).toMatchObject({ type: 'project.one_at_a_time_set', actor: { kind: 'user' }, oneAtATime: true });
-    expect(() => setProjectOneAtATime(solo, true, laterContext())).toThrow('already runs one card at a time');
-    expect(setProjectOneAtATime(solo, false, laterContext()).project).toEqual(project);
-    expect(() => setProjectOneAtATime(project, false, laterContext())).toThrow('The project has no such limit');
+    const { project: limited, event } = setProjectLimit(project, 1, laterContext());
+    expect(limited.limit).toBe(1);
+    expect(event).toMatchObject({ type: 'project.limit_set', actor: { kind: 'user' }, limit: 1 });
+    expect(() => setProjectLimit(limited, 1, laterContext())).toThrow('The project already has that limit');
+    for (const bad of [0, -1, 1.5, Number.NaN]) {
+      expect(() => setProjectLimit(project, bad, laterContext())).toThrow('whole number of cards, 1 or more');
+    }
+    const off = setProjectLimit(limited, undefined, laterContext());
+    expect(off.project).toEqual(project);
+    expect(off.event).toMatchObject({ type: 'project.limit_set', limit: null });
+    expect(() => setProjectLimit(project, undefined, laterContext())).toThrow('The project has no limit');
   });
 });

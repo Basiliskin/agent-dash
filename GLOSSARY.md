@@ -60,6 +60,11 @@ _Avoid_: Critical issue, error
 A repo on the user's machine that cards work on, with a name and a description its agents are told, and a colour that tints its cards: worked out from the project until the user picks one. Projects are archived, never deleted. The sidebar's project list narrows the Board, Archive, Fleet, Stats and Schedules to one project.
 _Avoid_: Repo (the folder itself), workspace
 
+**Working cards limit**:
+How many of a project's cards may be working at once, set on the Projects page; none by default. A working card is one in Running, paused or held included, or in Needs review. While the project is full, its next Ready card waits there and cards of other projects behind it start first. Cards already working are never stopped, and a card restarted from Needs review or a conflict task from To merge is not held by it.
+Projects that had the earlier "Run one card at a time" switch on were given a limit of 1.
+_Avoid_: Project concurrency, WIP limit, One at a time
+
 **Review steps**:
 A project's list of review agents that every new card in it gets after its work, in order, such as the reviewer, security reviewer and design reviewer agents. A card keeps the steps its project had when it was made. A plan edit may add more, or move one; it never cancels or splits one the project set.
 _Avoid_: Review (that word is reserved for the user's decision), review pipeline, gates
@@ -221,12 +226,8 @@ The user stopping a running task to continue it later in the same session. A pau
 _Avoid_: Suspend
 
 **Held**:
-A card restarted from Needs review or Done, by the user or Auto, while every slot is taken, plan usage holds new starts, or its project runs one card at a time and another of its cards runs. Its task waits as paused, ahead of Ready cards, and starts once a slot frees: in a new session, or in its own session with the answers or comment it was restarted with. The user did not pause it.
+A card restarted from Needs review or Done, by the user or Auto, while every slot is taken or plan usage holds new starts. Its task waits as paused, ahead of Ready cards, and starts once a slot frees: in a new session, or in its own session with the answers or comment it was restarted with. The user did not pause it.
 _Avoid_: Queued (that is a Ready card waiting), suspended
-
-**One card at a time**:
-A project setting, ticked under Cards at once on the Projects page. While one of the project's cards has a task running, its other cards wait in Ready with a Project busy chip, and other projects' cards behind them take the free slots. A paused card, or one in Needs review or To merge, does not hold the project. A held restart and a conflict task from To merge wait for the project too.
-_Avoid_: Project limit, lock, serial
 
 **Bumped**:
 A running task the server paused to give its slot to a card from To merge whose Update from main hit conflicts, when every slot was taken. The board bumps the running card least far through its chain, never another conflict task. The bumped task resumes in its own session as soon as a slot frees, ahead of held tasks and Ready cards. The user did not pause it.

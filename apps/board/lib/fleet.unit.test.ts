@@ -126,7 +126,7 @@ describe('usageLine and queueNote', () => {
     );
     expect(queueNote({ ...queued, waitsFor: 'slot' }, now)).toBe('investigator · waiting 9m 00s · waits for a slot');
     expect(queueNote({ ...queued, waitsFor: 'project' }, now)).toBe(
-      'investigator · waiting 9m 00s · waits for its project’s running card',
+      'investigator · waiting 9m 00s · waits for its project’s limit',
     );
   });
 });

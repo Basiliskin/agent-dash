@@ -52,6 +52,40 @@ describe('openDatabase', () => {
     expect(row).toEqual({ issues_on: 1, issues_chain: 'build', tool_servers: '[]', color: null });
   });
 
+  it('turns "Run one card at a time" from an earlier version into a working cards limit of 1, once', () => {
+    const path = join(mkdtempSync(join(tmpdir(), 'board-')), 'board.db');
+    const old = new DatabaseSync(path);
+    old.exec(
+      `CREATE TABLE projects (id TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT NOT NULL, folder TEXT NOT NULL,
+        archived INTEGER NOT NULL DEFAULT 0, created_seq INTEGER NOT NULL,
+        one_at_a_time INTEGER NOT NULL DEFAULT 0, card_limit INTEGER);
+       INSERT INTO projects (id, name, description, folder, created_seq, one_at_a_time, card_limit) VALUES
+         ('solo', 'solo', '', '/a', 0, 1, NULL), ('free', 'free', '', '/b', 1, 0, NULL), ('kept', 'kept', '', '/c', 2, 1, 3);`,
+    );
+    old.close();
+    const db = openDatabase(path);
+    const limits = () => db.prepare('SELECT id, card_limit FROM projects ORDER BY created_seq').all();
+    expect(limits()).toEqual([
+      { id: 'solo', card_limit: 1 },
+      { id: 'free', card_limit: null },
+      { id: 'kept', card_limit: 3 },
+    ]);
+    const columns = db
+      .prepare('PRAGMA table_info(projects)')
+      .all()
+      .map((c) => c['name']);
+    expect(columns).not.toContain('one_at_a_time');
+    const events = db.prepare('SELECT type, card_id, body FROM domain_events').all();
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ type: 'project.limit_set', card_id: 'solo' });
+    expect(JSON.parse(String(events[0]?.['body']))).toMatchObject({ actor: { kind: 'server' }, limit: 1 });
+    db.prepare("UPDATE projects SET card_limit = NULL WHERE id = 'solo'").run();
+    db.close();
+    expect(openDatabase(path).prepare("SELECT card_limit FROM projects WHERE id = 'solo'").get()).toEqual({
+      card_limit: null,
+    });
+  });
+
   it('gives tasks from an earlier version no record of their tool servers', () => {
     const path = join(mkdtempSync(join(tmpdir(), 'board-')), 'board.db');
     const old = new DatabaseSync(path);

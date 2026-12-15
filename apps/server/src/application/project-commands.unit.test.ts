@@ -13,9 +13,9 @@ import {
   SetProjectColorCommand,
   SetProjectColorHandler,
   SetProjectIssuesCommand,
+  SetProjectLimitCommand,
+  SetProjectLimitHandler,
   SetProjectIssuesHandler,
-  SetProjectOneAtATimeCommand,
-  SetProjectOneAtATimeHandler,
   SetProjectToolServersCommand,
   SetProjectToolServersHandler,
   GetToolServersHandler,
@@ -43,7 +43,6 @@ describe('project commands', () => {
       toolchains: [],
       buildPerTask: false,
       review: { steps: [], strictness: 'normal' },
-      oneAtATime: false,
       cards: 0,
       openCards: 0,
     });
@@ -55,27 +54,6 @@ describe('project commands', () => {
     expect(archived.archived).toBe(true);
     expect(new GetProjectsQuery()).toBeInstanceOf(GetProjectsQuery);
     expect(await new GetProjectsHandler(app.projects).execute()).toEqual([archived]);
-  });
-
-  it('turns one card at a time on, and off again starts the card it held back', async () => {
-    const app = fakeApp();
-    const made = await app.projects.create(SHOP);
-    const handler = new SetProjectOneAtATimeHandler(app.projects, app.scheduler);
-    expect((await handler.execute(new SetProjectOneAtATimeCommand(made.id, true))).oneAtATime).toBe(true);
-    const { cards } = app;
-    const work = { kind: 'repo', repoPath: '/code/shop' } as const;
-    const tasks = [{ agent: 'builder', title: 'Build' }];
-    const ids = ['A', 'B'].map((title) => {
-      const card = cards.save(createCard({ title, goal: 'G', work, tasks, projectId: made.id }, cards.context()));
-      return cards.save(moveCardToReady(card, cards.context())).id;
-    });
-    app.scheduler.fill();
-    await settle();
-    expect(ids.map((id) => app.store.get(id)?.column)).toEqual(['running', 'ready']);
-
-    expect((await handler.execute(new SetProjectOneAtATimeCommand(made.id, false))).oneAtATime).toBe(false);
-    await settle();
-    expect(ids.map((id) => app.store.get(id)?.column)).toEqual(['running', 'running']);
   });
 
   it('sets a project’s issue sync, refusing a chain that is neither a template nor an agent', async () => {
@@ -155,5 +133,34 @@ describe('project commands', () => {
     expect((await handler.execute(new SetProjectColorCommand(made.id, '#0D9488'))).color).toBe('#0d9488');
     expect((await handler.execute(new SetProjectColorCommand(made.id, undefined))).color).toBeUndefined();
     expect(() => handler.execute(new SetProjectColorCommand(made.id, 'teal'))).toThrow('#rrggbb');
+  });
+
+  it('sets a project’s limit, holding its next Ready card, and starts it once the limit is raised', async () => {
+    const app = fakeApp();
+    const made = await app.projects.create(SHOP);
+    const handler = new SetProjectLimitHandler(app.projects, app.scheduler);
+    expect((await handler.execute(new SetProjectLimitCommand(made.id, 1))).limit).toBe(1);
+    const ids = ['A', 'B'].map((title) => {
+      const card = createCard(
+        {
+          title,
+          goal: 'G',
+          work: { kind: 'repo', repoPath: SHOP.folder },
+          projectId: made.id,
+          tasks: [{ agent: 'builder', title: 'Build' }],
+        },
+        app.cards.context(),
+      );
+      return app.cards.save(moveCardToReady(app.cards.save(card), app.cards.context())).id;
+    });
+    app.scheduler.fill();
+    await settle();
+    expect(ids.map((id) => app.store.get(id)?.column)).toEqual(['running', 'ready']);
+    expect(app.scheduler.queue()).toMatchObject([{ cardId: ids[1], waitsFor: 'project' }]);
+
+    expect((await handler.execute(new SetProjectLimitCommand(made.id, undefined))).limit).toBeUndefined();
+    await settle();
+    expect(app.store.get(ids[1] ?? '')?.column).toBe('running');
+    expect(() => handler.execute(new SetProjectLimitCommand(made.id, 0))).toThrow('1 or more');
   });
 });

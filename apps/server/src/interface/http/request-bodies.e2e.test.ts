@@ -18,7 +18,7 @@ import {
   parseProjectReviewBody,
   parseProjectToolchainsBody,
   parseProjectColorBody,
-  parseProjectOneAtATimeBody,
+  parseProjectLimitBody,
   parseRejectCardBody,
   parseScheduleBody,
   parseTriggerBody,
@@ -224,11 +224,12 @@ describe('parseAnswersBody', () => {
   });
 });
 
-describe('parseProjectOneAtATimeBody', () => {
-  it('takes true or false', () => {
-    expect(parseProjectOneAtATimeBody({ oneAtATime: true })).toBe(true);
-    expect(parseProjectOneAtATimeBody({ oneAtATime: false })).toBe(false);
-    expect(() => parseProjectOneAtATimeBody({})).toThrow('oneAtATime must be true or false');
+describe('parseProjectLimitBody', () => {
+  it('takes a number of cards, or null for no limit, and refuses anything else', () => {
+    expect(parseProjectLimitBody({ limit: 1 })).toBe(1);
+    expect(parseProjectLimitBody({ limit: null })).toBeUndefined();
+    expect(() => parseProjectLimitBody({})).toThrow('limit must be a number of cards');
+    expect(() => parseProjectLimitBody({ limit: '1' })).toThrow('limit must be a number of cards');
   });
 });
 

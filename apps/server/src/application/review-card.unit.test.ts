@@ -25,10 +25,16 @@ const BUILD: ChainStep[] = [
   { agent: 'reviewer', title: 'Review' },
 ];
 
-function cardInReview(app: FakeApp, resultText = HANDOFF, tasks: ChainStep[] = BUILD.slice(0, 1)): Card {
+function cardInReview(
+  app: FakeApp,
+  resultText = HANDOFF,
+  tasks: ChainStep[] = BUILD.slice(0, 1),
+  projectId?: string,
+): Card {
   const { cards, launcher } = app;
+  const work = { kind: 'repo', repoPath: '/repo' } as const;
   const created = cards.save(
-    createCard({ title: 'T', goal: 'G', work: { kind: 'repo', repoPath: '/repo' }, tasks }, cards.context()),
+    createCard({ title: 'T', goal: 'G', work, tasks, ...(projectId ? { projectId } : {}) }, cards.context()),
   );
   const ready = cards.save(moveCardToReady(created, cards.context()));
   const running = cards.save(
@@ -60,6 +66,32 @@ function columnsAtRemoval(app: FakeApp, card: Card): string[] {
   return columns;
 }
 
+/**
+ * A project limited to one working card, its card in Needs review with `tasks`, and a second card of it waiting in
+ * Ready for that place.
+ */
+async function fullProject(app: FakeApp, tasks?: ChainStep[]): Promise<{ card: Card; waiting: string }> {
+  const project = await app.projects.create({ name: 'shop', description: '', folder: '/repo' });
+  app.projects.setLimit(project.id, 1);
+  const card = cardInReview(app, HANDOFF, tasks, project.id);
+  const { cards } = app;
+  const next = createCard(
+    {
+      title: 'Next',
+      goal: 'G',
+      work: { kind: 'repo', repoPath: '/repo' },
+      projectId: project.id,
+      tasks: [{ agent: 'builder', title: 'Build' }],
+    },
+    cards.context(),
+  );
+  const waiting = cards.save(moveCardToReady(cards.save(next), cards.context())).id;
+  app.scheduler.fill();
+  await settle();
+  expect(app.store.get(waiting)?.column).toBe('ready');
+  return { card, waiting };
+}
+
 function approve(app: FakeApp): ApproveCardHandler {
   return new ApproveCardHandler(
     app.cards,
@@ -74,6 +106,15 @@ function reject(app: FakeApp): RejectCardHandler {
 }
 
 describe(ApproveCardHandler.name, () => {
+  it('starts the Ready card its project held once the approved card leaves Needs review', async () => {
+    const app = fakeApp();
+    const { card, waiting } = await fullProject(app);
+    await approve(app).execute(new ApproveCardCommand(card.id));
+    await settle();
+    expect(app.store.get(card.id)?.column).toBe('done');
+    expect(app.store.get(waiting)?.column).toBe('running');
+  });
+
   it('publishes the branch as a draft pull request, moves the card to Done and removes the worktree', async () => {
     const app = fakeApp();
     const card = cardInReview(app);
@@ -388,8 +429,18 @@ describe(StopAtCheckpointHandler.name, () => {
       app.cards,
       new WorkKeeping(app.publisher, app.attachments, app.tickets, app.setup),
       app.policy,
+      app.scheduler,
     );
   }
+
+  it('starts the Ready card its project held once the stopped card leaves Needs review', async () => {
+    const app = fakeApp();
+    const { card, waiting } = await fullProject(app, PROTOTYPE);
+    await stop(app).execute(new StopAtCheckpointCommand(card.id, 'Not worth it'));
+    await settle();
+    expect(app.store.get(card.id)?.column).toBe('done');
+    expect(app.store.get(waiting)?.column).toBe('running');
+  });
 
   it('keeps the branch, cancels the rest of the chain, moves the card to Done and removes the worktree', async () => {
     const app = fakeApp();

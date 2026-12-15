@@ -109,14 +109,14 @@ describe(ProjectsController.name, () => {
     expect((await json<ProjectView>(back)).color).toBeUndefined();
   });
 
-  it('turns one card at a time on and off, refusing a body without true or false', async () => {
-    const project = await json<ProjectView>(await send('POST', '/projects', { name: 'solo', folder: makeTestRepo() }));
-    expect(project.oneAtATime).toBe(false);
-    const on = await send('PUT', `/projects/${project.id}/one-at-a-time`, { oneAtATime: true });
-    expect((await json<ProjectView>(on)).oneAtATime).toBe(true);
-    expect((await send('PUT', `/projects/${project.id}/one-at-a-time`, { oneAtATime: true })).status).toBe(409);
-    expect((await send('PUT', `/projects/${project.id}/one-at-a-time`, { oneAtATime: 'yes' })).status).toBe(400);
-    expect((await send('PUT', '/projects/missing/one-at-a-time', { oneAtATime: true })).status).toBe(404);
+  it('sets how many of a project’s cards may be working, and takes the limit off, refusing a bad number', async () => {
+    const project = await json<ProjectView>(await send('POST', '/projects', { name: 'one', folder: makeTestRepo() }));
+    expect(project.limit).toBeUndefined();
+    expect((await json<ProjectView>(await send('PUT', `/projects/${project.id}/limit`, { limit: 1 }))).limit).toBe(1);
+    expect((await send('PUT', `/projects/${project.id}/limit`, { limit: 0 })).status).toBe(409);
+    expect((await send('PUT', `/projects/${project.id}/limit`, { limit: '1' })).status).toBe(400);
+    const off = await send('PUT', `/projects/${project.id}/limit`, { limit: null });
+    expect((await json<ProjectView>(off)).limit).toBeUndefined();
   });
 
   it('answers 404 for an unknown project, and 400 for a project and a repo path together', async () => {

@@ -78,11 +78,11 @@ export class SetProjectColorCommand {
   ) {}
 }
 
-/** The user turns "Run one card at a time" on or off for a project. */
-export class SetProjectOneAtATimeCommand {
+/** The user sets how many of a project's cards may be working at once, or `undefined` for no limit. */
+export class SetProjectLimitCommand {
   constructor(
     readonly projectId: ProjectId,
-    readonly oneAtATime: boolean,
+    readonly limit: number | undefined,
   ) {}
 }
 
@@ -191,16 +191,16 @@ export class SetProjectColorHandler implements ICommandHandler<SetProjectColorCo
   }
 }
 
-@CommandHandler(SetProjectOneAtATimeCommand)
-export class SetProjectOneAtATimeHandler implements ICommandHandler<SetProjectOneAtATimeCommand, ProjectView> {
+@CommandHandler(SetProjectLimitCommand)
+export class SetProjectLimitHandler implements ICommandHandler<SetProjectLimitCommand, ProjectView> {
   constructor(
     private readonly projects: Projects,
     private readonly scheduler: TaskScheduler,
   ) {}
 
-  /** Starts at once whatever the limit no longer holds back. */
-  execute(command: SetProjectOneAtATimeCommand): Promise<ProjectView> {
-    const project = this.projects.setOneAtATime(command.projectId, command.oneAtATime);
+  /** A higher limit, or none, lets the project's waiting Ready cards start at once. */
+  execute(command: SetProjectLimitCommand): Promise<ProjectView> {
+    const project = this.projects.setLimit(command.projectId, command.limit);
     this.scheduler.fill();
     return Promise.resolve(this.projects.view(project));
   }

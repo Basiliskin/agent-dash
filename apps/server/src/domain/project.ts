@@ -29,8 +29,8 @@ export interface Project extends ProjectFields {
   readonly review: ProjectReview;
   /** The colour the user picked, `#rrggbb`; absent while the board works one out from the id. */
   readonly color?: string;
-  /** Only one of its cards has a task running at a time; the others wait in Ready. */
-  readonly oneAtATime: boolean;
+  /** How many of its cards may be working at once, in Running or Needs review; absent for no limit. */
+  readonly limit?: number;
 }
 
 /** A project's new state and the event that explains it. Saved together or not at all. */
@@ -59,7 +59,6 @@ export function createProject(input: ProjectFields, ctx: EventContext, byServer 
     toolchains: [],
     buildPerTask: false,
     review: { steps: [], strictness: DEFAULT_STRICTNESS },
-    oneAtATime: false,
   };
   return {
     project,
@@ -239,22 +238,27 @@ export function setProjectColor(project: Project, input: string | undefined, ctx
 }
 
 /**
- * The user turns "Run one card at a time" on or off for the project. It applies from the next start: a card already
- * running keeps running.
+ * The user sets how many of the project's cards may be working at once (in Running or Needs review), a whole number
+ * from 1, or `undefined` to take the limit off. Its Ready cards wait while it is full.
  */
-export function setProjectOneAtATime(project: Project, oneAtATime: boolean, ctx: EventContext): ProjectChange {
-  if (project.oneAtATime === oneAtATime) {
-    throw new DomainError(oneAtATime ? 'The project already runs one card at a time' : 'The project has no such limit');
+export function setProjectLimit(project: Project, limit: number | undefined, ctx: EventContext): ProjectChange {
+  if (limit !== undefined && (!Number.isInteger(limit) || limit < 1)) {
+    throw new DomainError('A project’s limit is a whole number of cards, 1 or more');
   }
+  if (limit === project.limit) {
+    throw new DomainError(limit === undefined ? 'The project has no limit' : 'The project already has that limit');
+  }
+  const rest = { ...project };
+  delete rest.limit;
   return {
-    project: { ...project, oneAtATime },
+    project: limit === undefined ? rest : { ...rest, limit },
     event: {
       id: ctx.nextId(),
-      type: 'project.one_at_a_time_set',
+      type: 'project.limit_set',
       at: ctx.at,
       projectId: project.id,
       actor: USER,
-      oneAtATime,
+      limit: limit ?? null,
     },
   };
 }
