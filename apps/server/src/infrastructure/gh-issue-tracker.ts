@@ -14,6 +14,7 @@ interface GhIssue {
   body: string | null;
   url: string;
   labels: { name: string }[];
+  author: { login: string } | null;
 }
 
 /**
@@ -46,7 +47,7 @@ export class GhIssueTracker extends IssueTracker {
   }
 
   async labelled(folder: string): Promise<TrackedIssue[]> {
-    const fields = 'number,title,body,url,labels';
+    const fields = 'number,title,body,url,labels,author';
     const out = await this.gh(folder, [
       'issue',
       'list',
@@ -65,6 +66,7 @@ export class GhIssueTracker extends IssueTracker {
       body: issue.body ?? '',
       url: issue.url,
       labels: issue.labels.map((label) => label.name),
+      ...(issue.author ? { author: issue.author.login } : {}),
     }));
   }
 
@@ -85,7 +87,11 @@ export class GhIssueTracker extends IssueTracker {
       jq,
     ]);
     const login = actors.split('\n').filter(Boolean).at(-1);
-    if (login === undefined) return false;
+    return login === undefined ? false : this.canWrite(folder, login);
+  }
+
+  async canWrite(folder: string, login: string): Promise<boolean> {
+    const repo = await this.repo(folder);
     const permission = await this.gh(folder, [
       'api',
       `repos/${repo}/collaborators/${login}/permission`,

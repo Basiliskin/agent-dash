@@ -685,6 +685,12 @@ export class FakeIssues extends IssueTracker {
     this.writerChecks += 1;
     return Promise.resolve(this.writers.has(issue));
   }
+  /** Logins with write access; `canWrite` fails for "broken". */
+  readonly canPush = new Set<string>();
+  canWrite(_folder: string, login: string): Promise<boolean> {
+    if (login === 'broken') return Promise.reject(new Error('gh cannot reach GitHub'));
+    return Promise.resolve(this.canPush.has(login));
+  }
   comment(folder: string, issue: number, body: string): Promise<string> {
     if (this.failComments) return Promise.reject(new Error('gh: network down'));
     this.comments.push({ folder, issue, body });
@@ -715,6 +721,11 @@ export class FakeJira extends JiraTracker {
   }
   labelledByMe(_project: JiraProject, key: string): Promise<boolean> {
     return Promise.resolve(this.mine.has(key));
+  }
+  /** Issues whose text only the board's own account wrote, by key. */
+  readonly writtenByMine = new Set<string>();
+  writtenByMe(_project: JiraProject, key: string): Promise<boolean> {
+    return Promise.resolve(this.writtenByMine.has(key));
   }
   comment(project: JiraProject, key: string, body: string): Promise<string> {
     this.comments.push({ project, key, body });

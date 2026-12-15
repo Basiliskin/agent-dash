@@ -46,8 +46,16 @@ describe(GhIssueTracker.name, () => {
         body: 'Steps',
         url: 'https://github.com/owner/repo/issues/5',
         labels: [{ name: 'agent-board' }],
+        author: { login: 'octo' },
       },
-      { number: 6, title: 'No text', body: null, url: 'https://github.com/owner/repo/issues/6', labels: [] },
+      {
+        number: 6,
+        title: 'No text',
+        body: null,
+        url: 'https://github.com/owner/repo/issues/6',
+        labels: [],
+        author: null,
+      },
     ];
     const { issues: gh, repo, calls } = tracker({ [REPO_VIEW]: 'owner/repo', 'issue list': JSON.stringify(issues) });
 
@@ -60,6 +68,7 @@ describe(GhIssueTracker.name, () => {
         body: 'Steps',
         url: 'https://github.com/owner/repo/issues/5',
         labels: ['agent-board'],
+        author: 'octo',
       },
       { number: 6, title: 'No text', body: '', url: 'https://github.com/owner/repo/issues/6', labels: [] },
     ]);
@@ -75,7 +84,7 @@ describe(GhIssueTracker.name, () => {
         '--limit',
         '200',
         '--json',
-        'number,title,body,url,labels',
+        'number,title,body,url,labels,author',
       ],
     ]);
   });
@@ -110,6 +119,12 @@ describe(GhIssueTracker.name, () => {
     expect(await byWriter(answers('stranger', 'read'))).toBe(false);
     expect(await byWriter(answers('stranger', null))).toBe(false);
     expect(await byWriter({ [REPO_VIEW]: 'owner/repo', [EVENTS]: '' })).toBe(false);
+    const author = tracker({
+      [REPO_VIEW]: 'owner/repo',
+      'api repos/owner/repo/collaborators/octo/permission': 'maintain',
+    });
+    expect(await author.issues.canWrite(author.repo, 'octo')).toBe(true);
+    expect(await author.issues.canWrite(author.repo, 'nobody')).toBe(false);
     // Four test repos and up to three fake-gh runs each: past 5 s when the full run keeps every core busy.
   }, 20_000);
 

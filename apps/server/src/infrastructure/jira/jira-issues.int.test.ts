@@ -7,6 +7,7 @@ import {
   labelledJql,
   labelsOf,
   lastLabeller,
+  textWriters,
   SEARCH_FIELDS,
   jiraIssueUrl,
   trackedJiraIssue,
@@ -72,6 +73,17 @@ describe('reading Jira issues', () => {
         issue({}, [{ created: '2026-12-01T10:00:00.000Z', items: change('', '', '', 'agent-board').items }]),
       ),
     ).toBeUndefined();
+  });
+
+  it('lists everyone who wrote the issue’s text: its creator and each change to its summary or description', () => {
+    const by = (accountId: string | undefined, field: string): RawHistory => ({
+      created: '2026-12-01T10:00:00.000+0200',
+      ...(accountId === undefined ? {} : { author: { accountId } }),
+      items: [{ field, fromString: 'a', toString: 'b' }],
+    });
+    const histories = [by('a', 'summary'), by('b', 'labels'), by('c', 'description'), by(undefined, 'summary')];
+    expect(textWriters(issue({ creator: { accountId: 'maker' } }, histories))).toEqual(['maker', 'a', 'c', undefined]);
+    expect(textWriters({ key: 'K', fields: {} })).toEqual([undefined]);
   });
 
   it('reads a description as text, from Markdown or from a document tree', () => {

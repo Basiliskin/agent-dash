@@ -23,7 +23,7 @@ The board reads open issues with the label when it starts and every 5 minutes af
 
 ## While the card waits
 
-While the card is in Backlog, its title and goal follow the issue's. Closing the issue or removing the label is noted in the card's trace; the card stays. Nothing starts until you move it to Ready, unless the project's Backlog setting ticks **Issue cards**: then the card moves to Ready as it is made and no longer follows the issue ([Projects](projects.md)).
+While the card is in Backlog, its title and goal follow the issue's. Closing the issue or removing the label is noted in the card's trace; the card stays. Nothing starts until you move it to Ready, unless the project's Backlog setting ticks **Issue cards** and the issue was opened by an account with write access to the repo: then the card moves to Ready as it is made and no longer follows the issue ([Projects](projects.md)). An issue anyone else opened still waits for you, since its author can change its text up to the moment the card is made; the card's history says so.
 
 After you approve the card, the board posts one comment on the issue with the pull request's link. It never closes or edits issues.
 

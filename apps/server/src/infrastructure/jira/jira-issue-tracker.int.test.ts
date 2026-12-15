@@ -96,11 +96,22 @@ describe(JiraIssueTracker.name, () => {
       jiraIssue(3),
       jiraIssue(4, { creator: 'someone' }),
       jiraIssue(5, { done: true, labels: [] }),
+      jiraIssue(6, {
+        histories: [
+          {
+            created: '2026-12-02T10:00:00.000+0200',
+            author: { accountId: 'them' },
+            items: [{ field: 'description', fromString: 'a', toString: 'b' }],
+          },
+        ],
+      }),
     ]);
     const jira = new JiraIssueTracker(new Files([atlassian(`${site.url}/mcp`)]), local(site));
 
     const mine = await Promise.all(['SHOP-1', 'SHOP-2', 'SHOP-3', 'SHOP-4'].map((k) => jira.labelledByMe(SHOP, k)));
     expect(mine).toEqual([true, false, true, false]);
+    const written = await Promise.all(['SHOP-1', 'SHOP-2', 'SHOP-3', 'SHOP-6'].map((k) => jira.writtenByMe(SHOP, k)));
+    expect(written).toEqual([false, true, true, false]);
     expect(await jira.state(SHOP, 'SHOP-5')).toEqual({ open: false, labels: [] });
     expect(await jira.state(SHOP, 'SHOP-1')).toEqual({ open: true, labels: ['agent-board'] });
     expect(await jira.comment(SHOP, 'SHOP-1', 'See https://pr/1')).toBe(

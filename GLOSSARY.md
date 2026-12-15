@@ -65,7 +65,7 @@ A project's list of review agents that every new card in it gets after its work,
 _Avoid_: Review (that word is reserved for the user's decision), review pipeline, gates
 
 **Backlog setting**:
-A project's choice of which kinds of new card the server moves from Backlog to Ready the moment they are made, so they start without the user: cards the user adds, issue cards, auditor findings, prevention cards, the rule check card. Off for a new project; turning it on ticks the user's own cards and issue cards. The move is the server's and says it came from the project ("Started by project"). Cards already in Backlog, and ticket cards with blockers, are not moved.
+A project's choice of which kinds of new card the server moves from Backlog to Ready the moment they are made, so they start without the user: cards the user adds, issue cards, auditor findings, prevention cards, the rule check card. Off for a new project; turning it on ticks the user's own cards and issue cards. The move is the server's and says it came from the project ("Started by project"). Cards already in Backlog, ticket cards with blockers, and issue cards whose text someone the board does not trust wrote, are not moved.
 _Avoid_: Auto-start, autopilot, Auto (that is the switch that answers a card's stops)
 
 **Review strictness**:

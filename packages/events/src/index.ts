@@ -79,6 +79,11 @@ export interface CardCreated extends EventBase<'card.created', UserActor | Serve
   tasks: PlannedTask[];
   /** The schedule run that created the card; absent for a card the user created. */
   scheduledRun?: ScheduledRun;
+  /**
+   * Why the card waits in Backlog though its project's Backlog setting starts its kind at once, such as an issue whose
+   * text an account without write access wrote.
+   */
+  waitsInBacklog?: string;
   /** The GitHub issue the card was made from; absent for a card the user or a schedule created. */
   issue?: IssueLink;
   /** The webhook call that created the card. */

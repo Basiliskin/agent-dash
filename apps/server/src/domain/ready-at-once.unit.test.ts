@@ -3,7 +3,7 @@ import type { BacklogCardKind } from '@agent-board/events';
 import { createCard, moveCardToReady, type Card, type Change } from './card.js';
 import { context, laterContext } from './fixtures.test.js';
 import { createProject, type Project } from './project.js';
-import { backlogKind, readyAtOnce } from './ready-at-once.js';
+import { backlogKind, readyAtOnce, waitInBacklog } from './ready-at-once.js';
 
 const TASKS = [{ agent: 'builder', title: 'Add route' }];
 
@@ -65,6 +65,15 @@ describe('readyAtOnce', () => {
     expect(readyAtOnce(orphan, () => undefined, laterContext())).toBe(orphan);
     const blocked = made({ ticket: some, blockedBy: ['c1'] });
     expect(readyAtOnce(blocked, () => project(['finding']), laterContext())).toBe(blocked);
+  });
+
+  it('leaves a card marked to wait in Backlog there, saying why on its creation', () => {
+    const held = waitInBacklog(made({ issue: some }), 'opened by a stranger');
+    expect(held.events[0]).toMatchObject({ type: 'card.created', waitsInBacklog: 'opened by a stranger' });
+    expect(readyAtOnce(held, () => project(['issue']), laterContext())).toBe(held);
+    const own = made();
+    const other = { ...own, card: { ...own.card, id: 'other' } };
+    expect(waitInBacklog(other, 'why').events[0]).not.toHaveProperty('waitsInBacklog');
   });
 
   it('leaves a change that makes no card, or makes one already in Ready, as it is', () => {

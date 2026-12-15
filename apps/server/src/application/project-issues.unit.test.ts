@@ -27,6 +27,37 @@ describe(ProjectIssues.name, () => {
     expect(issues.view(project, 5)).toMatchObject({ project: 'shop', repo: 'owner/code/shop', everyMinutes: 5 });
   });
 
+  it('starts an issue card at once only when the project starts issue cards and a writer opened the issue', async () => {
+    const { app, project, issues } = await setup();
+    app.projects.setReadyAtOnce(project.id, ['issue']);
+    const opened = (number: number, author?: string) => ({ ...issue, number, ...(author ? { author } : {}) });
+    app.issues.byFolder.set('/code/shop', [opened(7, 'owner'), opened(8, 'stranger'), opened(9), opened(10, 'broken')]);
+    for (const n of [7, 8, 9, 10]) app.issues.writers.add(n);
+    app.issues.canPush.add('owner');
+
+    await issues.tick(app.projects.get(project.id), 60_000);
+
+    const column = (n: number) => app.store.list().find((c) => c.issue?.number === n)?.column;
+    expect(column(7)).not.toBe('backlog');
+    for (const n of [8, 9, 10]) expect(column(n)).toBe('backlog');
+    const held = app.store.list().find((c) => c.issue?.number === 8);
+    const created = app.store.history(held?.id ?? '').find((e) => e.type === 'card.created');
+    expect(created).toMatchObject({ waitsInBacklog: expect.stringContaining('without write access') as unknown });
+    expect(app.store.history(held?.id ?? '').map((e) => e.type)).toEqual(['card.created']);
+  });
+
+  it('asks nothing about who wrote an issue when its project leaves issue cards in Backlog', async () => {
+    const { app, project, issues } = await setup();
+    app.issues.byFolder.set('/code/shop', [{ ...issue, author: 'broken' }]);
+    app.issues.writers.add(7);
+
+    await issues.tick(project, 60_000);
+
+    const [card] = app.store.list();
+    expect(card?.column).toBe('backlog');
+    expect(app.store.history(card?.id ?? '')[0]).not.toHaveProperty('waitsInBacklog');
+  });
+
   it('makes no second card for an issue whose card was deleted, lists it as such, and stops following it', async () => {
     const { app, project, issues } = await setup();
     app.issues.byFolder.set('/code/shop', [issue]);
@@ -111,6 +142,25 @@ describe('a project following Jira', () => {
     expect(issues.view(followed, 5)?.problems).toEqual([
       { ...link(jiraIssue(4)), problem: expect.stringContaining('the account whose token the board uses') as unknown },
     ]);
+  });
+
+  it('starts a Jira issue card at once only when the token’s own account wrote all of its text', async () => {
+    const { app, project, issues } = await setup();
+    app.projects.setReadyAtOnce(project.id, ['issue']);
+    const followed = { ...app.projects.get(project.id), issues: { on: true, chain: 'build', jira } };
+    app.jira.issues = [jiraIssue(3), jiraIssue(4)];
+    app.jira.mine.add('SHOP-3');
+    app.jira.mine.add('SHOP-4');
+    app.jira.writtenByMine.add('SHOP-3');
+
+    await issues.tick(followed, 60_000);
+
+    const card = (key: string) => app.store.list().find((c) => c.issue?.key === key);
+    expect(card('SHOP-3')?.column).not.toBe('backlog');
+    expect(card('SHOP-4')?.column).toBe('backlog');
+    expect(app.store.history(card('SHOP-4')?.id ?? '')[0]).toMatchObject({
+      waitsInBacklog: expect.stringContaining('another account than the board’s') as unknown,
+    });
   });
 
   it('reads a newly picked Jira project at once, forgetting what GitHub’s last read found', async () => {

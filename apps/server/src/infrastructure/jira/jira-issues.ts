@@ -71,6 +71,18 @@ export function lastLabeller(issue: RawIssue): string | undefined {
   return (issue.fields['creator'] as { accountId?: string } | undefined)?.accountId;
 }
 
+/**
+ * Every account that wrote the issue's text: its creator, and each one whose change set its summary or description.
+ * An account Jira no longer names is left out, so its change cannot count as anyone's.
+ */
+export function textWriters(issue: RawIssue): (string | undefined)[] {
+  const creator = (issue.fields['creator'] as { accountId?: string } | undefined)?.accountId;
+  const editors = (issue.changelog?.histories ?? [])
+    .filter((h) => h.items.some((item) => item.field === 'summary' || item.field === 'description'))
+    .map((h) => h.author?.accountId);
+  return [creator, ...editors];
+}
+
 /** Jira writes times such as "2026-11-12T17:13:05.000+0200", with no colon in the offset. */
 function time(at: string): number {
   return Date.parse(at.replace(/([+-]\d{2})(\d{2})$/, '$1:$2'));

@@ -16,6 +16,7 @@ import { describeAutoEvent, isAutoEvent } from './auto/auto-trace.js';
 import type { Card } from '../domain/card.js';
 import { describePlanEdit } from '../domain/plan.js';
 import { approvedLine, proposedCardsLine, ticketMadeBy } from './ticket-views.js';
+import { movedToReady, waitsLine } from './backlog-trace.js';
 import { describeFailure } from './failure-text.js';
 
 export { describeFailure } from './failure-text.js';
@@ -265,7 +266,7 @@ function describeCardEvent(
 
 function created(event: Extract<BoardEvent, { type: 'card.created' }>): string {
   const from = event.template === undefined ? '' : `template ${event.template}: `;
-  return `Created${madeBy(event)} with ${from}${event.tasks.map((t) => t.agent).join(' → ')}`;
+  return `Created${madeBy(event)} with ${from}${event.tasks.map((t) => t.agent).join(' → ')}${waitsLine(event)}`;
 }
 
 /** Where the merge went for a rule check: its card, or why none. */
@@ -354,11 +355,4 @@ const reviewReason = (reason: ReviewRequestReason): string => REVIEW_REASONS[rea
 function deletedFrom(event: Extract<CardEvent, { type: 'card.deleted' }>): string {
   if (event.wasArchived) return ' from the Archive page';
   return event.fromColumn === 'backlog' ? ' from Backlog' : '';
-}
-
-/** Who moved the card to Ready: the user, its project's Backlog setting, or the blocker that cleared last. */
-function movedToReady(event: Extract<CardEvent, { type: 'card.moved_to_ready' }>): string {
-  if (event.byProject === true) return 'Moved to Ready by its project’s Backlog setting';
-  if (event.unblockedBy !== undefined) return `Moved to Ready: card ${event.unblockedBy} cleared the way`;
-  return 'Moved to Ready';
 }

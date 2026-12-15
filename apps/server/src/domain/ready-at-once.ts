@@ -18,6 +18,23 @@ export function backlogKind(card: Card): BacklogCardKind | undefined {
 }
 
 /**
+ * A new card's change, marked to wait in Backlog whatever its project's Backlog setting says, and why: such as an issue
+ * whose text someone the board does not trust wrote.
+ */
+export function waitInBacklog(change: Change, why: string): Change {
+  const events = change.events.map((e) =>
+    e.type === 'card.created' && e.cardId === change.card.id ? { ...e, waitsInBacklog: why } : e,
+  );
+  return { ...change, events };
+}
+
+/** Whether the change makes its card in Backlog, not marked to wait there. */
+function waitsToMove(change: Change): boolean {
+  const created = change.events.find((e) => e.type === 'card.created' && e.cardId === change.card.id);
+  return created?.type === 'card.created' && created.waitsInBacklog === undefined && change.card.column === 'backlog';
+}
+
+/**
  * A change that makes a card in Backlog, with the server's move to Ready added when the card's project starts that
  * kind of card at once, so both are saved together. Any other change is returned as it is.
  */
@@ -27,8 +44,7 @@ export function readyAtOnce(
   ctx: EventContext,
 ): Change {
   const { card } = change;
-  const made = change.events.some((e) => e.type === 'card.created' && e.cardId === card.id);
-  if (!made || card.column !== 'backlog' || card.projectId === undefined) return change;
+  if (!waitsToMove(change) || card.projectId === undefined) return change;
   const kind = backlogKind(card);
   const project = projectOf(card.projectId);
   if (kind === undefined || project?.readyAtOnce.includes(kind) !== true) return change;

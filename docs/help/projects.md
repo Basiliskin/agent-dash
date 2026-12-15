@@ -57,7 +57,7 @@ A change applies from each task's next session.
 New cards wait in Backlog until you move them to Ready. To have a project start some of them without you, open it on the **Projects** page, tick **Move these cards to Ready at once** in its **Backlog** section, pick the kinds of card, and click **Save Backlog setting**:
 
 - **Cards you add**, from **+ New card** or the [Board MCP](board-mcp.md);
-- **Issue cards**, from [GitHub](github-issues.md) or [Jira](jira.md) issues;
+- **Issue cards**, from [GitHub](github-issues.md) or [Jira](jira.md) issues, but only when the issue's text comes from someone the board trusts: on GitHub, an issue opened by an account with write access to the repo; in Jira, an issue created by the board's own account, whose summary and description nobody else changed. Any other issue card waits in Backlog, and its history says why;
 - **Auditor findings**, the cards an [audit](audit.md) makes;
 - **Prevention cards**, made after a [failed task](task-failed.md);
 - **Rule check card**: once it starts, the next merge begins a new one.
