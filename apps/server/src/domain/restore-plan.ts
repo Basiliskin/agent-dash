@@ -27,7 +27,14 @@ export type RestoreStep =
       readonly folder: string;
     }
   | { readonly kind: 'schedule'; readonly name: string; readonly fields: ScheduleFields; readonly created: boolean }
-  | { readonly kind: 'webhook'; readonly name: string; readonly webhook: BackupWebhook; readonly created: boolean }
+  | {
+      readonly kind: 'webhook';
+      readonly name: string;
+      readonly webhook: BackupWebhook;
+      readonly created: boolean;
+      /** The board makes the webhook a new secret: it is new here, or its secret was in a variable and now is not. */
+      readonly newSecret: boolean;
+    }
   | { readonly kind: 'env'; readonly name: string; readonly values: Readonly<Record<string, string>> }
   | { readonly kind: 'webhook-secret'; readonly name: string; readonly webhook: string; readonly secret: string };
 
@@ -90,7 +97,7 @@ export function restorePlan(input: RestoreInput, takes: readonly RestoreTake[]):
 export function restoreTodo(file: BackupFile, done: readonly RestoreStep[]): string[] {
   const secretFor = new Set(done.flatMap((s) => (s.kind === 'webhook-secret' ? [s.webhook] : [])));
   const todo = done.flatMap((step) =>
-    step.kind === 'webhook' && step.created && step.webhook.secretEnv === undefined && !secretFor.has(step.name)
+    step.kind === 'webhook' && step.newSecret && !secretFor.has(step.name)
       ? [`Give the sender of the ${step.name} webhook its new secret, shown on the Schedules page.`]
       : [],
   );
@@ -124,8 +131,9 @@ const STEPS: Record<string, (input: RestoreInput, taken: Taken, gathered: Gather
   },
   webhook: ({ file, here }, { name }) => {
     const webhook = file.webhooks?.find((w) => w.name === name);
-    const created = !here.webhooks.some((w) => w.name === name);
-    return webhook && { kind: 'webhook', name, webhook, created };
+    const mine = here.webhooks.find((w) => w.name === name);
+    const newSecret = webhook?.secretEnv === undefined && (mine === undefined || mine.secretEnv !== undefined);
+    return webhook && { kind: 'webhook', name, webhook, created: mine === undefined, newSecret };
   },
   env: ({ secrets }, { name }, { env }) => {
     const value = secrets?.env[name];
@@ -160,7 +168,8 @@ function webhookSecretStep(
   const mine = here.webhooks.find((w) => w.name === name);
   const theirs = keys.has(`webhook:${name}`) ? file.webhooks?.find((w) => w.name === name) : undefined;
   if (mine === undefined && theirs === undefined) return 'its webhook is not on this board: restore the webhook too';
-  const env = mine === undefined ? theirs?.secretEnv : mine.secretEnv;
+  // The backup's webhook, when it is restored too, decides where the secret is kept.
+  const env = theirs ? theirs.secretEnv : mine?.secretEnv;
   if (env !== undefined) return `its webhook takes its secret from ${env}`;
   return { kind: 'webhook-secret', name: item.name, webhook: name, secret };
 }

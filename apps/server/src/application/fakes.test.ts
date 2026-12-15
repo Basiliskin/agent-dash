@@ -604,9 +604,10 @@ export class FakeWebhooks extends WebhookCatalog {
   list(): Promise<WebhookFile[]> {
     return Promise.resolve(this.files);
   }
-  save(name: string, fields: TriggerFields, given?: string): Promise<void> {
+  save(name: string, fields: TriggerFields, given?: string | null): Promise<void> {
     const old = this.files.find((f) => f.name === name);
-    const secretEnv = given ?? (old !== undefined && 'webhook' in old ? old.webhook.secretEnv : undefined);
+    const kept = old !== undefined && 'webhook' in old ? old.webhook.secretEnv : undefined;
+    const secretEnv = given === null ? undefined : (given ?? kept);
     const secret = secretEnv === undefined ? (this.secrets.get(name) ?? '') : 'from-env';
     const webhook = { name, ...(secretEnv === undefined ? {} : { secretEnv }), secret, card: cardSpec(fields) };
     this.files = [...this.files.filter((f) => f.name !== name), { name, webhook }];

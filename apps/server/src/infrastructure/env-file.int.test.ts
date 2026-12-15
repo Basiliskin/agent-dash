@@ -67,6 +67,15 @@ describe(FileEnvStore.name, () => {
     expect(statSync(path).mode & 0o777).toBe(0o600);
   });
 
+  it('replaces every line of a quoted value that spans several, and only those', async () => {
+    const path = join(home(), 'env');
+    writeFileSync(path, "KEY='line one\nline two\nline three'\nPORT=1\nOPEN=\"never closed\nrest\n");
+    const store = new FileEnvStore(path);
+    await store.write({ KEY: 'new', OPEN: 'x' });
+    expect(readFileSync(path, 'utf8')).toBe("KEY='new'\nPORT=1\nOPEN='x'\n");
+    expect(await store.read()).toEqual({ KEY: 'new', PORT: '1', OPEN: 'x' });
+  });
+
   it('refuses a value it could not write so it reads back the same, and a file it cannot read', async () => {
     const store = new FileEnvStore(join(home(), 'env'));
     await expect(store.write({ BAD: 'a\'b`c"d' })).rejects.toThrow('cannot be written to the env file');

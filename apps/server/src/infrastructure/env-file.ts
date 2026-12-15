@@ -56,7 +56,7 @@ export class FileEnvStore extends EnvFileStore {
       const line = `${name}=${quoted(value)}`;
       const at = lines.findIndex((l) => new RegExp(`^\\s*(export\\s+)?${name}\\s*=`).test(l));
       if (at === -1) lines.push(line);
-      else lines[at] = line;
+      else lines.splice(at, valueLines(lines, at), line);
     }
     await mkdir(dirname(this.path), { recursive: true, mode: 0o700 });
     await writeFile(this.path, `${lines.join('\n')}\n`, { mode: 0o600 });
@@ -71,6 +71,18 @@ export class FileEnvStore extends EnvFileStore {
       throw error;
     }
   }
+}
+
+/**
+ * How many lines the variable on line `at` takes: one, or, for a quoted value that goes on past its line, up to the
+ * line that closes its quote (the rest of the file when none does, as the env file's reader takes it).
+ */
+function valueLines(lines: readonly string[], at: number): number {
+  const value = (lines[at] ?? '').replace(/^[^=]*=\s*/, '');
+  const quote = value.charAt(0);
+  if (!["'", '"', '`'].includes(quote) || value.includes(quote, 1)) return 1;
+  const close = lines.findIndex((l, i) => i > at && l.includes(quote));
+  return (close === -1 ? lines.length : close + 1) - at;
 }
 
 /**

@@ -66,7 +66,7 @@ export class RestoreSteps {
         return this.run(new SaveScheduleCommand(step.name, step.fields, step.created));
       case 'webhook': {
         const { fields, secretEnv } = step.webhook;
-        return this.run(new SaveWebhookCommand(step.name, fields, step.created, secretEnv));
+        return this.run(new SaveWebhookCommand(step.name, fields, step.created, secretEnv ?? null));
       }
       case 'env':
         return this.secrets.writeEnv(step.values);

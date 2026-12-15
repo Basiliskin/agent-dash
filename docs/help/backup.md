@@ -45,7 +45,7 @@ Press **Restore**. Each item is restored as if you had made the change on its ow
 
 **Left for you** lists what the board cannot do itself:
 
-- A webhook new on this board gets a new secret unless its secret came back with the backup's secrets: give its sender the new one, shown on the **Schedules** page.
+- A webhook new on this board gets a new secret unless its secret came back with the backup's secrets: give its sender the new one, shown on the **Schedules** page. So does a webhook whose secret was in a variable here, when you take the backup's and the backup's keeps its secret on the board.
 - A restored env file is read when the board starts: restart it.
 - A webhook whose secret is in a variable that is not set here says so: set it in the env file, then restart.
 

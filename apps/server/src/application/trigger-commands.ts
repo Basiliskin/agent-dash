@@ -41,7 +41,8 @@ export class SaveWebhookCommand {
     readonly name: string,
     readonly fields: TriggerFields,
     readonly created: boolean,
-    readonly secretEnv?: string,
+    /** The variable holding the secret; `null` for one the board keeps; left out to keep what the file says. */
+    readonly secretEnv?: string | null,
   ) {}
 }
 
@@ -118,7 +119,9 @@ export class SaveWebhookHandler extends TriggerChange implements ICommandHandler
   async execute({ name, fields, created, secretEnv }: SaveWebhookCommand): Promise<void> {
     await this.named('webhook', name, created);
     const checked = await this.checks.card(triggerFields(fields));
-    const made = created && secretEnv === undefined;
+    const was = created ? undefined : await this.webhooks.secretEnv(name);
+    // A new webhook, or one whose secret leaves its variable, gets a secret the board keeps.
+    const made = (secretEnv === null || (secretEnv === undefined && created)) && (created || was !== undefined);
     if (made) await this.webhooks.makeSecret(name);
     await this.webhooks.save(name, checked, secretEnv);
     const ctx = this.checks.context();

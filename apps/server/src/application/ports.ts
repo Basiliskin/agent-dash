@@ -368,9 +368,9 @@ export abstract class WebhookCatalog {
   abstract list(): Promise<WebhookFile[]>;
   /**
    * Writes `webhooks/<name>.json`, refusing fields the reader would reject. A file that names `secretEnv` keeps
-   * naming it, unless another is given; any other webhook has its secret kept by the board.
+   * naming it, unless another is given, or `null`, which leaves the secret to the board as for any other webhook.
    */
-  abstract save(name: string, fields: TriggerFields, secretEnv?: string): Promise<void>;
+  abstract save(name: string, fields: TriggerFields, secretEnv?: string | null): Promise<void>;
   /** Deletes the file and any secret the board kept for it. */
   abstract remove(name: string): Promise<void>;
   /** The environment variable the webhook's file names for its secret, if it names one. */

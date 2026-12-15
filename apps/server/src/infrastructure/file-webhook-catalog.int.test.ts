@@ -115,4 +115,15 @@ describe(FileWebhookCatalog.name, () => {
       ['sentry', 'old-secret'],
     ]);
   });
+
+  it('drops the variable a webhook named for its secret when told to leave the secret to the board', async () => {
+    const dir = webhooksDir({ 'ci.json': { ...card, secretEnv: 'CI_SECRET' } });
+    const secrets = secretsDir();
+    const catalog = new FileWebhookCatalog(dir, '/repo', { CI_SECRET: 'from-env' }, secrets);
+    await catalog.keepSecret('ci', 'kept');
+    await catalog.save('ci', { title: 'T', goal: 'G', work: 'repo' }, null);
+    expect(await catalog.secretEnv('ci')).toBeUndefined();
+    const listed = await catalog.list();
+    expect(listed.map((f) => ('webhook' in f ? f.webhook.secret : f.problem))).toEqual(['kept']);
+  });
 });

@@ -38,7 +38,7 @@ describe('restorePlan', () => {
       { kind: 'agent-limits', name: 'builder’s limits', agent: 'builder', values: { timeLimitMinutes: 30 } },
       { kind: 'project', name: 'rentbook', project: RENTBOOK, folder: '/w/rentbook' },
       { kind: 'schedule', name: 'nightly', fields: FILE.schedules?.[0]?.fields, created: true },
-      { kind: 'webhook', name: 'sentry', webhook: FILE.webhooks?.[0], created: true },
+      { kind: 'webhook', name: 'sentry', webhook: FILE.webhooks?.[0], created: true, newSecret: true },
     ]);
   });
 
@@ -141,11 +141,40 @@ describe('restorePlan', () => {
   });
 });
 
+describe('restoring a webhook whose secret is kept elsewhere here', () => {
+  const ENV_HOOK = {
+    name: 'sentry',
+    secretEnv: 'SENTRY_SECRET',
+    fields: { title: 'T', goal: 'G', work: 'repo' as const },
+  };
+  const here = { ...NEW_BOARD, webhooks: [ENV_HOOK] };
+
+  it('leaves the secret to the board when the backup’s webhook keeps none in a variable', () => {
+    const { steps } = plan(['webhook:sentry', 'webhook-secret:sentry'], here, OLD_SECRETS);
+    expect(steps).toMatchObject([
+      { kind: 'webhook', name: 'sentry', created: false, newSecret: true },
+      { kind: 'webhook-secret', webhook: 'sentry', secret: 'old-sentry-secret' },
+    ]);
+  });
+
+  it('keeps the variable, and refuses the secret, when the webhook itself is not taken', () => {
+    expect(plan(['webhook-secret:sentry'], here, OLD_SECRETS).refused).toEqual([
+      { name: 'sentry’s webhook secret', reason: 'its webhook takes its secret from SENTRY_SECRET' },
+    ]);
+  });
+
+  it('makes no new secret for a webhook whose secret stays in a variable', () => {
+    const ci = { ...NEW_BOARD, webhooks: [{ ...ENV_HOOK, name: 'ci', secretEnv: 'OTHER' }] };
+    expect(plan(['webhook:ci'], ci).steps).toMatchObject([{ kind: 'webhook', created: false, newSecret: false }]);
+  });
+});
+
 describe('restoreTodo', () => {
   const hook = (name: string, created: boolean, secretEnv?: string): RestoreStep => ({
     kind: 'webhook',
     name,
     created,
+    newSecret: created && secretEnv === undefined,
     webhook: {
       name,
       ...(secretEnv === undefined ? {} : { secretEnv }),
@@ -158,6 +187,19 @@ describe('restoreTodo', () => {
     const secret: RestoreStep = { kind: 'webhook-secret', name: 'x', webhook: 'back', secret: 's' };
     expect(restoreTodo(FILE, [...done, secret])).toEqual([
       'Give the sender of the sentry webhook its new secret, shown on the Schedules page.',
+    ]);
+  });
+
+  it('asks for the new secret of a webhook whose secret left its variable', () => {
+    const moved: RestoreStep = {
+      kind: 'webhook',
+      name: 'ci',
+      created: false,
+      newSecret: true,
+      webhook: { name: 'ci', fields: { title: 'T', goal: 'G', work: 'repo' } },
+    };
+    expect(restoreTodo(FILE, [moved])).toEqual([
+      'Give the sender of the ci webhook its new secret, shown on the Schedules page.',
     ]);
   });
 
