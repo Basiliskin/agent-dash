@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { addGitHubLikeOrigin, makeTestRepo } from '../test-support/test-repo.test.js';
@@ -259,6 +259,25 @@ describe('GitWorkspaces starting a chain’s first task', () => {
 });
 
 describe('GitWorkspaces listing a task’s commits', () => {
+  it('never reads a branch name from the repo as an option to git log', async () => {
+    const out = mkdtempSync(join(tmpdir(), 'board-out-'));
+    const trap = `--output=${join(out, 'x')}`;
+    const remote = makeTestRepo();
+    const run = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, stdio: 'ignore' });
+    run(remote, 'update-ref', `refs/heads/${trap}`, 'HEAD');
+    run(remote, 'symbolic-ref', 'HEAD', `refs/heads/${trap}`);
+    const repo = join(mkdtempSync(join(tmpdir(), 'board-clone-')), 'local');
+    execFileSync('git', ['clone', '-q', remote, repo], { stdio: 'ignore' });
+    // origin/HEAD still names the branch, which origin no longer has: the base is the bare, hostile name.
+    run(repo, 'update-ref', '-d', `refs/remotes/origin/${trap}`);
+    const { workspaces, spec } = planned(repo);
+    await workspaces.prepare({ ...spec, base: 'HEAD' });
+
+    await workspaces.commits(spec).catch(() => []);
+
+    expect(readdirSync(out)).toEqual([]);
+  });
+
   it('lists the commits on the task’s branch that its base lacks, newest first', async () => {
     const { workspaces, spec } = planned(makeTestRepo());
     await workspaces.prepare(spec);

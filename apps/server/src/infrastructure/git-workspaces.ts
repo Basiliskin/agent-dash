@@ -134,7 +134,9 @@ export class GitWorkspaces extends Workspaces {
 
   async commits(input: { repoPath: string; worktreePath: string; base?: string }): Promise<string[]> {
     const base = input.base ?? (await lastKnownStart(input.repoPath));
-    const log = await git(input.worktreePath, ['log', '--no-decorate', '--format=%h %s', `${base}..HEAD`]);
+    // The base may be a branch name read from the repo, such as "--output=…": never let git read it as an option.
+    const range = `${base}..HEAD`;
+    const log = await git(input.worktreePath, ['log', '--no-decorate', '--format=%h %s', '--end-of-options', range]);
     return log === '' ? [] : log.split('\n');
   }
 

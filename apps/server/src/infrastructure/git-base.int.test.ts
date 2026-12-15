@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
+import { chmodSync, existsSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { addGitHubLikeOrigin, makeTestRepo } from '../test-support/test-repo.test.js';
@@ -44,6 +45,23 @@ describe(lastLines.name, () => {
 });
 
 describe(freshStart.name, () => {
+  it('never runs a program origin’s default branch names as a fetch option', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'board-hostile-'));
+    const program = join(dir, 'program.sh');
+    writeFileSync(program, `#!/bin/sh\ntouch ${join(dir, 'ran')}\nexit 1\n`);
+    chmodSync(program, 0o755);
+    const remote = makeTestRepo();
+    const run = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, stdio: 'ignore' });
+    run(remote, 'update-ref', `refs/heads/--upload-pack=${program}`, 'HEAD');
+    run(remote, 'symbolic-ref', 'HEAD', `refs/heads/--upload-pack=${program}`);
+    const repo = join(dir, 'local');
+    execFileSync('git', ['clone', '-q', remote, repo], { stdio: 'ignore' });
+
+    await freshStart(repo);
+
+    expect(existsSync(join(dir, 'ran'))).toBe(false);
+  });
+
   it('is origin’s default branch, fetched afresh, when origin can be reached', async () => {
     const repo = makeTestRepo();
     addGitHubLikeOrigin(repo);

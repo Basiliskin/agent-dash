@@ -31,7 +31,8 @@ export async function hasOrigin(repoPath: string): Promise<boolean> {
 export async function freshStart(repoPath: string): Promise<string> {
   const base = (await hasOrigin(repoPath)) ? await defaultBranch(repoPath) : '';
   if (base === '') return 'HEAD';
-  await git(repoPath, ['fetch', '--no-tags', 'origin', base]).catch(() => undefined);
+  // The name comes from origin and could read as an option, such as "--upload-pack=<program>": never let it.
+  await git(repoPath, ['fetch', '--no-tags', '--end-of-options', 'origin', base]).catch(() => undefined);
   const known = await git(repoPath, ['rev-parse', '--verify', '--quiet', `refs/remotes/origin/${base}`]).then(
     () => true,
     () => false,
