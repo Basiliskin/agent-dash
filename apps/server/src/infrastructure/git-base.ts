@@ -31,12 +31,29 @@ export async function hasOrigin(repoPath: string): Promise<boolean> {
 export async function freshStart(repoPath: string): Promise<string> {
   const base = (await hasOrigin(repoPath)) ? await defaultBranch(repoPath) : '';
   if (base === '') return 'HEAD';
-  await git(repoPath, ['fetch', '--no-tags', 'origin', base]).catch(() => undefined);
+  // The name comes from origin and could read as an option, such as "--upload-pack=<program>": never let it.
+  await git(repoPath, ['fetch', '--no-tags', '--end-of-options', 'origin', base]).catch(() => undefined);
   const known = await git(repoPath, ['rev-parse', '--verify', '--quiet', `refs/remotes/origin/${base}`]).then(
     () => true,
     () => false,
   );
   return known ? `origin/${base}` : 'HEAD';
+}
+
+/**
+ * Where a chain's first task started from, without fetching: origin's default branch as last fetched, or the repo's
+ * current branch when it has no origin, or none that git knows; the commit the repo's checkout is on when it is on no
+ * branch, since "HEAD" in a task's worktree would name the task's own last commit.
+ */
+export async function lastKnownStart(repoPath: string): Promise<string> {
+  const branch = await defaultBranch(repoPath);
+  if (branch === '') return git(repoPath, ['rev-parse', 'HEAD']);
+  const remote = `refs/remotes/origin/${branch}`;
+  const known = await git(repoPath, ['rev-parse', '--verify', '--quiet', remote]).then(
+    () => true,
+    () => false,
+  );
+  return known ? `origin/${branch}` : branch;
 }
 
 /** Terminal colour codes, which hooks and git write around their output. */

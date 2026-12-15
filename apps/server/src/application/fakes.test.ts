@@ -235,6 +235,15 @@ export class FakeWorkspaces extends Workspaces {
   hasMerged(): Promise<boolean> {
     return Promise.resolve(this.merged);
   }
+  /** What `commits` answers, and the bases it was asked about. */
+  branchCommits: string[] = [];
+  readonly commitBases: (string | undefined)[] = [];
+  failCommits = false;
+  commits(input: { base?: string }): Promise<string[]> {
+    if (this.failCommits) return Promise.reject(new Error('git log failed'));
+    this.commitBases.push(input.base);
+    return Promise.resolve([...this.branchCommits]);
+  }
   remove(spec: WorktreeSpec): Promise<void> {
     if (this.failRemove) return Promise.reject(new Error('git worktree remove failed'));
     this.removed.push(spec);

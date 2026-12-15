@@ -26,6 +26,8 @@ Three cards run at once by default; the others wait in Ready. A card you send ba
 
 ## What a card cost
 
-The card's **Trace** shows the turns, time and cost of each session. The **Fleet** shows what each running task has cost so far.
+The card's **Trace** shows the turns, time and cost of each session. A task's **Session** tab lists its sessions, each with its turns and cost, when it has more than one. The **Fleet** shows what each running task has cost so far.
+
+A send-back that goes on in the task's own session re-reads the whole session so far, so it costs more each time. A send-back on findings, or to a session that was already sent back twice or whose last run cost $3.00 or more, starts a fresh session instead and costs about as much as its own work ([When a card needs you](needs-you.md)).
 
 A [failure analysis](task-failed.md) and a send-back draft cost a little too, outside the card's budget. A failure analysis's cost shows on the failed card.

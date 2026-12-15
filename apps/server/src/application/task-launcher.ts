@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import type { ProjectFields, SkippedToolServer } from '@agent-board/events';
-import type { Card, Task, Workspace } from '../domain/card.js';
+import type { Card, SendBackBrief, Task, Workspace } from '../domain/card.js';
 import { proposesSettings, settingsChoices, type SettingsChoices } from '../domain/project-setup.js';
 import type { CardsKind } from '../domain/ticket-cards.js';
 import type { WorkedTask } from '../domain/review.js';
-import { buildTaskPrompt } from '../domain/task-prompt.js';
+import { buildFreshSendBackNote, buildTaskPrompt } from '../domain/task-prompt.js';
 import { Catalogs, ChainPolicy, changesFiles } from './chain-policy.js';
 import {
   AttachmentFiles,
@@ -208,8 +208,7 @@ export class TaskLauncher {
   async launch(card: Card, task: WorkedTask, note?: string): Promise<void> {
     try {
       // Only while the project's shared build folder is cleaned: no other start waits a tick for it.
-      const cleaning = this.policy.buildFolderOpen(card);
-      if (cleaning) await cleaning;
+      await this.cleaned(card);
       const first = await this.briefs.kit(card, task);
       const setup = await this.policy.prepare(card, task, installsOf(first));
       if (!this.session.isRunning(card.id, task.id)) return;
@@ -225,15 +224,38 @@ export class TaskLauncher {
     }
   }
 
+  /**
+   * Starts a fresh session for a task sent back, in the worktree it already has: its first prompt as a new task's,
+   * then the send-back's brief with the commits already on its branch. Nothing is set up again.
+   */
+  async fresh(card: Card, task: WorkedTask, brief: SendBackBrief): Promise<void> {
+    try {
+      await this.cleaned(card);
+      const kit = await this.briefs.kit(card, task);
+      const commits = await this.policy.commits(card, task);
+      const prompt = [this.briefs.prompt(card, task, kit), buildFreshSendBackNote(brief, commits, card.work.kind)].join(
+        '\n\n',
+      );
+      this.start(card, task, kit, { prompt, resume: false });
+    } catch (error) {
+      await this.session.fail(card.id, `Could not start the task's fresh session: ${String(error)}`);
+    }
+  }
+
   /** Continues the task's own session with `prompt` as the next input, once no build folder of its project is cleaned. */
   async resume(card: Card, task: WorkedTask, prompt: string): Promise<void> {
     try {
-      const cleaning = this.policy.buildFolderOpen(card);
-      if (cleaning) await cleaning;
+      await this.cleaned(card);
       this.start(card, task, await this.briefs.kit(card, task), { prompt, resume: true });
     } catch (error) {
       await this.session.fail(card.id, `Could not resume the task: ${String(error)}`);
     }
+  }
+
+  /** Resolves once no shared build folder of the card's project is being cleaned; at once when none is. */
+  private async cleaned(card: Card): Promise<void> {
+    const cleaning = this.policy.buildFolderOpen(card);
+    if (cleaning) await cleaning;
   }
 
   /** Stops the task's session, if it has one running, and resolves once it has exited. */

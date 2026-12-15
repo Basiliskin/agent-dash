@@ -16,6 +16,7 @@ import {
 } from '../lib/card-page';
 import { duration } from '../lib/fleet';
 import { skippedServerLine } from '../lib/tool-servers';
+import { sessionLabel, taskSessions, type TaskSession } from '../lib/task-sessions';
 import { SessionTurns } from './session-turns';
 import { ReplayView } from './replay-view';
 
@@ -96,10 +97,41 @@ export function TaskPane({ card, task, trace }: TaskPaneProps): ReactElement {
         ))}
       </div>
       {tab === 'handoff' && <Handoff task={task} />}
-      {tab === 'session' && <SessionTurns lines={lines} running={task.status === 'running'} />}
+      {tab === 'session' && <TaskSessions sessions={taskSessions(trace, lines, task.id)} task={task} />}
       {tab === 'replay' && <ReplayView lines={lines} />}
       {tab === 'details' && <Details task={task} run={taskRun(trace, task.id)} />}
     </div>
+  );
+}
+
+/**
+ * The task's sessions, newest shown first: a send-back may start a fresh one, and each run's cost shows beside it.
+ * With one session there is nothing to pick.
+ */
+function TaskSessions({ sessions, task }: { sessions: TaskSession[]; task: TaskView }): ReactElement {
+  const [picked, setPicked] = useState<string>();
+  const shown = sessions.find((s) => s.sessionId === picked) ?? sessions.at(-1);
+  const latest = shown === sessions.at(-1);
+  return (
+    <>
+      {sessions.length > 1 && (
+        <div className="session-picker" role="group" aria-label="The task's sessions">
+          {sessions.map((s) => (
+            <button
+              key={s.sessionId}
+              type="button"
+              aria-pressed={s === shown}
+              onClick={() => {
+                setPicked(s.sessionId);
+              }}
+            >
+              {sessionLabel(s)}
+            </button>
+          ))}
+        </div>
+      )}
+      <SessionTurns lines={shown?.lines ?? []} running={latest && task.status === 'running'} />
+    </>
   );
 }
 

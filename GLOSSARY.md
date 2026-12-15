@@ -217,6 +217,10 @@ _Avoid_: Auto-land, automerge
 The comment the server writes, when a task fails, for the user to send it back with: from the failure, the failed session and the earlier tasks' handoff notes and checkpoint decisions. The board puts it in the empty send-back box and never over the user's own text. Its cost is outside the card's budget. Not written when the user stopped the task or the card is over its cost limit.
 _Avoid_: Auto-reply, suggested comment, retry prompt
 
+**Fresh session**:
+A new Claude Code session that a send-back starts its task in, in the same worktree and on the same branch, instead of resuming the task's own session. It begins with the task's usual first prompt and a short brief: the task's last handoff note, the commits on its branch and the send-back comment, not the old conversation. The server picks it for a task that finished when other tasks ran after it, when its session was already sent back twice, or when its last run cost $3.00 or more; a failed task, answers and Ask <agent> to fix it resume the own session. `task.reopened` says `fresh` with why, and the task's Session tab lists each of its sessions.
+_Avoid_: New task, restart (a restart starts the card again), rerun (that is a requeued task running from the start)
+
 **Review**:
 The user's approve-or-reject decision on a finished card, or on a plan edit.
 _Avoid_: Approval, sign-off, check (and do not confuse with the work of the reviewer agent)

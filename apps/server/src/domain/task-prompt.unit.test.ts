@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { Card } from './card.js';
 import {
+  BRIEF_COMMITS,
   buildFixPrompt,
+  buildFreshSendBackNote,
   buildRejectionPrompt,
   buildResumePrompt,
   buildSendBackNote,
@@ -146,6 +148,48 @@ describe('buildRejectionPrompt', () => {
     expect(prompt).toContain('never push');
     expect(prompt).toContain('covers all the work on this task so far');
     expect(prompt.endsWith('## Risks')).toBe(true);
+  });
+});
+
+describe('buildFreshSendBackNote', () => {
+  const handoffNote = { done: 'Added the button', found: 'Old CSS', left: 'Docs', risks: 'None' };
+
+  it('briefs a fresh session on its last note, its commits and the comment, in its worktree', () => {
+    const brief = { comment: ' Label the button ', attached: ['[image 1] a.png: /att/1-a.png'], handoffNote };
+    const note = buildFreshSendBackNote(brief, ['abc1234 Add the button'], 'repo');
+    expect(note).toContain('# Sent back: a fresh session');
+    expect(note).toContain('in the same worktree, on the same branch');
+    expect(note).toContain('### Done\nAdded the button\n### Found\nOld CSS\n### Left\nDocs\n### Risks\nNone');
+    expect(note).toContain('## Commits on your branch, newest first\n\n- abc1234 Add the button');
+    expect(note).toContain('## The send-back comment\n\nLabel the button\n\n[image 1] a.png: /att/1-a.png');
+    expect(note).toContain('never push');
+  });
+
+  it('keeps the comment of an earlier fresh send-back whose session never started', () => {
+    const note = buildFreshSendBackNote(
+      { comment: 'Try again', attached: [], earlierComment: ' Fix finding 1 ' },
+      [],
+      'repo',
+    );
+    expect(note).toContain(
+      '## An earlier send-back comment\n\nYour session for it never started, so it still stands:\n\nFix finding 1\n',
+    );
+    expect(note.indexOf('Fix finding 1')).toBeLessThan(note.indexOf('Try again'));
+  });
+
+  it('says when nothing is committed yet', () => {
+    const note = buildFreshSendBackNote({ comment: 'Go on', attached: [] }, [], 'repo');
+    expect(note).toContain('## Commits on your branch\n\nNone yet.');
+    expect(note).not.toContain('Your last handoff note');
+  });
+
+  it('lists only the newest commits, and none for general work', () => {
+    const many = Array.from({ length: BRIEF_COMMITS + 2 }, (_, i) => `c${String(i)} Step`);
+    expect(buildFreshSendBackNote({ comment: 'x', attached: [] }, many, 'repo')).toContain('- …and 2 older');
+    const general = buildFreshSendBackNote({ comment: 'x', attached: [] }, undefined, 'general');
+    expect(general).toContain('in the same folder');
+    expect(general).not.toContain('Commits');
+    expect(general).toContain('Do not use git');
   });
 });
 

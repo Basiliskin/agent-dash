@@ -39,6 +39,9 @@ describe(WorkPlaces.name, () => {
       { repoPath: '/repo', worktreePath: second.worktreePath, branch: second.branch, base: first.branch },
     ]);
     expect(await p.reportWritten(ran)).toBe(false);
+    workspaces.branchCommits = ['abc Step'];
+    expect(await p.commits(ran, workedTask(second))).toEqual(['abc Step']);
+    expect(workspaces.commitBases).toEqual([first.branch]);
   });
 
   it('puts every general task in the card’s folder, with no branch or git, and keeps the folder', async () => {
@@ -56,6 +59,7 @@ describe(WorkPlaces.name, () => {
     await p.removeWorktrees(running);
     expect(workspaces.prepared).toEqual([]);
     expect(workspaces.removed).toEqual([]);
+    expect(await p.commits(running, workedTask(first))).toBeUndefined();
   });
 
   it('knows whether a general card’s folder holds its report', async () => {

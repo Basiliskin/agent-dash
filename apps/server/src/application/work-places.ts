@@ -45,6 +45,20 @@ export class WorkPlaces {
   }
 
   /**
+   * The commits on the task's branch that its base does not have, newest first, one line each: the previous task's
+   * branch, or the default branch for a chain's first task. Nothing for general work, which has no git.
+   */
+  commits(card: Card, task: WorkedTask): Promise<string[] | undefined> {
+    if (card.work.kind === 'general') return Promise.resolve(undefined);
+    const base = baseBranch(card, task);
+    return this.workspaces.commits({
+      repoPath: card.work.repoPath,
+      worktreePath: task.worktreePath,
+      ...(base === undefined ? {} : { base }),
+    });
+  }
+
+  /**
    * For a card whose running task resolves its pull request's conflicts: whether that task committed the merge of
    * the base. Nothing for any other card, which has no merge to check.
    */

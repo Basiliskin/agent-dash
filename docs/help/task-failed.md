@@ -25,7 +25,7 @@ When a task fails, its card stops in **Needs review** and says why. Most failure
 | `resume_failed` | It was interrupted twice by the board restarting | Send it back, or discard it |
 | `stopped_by_user` | You killed it | Send it back, or discard it |
 
-**Ask <agent> to fix it** sends the task back with a comment the board writes, saying what it left out.
+**Ask <agent> to fix it** sends the task back with a comment the board writes, saying what it left out. It, and any send-back of a failed task, goes on in the task's own session, since where it stopped is there and not in a handoff note. A long session costs more on each resume; if a failed task's session is already costly, a send-back such as "Keep going from where you stopped" may cost a lot.
 
 ## Discard a card you have given up on
 
