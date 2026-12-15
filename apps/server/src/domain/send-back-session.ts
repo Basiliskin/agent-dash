@@ -46,12 +46,14 @@ function sendBacksInto(history: readonly BoardEvent[], task: Task): number {
 }
 
 /**
- * The fresh send-back that gave the task its current session, when that session never printed a line: it was stopped
- * while it waited for a slot, or failed to start. `lines` are the card's session lines.
+ * The fresh send-back that gave the task its current session, when `claude` never started that session: it was
+ * stopped while it waited for a slot, its brief could not be made, or `claude` could not be spawned. Only `claude`'s
+ * own `init` line proves the session exists; the runner's own lines, such as a spawn error, do not. `lines` are the
+ * card's session lines.
  */
 export function unstartedFresh(
   history: readonly BoardEvent[],
-  lines: readonly { readonly taskId: string; readonly at: string }[],
+  lines: readonly { readonly taskId: string; readonly at: string; readonly kind: string }[],
   task: Task,
 ): TaskReopened | undefined {
   const fresh = [...history]
@@ -61,7 +63,7 @@ export function unstartedFresh(
         e.type === 'task.reopened' && e.taskId === task.id && e.sessionId === task.sessionId && e.fresh !== undefined,
     );
   if (fresh === undefined) return undefined;
-  return lines.some((l) => l.taskId === task.id && l.at >= fresh.at) ? undefined : fresh;
+  return lines.some((l) => l.kind === 'init' && l.taskId === task.id && l.at >= fresh.at) ? undefined : fresh;
 }
 
 /** The handoff note the task last finished with, which a send-back clears from the task; none if it never finished. */

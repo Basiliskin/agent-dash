@@ -396,6 +396,41 @@ describe(RejectCardHandler.name, () => {
     expect(app.store.events.filter((e) => e.type === 'task.reopened').at(-1)).toMatchObject({ fresh: 'later_work' });
   });
 
+  it('starts fresh again when claude never spawned for the fresh session', async () => {
+    const app = fakeApp();
+    const card = chainInReview(app);
+    await reject(app).execute(new RejectCardCommand(card.id, 'Fix finding 1'));
+    await settle();
+    const first = app.runner.started[0];
+    first?.listener.onLine(JSON.stringify({ type: 'runner_error', message: 'Error: spawn claude ENOENT' }));
+    first?.listener.onExit({ code: null });
+    await settle();
+    expect(app.store.get(card.id)?.tasks[0]?.status).toBe('failed');
+
+    await reject(app).execute(new RejectCardCommand(card.id, 'Try again'));
+    await settle();
+
+    expect(app.runner.started[1]?.spec).toMatchObject({ resume: false });
+    expect(app.runner.started[1]?.spec.sessionId).not.toBe(first?.spec.sessionId);
+  });
+
+  it('resumes a fresh session once claude started it, after it failed', async () => {
+    const app = fakeApp();
+    const card = chainInReview(app);
+    await reject(app).execute(new RejectCardCommand(card.id, 'Fix finding 1'));
+    await settle();
+    const first = app.runner.started[0];
+    first?.listener.onLine(JSON.stringify({ type: 'system', subtype: 'init', model: 'opus' }));
+    first?.listener.onExit({ code: 1 });
+    await settle();
+    expect(app.store.get(card.id)?.tasks[0]?.status).toBe('failed');
+
+    await reject(app).execute(new RejectCardCommand(card.id, 'Keep going from where you stopped'));
+    await settle();
+
+    expect(app.runner.started[1]?.spec).toMatchObject({ resume: true, sessionId: first?.spec.sessionId });
+  });
+
   it('starts fresh again after a fresh send-back stopped while it waited for a slot', async () => {
     const app = fakeApp();
     const card = chainInReview(app);

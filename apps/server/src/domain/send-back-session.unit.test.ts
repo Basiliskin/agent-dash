@@ -77,12 +77,19 @@ describe('unstartedFresh', () => {
 
   it('finds the fresh send-back whose session never printed a line', () => {
     expect(unstartedFresh([sentFresh], [], task)).toBe(sentFresh);
-    expect(unstartedFresh([sentFresh], [{ taskId: 'other', at: '2026-11-13T11:00:00.000Z' }], task)).toBe(sentFresh);
+    expect(unstartedFresh([sentFresh], [{ taskId: 'other', at: '2026-11-13T11:00:00.000Z', kind: 'init' }], task)).toBe(
+      sentFresh,
+    );
     expect(freshSessionReason(card, task, { history: [], unstarted: sentFresh })).toBe('later_work');
   });
 
+  it('finds it still when only the runner wrote, such as a spawn error, and not claude', () => {
+    const spawnError = { taskId: task.id, at: '2026-11-13T11:00:00.000Z', kind: 'other' };
+    expect(unstartedFresh([sentFresh], [spawnError], task)).toBe(sentFresh);
+  });
+
   it('finds none once the session printed, or when the session came from no fresh send-back', () => {
-    expect(unstartedFresh([sentFresh], [{ taskId: task.id, at: sentFresh.at }], task)).toBeUndefined();
+    expect(unstartedFresh([sentFresh], [{ taskId: task.id, at: sentFresh.at, kind: 'init' }], task)).toBeUndefined();
     expect(unstartedFresh([reopened(task, 'fresh-1')], [], task)).toBeUndefined();
     expect(unstartedFresh([reopened(task, 'older', 'later_work')], [], task)).toBeUndefined();
   });
