@@ -1,6 +1,5 @@
 {
-  "command": "node",
-  "args": ["/Users/dimitrykatz/workspace/nimvarya/bin/mcp.mjs"],
+  "command": "nimvarya-mcp",
   "perProject": true,
   "tools": [
     "ping",
