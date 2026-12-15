@@ -1,14 +1,21 @@
 import { Injectable } from '@nestjs/common';
-import type { TaskId } from '@agent-board/events';
+import type { CardId, HandoffNote, SessionLineView, TaskId } from '@agent-board/events';
 import type { Card, Task, Workspace } from '../domain/card.js';
 import type { ChainRules } from '../domain/chain.js';
 import { cardSpendUsd, costLimitOf, requireCostRoom } from '../domain/cost.js';
 import type { FreshSession, WorkedTask } from '../domain/review.js';
-import { freshSessionReason } from '../domain/send-back-session.js';
+import { freshSessionReason, lastHandoffNote, unstartedFresh } from '../domain/send-back-session.js';
 import { CardAccess } from './card-access.js';
 import { AgentCatalog, SessionLog, TemplateCatalog, type AgentProfile } from './ports.js';
 import type { InstallStep } from './toolchain-ports.js';
 import { WorkPlaces } from './work-places.js';
+
+/** A fresh session a send-back starts, with the task's last handoff note and an earlier comment it never got. */
+export interface FreshStart extends FreshSession {
+  readonly handoffNote: HandoffNote | undefined;
+  /** The comment of a fresh send-back whose session never ran. */
+  readonly earlierComment?: string;
+}
 
 /** The tools that write to the worktree. An agent with none of them only reads and reports. */
 const FILE_TOOLS = ['Edit', 'Write', 'MultiEdit', 'NotebookEdit'];
@@ -39,6 +46,11 @@ export class CardCost {
   /** What the task's last session run cost, as its `result` said; nothing when none said. */
   lastRunUsd(taskId: TaskId): number | undefined {
     return this.log.lastResult(taskId)?.costUsd;
+  }
+
+  /** The card's session lines: when they arrived tells whether a session ever ran. */
+  sessionLines(cardId: CardId): SessionLineView[] {
+    return this.log.listForCard(cardId);
   }
 }
 
@@ -101,14 +113,28 @@ export class ChainPolicy {
   }
 
   /**
-   * The fresh session a send-back to `task` starts it in, with why; nothing when it resumes its own session (see
-   * `freshSessionReason`).
+   * The fresh session a send-back to `task` starts it in, with why and what its brief needs from history; nothing
+   * when it resumes its own session (see `freshSessionReason`). A fresh session that never ran is never resumed: the
+   * task starts fresh again, and the brief keeps the comment that session was meant for.
    */
-  freshSession(card: Card, task: Task): FreshSession | undefined {
+  freshSession(card: Card, task: Task): FreshStart | undefined {
+    const history = this.cards.history(card.id);
     const lastRunCostUsd = this.cost.lastRunUsd(task.id);
-    const facts = { history: this.cards.history(card.id), ...(lastRunCostUsd === undefined ? {} : { lastRunCostUsd }) };
+    const unstarted = unstartedFresh(history, this.cost.sessionLines(card.id), task);
+    const facts = {
+      history,
+      ...(lastRunCostUsd === undefined ? {} : { lastRunCostUsd }),
+      ...(unstarted === undefined ? {} : { unstarted }),
+    };
     const reason = freshSessionReason(card, task, facts);
-    return reason === undefined ? undefined : { reason, sessionId: this.cards.newId() };
+    if (reason === undefined) return undefined;
+    return {
+      reason,
+      sessionId: this.cards.newId(),
+      // Only a task that finished ever starts fresh, so it has a note.
+      handoffNote: lastHandoffNote(history, task.id),
+      ...(unstarted === undefined ? {} : { earlierComment: unstarted.comment }),
+    };
   }
 
   /** The commits the task made on its branch, newest first, one line each; nothing for general work. */

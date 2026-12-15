@@ -43,6 +43,14 @@ describe('taskSessions', () => {
     expect(sessions[1]?.lines.map((l) => l.at)).toEqual(['08', '08.5']);
   });
 
+  it('shows every line as one session until the trace has loaded, or when it could not be read', () => {
+    const sessions = taskSessions([], [line('01'), line('02', { kind: 'result', turns: 3, costUsd: 0.5 })], 't1');
+    expect(sessions.map((s) => [s.number, s.fromSendBack, s.sendBacks, s.turns, s.costUsd])).toEqual([
+      [1, false, 0, 3, 0.5],
+    ]);
+    expect(sessions[0]?.lines.map((l) => l.at)).toEqual(['01', '02']);
+  });
+
   it('has no sessions for a task that never started', () => {
     expect(taskSessions(TRACE, [], 't3')).toEqual([]);
   });

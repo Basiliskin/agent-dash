@@ -107,13 +107,15 @@ export interface NewCard {
 
 /**
  * What a send-back that starts a fresh session tells it besides its first prompt: the send-back's comment with the
- * lines naming its files, and the task's last handoff note. Only a task that finished starts fresh.
+ * lines naming its files, and the task's last handoff note.
  */
 export interface SendBackBrief {
   readonly comment: string;
   readonly attached: readonly string[];
-  /** Always there for a task that finished; a brief read back from the store may lack it. */
+  /** The note the task last finished with; none if it never finished. */
   readonly handoffNote?: HandoffNote | undefined;
+  /** The comment of an earlier fresh send-back whose session never ran, when it differs from `comment`. */
+  readonly earlierComment?: string;
 }
 
 /**

@@ -377,6 +377,44 @@ describe(RejectCardHandler.name, () => {
     });
   });
 
+  it('starts fresh again, never resuming, after a fresh session that could not start', async () => {
+    const app = fakeApp();
+    const card = chainInReview(app);
+    app.workspaces.failCommits = true;
+    await reject(app).execute(new RejectCardCommand(card.id, 'Fix finding 1'));
+    await settle();
+    const unstarted = app.store.get(card.id)?.tasks[0]?.sessionId;
+    app.workspaces.failCommits = false;
+
+    await reject(app).execute(new RejectCardCommand(card.id, 'Try again'));
+    await settle();
+
+    const spec = app.runner.started[0]?.spec;
+    expect(spec?.resume).toBe(false);
+    expect(spec?.sessionId).not.toBe(unstarted);
+    expect(spec?.prompt).toMatch(/# Sent back: a fresh session[\s\S]*### Done\nA[\s\S]*Fix finding 1[\s\S]*Try again/);
+    expect(app.store.events.filter((e) => e.type === 'task.reopened').at(-1)).toMatchObject({ fresh: 'later_work' });
+  });
+
+  it('starts fresh again after a fresh send-back stopped while it waited for a slot', async () => {
+    const app = fakeApp();
+    const card = chainInReview(app);
+    app.log.usage = { fiveHourUtilization: 0.9, fiveHourResetsAt: '2099-01-01T00:00:00.000Z' };
+    await reject(app).execute(new RejectCardCommand(card.id, 'Fix finding 1'));
+    expect(app.store.get(card.id)?.tasks[0]).toMatchObject({ status: 'paused', heldStart: { kind: 'fresh' } });
+    await new KillTaskHandler(app.cards, app.runner, app.scheduler).execute(new KillTaskCommand(card.id));
+    app.log.usage = undefined;
+
+    await reject(app).execute(new RejectCardCommand(card.id, 'Fix finding 1'));
+    await settle();
+
+    const spec = app.runner.started[0]?.spec;
+    expect(spec?.resume).toBe(false);
+    expect(spec?.prompt).toContain('# Sent back: a fresh session');
+    // The same comment twice is said once.
+    expect(spec?.prompt).not.toContain('An earlier send-back comment');
+  });
+
   it('refuses an empty comment and starts nothing', async () => {
     const app = fakeApp();
     const card = cardInReview(app);

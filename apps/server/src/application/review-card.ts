@@ -28,7 +28,7 @@ import { askAgentToFix } from '../domain/fix.js';
 import { buildFixPrompt, buildRejectionPrompt, buildSendBackNote } from '../domain/task-prompt.js';
 import { Attachments } from './attachments.js';
 import { CardAccess } from './card-access.js';
-import { ChainPolicy } from './chain-policy.js';
+import { ChainPolicy, type FreshStart } from './chain-policy.js';
 import { toSummaryView } from './card-views.js';
 import { LessonDrafting } from './lesson-drafting.js';
 import { Publisher, type NewAttachment } from './ports.js';
@@ -278,7 +278,7 @@ export class RejectCardHandler implements ICommandHandler<RejectCardCommand, Car
     const rejected = rejectCard(card, command.comment, ctx, canChangeFiles);
     const rejection = fresh ? inFreshSession(rejected, fresh) : rejected;
     const { change, lines } = await this.extras.add(rejection, command, { target, ctx });
-    const sent = { comment: command.comment, lines, work: card.work.kind, fresh: fresh !== undefined };
+    const sent = { comment: command.comment, lines, work: card.work.kind, fresh };
     const running = this.scheduler.restart(change, startAfterRejection(target, sent));
     this.extras.draft(change);
     return toSummaryView(running);
@@ -291,17 +291,23 @@ export class RejectCardHandler implements ICommandHandler<RejectCardCommand, Car
  */
 function startAfterRejection(
   target: Task,
-  sent: { comment: string; lines: readonly string[]; work: CardWork['kind']; fresh: boolean },
+  sent: { comment: string; lines: readonly string[]; work: CardWork['kind']; fresh: FreshStart | undefined },
 ): HeldStart {
-  const { comment, lines } = sent;
+  const { comment, lines, fresh } = sent;
   if (neverStarted(target)) return { kind: 'launch', note: buildSendBackNote(comment, lines) };
-  if (sent.fresh) return { kind: 'fresh', brief: sendBackBrief(target, comment, lines) };
+  if (fresh) return { kind: 'fresh', brief: sendBackBrief(fresh, comment, lines) };
   return { kind: 'resume', prompt: buildRejectionPrompt(comment, sent.work, lines) };
 }
 
-/** What a fresh session is told of the task's earlier work: its last handoff note. */
-function sendBackBrief(target: Task, comment: string, attached: readonly string[]): SendBackBrief {
-  return { comment, attached: [...attached], handoffNote: target.handoffNote };
+/** What a fresh session is told of the task's earlier work: its last handoff note, and a comment it never got. */
+function sendBackBrief(fresh: FreshStart, comment: string, attached: readonly string[]): SendBackBrief {
+  const { handoffNote, earlierComment } = fresh;
+  return {
+    comment,
+    attached: [...attached],
+    handoffNote,
+    ...(earlierComment === undefined || earlierComment === comment ? {} : { earlierComment }),
+  };
 }
 
 /**

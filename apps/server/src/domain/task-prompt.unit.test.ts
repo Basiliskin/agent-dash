@@ -165,6 +165,18 @@ describe('buildFreshSendBackNote', () => {
     expect(note).toContain('never push');
   });
 
+  it('keeps the comment of an earlier fresh send-back whose session never started', () => {
+    const note = buildFreshSendBackNote(
+      { comment: 'Try again', attached: [], earlierComment: ' Fix finding 1 ' },
+      [],
+      'repo',
+    );
+    expect(note).toContain(
+      '## An earlier send-back comment\n\nYour session for it never started, so it still stands:\n\nFix finding 1\n',
+    );
+    expect(note.indexOf('Fix finding 1')).toBeLessThan(note.indexOf('Try again'));
+  });
+
   it('says when nothing is committed yet', () => {
     const note = buildFreshSendBackNote({ comment: 'Go on', attached: [] }, [], 'repo');
     expect(note).toContain('## Commits on your branch\n\nNone yet.');

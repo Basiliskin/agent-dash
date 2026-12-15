@@ -22,9 +22,13 @@ interface SessionStart {
   readonly fromSendBack: boolean;
 }
 
+/** Every line of a task whose sessions the trace does not name (yet). */
+const WHOLE: SessionStart = { sessionId: 'all', at: '', fromSendBack: false };
+
 /**
  * The task's sessions in the order they began, each with the lines that arrived while it was the task's session:
  * from the first trace entry naming it to the first naming the next. Lines before any session began go to the first.
+ * Until the trace has loaded, or when it could not be read, every line is one session, so the lines still show.
  */
 export function taskSessions(
   trace: readonly TraceEntryView[],
@@ -32,10 +36,11 @@ export function taskSessions(
   taskId: string,
 ): TaskSession[] {
   const entries = trace.filter((e) => e.taskId === taskId && e.sessionId !== undefined);
-  const starts = entries.reduce<SessionStart[]>((found, e) => {
+  const named = entries.reduce<SessionStart[]>((found, e) => {
     if (e.sessionId === undefined || found.some((s) => s.sessionId === e.sessionId)) return found;
     return [...found, { sessionId: e.sessionId, at: e.at, fromSendBack: e.type === 'task.reopened' }];
   }, []);
+  const starts = named.length === 0 && lines.length > 0 ? [WHOLE] : named;
   return starts.map((start, i) => {
     const end = starts[i + 1]?.at;
     const own = lines.filter((l) => (i === 0 || l.at >= start.at) && (end === undefined || l.at < end));

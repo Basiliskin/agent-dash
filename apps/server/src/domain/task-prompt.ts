@@ -301,6 +301,16 @@ export function buildFreshSendBackNote(
     ...last,
     ...risks,
     ...(commits === undefined ? [] : commitLines(commits)),
+    ...(brief.earlierComment === undefined
+      ? []
+      : [
+          '## An earlier send-back comment',
+          '',
+          'Your session for it never started, so it still stands:',
+          '',
+          brief.earlierComment.trim(),
+          '',
+        ]),
     '## The send-back comment',
     '',
     brief.comment.trim(),

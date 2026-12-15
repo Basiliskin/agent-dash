@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import type { BoardEvent } from '@agent-board/events';
+import type { BoardEvent, TaskReopened } from '@agent-board/events';
 import type { Card, Task } from './card.js';
 import { BUILD, asked, finished, finishedChain, reviewCard, runningCard } from './fixtures.test.js';
-import { COSTLY_RUN_USD, SEND_BACKS_BEFORE_FRESH, freshSessionReason } from './send-back-session.js';
+import {
+  COSTLY_RUN_USD,
+  SEND_BACKS_BEFORE_FRESH,
+  freshSessionReason,
+  lastHandoffNote,
+  unstartedFresh,
+} from './send-back-session.js';
 
 function first(card: Card): Task {
   const task = card.tasks[0];
@@ -10,7 +16,7 @@ function first(card: Card): Task {
   return task;
 }
 
-function reopened(task: Task, sessionId: string, fresh?: 'later_work'): BoardEvent {
+function reopened(task: Task, sessionId: string, fresh?: 'later_work'): TaskReopened {
   return {
     id: `e-${sessionId}`,
     type: 'task.reopened',
@@ -61,5 +67,43 @@ describe('freshSessionReason', () => {
     const card = reviewCard('no note');
     expect(first(card).status).toBe('failed');
     expect(freshSessionReason(card, first(card), { history: [], lastRunCostUsd: 50 })).toBeUndefined();
+  });
+});
+
+describe('unstartedFresh', () => {
+  const card = reviewCard('no note');
+  const task = { ...first(card), sessionId: 'fresh-1' };
+  const sentFresh = reopened(task, 'fresh-1', 'later_work');
+
+  it('finds the fresh send-back whose session never printed a line', () => {
+    expect(unstartedFresh([sentFresh], [], task)).toBe(sentFresh);
+    expect(unstartedFresh([sentFresh], [{ taskId: 'other', at: '2026-11-13T11:00:00.000Z' }], task)).toBe(sentFresh);
+    expect(freshSessionReason(card, task, { history: [], unstarted: sentFresh })).toBe('later_work');
+  });
+
+  it('finds none once the session printed, or when the session came from no fresh send-back', () => {
+    expect(unstartedFresh([sentFresh], [{ taskId: task.id, at: sentFresh.at }], task)).toBeUndefined();
+    expect(unstartedFresh([reopened(task, 'fresh-1')], [], task)).toBeUndefined();
+    expect(unstartedFresh([reopened(task, 'older', 'later_work')], [], task)).toBeUndefined();
+  });
+});
+
+describe('lastHandoffNote', () => {
+  it('is the note the task last finished with, from its history', () => {
+    const note = { done: 'A', found: 'B', left: 'C', risks: 'D' };
+    const finishedEvent: BoardEvent = {
+      id: 'f',
+      type: 'task.finished',
+      at: '2026-11-13T10:00:00.000Z',
+      cardId: 'c',
+      actor: { kind: 'server' },
+      taskId: 't',
+      agent: 'builder',
+      from: 'running',
+      to: 'done',
+      handoffNote: note,
+    };
+    expect(lastHandoffNote([finishedEvent], 't')).toEqual(note);
+    expect(lastHandoffNote([finishedEvent], 'other')).toBeUndefined();
   });
 });
