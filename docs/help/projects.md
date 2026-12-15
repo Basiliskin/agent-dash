@@ -33,6 +33,14 @@ Each project has a colour. Its cards on the Board take a light tint of it with a
 
 Projects are archived, never deleted, so the cards that worked in them keep their history.
 
+## One card at a time
+
+Some projects should have only one card worked on at once, so two agents never change the same code side by side. Tick **Run one card at a time** under **Cards at once** for that project. It saves at once.
+
+While one of its cards is running, its other cards wait in **Ready** with a **Project busy** chip, and the **Fleet** says each waits for its project's running card. Other projects' cards behind them still take the free slots. When the running card stops (for your review, a question or a failure), the project's next card in Ready starts.
+
+Only a card with a task running holds the project. A paused card does not, nor does a card in **Needs review** or **To merge**, so two of its pull requests can be open at once. A card you answer, send back or update from main waits for the project like a Ready card does. Clearing the tick starts the waiting cards at once, as slots allow.
+
 ## Tool servers for one project
 
 Some tool servers are meant for one project only, such as a database. Those are off until you tick them on in the project's **Tool servers** section. Every other tool server is on for every card whose agent uses it. See [Agents and templates](agents.md).

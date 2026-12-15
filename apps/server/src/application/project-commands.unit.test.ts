@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { fakeApp } from './fakes.test.js';
+import { createCard, moveCardToReady } from '../domain/card.js';
+import { fakeApp, settle } from './fakes.test.js';
 import {
   ArchiveProjectCommand,
   ArchiveProjectHandler,
@@ -13,6 +14,8 @@ import {
   SetProjectColorHandler,
   SetProjectIssuesCommand,
   SetProjectIssuesHandler,
+  SetProjectOneAtATimeCommand,
+  SetProjectOneAtATimeHandler,
   SetProjectToolServersCommand,
   SetProjectToolServersHandler,
   GetToolServersHandler,
@@ -40,6 +43,7 @@ describe('project commands', () => {
       toolchains: [],
       buildPerTask: false,
       review: { steps: [], strictness: 'normal' },
+      oneAtATime: false,
       cards: 0,
       openCards: 0,
     });
@@ -51,6 +55,27 @@ describe('project commands', () => {
     expect(archived.archived).toBe(true);
     expect(new GetProjectsQuery()).toBeInstanceOf(GetProjectsQuery);
     expect(await new GetProjectsHandler(app.projects).execute()).toEqual([archived]);
+  });
+
+  it('turns one card at a time on, and off again starts the card it held back', async () => {
+    const app = fakeApp();
+    const made = await app.projects.create(SHOP);
+    const handler = new SetProjectOneAtATimeHandler(app.projects, app.scheduler);
+    expect((await handler.execute(new SetProjectOneAtATimeCommand(made.id, true))).oneAtATime).toBe(true);
+    const { cards } = app;
+    const work = { kind: 'repo', repoPath: '/code/shop' } as const;
+    const tasks = [{ agent: 'builder', title: 'Build' }];
+    const ids = ['A', 'B'].map((title) => {
+      const card = cards.save(createCard({ title, goal: 'G', work, tasks, projectId: made.id }, cards.context()));
+      return cards.save(moveCardToReady(card, cards.context())).id;
+    });
+    app.scheduler.fill();
+    await settle();
+    expect(ids.map((id) => app.store.get(id)?.column)).toEqual(['running', 'ready']);
+
+    expect((await handler.execute(new SetProjectOneAtATimeCommand(made.id, false))).oneAtATime).toBe(false);
+    await settle();
+    expect(ids.map((id) => app.store.get(id)?.column)).toEqual(['running', 'running']);
   });
 
   it('sets a project’s issue sync, refusing a chain that is neither a template nor an agent', async () => {

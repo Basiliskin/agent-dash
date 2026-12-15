@@ -109,6 +109,16 @@ describe(ProjectsController.name, () => {
     expect((await json<ProjectView>(back)).color).toBeUndefined();
   });
 
+  it('turns one card at a time on and off, refusing a body without true or false', async () => {
+    const project = await json<ProjectView>(await send('POST', '/projects', { name: 'solo', folder: makeTestRepo() }));
+    expect(project.oneAtATime).toBe(false);
+    const on = await send('PUT', `/projects/${project.id}/one-at-a-time`, { oneAtATime: true });
+    expect((await json<ProjectView>(on)).oneAtATime).toBe(true);
+    expect((await send('PUT', `/projects/${project.id}/one-at-a-time`, { oneAtATime: true })).status).toBe(409);
+    expect((await send('PUT', `/projects/${project.id}/one-at-a-time`, { oneAtATime: 'yes' })).status).toBe(400);
+    expect((await send('PUT', '/projects/missing/one-at-a-time', { oneAtATime: true })).status).toBe(404);
+  });
+
   it('answers 404 for an unknown project, and 400 for a project and a repo path together', async () => {
     expect((await send('POST', '/projects/missing/archive')).status).toBe(404);
     const both = await send('POST', '/cards', { title: 'T', goal: 'G', projectId: 'p', repoPath: '/r' });

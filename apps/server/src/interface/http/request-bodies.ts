@@ -206,6 +206,13 @@ export function parseProjectColorBody(body: unknown): string | undefined {
   return color;
 }
 
+/** Checks the body of `PUT /projects/:id/one-at-a-time`: `{ oneAtATime }`, true or false. */
+export function parseProjectOneAtATimeBody(body: unknown): boolean {
+  const { oneAtATime } = asObject(body);
+  if (typeof oneAtATime !== 'boolean') throw new BadRequestException('oneAtATime must be true or false');
+  return oneAtATime;
+}
+
 /** Checks the body of `POST /cards/:id/reject`: the comment for the agent, and whether to ask for a lesson. */
 /** A webhook's card as the Schedules page sends it; the domain trims it and checks what a card needs. */
 export function parseTriggerBody(body: unknown): TriggerFields {

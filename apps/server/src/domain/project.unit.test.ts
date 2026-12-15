@@ -9,6 +9,7 @@ import {
   editProject,
   projectFields,
   setProjectColor,
+  setProjectOneAtATime,
   setProjectIssues,
   setProjectReview,
   setProjectToolServers,
@@ -43,6 +44,7 @@ describe('createProject', () => {
       toolchains: [],
       buildPerTask: false,
       review: { steps: [], strictness: 'normal' },
+      oneAtATime: false,
     });
     expect(DEFAULT_ISSUE_SETTINGS).toEqual({ on: true, chain: 'build' });
     expect(event).toEqual({
@@ -235,5 +237,18 @@ describe('setProjectColor', () => {
     expect(back.project).toEqual(project);
     expect(back.event).toMatchObject({ type: 'project.color_set', color: null });
     expect(() => setProjectColor(project, undefined, laterContext())).toThrow('The project already has that colour');
+  });
+});
+
+describe('setProjectOneAtATime', () => {
+  it('turns one card at a time on and off, and refuses a change to what it already is', () => {
+    const { project } = createProject(FIELDS, context());
+    expect(project.oneAtATime).toBe(false);
+    const { project: solo, event } = setProjectOneAtATime(project, true, laterContext());
+    expect(solo.oneAtATime).toBe(true);
+    expect(event).toMatchObject({ type: 'project.one_at_a_time_set', actor: { kind: 'user' }, oneAtATime: true });
+    expect(() => setProjectOneAtATime(solo, true, laterContext())).toThrow('already runs one card at a time');
+    expect(setProjectOneAtATime(solo, false, laterContext()).project).toEqual(project);
+    expect(() => setProjectOneAtATime(project, false, laterContext())).toThrow('The project has no such limit');
   });
 });

@@ -9,6 +9,7 @@ import {
   GetProjectsQuery,
   SetProjectColorCommand,
   SetProjectIssuesCommand,
+  SetProjectOneAtATimeCommand,
   SetProjectToolServersCommand,
   SetProjectReviewCommand,
   SetProjectToolchainsCommand,
@@ -19,6 +20,7 @@ import {
   parseProjectBody,
   parseProjectColorBody,
   parseProjectIssuesBody,
+  parseProjectOneAtATimeBody,
   parseProjectToolServersBody,
   parseProjectReviewBody,
   parseProjectToolchainsBody,
@@ -100,6 +102,12 @@ export class ProjectsController {
   @Put(':id/color')
   setColor(@Param('id') id: string, @Body() body: unknown): Promise<ProjectView> {
     return this.commands.execute(new SetProjectColorCommand(id, parseProjectColorBody(body)));
+  }
+
+  /** Turns "Run one card at a time" on or off, `{ oneAtATime: true }`; a card it no longer holds back starts at once. */
+  @Put(':id/one-at-a-time')
+  setOneAtATime(@Param('id') id: string, @Body() body: unknown): Promise<ProjectView> {
+    return this.commands.execute(new SetProjectOneAtATimeCommand(id, parseProjectOneAtATimeBody(body)));
   }
 
   /** The project's local `task/*` branches, each with whether it is safe to delete; refused for an archived project. */

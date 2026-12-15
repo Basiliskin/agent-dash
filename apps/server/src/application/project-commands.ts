@@ -14,6 +14,7 @@ import { ToolchainCatalog } from './toolchain-ports.js';
 import { toolchainViews } from './toolchains.js';
 import { ToolServerCatalog } from './tool-server-ports.js';
 import { Projects } from './projects.js';
+import { TaskScheduler } from './task-scheduler.js';
 import { toolServerViews } from './tool-servers.js';
 
 /** The user makes a project: a name, a description for the agents, and the repo's folder. */
@@ -74,6 +75,14 @@ export class SetProjectColorCommand {
   constructor(
     readonly projectId: ProjectId,
     readonly color: string | undefined,
+  ) {}
+}
+
+/** The user turns "Run one card at a time" on or off for a project. */
+export class SetProjectOneAtATimeCommand {
+  constructor(
+    readonly projectId: ProjectId,
+    readonly oneAtATime: boolean,
   ) {}
 }
 
@@ -179,6 +188,21 @@ export class SetProjectColorHandler implements ICommandHandler<SetProjectColorCo
 
   execute(command: SetProjectColorCommand): Promise<ProjectView> {
     return Promise.resolve(this.projects.view(this.projects.setColor(command.projectId, command.color)));
+  }
+}
+
+@CommandHandler(SetProjectOneAtATimeCommand)
+export class SetProjectOneAtATimeHandler implements ICommandHandler<SetProjectOneAtATimeCommand, ProjectView> {
+  constructor(
+    private readonly projects: Projects,
+    private readonly scheduler: TaskScheduler,
+  ) {}
+
+  /** Starts at once whatever the limit no longer holds back. */
+  execute(command: SetProjectOneAtATimeCommand): Promise<ProjectView> {
+    const project = this.projects.setOneAtATime(command.projectId, command.oneAtATime);
+    this.scheduler.fill();
+    return Promise.resolve(this.projects.view(project));
   }
 }
 

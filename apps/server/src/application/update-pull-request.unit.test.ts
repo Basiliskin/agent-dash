@@ -230,6 +230,28 @@ describe(UpdatePullRequestHandler.name, () => {
     expect(app.runner.stopped).toEqual([]);
   });
 
+  it('is held, bumping nobody, while another card of its one-at-a-time project runs', async () => {
+    const app = fakeApp();
+    const project = await app.projects.create({ name: 'solo', description: '', folder: '/repo' });
+    app.projects.setOneAtATime(project.id, true);
+    const approved = await approvedCard(app);
+    const card = app.cards.save({ card: { ...approved, projectId: project.id }, events: [] });
+    const { cards } = app;
+    const work = { kind: 'repo', repoPath: '/repo' } as const;
+    const other = cards.save(
+      createCard({ title: 'Other', goal: 'G', work, tasks: BUILD, projectId: project.id }, cards.context()),
+    );
+    cards.save(moveCardToReady(other, cards.context()));
+    app.scheduler.fill();
+    await settle();
+    app.publisher.updateOutcome = 'conflicts';
+
+    await update(app).execute(new UpdatePullRequestCommand(card.id));
+
+    expect(app.cards.load(card.id).tasks[2]).toMatchObject({ status: 'paused', heldStart: { kind: 'launch' } });
+    expect(app.runner.stopped).toEqual([]);
+  });
+
   it('records nothing when git or GitHub fails', async () => {
     const app = fakeApp();
     const card = await approvedCard(app);

@@ -104,7 +104,7 @@ import { ChainPicker, NewCards } from './new-cards.js';
 import { ScheduleRunner } from './schedule-runner.js';
 import { IssueSync, IssueSyncSettings } from './issue-sync.js';
 import { IssueSources } from './project-issues.js';
-import { SchedulingSettings, TaskScheduler } from './task-scheduler.js';
+import { SchedulingRules, SchedulingSettings, TaskScheduler } from './task-scheduler.js';
 import { TicketCards } from './ticket-cards.js';
 import { TaskSession } from './task-session.js';
 import { StuckSettings, TaskWatch } from './task-watch.js';
@@ -822,7 +822,12 @@ export function fakeApp(): FakeApp {
     ports,
   );
   const launcher = new TaskLauncher(policy, briefs, runner, session);
-  const scheduler = new TaskScheduler(cards, log, launcher, new SchedulingSettings(2, 0.8));
+  const scheduler = new TaskScheduler(
+    cards,
+    log,
+    launcher,
+    new SchedulingRules(new SchedulingSettings(2, 0.8), projectStore),
+  );
   const watch = new TaskWatch(cards, log, new StuckSettings(5, 3), cost);
   const drafter = new FakeDrafter();
   const drafting = new LessonDrafting(cards, store, agents, drafter);

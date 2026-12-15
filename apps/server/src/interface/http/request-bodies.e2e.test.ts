@@ -18,6 +18,7 @@ import {
   parseProjectReviewBody,
   parseProjectToolchainsBody,
   parseProjectColorBody,
+  parseProjectOneAtATimeBody,
   parseRejectCardBody,
   parseScheduleBody,
   parseTriggerBody,
@@ -220,6 +221,14 @@ describe('parseAnswersBody', () => {
     for (const body of [{}, { answers: [] }, { answers: 'No' }, { answers: ['No', 3] }, null]) {
       expect(() => parseAnswersBody(body)).toThrow(BadRequestException);
     }
+  });
+});
+
+describe('parseProjectOneAtATimeBody', () => {
+  it('takes true or false', () => {
+    expect(parseProjectOneAtATimeBody({ oneAtATime: true })).toBe(true);
+    expect(parseProjectOneAtATimeBody({ oneAtATime: false })).toBe(false);
+    expect(() => parseProjectOneAtATimeBody({})).toThrow('oneAtATime must be true or false');
   });
 });
 
