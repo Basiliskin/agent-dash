@@ -33,6 +33,13 @@ describe(lastKnownStart.name, () => {
     addGitHubLikeOrigin(repo);
     expect(await lastKnownStart(repo)).toBe('origin/main');
   });
+
+  it('is the commit the repo is on when its checkout is detached and it has no origin', async () => {
+    const repo = makeTestRepo();
+    const head = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repo }).toString().trim();
+    execFileSync('git', ['checkout', '-q', '--detach'], { cwd: repo });
+    expect(await lastKnownStart(repo)).toBe(head);
+  });
 });
 
 describe(lastLines.name, () => {

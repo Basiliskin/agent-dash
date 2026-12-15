@@ -42,10 +42,12 @@ export async function freshStart(repoPath: string): Promise<string> {
 
 /**
  * Where a chain's first task started from, without fetching: origin's default branch as last fetched, or the repo's
- * current branch when it has no origin, or none that git knows.
+ * current branch when it has no origin, or none that git knows; the commit the repo's checkout is on when it is on no
+ * branch, since "HEAD" in a task's worktree would name the task's own last commit.
  */
 export async function lastKnownStart(repoPath: string): Promise<string> {
   const branch = await defaultBranch(repoPath);
+  if (branch === '') return git(repoPath, ['rev-parse', 'HEAD']);
   const remote = `refs/remotes/origin/${branch}`;
   const known = await git(repoPath, ['rev-parse', '--verify', '--quiet', remote]).then(
     () => true,
