@@ -1,4 +1,4 @@
-import type { CardId, TaskStatus } from '@agent-board/events';
+import type { CardId, FreshSessionReason, TaskStatus } from '@agent-board/events';
 import type { BoardEvent } from '@agent-board/events';
 import {
   DomainError,
@@ -141,10 +141,17 @@ export function approveCard(
   };
 }
 
+/** A fresh session a send-back starts its task in, and why. */
+export interface FreshSession {
+  readonly sessionId: string;
+  readonly reason: FreshSessionReason;
+}
+
 /**
- * Needs review → Running. The comment goes to one task, which continues its own session with it: the task
- * that proposed plan edits (they are dropped), a task that failed, or else the last task whose agent can
- * change files. Tasks after it that already ran go back to pending and run again once it finishes.
+ * Needs review → Running. The comment goes to one task, which continues its own session with it (see
+ * `inFreshSession` for a new one): the task that proposed plan edits (they are dropped), a task that failed, or
+ * else the last task whose agent can change files. Tasks after it that already ran go back to pending and run again
+ * once it finishes.
  */
 export function rejectCard(
   card: Card,
@@ -185,6 +192,28 @@ export function rejectCard(
       },
       ...rerun.map((t) => requeued(card, t, rejectionEventId, ctx)),
     ],
+  };
+}
+
+/**
+ * The rejection with its reopened task in a fresh session in the same workspace: the task takes the new session, and
+ * its `task.reopened` event names it, why, and the session it left.
+ */
+export function inFreshSession(rejection: Change, fresh: FreshSession): Change {
+  const reopening = rejection.events.find((e) => e.type === 'task.reopened');
+  if (reopening?.type !== 'task.reopened') throw new DomainError('Only a rejection can start a fresh session');
+  const task = rejection.card.tasks.find((t) => t.id === reopening.taskId);
+  if (!task) throw new DomainError(`Task ${reopening.taskId} is not on card ${rejection.card.id}`);
+  const event = {
+    ...reopening,
+    sessionId: fresh.sessionId,
+    fresh: fresh.reason,
+    previousSessionId: reopening.sessionId,
+  };
+  return {
+    ...rejection,
+    card: { ...rejection.card, tasks: replaceTask(rejection.card.tasks, { ...task, sessionId: fresh.sessionId }) },
+    events: rejection.events.map((e) => (e === reopening ? event : e)),
   };
 }
 

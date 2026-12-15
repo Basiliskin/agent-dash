@@ -258,6 +258,28 @@ describe('GitWorkspaces starting a chain’s first task', () => {
   });
 });
 
+describe('GitWorkspaces listing a task’s commits', () => {
+  it('lists the commits on the task’s branch that its base lacks, newest first', async () => {
+    const { workspaces, spec } = planned(makeTestRepo());
+    await workspaces.prepare(spec);
+    expect(await workspaces.commits({ ...spec, base: 'main' })).toEqual([]);
+    commitFile(spec.worktreePath, 'one.txt');
+    commitFile(spec.worktreePath, 'two.txt');
+    const commits = await workspaces.commits({ ...spec, base: 'main' });
+    expect(commits.map((c) => c.replace(/^\w+ /, ''))).toEqual(['two.txt', 'one.txt']);
+    // With no origin, a first task's commits count from the repo's current branch.
+    expect(await workspaces.commits(spec)).toEqual(commits);
+  });
+
+  it('counts a first task’s commits from origin’s default branch when the repo has one', async () => {
+    const { repo } = repoBehindOrigin();
+    const { workspaces, spec } = planned(repo);
+    await workspaces.prepare(spec);
+    commitFile(spec.worktreePath, 'mine.txt');
+    expect((await workspaces.commits(spec)).map((c) => c.replace(/^\w+ /, ''))).toEqual(['mine.txt']);
+  });
+});
+
 function commitFile(dir: string, name: string): void {
   writeFileSync(join(dir, name), 'x');
   execFileSync('git', ['add', name], { cwd: dir });

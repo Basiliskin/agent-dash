@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { addGitHubLikeOrigin, makeTestRepo } from '../test-support/test-repo.test.js';
-import { defaultBranch, freshStart, git, hasOrigin, lastLines } from './git-base.js';
+import { defaultBranch, freshStart, git, hasOrigin, lastKnownStart, lastLines } from './git-base.js';
 
 describe(defaultBranch.name, () => {
   it("is origin's HEAD when set, else the current branch", async () => {
@@ -22,6 +22,15 @@ describe(git.name, () => {
     const repo = makeTestRepo();
     expect(await git(repo, ['branch', '--show-current'])).toBe('main');
     await expect(git(repo, ['rev-parse', 'no-such-ref'])).rejects.toThrow();
+  });
+});
+
+describe(lastKnownStart.name, () => {
+  it('is origin’s default branch as last fetched, else the repo’s current branch, without fetching', async () => {
+    const repo = makeTestRepo();
+    expect(await lastKnownStart(repo)).toBe('main');
+    addGitHubLikeOrigin(repo);
+    expect(await lastKnownStart(repo)).toBe('origin/main');
   });
 });
 

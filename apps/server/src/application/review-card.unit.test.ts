@@ -223,13 +223,13 @@ describe('approving a chain', () => {
 });
 
 describe('rejecting a chain', () => {
-  it('resumes the last task that can change files and requeues the tasks after it', async () => {
+  it('restarts the last task that can change files, fresh as the reviewer ran after it, and requeues it', async () => {
     const app = fakeApp();
     const card = chainInReview(app);
     await reject(app).execute(new RejectCardCommand(card.id, 'Handle errors'));
     await settle();
     expect(app.store.get(card.id)?.tasks.map((t) => t.status)).toEqual(['running', 'pending']);
-    expect(app.runner.started[0]?.spec).toMatchObject({ taskId: card.tasks[0]?.id, resume: true });
+    expect(app.runner.started[0]?.spec).toMatchObject({ taskId: card.tasks[0]?.id, resume: false });
   });
 
   it('goes back to the last task when the agents cannot be read', async () => {
@@ -264,6 +264,7 @@ describe(RejectCardHandler.name, () => {
     const card = cardInReview(app);
 
     const view = await reject(app).execute(new RejectCardCommand(card.id, 'Use other words'));
+    await settle();
 
     expect(view.column).toBe('running');
     expect(app.store.events.slice(-2).map((e) => e.type)).toEqual(['card.rejected', 'task.reopened']);
@@ -315,6 +316,65 @@ describe(RejectCardHandler.name, () => {
     );
     expect(app.store.get(card.id)?.column).toBe('needs_review');
     expect(app.runner.started).toHaveLength(0);
+  });
+
+  it('starts the builder in a fresh session in its own worktree when the reviewer ran after it', async () => {
+    const app = fakeApp();
+    const card = chainInReview(app);
+    const builder = card.tasks[0];
+    const prepared = app.workspaces.prepared.length;
+    app.workspaces.branchCommits = ['abc1234 Add the button'];
+
+    await reject(app).execute(new RejectCardCommand(card.id, 'Fix finding 1: the button is unlabelled'));
+    await settle();
+
+    const sessionId = app.store.get(card.id)?.tasks[0]?.sessionId;
+    expect(sessionId).not.toBe('session-1');
+    expect(app.store.events.find((e) => e.type === 'task.reopened')).toMatchObject({
+      sessionId,
+      fresh: 'later_work',
+      previousSessionId: 'session-1',
+    });
+    const spec = app.runner.started[0]?.spec;
+    expect(spec).toMatchObject({ sessionId, resume: false, worktreePath: builder?.worktreePath });
+    expect(spec?.prompt).toMatch(/# Card: T[\s\S]*# Sent back: a fresh session[\s\S]*- abc1234 Add the button/);
+    expect(spec?.prompt).toContain('Fix finding 1: the button is unlabelled');
+    expect(app.workspaces.prepared).toHaveLength(prepared);
+    // The builder was the chain's first task, so its commits are counted from the default branch.
+    expect(app.workspaces.commitBases).toEqual([undefined]);
+  });
+
+  it('starts a fresh session when the task’s last run cost a lot, and resumes after a cheap one', async () => {
+    const app = fakeApp();
+    const card = cardInReview(app);
+    const taskId = card.tasks[0]?.id ?? '';
+    app.log.append({
+      cardId: card.id,
+      taskId,
+      at: 'now',
+      raw: '',
+      summaries: [{ kind: 'result', text: 'x', costUsd: 3.5 }],
+    });
+
+    await reject(app).execute(new RejectCardCommand(card.id, 'Again'));
+    await settle();
+
+    expect(app.store.events.find((e) => e.type === 'task.reopened')).toMatchObject({ fresh: 'costly_run' });
+    expect(app.runner.started[0]?.spec.prompt).toContain('### Done\nA');
+  });
+
+  it('fails the task when its fresh session cannot start', async () => {
+    const app = fakeApp();
+    const card = chainInReview(app);
+    app.workspaces.failCommits = true;
+
+    await reject(app).execute(new RejectCardCommand(card.id, 'Fix it'));
+    await settle();
+
+    expect(app.runner.started).toEqual([]);
+    expect(app.store.get(card.id)?.tasks[0]?.failure).toMatchObject({
+      message: expect.stringContaining("Could not start the task's fresh session") as unknown,
+    });
   });
 
   it('refuses an empty comment and starts nothing', async () => {

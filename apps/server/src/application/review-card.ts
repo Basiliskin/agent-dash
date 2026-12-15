@@ -1,7 +1,7 @@
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import type { CardId, CardSummaryView, CardWork, CheckpointRecord } from '@agent-board/events';
 import { Injectable } from '@nestjs/common';
-import type { Card, Change, EventContext, HeldStart, Task } from '../domain/card.js';
+import type { Card, Change, EventContext, HeldStart, SendBackBrief, Task } from '../domain/card.js';
 import type { ProjectChange } from '../domain/project.js';
 import { DomainError } from '../domain/card.js';
 import {
@@ -15,6 +15,7 @@ import {
   approveCard,
   branchOf,
   continueChain,
+  inFreshSession,
   pullRequestText,
   rejectCard,
   rejectionTarget,
@@ -273,23 +274,34 @@ export class RejectCardHandler implements ICommandHandler<RejectCardCommand, Car
     this.chain.requireCostRoom(card);
     const ctx = this.cards.context();
     const target = rejectionTarget(card, canChangeFiles);
-    const rejection = rejectCard(card, command.comment, ctx, canChangeFiles);
+    const fresh = this.chain.freshSession(card, target);
+    const rejected = rejectCard(card, command.comment, ctx, canChangeFiles);
+    const rejection = fresh ? inFreshSession(rejected, fresh) : rejected;
     const { change, lines } = await this.extras.add(rejection, command, { target, ctx });
-    const running = this.scheduler.restart(change, startAfterRejection(target, command.comment, card.work.kind, lines));
+    const sent = { comment: command.comment, lines, work: card.work.kind, fresh: fresh !== undefined };
+    const running = this.scheduler.restart(change, startAfterRejection(target, sent));
     this.extras.draft(change);
     return toSummaryView(running);
   }
 }
 
-/** A rejected task continues its own session with the comment, or starts fresh if it was stopped before it began. */
+/**
+ * How a rejected task starts again: in its own session with the comment; in a fresh one in the same workspace with a
+ * brief, when `fresh`; or as a new task if it was stopped before it began.
+ */
 function startAfterRejection(
   target: Task,
-  comment: string,
-  work: CardWork['kind'],
-  lines: readonly string[],
+  sent: { comment: string; lines: readonly string[]; work: CardWork['kind']; fresh: boolean },
 ): HeldStart {
+  const { comment, lines } = sent;
   if (neverStarted(target)) return { kind: 'launch', note: buildSendBackNote(comment, lines) };
-  return { kind: 'resume', prompt: buildRejectionPrompt(comment, work, lines) };
+  if (sent.fresh) return { kind: 'fresh', brief: sendBackBrief(target, comment, lines) };
+  return { kind: 'resume', prompt: buildRejectionPrompt(comment, sent.work, lines) };
+}
+
+/** What a fresh session is told of the task's earlier work: its last handoff note. */
+function sendBackBrief(target: Task, comment: string, attached: readonly string[]): SendBackBrief {
+  return { comment, attached: [...attached], handoffNote: target.handoffNote };
 }
 
 /**

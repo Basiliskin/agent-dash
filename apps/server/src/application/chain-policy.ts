@@ -1,8 +1,10 @@
 import { Injectable } from '@nestjs/common';
+import type { TaskId } from '@agent-board/events';
 import type { Card, Task, Workspace } from '../domain/card.js';
 import type { ChainRules } from '../domain/chain.js';
 import { cardSpendUsd, costLimitOf, requireCostRoom } from '../domain/cost.js';
-import type { WorkedTask } from '../domain/review.js';
+import type { FreshSession, WorkedTask } from '../domain/review.js';
+import { freshSessionReason } from '../domain/send-back-session.js';
 import { CardAccess } from './card-access.js';
 import { AgentCatalog, SessionLog, TemplateCatalog, type AgentProfile } from './ports.js';
 import type { InstallStep } from './toolchain-ports.js';
@@ -32,6 +34,11 @@ export class CardCost {
   /** Refuses another session on a card whose sessions already cost more than its limit. */
   requireRoom(card: Card): void {
     requireCostRoom(card.id, cardSpendUsd(this.log.listForCard(card.id)), this.limitFor(card));
+  }
+
+  /** What the task's last session run cost, as its `result` said; nothing when none said. */
+  lastRunUsd(taskId: TaskId): number | undefined {
+    return this.log.lastResult(taskId)?.costUsd;
   }
 }
 
@@ -91,6 +98,22 @@ export class ChainPolicy {
   /** Creates the task's worktree, or makes sure a general card's folder is there; resolves to notes on its setup. */
   prepare(card: Card, task: WorkedTask, installs: readonly InstallStep[] = []): Promise<string[]> {
     return this.places.prepare(card, task, installs);
+  }
+
+  /**
+   * The fresh session a send-back to `task` starts it in, with why; nothing when it resumes its own session (see
+   * `freshSessionReason`).
+   */
+  freshSession(card: Card, task: Task): FreshSession | undefined {
+    const lastRunCostUsd = this.cost.lastRunUsd(task.id);
+    const facts = { history: this.cards.history(card.id), ...(lastRunCostUsd === undefined ? {} : { lastRunCostUsd }) };
+    const reason = freshSessionReason(card, task, facts);
+    return reason === undefined ? undefined : { reason, sessionId: this.cards.newId() };
+  }
+
+  /** The commits the task made on its branch, newest first, one line each; nothing for general work. */
+  commits(card: Card, task: WorkedTask): Promise<string[] | undefined> {
+    return this.places.commits(card, task);
   }
 
   /**

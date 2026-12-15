@@ -6,7 +6,7 @@ import { promisify } from 'node:util';
 import type { TaskId } from '@agent-board/events';
 import { Workspaces, type WorktreeSpec } from '../application/ports.js';
 import type { InstallStep } from '../application/toolchain-ports.js';
-import { freshStart } from './git-base.js';
+import { freshStart, git, lastKnownStart } from './git-base.js';
 import { withoutSecrets, type SecretVariables } from './secret-variables.js';
 import { withoutPasswordHash } from '../domain/remote-access.js';
 
@@ -130,6 +130,12 @@ export class GitWorkspaces extends Workspaces {
 
   async remove(spec: WorktreeSpec): Promise<void> {
     await run('git', ['-C', spec.repoPath, 'worktree', 'remove', '--force', spec.worktreePath]);
+  }
+
+  async commits(input: { repoPath: string; worktreePath: string; base?: string }): Promise<string[]> {
+    const base = input.base ?? (await lastKnownStart(input.repoPath));
+    const log = await git(input.worktreePath, ['log', '--no-decorate', '--format=%h %s', `${base}..HEAD`]);
+    return log === '' ? [] : log.split('\n');
   }
 
   async hasMerged(worktreePath: string, ref: string): Promise<boolean> {

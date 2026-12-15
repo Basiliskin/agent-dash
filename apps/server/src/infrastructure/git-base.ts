@@ -39,6 +39,20 @@ export async function freshStart(repoPath: string): Promise<string> {
   return known ? `origin/${base}` : 'HEAD';
 }
 
+/**
+ * Where a chain's first task started from, without fetching: origin's default branch as last fetched, or the repo's
+ * current branch when it has no origin, or none that git knows.
+ */
+export async function lastKnownStart(repoPath: string): Promise<string> {
+  const branch = await defaultBranch(repoPath);
+  const remote = `refs/remotes/origin/${branch}`;
+  const known = await git(repoPath, ['rev-parse', '--verify', '--quiet', remote]).then(
+    () => true,
+    () => false,
+  );
+  return known ? `origin/${branch}` : branch;
+}
+
 /** Terminal colour codes, which hooks and git write around their output. */
 const COLOUR_CODES = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, 'g');
 

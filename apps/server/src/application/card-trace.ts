@@ -17,6 +17,7 @@ import type { Card } from '../domain/card.js';
 import { describePlanEdit } from '../domain/plan.js';
 import { approvedLine, proposedCardsLine, ticketMadeBy } from './ticket-views.js';
 import { describeFailure } from './failure-text.js';
+import { describeSessionGoingOn, goesOn } from './session-trace.js';
 
 export { describeFailure } from './failure-text.js';
 
@@ -38,7 +39,8 @@ export function cardTrace(
 function eventEntry(card: Card, event: BoardEvent): TraceEntryView {
   const task = 'taskId' in event ? { taskId: event.taskId, agent: agentOf(card, event.taskId) } : {};
   const attachments = 'attachments' in event ? { attachments: event.attachments } : {};
-  return { at: event.at, type: event.type, text: describeEvent(card, event), ...task, ...attachments };
+  const session = 'sessionId' in event ? { sessionId: event.sessionId } : {};
+  return { at: event.at, type: event.type, text: describeEvent(card, event), ...task, ...attachments, ...session };
 }
 
 function resultEntry(card: Card, line: SessionLineView): TraceEntryView {
@@ -301,7 +303,6 @@ const PLAIN_TASK = {
   'task.held': 'Waits for a slot, or for plan usage to drop',
   'task.bumped': 'Paused to give its slot to a conflict task from To merge; resumes first',
   'task.killed': 'Stopped by you',
-  'task.reopened': 'Reopened with the review comment',
   'task.requeued': 'Will run again after the rework',
   'task.cancelled': 'Cancelled by an approved plan edit',
 } as const;
@@ -316,7 +317,7 @@ function describeTaskEvent(event: Exclude<TaskEvent, CheckpointEvent | { type: '
     return 'Cancelled: the card stopped at the checkpoint';
   }
   if (event.type === 'task.asked') return `Asked you: ${event.questions.map((q) => firstLine(q.text)).join(' · ')}`;
-  if (event.type === 'task.resumed') return describeResumed(event);
+  if (goesOn(event)) return describeSessionGoingOn(event);
   return PLAIN_TASK[event.type];
 }
 
@@ -326,15 +327,6 @@ function toolServersPicked(event: Extract<TaskEvent, { type: 'task.tool_servers_
   const skipped = event.skipped.map((s) => `; skipped ${s.name}: ${s.reason}`).join('');
   return `Tool servers: ${got}${skipped}`;
 }
-
-const RESUMED = {
-  paused: 'Resumed after the pause',
-  interrupted: 'Resumed after the restart',
-  asking: 'Went on with your answers',
-  launch: 'Started once a slot was free',
-  resume: 'Went on once a slot was free',
-} as const;
-const describeResumed = (e: Extract<TaskEvent, { type: 'task.resumed' }>): string => RESUMED[e.held ?? e.from];
 
 /** The first line of a handoff note's part, without its list marker; the whole part is on the task. */
 function firstLine(text: string): string {
