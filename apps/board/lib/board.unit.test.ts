@@ -208,6 +208,13 @@ describe('a card’s look', () => {
     expect(cardBadges(rulesCheck)).toEqual([{ text: 'Rule check 2 merged', tone: 'quiet' }]);
     const merged = tile('x', 'done', { pullRequestUrl: 'https://github.com/o/r/pull/1', pullRequestMerged: true });
     expect(cardBadges(merged)).toEqual([{ text: 'Merged', tone: 'quiet' }]);
+    const discarded = tile('x', 'done', {
+      chain: [
+        { taskId: 'b', agent: 'builder', status: 'failed', failure: 'stopped_by_user' },
+        { taskId: 'r', agent: 'reviewer', status: 'cancelled' },
+      ],
+    });
+    expect(cardBadges(discarded)).toEqual([{ text: 'Discarded', tone: 'quiet' }]);
     const ticket = tile('x', 'backlog', { origin: { kind: 'ticket', label: '2' }, waitsOn: ['Store', 'Load'] });
     expect(cardBadges(ticket)).toEqual([
       { text: 'Ticket 2', tone: 'quiet' },

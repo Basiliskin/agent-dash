@@ -126,12 +126,17 @@ export interface TaskRequeued extends TaskTransition<'task.requeued', 'done' | '
   rejectionEventId: EventId;
 }
 
-/** pending → cancelled. Only pending tasks are cancelled: by an approved `cancel_task` plan edit, or by Stop here. */
+/**
+ * pending → cancelled. Only pending tasks are cancelled: by an approved `cancel_task` plan edit, by Stop here, or by
+ * Discard.
+ */
 export interface TaskCancelled extends TaskTransition<'task.cancelled', 'pending', 'cancelled', UserActor> {
   /** The `cancel_task` edit's event; absent when the card was stopped at a checkpoint. */
   planEditEventId?: EventId;
   /** The `card.stopped_at_checkpoint` event, when that cancelled it. */
   stopEventId?: EventId;
+  /** The `card.discarded` event, when that cancelled it. */
+  discardEventId?: EventId;
 }
 
 /** A tool server an agent names that its session did not get, and why: "not on for this project". */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeFailure } from './failure-text.js';
+import { describeFailure, describeReviewReason } from './failure-text.js';
 
 describe('describeFailure', () => {
   it('says why a task failed, with the details each kind carries', () => {
@@ -9,5 +9,11 @@ describe('describeFailure', () => {
     expect(describeFailure({ kind: 'handoff_note_incomplete', missing: ['left'] })).toBe('the handoff note lacks left');
     expect(describeFailure({ kind: 'turn_limit', turns: 40, limit: 40 })).toBe('turn limit (40)');
     expect(describeFailure({ kind: 'merge_unfinished', base: 'main' })).toBe('origin/main is not merged and committed');
+  });
+});
+
+describe('describeReviewReason', () => {
+  it('says why a card stopped for review', () => {
+    expect(describeReviewReason({ kind: 'task_failed', taskId: 't' })).toBe('a task failed');
   });
 });

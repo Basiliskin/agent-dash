@@ -11,6 +11,7 @@ import {
   type Task,
   type Workspace,
 } from './card.js';
+import { cancelPending } from './discard.js';
 import { applyProposal, proposedChain } from './plan.js';
 
 /** What the user decided at a checkpoint, and where its work is kept. */
@@ -130,37 +131,22 @@ export function passCheckpoint(
  */
 export function stopAtCheckpoint(card: Card, decision: CheckpointDecision, ctx: EventContext): Change {
   const { task, passed } = decided(card, 'stop at', decision);
-  const pending = card.tasks.filter((t) => t.status === 'pending');
   const stopEventId = ctx.nextId();
-  const cancelled = pending.map((t): Task => ({ ...t, status: 'cancelled' }));
-  const events: BoardEvent[] = [
-    {
-      id: stopEventId,
-      type: 'card.stopped_at_checkpoint',
-      at: ctx.at,
-      cardId: card.id,
-      actor: USER,
-      from: 'needs_review',
-      to: 'done',
-      taskId: task.id,
-      ...passed,
-    },
-    ...pending.map((t): BoardEvent => ({
-      id: ctx.nextId(),
-      type: 'task.cancelled',
-      at: ctx.at,
-      cardId: card.id,
-      actor: USER,
-      taskId: t.id,
-      agent: t.agent,
-      from: 'pending',
-      to: 'cancelled',
-      stopEventId,
-    })),
-  ];
+  const stop: BoardEvent = {
+    id: stopEventId,
+    type: 'card.stopped_at_checkpoint',
+    at: ctx.at,
+    cardId: card.id,
+    actor: USER,
+    from: 'needs_review',
+    to: 'done',
+    taskId: task.id,
+    ...passed,
+  };
+  const cancelled = cancelPending(card, { stopEventId }, ctx);
   return {
-    card: { ...withoutProposal(card), column: 'done', tasks: [task, ...cancelled].reduce(replaceTask, card.tasks) },
-    events,
+    card: { ...withoutProposal(card), column: 'done', tasks: replaceTask(cancelled.tasks, task) },
+    events: [stop, ...cancelled.events],
   };
 }
 

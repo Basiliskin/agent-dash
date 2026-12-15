@@ -32,6 +32,7 @@ import { AnswerQuestionsCommand } from '../../application/answer-questions.js';
 import { ReadAttachmentQuery } from '../../application/attachments.js';
 import { ListCardFilesQuery, ReadCardFileQuery } from '../../application/card-files.js';
 import { ArchiveCardCommand, DeleteCardCommand, RestoreCardCommand } from '../../application/archive-card.js';
+import { DiscardCardCommand } from '../../application/discard-card.js';
 import { GetArchiveQuery, GetBoardQuery, GetCardQuery, GetCardTraceQuery } from '../../application/card-queries.js';
 import { KillTaskCommand, PauseTaskCommand, ResumeTaskCommand } from '../../application/control-task.js';
 import { CreateCardCommand } from '../../application/create-card.js';
@@ -212,6 +213,16 @@ export class CardsController {
   @HttpCode(200)
   stop(@Param('id') id: string, @Body() body: unknown): Promise<CardSummaryView> {
     return this.commands.execute(new StopAtCheckpointCommand(id, parseNoteBody(body) ?? '', parseAttachments(body)));
+  }
+
+  /**
+   * Discards a card whose task failed: the rest of its chain is cancelled, nothing is pushed, and it moves to Done.
+   * Its branches stay.
+   */
+  @Post(':id/discard')
+  @HttpCode(200)
+  discard(@Param('id') id: string): Promise<CardSummaryView> {
+    return this.commands.execute(new DiscardCardCommand(id));
   }
 
   /** Sends the card back to its agent, in the same session, with the user's comment. */

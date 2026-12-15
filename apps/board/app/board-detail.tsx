@@ -5,7 +5,7 @@ import { useEffect, useState, type ReactElement } from 'react';
 import type { CardDetailView, CardTileView } from '@agent-board/events';
 import { ago, cardTone, money, reviewLabel, taskNote } from '../lib/board';
 import { goalAttachments } from '../lib/attachments';
-import { columnLabel } from '../lib/board-columns';
+import { canDiscard, columnText } from '../lib/discard';
 import { controlActions, costRoom, lessonLabel, questionRound } from '../lib/card-detail';
 import { ActButton } from './act-button';
 import { AutoNote, AutoSwitch } from './auto-controls';
@@ -14,6 +14,7 @@ import { PullRequestActions } from './pull-request-actions';
 import { CheckpointDecision, TryOut } from './checkpoint-decision';
 import { CostLimit } from './cost-limit';
 import { EditCard } from './edit-card';
+import { DiscardButton } from './board-tile';
 import { FixButton } from './fix-button';
 import { QuestionRound } from './question-round';
 import { AttachmentList, useAttachmentDraft } from './attachments';
@@ -79,7 +80,7 @@ function DetailTop({ tile, onBack }: { readonly tile: CardTileView; readonly onB
           ← Board
         </button>
       )}
-      <span className={`chip${tone ? ` tone-${tone}` : ''}`}>{columnLabel(tile.column)}</span>
+      <span className={`chip${tone ? ` tone-${tone}` : ''}`}>{columnText(tile)}</span>
       <Link href={`/cards/${tile.id}`}>Open card ↗</Link>
     </div>
   );
@@ -207,6 +208,7 @@ function ReviewActions({
       <div className="row">
         <FixButton card={card} />
         <ApproveButton card={card} server={server} />
+        {canDiscard(card) && <DiscardButton card={card} server={server} />}
         <ActButton
           server={server}
           id={`reject:${card.id}`}
