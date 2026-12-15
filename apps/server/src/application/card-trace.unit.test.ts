@@ -931,6 +931,25 @@ describe('cardTrace', () => {
     ]);
   });
 
+  it('describes a discard and the tasks it cancelled', () => {
+    const events: BoardEvent[] = [
+      { ...base, at: '01', type: 'card.discarded', actor: user, from: 'needs_review', to: 'done', taskId: 'b' },
+      {
+        ...task('r', 'reviewer'),
+        at: '02',
+        type: 'task.cancelled',
+        actor: user,
+        from: 'pending',
+        to: 'cancelled',
+        discardEventId: 'e',
+      },
+    ];
+    expect(cardTrace(card, events, []).map((entry) => entry.text)).toEqual([
+      'Discarded: moved to Done, nothing published; the tasks not started were cancelled',
+      'Cancelled: the card was discarded',
+    ]);
+  });
+
   it('describes every kind of event in words, naming the task’s agent', () => {
     const trace = cardTrace(
       card,

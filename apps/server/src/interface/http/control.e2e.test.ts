@@ -69,14 +69,28 @@ describe('pause, resume and kill', () => {
     expect(detail.tasks[0]?.failure).toEqual({ kind: 'stopped_by_user' });
   });
 
-  it('answers 409 for a card with nothing to pause, resume or kill', async () => {
+  it('discards a killed card: it moves to Done with nothing published, and can be archived', async () => {
+    const card = await runningCard();
+    await send('POST', `/cards/${card.id}/kill`);
+    await waitFor(card.id, (c) => c.column === 'needs_review');
+
+    const discarded = (await (await send('POST', `/cards/${card.id}/discard`)).json()) as CardSummaryView;
+    expect(discarded.column).toBe('done');
+    expect(discarded.chain).toMatchObject([{ status: 'failed', failure: 'stopped_by_user' }]);
+    const detail = await waitFor(card.id, (c) => c.column === 'done');
+    expect(detail.pullRequestUrl).toBeUndefined();
+    expect((await send('POST', `/cards/${card.id}/discard`)).status).toBe(409);
+    expect((await send('POST', `/cards/${card.id}/archive`)).status).toBe(200);
+  });
+
+  it('answers 409 for a card with nothing to pause, resume, kill or discard', async () => {
     const response = await fetch(`${booted.url}/cards`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ title: 'Idle', goal: 'Wait' }),
     });
     const { id } = (await response.json()) as CardSummaryView;
-    for (const action of ['pause', 'resume', 'kill']) {
+    for (const action of ['pause', 'resume', 'kill', 'discard']) {
       expect((await send('POST', `/cards/${id}/${action}`)).status).toBe(409);
     }
   });

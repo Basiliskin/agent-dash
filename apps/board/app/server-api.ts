@@ -83,6 +83,8 @@ interface ServerApi {
   pause(id: string): Promise<CardSummaryView>;
   resume(id: string): Promise<CardSummaryView>;
   kill(id: string): Promise<CardSummaryView>;
+  /** Gives up on a card whose task failed: the rest of its chain is cancelled and it moves to Done. */
+  discard(id: string): Promise<CardSummaryView>;
   reject(
     id: string,
     comment: string,
@@ -226,6 +228,7 @@ export const serverApi: ServerApi = {
   pause: (id) => call(`/cards/${id}/pause`, { method: 'POST' }),
   resume: (id) => call(`/cards/${id}/resume`, { method: 'POST' }),
   kill: (id) => call(`/cards/${id}/kill`, { method: 'POST' }),
+  discard: (id) => call(`/cards/${id}/discard`, { method: 'POST' }),
   reject: (id, comment, lesson, attachments = []) =>
     call(`/cards/${id}/reject`, { method: 'POST', body: JSON.stringify({ comment, lesson, attachments }) }),
   agents: () => call('/agents'),
