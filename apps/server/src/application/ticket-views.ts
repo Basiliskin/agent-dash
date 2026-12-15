@@ -4,24 +4,33 @@ import { isCleared } from '../domain/ticket-cards.js';
 
 /**
  * What a card page shows of ticket cards: the cards its last task proposed, the card a ticket card was made from and
- * the cards that block it, and the ticket cards approving it made. Deleted cards are left out.
+ * the cards that block it, and the ticket cards approving it made. Deleted cards are left out. Proposed findings wait
+ * in Backlog unless `findingsStart`: the card's project starts auditor findings at once.
  */
 export function ticketsOf(
   card: Card,
   cards: ReadonlyMap<string, Card>,
+  findingsStart = false,
 ): Pick<CardDetailView, 'proposedCards' | 'proposedCardsWait' | 'ticket' | 'blockedBy' | 'madeCards'> {
   const source = card.ticket && shown(cards.get(card.ticket.cardId));
   const blockers = (card.blockedBy ?? []).flatMap((id) => listed(cards.get(id)));
   const made = [...cards.values()].filter((c) => c.ticket?.cardId === card.id).flatMap(listed);
   return {
-    ...(card.cardsProposal ? { proposedCards: [...card.cardsProposal.cards] } : {}),
-    ...(card.cardsProposal?.wait ? { proposedCardsWait: true as const } : {}),
+    ...proposedOf(card, findingsStart),
     ...(card.ticket && source
       ? { ticket: { cardId: source.id, title: source.title, number: card.ticket.number } }
       : {}),
     ...(blockers.length === 0 ? {} : { blockedBy: blockers }),
     ...(made.length === 0 ? {} : { madeCards: made }),
   };
+}
+
+/** The cards the card's last task proposed, and whether they will wait in Backlog once made. */
+function proposedOf(card: Card, findingsStart: boolean): Pick<CardDetailView, 'proposedCards' | 'proposedCardsWait'> {
+  const proposal = card.cardsProposal;
+  if (!proposal) return {};
+  const wait = proposal.wait === true && !findingsStart;
+  return { proposedCards: [...proposal.cards], ...(wait ? { proposedCardsWait: true as const } : {}) };
 }
 
 /** The titles of the cards a Backlog ticket card still waits on; none once it has left Backlog. */

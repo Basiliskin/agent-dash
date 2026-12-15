@@ -17,6 +17,7 @@ describe('ticketsOf and waitsOn', () => {
       proposedCards: [],
       proposedCardsWait: true,
     });
+    expect(ticketsOf({ ...card, cardsProposal: findings }, new Map(), true)).toEqual({ proposedCards: [] });
     expect(waitsOn({ ...card, column: 'ready', blockedBy: ['x'] }, new Map())).toEqual([]);
     expect(waitsOn({ ...card, blockedBy: ['gone'] }, new Map())).toEqual([]);
     const deleted: Card = { ...card, id: 'del', away: { kind: 'deleted', at: 't' } };

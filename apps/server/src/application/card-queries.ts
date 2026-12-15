@@ -100,7 +100,11 @@ export class GetCardHandler implements IQueryHandler<GetCardQuery, CardDetailVie
       ...(card.work.kind === 'general' ? { folder: this.folders.pathFor(card.id) } : {}),
     });
     const cards = new Map(this.cards.all().map((c) => [c.id, c]));
-    return { ...detail, ...preventionOf(card, this.cards.analyses(), cards), ...ticketsOf(card, cards) };
+    return {
+      ...detail,
+      ...preventionOf(card, this.cards.analyses(), cards),
+      ...ticketsOf(card, cards, this.cards.startsAtOnce(card, 'finding')),
+    };
   }
 }
 

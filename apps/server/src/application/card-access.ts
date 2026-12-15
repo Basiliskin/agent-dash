@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { BoardEvent, CardId, TaskId } from '@agent-board/events';
+import type { BacklogCardKind, BoardEvent, CardId, ProjectId, TaskId } from '@agent-board/events';
 import {
   DomainError,
   type Card,
@@ -9,6 +9,8 @@ import {
   type Lesson,
 } from '../domain/card.js';
 import { byAuto } from '../domain/auto.js';
+import type { Project } from '../domain/project.js';
+import { readyAtOnce } from '../domain/ready-at-once.js';
 import { CardStore, Clock, IdGenerator, LiveFeed } from './ports.js';
 
 /** No card has this id. */
@@ -35,7 +37,8 @@ export class CardAccess {
   private readonly savedListeners: ((change: Change) => void)[] = [];
   /** Cards on which Auto is making the user's decision now: the decision's events say so. */
   private readonly byAuto = new Set<CardId>();
-  private readonly addTos: ((change: Change) => Change)[] = [];
+  /** Reads a card's project, for its Backlog setting; `Projects` hands it over at start. */
+  private projectOf: (id: ProjectId) => Project | undefined = () => undefined;
 
   constructor(
     private readonly store: CardStore,
@@ -109,11 +112,17 @@ export class CardAccess {
   }
 
   /**
-   * Lets `addTo` add to every change before it is saved, in the same transaction, such as a project moving a card it
-   * starts at once to Ready as it is made. Every new card is saved here, however it was made.
+   * How to read a card's project. Every new card is saved here, however it was made, so a card of a kind its project
+   * starts at once is moved to Ready in the save that makes it.
    */
-  beforeSave(addTo: (change: Change) => Change): void {
-    this.addTos.push(addTo);
+  readProjectsWith(projectOf: (id: ProjectId) => Project | undefined): void {
+    this.projectOf = projectOf;
+  }
+
+  /** Whether the card's project moves new cards of this kind to Ready as soon as they are made. */
+  startsAtOnce(card: Pick<Card, 'projectId'>, kind: BacklogCardKind): boolean {
+    const project = card.projectId === undefined ? undefined : this.projectOf(card.projectId);
+    return project?.readyAtOnce.includes(kind) === true;
   }
 
   /** Calls `listener` with each change once it is saved, such as a task's failure. */
@@ -146,8 +155,8 @@ export class CardAccess {
   }
 
   private marked(change: Change): Change {
-    const added = this.addTos.reduce((c, addTo) => addTo(c), change);
-    return byAuto(added, this.byAuto.has(change.card.id));
+    const ready = readyAtOnce(change, this.projectOf, this.context());
+    return byAuto(ready, this.byAuto.has(change.card.id));
   }
 
   /** Tells the card's live viewers, then every `onSaved` listener. */

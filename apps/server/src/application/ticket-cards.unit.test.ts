@@ -237,4 +237,35 @@ describe(TaskBriefs.name, () => {
     );
     for (const left of ['Elsewhere', 'Shipped', 'Deleted', '- Audit:']) expect(prompt).not.toContain(left);
   });
+
+  it('tells an agent proposing findings, and the card page, when the project starts findings at once', async () => {
+    const app = fakeApp();
+    app.agents.findings.add('investigator');
+    const project = await app.projects.create({ name: 'shop', description: '', folder: '/repo' });
+    app.projects.setReadyAtOnce(project.id, ['finding']);
+    const briefs = new TaskBriefs(
+      new Catalogs(app.agents, app.templates),
+      new CardBackground(app.projectStore, app.attachmentFiles, app.store, app.toolchains),
+      app.toolServers,
+      app.ports,
+    );
+    const work = { kind: 'repo', repoPath: '/repo' } as const;
+    const audit = app.cards.save(
+      createCard({ title: 'Audit', goal: 'G', work, projectId: project.id, tasks: CUT }, app.cards.context()),
+    );
+    const loose = app.cards.save(createCard({ title: 'Audit', goal: 'G', work, tasks: CUT }, app.cards.context()));
+    expect((await briefs.kit(loose, nextTask(loose))).findings?.startAtOnce).toBe(false);
+    const task = nextTask(audit);
+    const prompt = briefs.prompt(audit, task, await briefs.kit(audit, task));
+    expect(prompt).toContain('This project starts every card at once, without the user');
+    expect(prompt).not.toContain('Every card waits in Backlog');
+    const proposal = { taskId: task.id, agent: 'investigator', eventId: 'e', cards: [], wait: true as const };
+    app.store.save({ card: { ...audit, cardsProposal: proposal }, events: [] });
+    const handler = new GetCardHandler(app.cards, app.log, app.policy, app.folders);
+    const view = await handler.execute(new GetCardQuery(audit.id));
+    expect(view.proposedCards).toEqual([]);
+    expect(view).not.toHaveProperty('proposedCardsWait');
+    app.projects.setReadyAtOnce(project.id, ['own']);
+    expect((await handler.execute(new GetCardQuery(audit.id))).proposedCardsWait).toBe(true);
+  });
 });

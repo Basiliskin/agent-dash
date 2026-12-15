@@ -124,6 +124,12 @@ describe('cardInstructions', () => {
     const lines = cardInstructions([], 'findings').join(' ');
     expect(lines).toContain('At most 5 cards. Every card waits in Backlog until the user moves it.');
   });
+
+  it('tells an agent proposing findings in a project that starts them at once that each one is a paid run', () => {
+    const lines = cardInstructions([], 'findings', true).join(' ');
+    expect(lines).toContain('At most 5 cards. This project starts every card at once, without the user');
+    expect(lines).not.toContain('waits in Backlog');
+  });
 });
 
 describe('openCardLines', () => {

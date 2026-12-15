@@ -23,7 +23,6 @@ import {
   type Project,
   type ProjectChange,
 } from '../domain/project.js';
-import { readyAtOnce } from '../domain/ready-at-once.js';
 import { CardAccess } from './card-access.js';
 import { ProjectStore, RepoCheck } from './ports.js';
 
@@ -56,7 +55,7 @@ export class Projects implements OnModuleInit {
     private readonly startRepo: StartRepo,
   ) {
     // A new card of a kind its project starts at once is moved to Ready in the save that makes it.
-    cards.beforeSave((change) => readyAtOnce(change, (id) => this.store.get(id), cards.context()));
+    cards.readProjectsWith((id) => this.store.get(id));
   }
 
   /** Before anything starts: the board has its first project, and older cards are in theirs. */
