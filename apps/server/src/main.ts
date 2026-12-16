@@ -9,10 +9,12 @@ import type { RemoteLogin } from './domain/login.js';
 import { LOOPBACK, type ServerConfig } from './infrastructure/config.js';
 import { allowAttachmentBodies } from './interface/http/body-limit.js';
 import { refuseForeignHosts } from './interface/http/host-check.js';
+import { refuseCrossSiteWrites } from './interface/http/site-check.js';
 import { requireLogin } from './interface/http/login-check.js';
 
 async function bootstrap(): Promise<void> {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  // No default parsers: only JSON bodies are read, so a plain HTML form on another site cannot send a card.
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { bodyParser: false });
   allowAttachmentBodies(app);
   const config = app.get<ServerConfig>(CONFIG);
   // Read once into the config, then dropped, so no program the server starts inherits it: not an agent, an install,
@@ -20,6 +22,8 @@ async function bootstrap(): Promise<void> {
   delete process.env['AGENT_BOARD_PASSWORD_HASH'];
   // The board forwards /api here, so the browser sees one address and needs no CORS: see docs/adr/0006.
   refuseForeignHosts(app, config.remoteHost);
+  // A browser page on another site may still send a write here: refuse it before any route.
+  refuseCrossSiteWrites(app, config.remoteHost);
   // Requests for the remote host need the password; requests on this machine stay open.
   requireLogin(app, app.get<RemoteLogin | null>(REMOTE_LOGIN));
   new Logger('RemoteAccess').log(config.remoteAccessNote);

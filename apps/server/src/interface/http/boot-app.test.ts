@@ -12,6 +12,7 @@ import { REMOTE_LOGIN } from '../../remote-access.module.js';
 import type { RemoteLogin } from '../../domain/login.js';
 import { makeTestRepo } from '../../test-support/test-repo.test.js';
 import { allowAttachmentBodies } from './body-limit.js';
+import { refuseCrossSiteWrites } from './site-check.js';
 import { refuseForeignHosts } from './host-check.js';
 import { requireLogin } from './login-check.js';
 
@@ -55,11 +56,12 @@ export async function bootApp(
     GH_BIN: join(import.meta.dirname, '../../test-support/fake-gh.mjs'),
     ...fakeEnv,
   });
-  const app = await NestFactory.create<NestExpressApplication>(AppModule, { logger: false });
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { logger: false, bodyParser: false });
   allowAttachmentBodies(app);
   // Behind the host check and the login, as main.ts is.
   const remote = app.get<RemoteLogin | null>(REMOTE_LOGIN);
   refuseForeignHosts(app, remote?.remoteHost);
+  refuseCrossSiteWrites(app, remote?.remoteHost);
   requireLogin(app, remote, options.now);
   // On loopback only, as main.ts listens.
   await app.listen(0, '127.0.0.1');
