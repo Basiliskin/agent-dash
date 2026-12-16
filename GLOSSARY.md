@@ -154,8 +154,16 @@ The plan edits one task asked for, waiting on the card for the user's review.
 _Avoid_: Pending edits, change request
 
 **Trace**:
-The story of one card: every event and every session's result, with turns, time and cost, in the order they happened.
-_Avoid_: Audit log, history, timeline
+Every event of one card and every session's result, with turns, time and cost, in the order they happened. The Overview folds it under the timeline as Every event.
+_Avoid_: Audit log, history
+
+**Timeline**:
+The card's Overview story, read top to bottom: each run of a task as a block, each send-back between runs with who sent it and its comment, the card's own steps as quiet lines, and which tasks run next. It is made from the trace.
+_Avoid_: History, log
+
+**Run**:
+One stretch of a task's work: from its start, or from a send-back, to its handoff note, failure or kill. Its question rounds, pauses and fixes stay inside it. A send-back usually goes on in the task's own session, so a run is not a session: one session may hold several runs, and the Session tab marks where each starts.
+_Avoid_: Attempt, iteration, session (a run may share one)
 
 **Replay**:
 Playing a finished task's session back on its card, line by line in its own rhythm, to see how the agent got there. Nothing runs again.

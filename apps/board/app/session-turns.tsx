@@ -12,6 +12,7 @@ import {
   type ToolUse,
   type Turn,
 } from '../lib/session-turns';
+import { dividerTitle, sendBackHeading, withRunDividers, type Run, type TurnOrDivider } from '../lib/timeline';
 
 /** The current time, once a second, so a waiting tool use counts up. */
 function useNow(): number {
@@ -100,22 +101,49 @@ function EarlierTurn({ turn, now }: { readonly turn: Turn; readonly now: number 
   );
 }
 
+/** Where a run starts in the session: why it ran again, with the send-back's comment, or how it began. */
+function RunDivider({ run, focused }: { readonly run: Run; readonly focused: boolean }): ReactElement {
+  useEffect(() => {
+    if (focused) document.getElementById(`run-${run.key}`)?.scrollIntoView({ block: 'center' });
+  }, [focused, run.key]);
+  return (
+    <div id={`run-${run.key}`} className={`run-divider${run.sentBack ? '' : ' plain'}${focused ? ' focus' : ''}`}>
+      <b>{dividerTitle(run)}</b>
+      {run.sentBack ? (
+        <div>
+          {sendBackHeading(run.sentBack, run.agent)}
+          <p className="pre">{run.sentBack.comment}</p>
+        </div>
+      ) : (
+        <div>{run.how}</div>
+      )}
+    </div>
+  );
+}
+
 /**
  * A task's session as turns, newest first: what the agent said and the tools it ran after. The newest turn stays
- * open at the top; earlier ones fold to a line and each tool use opens on its own.
+ * open at the top; earlier ones fold to a line and each tool use opens on its own. A task that ran more than once
+ * gets a divider where each run starts.
  */
 export function SessionTurns({
   lines,
   running,
+  runs = [],
+  focusRun,
 }: {
   readonly lines: readonly SessionLineView[];
   readonly running: boolean;
+  readonly runs?: readonly Run[];
+  readonly focusRun?: string;
 }): ReactElement {
   const now = useNow();
   const [errorsOnly, setErrorsOnly] = useState(false);
   const [search, setSearch] = useState('');
   const totals = sessionTotals(lines);
-  const [latest, ...earlier] = sessionTurns(lines, { errorsOnly, search });
+  const turns = sessionTurns(lines, { errorsOnly, search });
+  const [latest] = turns;
+  const rest = withRunDividers(turns, runs).slice(1);
   return (
     <section className="session-turns">
       <div className="session-filters">
@@ -128,9 +156,7 @@ export function SessionTurns({
         >
           Only errors <span>{totals.errors}</span>
         </button>
-        <span className="dim">
-          {plural(totals.turns, 'turn')} · {plural(totals.tools, 'tool')}
-        </span>
+        <span className="dim">{`${plural(totals.turns, 'turn')} · ${plural(totals.tools, 'tool')}`}</span>
         <input
           type="search"
           aria-label="Search the session"
@@ -146,9 +172,30 @@ export function SessionTurns({
       ) : (
         <p className="dim">Nothing here{lines.length === 0 ? ' yet' : ''}.</p>
       )}
-      {earlier.map((turn) => (
-        <EarlierTurn key={turn.id} turn={turn} now={now} />
-      ))}
+      <EarlierTurns items={rest} now={now} focusRun={focusRun} />
     </section>
+  );
+}
+
+/** The turns below the newest one, with the dividers where each run starts. */
+function EarlierTurns({
+  items,
+  now,
+  focusRun,
+}: {
+  readonly items: readonly TurnOrDivider<Turn>[];
+  readonly now: number;
+  readonly focusRun: string | undefined;
+}): ReactElement {
+  return (
+    <>
+      {items.map((item) =>
+        item.kind === 'turn' ? (
+          <EarlierTurn key={item.turn.id} turn={item.turn} now={now} />
+        ) : (
+          <RunDivider key={`run-${item.run.key}`} run={item.run} focused={item.run.key === focusRun} />
+        ),
+      )}
+    </>
   );
 }

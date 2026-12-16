@@ -999,6 +999,23 @@ describe('cardTrace', () => {
     expect(trace[0]).not.toHaveProperty('taskId');
   });
 
+  it('carries a send-back’s comment, and says when Auto sent it', () => {
+    const rejected = {
+      ...base,
+      at: '1',
+      type: 'card.rejected',
+      actor: user,
+      from: 'needs_review',
+      to: 'running',
+      comment: ' Fix the test \n',
+      returnedToTaskId: 'b',
+    } as const;
+    const [byYou, byAuto] = cardTrace(card, [rejected, { ...rejected, at: '2', auto: true }], []);
+    expect(byYou).toMatchObject({ comment: 'Fix the test' });
+    expect(byYou).not.toHaveProperty('auto');
+    expect(byAuto).toMatchObject({ comment: 'Fix the test', auto: true, text: 'Auto: Rejected: Fix the test' });
+  });
+
   it('describes a general task starting in the card’s folder, and a missing report', () => {
     const started = {
       ...task('b', 'builder'),

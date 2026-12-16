@@ -17,6 +17,6 @@ function duration(ms: number): string {
 }
 
 /** The time of a trace entry, as the viewer's clock shows it. */
-export function traceTime(entry: TraceEntryView, locale?: string): string {
+export function traceTime(entry: Pick<TraceEntryView, 'at'>, locale?: string): string {
   return new Date(entry.at).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 }

@@ -4,6 +4,8 @@ import { money } from './board';
 /** One Claude Code session of a task: its first start, a fresh send-back, or a rerun, and every resume of it. */
 export interface TaskSession {
   readonly sessionId: string;
+  /** When the trace first named it; empty when the trace names none yet. */
+  readonly at: string;
   /** 1 for the task's first session. */
   readonly number: number;
   /** A send-back started it, rather than the task's own start or rerun. */
@@ -66,4 +68,9 @@ export function sessionLabel(session: TaskSession): string {
   if (session.turns > 0) parts.push(`${String(session.turns)} turns`);
   if (session.costUsd > 0) parts.push(money(session.costUsd));
   return parts.join(' · ');
+}
+
+/** The session a run happened in: the last one begun at or before the run's start. */
+export function sessionAt(sessions: readonly TaskSession[], at: string): TaskSession | undefined {
+  return sessions.findLast((s) => s.at <= at) ?? sessions[0];
 }
