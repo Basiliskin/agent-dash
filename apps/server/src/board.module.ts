@@ -9,6 +9,8 @@ import { CardCost, Catalogs, ChainPolicy } from './application/chain-policy.js';
 import { Limits } from './application/limits.js';
 import { limitProviders } from './limits.module.js';
 import { autoProviders } from './auto.module.js';
+import { backupProviders } from './backup.module.js';
+import { BackupController } from './interface/http/backup.controller.js';
 import { AutoController } from './interface/http/auto.controller.js';
 import { agentProviders } from './agents.module.js';
 import { helpProviders } from './help.module.js';
@@ -32,7 +34,6 @@ import {
   AttachmentFiles,
   CardStore,
   ProjectStore,
-  TriggerLog,
   RepoCheck,
   Clock,
   IdGenerator,
@@ -40,9 +41,7 @@ import {
   Publisher,
   SessionLog,
   TaskRunner,
-  ScheduleCatalog,
   TaskPorts,
-  WebhookCatalog,
   TemplateCatalog,
   Workspaces,
 } from './application/ports.js';
@@ -62,20 +61,11 @@ import { issueProviders } from './issues.module.js';
 import { CallWebhookHandler, GetWebhooksHandler } from './application/webhook-calls.js';
 import { FileTaskPorts } from './infrastructure/file-task-ports.js';
 import { FileToolServerCatalog } from './infrastructure/file-tool-server-catalog.js';
-import { FileWebhookCatalog } from './infrastructure/file-webhook-catalog.js';
 import { WebhooksController } from './interface/http/webhooks.controller.js';
 import { SchedulesController } from './interface/http/schedules.controller.js';
 import { AgentsController } from './interface/http/agents.controller.js';
 import { TemplatesController } from './interface/http/templates.controller.js';
-import { SqliteTriggerLog } from './infrastructure/sqlite/sqlite-trigger-log.js';
-import {
-  DeleteTriggerHandler,
-  MakeWebhookSecretHandler,
-  SaveScheduleHandler,
-  SaveWebhookHandler,
-  TriggerChecks,
-} from './application/trigger-commands.js';
-import { FileScheduleCatalog } from './infrastructure/file-schedule-catalog.js';
+import { triggerProviders } from './triggers.module.js';
 import { CardBackground, TaskBriefs, TaskLauncher } from './application/task-launcher.js';
 import { TaskRecovery } from './application/task-recovery.js';
 import { TaskSession } from './application/task-session.js';
@@ -131,6 +121,7 @@ const DATABASE = Symbol('DATABASE');
     AutoController,
     HelpController,
     StatsController,
+    BackupController,
   ],
   providers: [
     { provide: BOARD_ENV, useFactory: () => boardEnv(process.env, homedir()) },
@@ -145,12 +136,7 @@ const DATABASE = Symbol('DATABASE');
     ...projectProviders(),
     ...branchProviders(),
     { provide: SessionLog, useFactory: (db: DatabaseSync) => new SqliteSessionLog(db), inject: [DATABASE] },
-    { provide: TriggerLog, useFactory: (db: DatabaseSync) => new SqliteTriggerLog(db), inject: [DATABASE] },
-    TriggerChecks,
-    SaveScheduleHandler,
-    SaveWebhookHandler,
-    DeleteTriggerHandler,
-    MakeWebhookSecretHandler,
+    ...triggerProviders(CONFIG, BOARD_ENV, DATABASE),
     { provide: Clock, useClass: SystemClock },
     { provide: IdGenerator, useClass: RandomIds },
     { provide: LiveFeed, useClass: InMemoryLiveFeed },
@@ -164,6 +150,7 @@ const DATABASE = Symbol('DATABASE');
     { provide: AgentFiles, useFactory: (c: ServerConfig) => new FileAgentCatalog(c.agentsDir), inject: [CONFIG] },
     ...limitProviders(CONFIG, DATABASE),
     ...autoProviders(DATABASE),
+    ...backupProviders(CONFIG),
     ...agentProviders(CONFIG),
     ...helpProviders(CONFIG),
     ...archiveProviders(),
@@ -216,22 +203,11 @@ const DATABASE = Symbol('DATABASE');
       inject: [Limits, SessionLog],
     },
     {
-      provide: ScheduleCatalog,
-      useFactory: (c: ServerConfig) => new FileScheduleCatalog(c.schedulesDir, c.defaultRepoPath),
-      inject: [CONFIG],
-    },
-    {
       provide: SchedulerTimer,
       useFactory: (s: TaskScheduler, r: ScheduleRunner, i: IssueSync) => new SchedulerTimer(s, r, i),
       inject: [TaskScheduler, ScheduleRunner, IssueSync],
     },
     ...issueProviders(CONFIG),
-    {
-      provide: WebhookCatalog,
-      useFactory: (c: ServerConfig, env: Record<string, string | undefined>) =>
-        new FileWebhookCatalog(c.webhooksDir, c.defaultRepoPath, env, join(c.dataDir, 'webhook-secrets')),
-      inject: [CONFIG, BOARD_ENV],
-    },
     {
       provide: ToolServerCatalog,
       useFactory: (c: ServerConfig, env: Record<string, string | undefined>) =>

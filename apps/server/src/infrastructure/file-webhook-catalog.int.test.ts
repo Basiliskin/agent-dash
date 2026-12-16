@@ -99,4 +99,31 @@ describe(FileWebhookCatalog.name, () => {
     await expect(catalog.makeSecret('.a')).rejects.toThrow('cannot be a file name');
     await expect(catalog.remove('ghost')).rejects.toThrow('ENOENT');
   });
+
+  it('keeps a secret it is given, and writes the variable a restored webhook names for its secret', async () => {
+    const dir = webhooksDir({});
+    const secrets = secretsDir();
+    const catalog = new FileWebhookCatalog(dir, '/repo', { CI_SECRET: 'from-env' }, secrets);
+    await catalog.keepSecret('sentry', 'old-secret');
+    await catalog.save('sentry', { title: 'T', goal: 'G', work: 'repo' });
+    await catalog.save('ci', { title: 'T', goal: 'G', work: 'repo' }, 'CI_SECRET');
+    expect(readFileSync(join(secrets, 'sentry'), 'utf8')).toBe('old-secret');
+    expect(statSync(join(secrets, 'sentry')).mode & 0o777).toBe(0o600);
+    const listed = await catalog.list();
+    expect(listed.map((f) => ('webhook' in f ? [f.name, f.webhook.secret] : [f.name]))).toEqual([
+      ['ci', 'from-env'],
+      ['sentry', 'old-secret'],
+    ]);
+  });
+
+  it('drops the variable a webhook named for its secret when told to leave the secret to the board', async () => {
+    const dir = webhooksDir({ 'ci.json': { ...card, secretEnv: 'CI_SECRET' } });
+    const secrets = secretsDir();
+    const catalog = new FileWebhookCatalog(dir, '/repo', { CI_SECRET: 'from-env' }, secrets);
+    await catalog.keepSecret('ci', 'kept');
+    await catalog.save('ci', { title: 'T', goal: 'G', work: 'repo' }, null);
+    expect(await catalog.secretEnv('ci')).toBeUndefined();
+    const listed = await catalog.list();
+    expect(listed.map((f) => ('webhook' in f ? f.webhook.secret : f.problem))).toEqual(['kept']);
+  });
 });

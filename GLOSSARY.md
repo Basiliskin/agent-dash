@@ -324,3 +324,7 @@ _Avoid_: Public access, sharing, remote mode
 **Login**:
 What lets a device use the board through remote access: the board's password, checked by the server, sets a cookie that lasts 30 days after its last use. There is one password and no user accounts.
 _Avoid_: Account, sign-in, auth
+
+**Backup**:
+A file of the board's settings the user downloads from the Settings page, to restore on another Mac's board: any of Auto and limits, projects, schedules and webhooks, and, only with a passphrase, the secrets (the webhook secrets the board keeps and the env file). It holds no cards. Restoring compares it with the board by name, item by item, and adds or replaces only what the user takes; it never deletes.
+_Avoid_: Export, sync, snapshot (cards and history are not in it)

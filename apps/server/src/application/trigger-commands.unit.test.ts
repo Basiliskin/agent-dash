@@ -26,7 +26,7 @@ function setup() {
     app,
     webhooks,
     log,
-    types: () => log.events.map((e) => `${e.type} ${e.name}`),
+    types: () => log.events.map((e) => `${e.type} ${'name' in e ? e.name : ''}`),
     saveSchedule: new SaveScheduleHandler(...deps),
     saveWebhook: new SaveWebhookHandler(...deps),
     remove: new DeleteTriggerHandler(...deps),
@@ -80,6 +80,32 @@ describe('schedule commands', () => {
 });
 
 describe('webhook commands', () => {
+  it('leave a restored webhook’s secret to the board, making one only where its file named a variable', async () => {
+    const t = setup();
+    await t.saveWebhook.execute(new SaveWebhookCommand('ci', CARD, true, 'CI_HOOK_SECRET'));
+    await t.saveWebhook.execute(new SaveWebhookCommand('ci', CARD, false, null));
+    expect(await t.webhooks.secretEnv('ci')).toBeUndefined();
+    expect(t.webhooks.secrets.get('ci')).toBe('secret-1');
+    await t.saveWebhook.execute(new SaveWebhookCommand('ci', CARD, false, null));
+    await t.saveWebhook.execute(new SaveWebhookCommand('new', CARD, true, null));
+    expect(t.types()).toEqual([
+      'webhook.saved ci',
+      'webhook.saved ci',
+      'webhook.secret_made ci',
+      'webhook.saved ci',
+      'webhook.saved new',
+      'webhook.secret_made new',
+    ]);
+  });
+
+  it('make a restored webhook that names the variable its secret is in, with no secret of the board’s', async () => {
+    const t = setup();
+    await t.saveWebhook.execute(new SaveWebhookCommand('ci', CARD, true, 'CI_HOOK_SECRET'));
+    expect(t.webhooks.secrets.has('ci')).toBe(false);
+    expect(await t.webhooks.secretEnv('ci')).toBe('CI_HOOK_SECRET');
+    expect(t.types()).toEqual(['webhook.saved ci']);
+  });
+
   it('give a new webhook a secret the board keeps, renew it, and delete the file with its secret', async () => {
     const t = setup();
     await t.saveWebhook.execute(new SaveWebhookCommand('build-failed', CARD, true));

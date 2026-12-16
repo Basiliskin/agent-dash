@@ -59,7 +59,7 @@ export function webhookSaved(name: string, fields: TriggerFields, created: boole
 
 /** The event for deleting a file, or for the board making a webhook a new secret. */
 export function triggerChanged(
-  type: 'schedule.deleted' | 'webhook.deleted' | 'webhook.secret_made',
+  type: 'schedule.deleted' | 'webhook.deleted' | 'webhook.secret_made' | 'webhook.secret_restored',
   name: string,
   ctx: EventContext,
 ): TriggerEvent {

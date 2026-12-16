@@ -22,6 +22,7 @@ import type {
   TaskId,
   AgentEvent,
   TemplateEvent,
+  BackupEvent,
   TriggerEvent,
   TriggerFields,
   WorkFileContentView,
@@ -367,20 +368,22 @@ export abstract class WebhookCatalog {
   abstract list(): Promise<WebhookFile[]>;
   /**
    * Writes `webhooks/<name>.json`, refusing fields the reader would reject. A file that names `secretEnv` keeps
-   * naming it; any other webhook has its secret kept by the board.
+   * naming it, unless another is given, or `null`, which leaves the secret to the board as for any other webhook.
    */
-  abstract save(name: string, fields: TriggerFields): Promise<void>;
+  abstract save(name: string, fields: TriggerFields, secretEnv?: string | null): Promise<void>;
   /** Deletes the file and any secret the board kept for it. */
   abstract remove(name: string): Promise<void>;
   /** The environment variable the webhook's file names for its secret, if it names one. */
   abstract secretEnv(name: string): Promise<string | undefined>;
   /** Makes and keeps a new secret for the webhook, in place of any old one, and returns it. */
   abstract makeSecret(name: string): Promise<string>;
+  /** Keeps the given secret for the webhook, in place of any old one: a restore brings back the other Mac's. */
+  abstract keepSecret(name: string, secret: string): Promise<void>;
 }
 
-/** The record of the user's changes to schedule, webhook and agent files, beside the card events. */
+/** The record of the user's changes to schedule, webhook and agent files, and of backups, beside the card events. */
 export abstract class TriggerLog {
-  abstract append(event: TriggerEvent | AgentEvent | TemplateEvent): void;
+  abstract append(event: TriggerEvent | AgentEvent | TemplateEvent | BackupEvent): void;
 }
 
 /** An open GitHub issue, or a Jira issue not Done, carrying the `agent-board` label. */
