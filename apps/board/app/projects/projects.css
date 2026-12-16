@@ -121,6 +121,7 @@
 .project-limit,
 .project-tool-servers,
 .project-toolchains,
+.project-backlog,
 .project-review {
   display: flex;
   flex-direction: column;
@@ -134,6 +135,7 @@
 .project-limit h2,
 .project-tool-servers h2,
 .project-toolchains h2,
+.project-backlog h2,
 .project-review h2 {
   margin: 0;
   font-size: 16px;
@@ -143,6 +145,7 @@
 .project-limit p,
 .project-tool-servers p,
 .project-toolchains p,
+.project-backlog p,
 .project-review p {
   margin: 0;
 }
@@ -153,6 +156,7 @@
 
 .project-tool-servers ul,
 .project-toolchains ul,
+.project-backlog ul,
 .project-review ol {
   display: flex;
   flex-direction: column;
@@ -164,6 +168,7 @@
 
 .project-tool-servers li,
 .project-toolchains li,
+.project-backlog li,
 .project-review li {
   display: flex;
   align-items: baseline;
@@ -174,6 +179,14 @@
 .project-toolchains li.gone > span,
 .project-review li.gone > span {
   text-decoration: line-through;
+}
+
+.project-backlog ul {
+  padding-left: 22px;
+}
+
+.project-backlog ul.off {
+  opacity: 0.5;
 }
 
 .branch-filters {

@@ -38,6 +38,7 @@ function project(id: string, name: string, more: Partial<ProjectView> = {}): Pro
     toolServers: [],
     toolchains: [],
     buildPerTask: false,
+    readyAtOnce: [],
     review: { steps: [], strictness: 'normal' },
     cards: 0,
     openCards: 0,

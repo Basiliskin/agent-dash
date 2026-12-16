@@ -168,7 +168,9 @@ async function createCard(api: BoardApi, args: Args): Promise<string> {
   };
   const made = await api.post<CardSummaryView>('/cards', body);
   if (args['ready'] !== true) return describeDone('Made', made);
-  return describeDone('Made and moved to Ready', await api.post<CardSummaryView>(`/cards/${made.id}/ready`));
+  // The project's Backlog setting may have moved the card to Ready, and started it, as it was made.
+  const ready = made.column === 'backlog' ? await api.post<CardSummaryView>(`/cards/${made.id}/ready`) : made;
+  return describeDone('Made and moved to Ready', ready);
 }
 
 /** The card's full id, from its id or the start of one; refused when no card or more than one has it. */

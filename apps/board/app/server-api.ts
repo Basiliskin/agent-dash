@@ -6,6 +6,7 @@ import type {
   RestoreResultView,
   RestoreTake,
   AutoBoardView,
+  BacklogCardKind,
   BranchesDeletedView,
   BranchUpdateView,
   CapacityView,
@@ -146,6 +147,8 @@ interface ServerApi {
   setProjectReview(id: string, review: ProjectReview): Promise<ProjectView>;
   /** Picks the project's colour, `#rrggbb`, or with `undefined` goes back to the one worked out from its id. */
   setProjectColor(id: string, color: string | undefined): Promise<ProjectView>;
+  /** Picks which kinds of new card the project moves to Ready as soon as they are made; none turns it off. */
+  setProjectReadyAtOnce(id: string, readyAtOnce: readonly BacklogCardKind[]): Promise<ProjectView>;
   setProjectLimit(id: string, limit: number | undefined): Promise<ProjectView>;
   /** Makes (`name` in the body) or changes a schedule's or webhook's file; answers with every one of its kind. */
   saveTrigger(kind: 'schedule' | 'webhook', name: string | undefined, body: TriggerBody): Promise<unknown>;
@@ -276,6 +279,8 @@ export const serverApi: ServerApi = {
   setProjectToolchains: (id, toolchains, buildPerTask) =>
     call(`/projects/${id}/toolchains`, { method: 'PUT', body: JSON.stringify({ toolchains, buildPerTask }) }),
   setProjectReview: (id, review) => call(`/projects/${id}/review`, { method: 'PUT', body: JSON.stringify(review) }),
+  setProjectReadyAtOnce: (id, readyAtOnce) =>
+    call(`/projects/${id}/ready-at-once`, { method: 'PUT', body: JSON.stringify({ readyAtOnce }) }),
   saveTrigger: (kind, name, body) =>
     call(name === undefined ? `/${kind}s` : `/${kind}s/${encodeURIComponent(name)}`, {
       method: name === undefined ? 'POST' : 'PUT',

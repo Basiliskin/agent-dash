@@ -221,6 +221,7 @@ describe(Prevention.name, () => {
       toolServers: [],
       toolchains: [],
       buildPerTask: false,
+      readyAtOnce: [],
       review: { steps: [], strictness: 'normal' },
     };
     app.projectStore.projects.set('p1', { ...project, archived: true });

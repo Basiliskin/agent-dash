@@ -32,8 +32,15 @@ export interface SessionKit {
   readonly port?: number;
   /** The templates a card may take, for an agent that proposes cards. */
   readonly templates?: readonly Pick<Template, 'name' | 'summary'>[];
-  /** For an agent that proposes findings: that kind, and the project's cards not yet Done, which it must not repeat. */
-  readonly findings?: { readonly kind: CardsKind; readonly openCards: readonly OpenCard[] };
+  /**
+   * For an agent that proposes findings: that kind, the project's cards not yet Done, which it must not repeat, and
+   * whether the project starts findings at once.
+   */
+  readonly findings?: {
+    readonly kind: CardsKind;
+    readonly openCards: readonly OpenCard[];
+    readonly startAtOnce: boolean;
+  };
   /** The toolchains the card's project turned on, when it has any. */
   readonly toolchains?: ProjectToolchains;
   /** For the last task of a card that sets up its project: what it may propose for the project's settings. */
@@ -68,6 +75,12 @@ export class CardBackground {
       .list()
       .filter((c) => c.id !== card.id && c.projectId === card.projectId && c.away === undefined && c.column !== 'done')
       .map((c) => ({ title: c.title, goal: c.goal }));
+  }
+
+  /** Whether the card's project starts auditor findings at once, read now. */
+  startsFindings(card: Card): boolean {
+    const project = card.projectId === undefined ? undefined : this.projects.get(card.projectId);
+    return project?.readyAtOnce.includes('finding') === true;
   }
 
   of(card: Card): { project?: ProjectFields; attachmentsFolder: string } {
@@ -120,7 +133,13 @@ export class TaskBriefs {
     const templates = profile.makesCards === undefined ? {} : { templates: await this.catalogs.templates.list() };
     const findings =
       profile.makesCards === 'findings'
-        ? { findings: { kind: 'findings' as const, openCards: this.background.openCards(card) } }
+        ? {
+            findings: {
+              kind: 'findings' as const,
+              openCards: this.background.openCards(card),
+              startAtOnce: this.background.startsFindings(card),
+            },
+          }
         : {};
     const chains = this.background.toolchains(card);
     const toolchains = chains === undefined ? {} : { toolchains: await chains };
@@ -142,7 +161,9 @@ export class TaskBriefs {
     const port = kit.port === undefined ? {} : { port: kit.port };
     const templates = kit.templates === undefined ? {} : { cardTemplates: kit.templates };
     const findings =
-      kit.findings === undefined ? {} : { cardsKind: kit.findings.kind, openCards: kit.findings.openCards };
+      kit.findings === undefined
+        ? {}
+        : { cardsKind: kit.findings.kind, openCards: kit.findings.openCards, findingsStart: kit.findings.startAtOnce };
     return buildTaskPrompt({
       card,
       task,

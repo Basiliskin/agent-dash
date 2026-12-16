@@ -396,6 +396,8 @@ export interface TrackedIssue {
   readonly body: string;
   readonly url: string;
   readonly labels: readonly string[];
+  /** The login of the GitHub account that opened the issue; absent for a Jira issue, or a deleted account. */
+  readonly author?: string;
 }
 
 /** The folder's repo has no GitHub `origin`, so it has no issues to sync. */
@@ -419,6 +421,8 @@ export abstract class IssueTracker {
   abstract state(folder: string, issue: number): Promise<{ open: boolean; labels: string[] }>;
   /** Whether the account that last added the `agent-board` label has write access to the repo. */
   abstract labelledByWriter(folder: string, issue: number): Promise<boolean>;
+  /** Whether the GitHub account, by login, has write access to the repo. */
+  abstract canWrite(folder: string, login: string): Promise<boolean>;
   /** Comments on the issue, and returns the comment's link. */
   abstract comment(folder: string, issue: number, body: string): Promise<string>;
 }
@@ -436,6 +440,8 @@ export abstract class JiraTracker {
   abstract state(project: JiraProject, key: string): Promise<{ open: boolean; labels: string[] }>;
   /** Whether the account the token belongs to is the one that last added the `agent-board` label. */
   abstract labelledByMe(project: JiraProject, key: string): Promise<boolean>;
+  /** Whether the account the token belongs to created the issue and is the only one that changed its summary or description. */
+  abstract writtenByMe(project: JiraProject, key: string): Promise<boolean>;
   /** Comments on the issue, and returns the comment's link. */
   abstract comment(project: JiraProject, key: string, body: string): Promise<string>;
 }

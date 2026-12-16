@@ -3,7 +3,7 @@ import { JiraTracker, type TrackedIssue } from '../../application/ports.js';
 import { ToolServerCatalog } from '../../application/tool-server-ports.js';
 import { RestJiraApi, type JiraApi } from './jira-api.js';
 import { McpJiraApi, McpRefusedError } from './jira-mcp.js';
-import { isDone, labelledJql, labelsOf, lastLabeller, trackedJiraIssue } from './jira-issues.js';
+import { isDone, labelledJql, labelsOf, lastLabeller, textWriters, trackedJiraIssue } from './jira-issues.js';
 
 /** The tool server file the board reads Jira through: `tools/atlassian.json`. */
 export const ATLASSIAN_SERVER = 'atlassian';
@@ -74,18 +74,29 @@ export class JiraIssueTracker extends JiraTracker {
   async labelledByMe(project: JiraProject, key: string): Promise<boolean> {
     const { api } = await this.api();
     const labeller = lastLabeller(await api.issue(project.site, key));
-    if (labeller === undefined) return false;
-    let me = this.me.get(project.site);
-    if (me === undefined) {
-      me = await api.me(project.site);
-      this.me.set(project.site, me);
-    }
-    return labeller === me;
+    return labeller !== undefined && labeller === (await this.myId(api, project.site));
+  }
+
+  async writtenByMe(project: JiraProject, key: string): Promise<boolean> {
+    const { api } = await this.api();
+    const writers = textWriters(await api.issue(project.site, key));
+    const me = await this.myId(api, project.site);
+    return writers.every((writer) => writer === me);
   }
 
   async comment(project: JiraProject, key: string, body: string): Promise<string> {
     const id = await (await this.api()).api.comment(project.site, key, body);
     return `https://${project.site}/browse/${key}?focusedCommentId=${id}`;
+  }
+
+  /** The account id the token belongs to on the site, asked once. */
+  private async myId(api: JiraApi, site: string): Promise<string> {
+    let me = this.me.get(site);
+    if (me === undefined) {
+      me = await api.me(site);
+      this.me.set(site, me);
+    }
+    return me;
   }
 
   /** The way in for the file as it is now; a changed file is worked out again. */

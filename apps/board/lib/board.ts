@@ -198,12 +198,18 @@ export function cardBadges(card: CardTileView): Badge[] {
   if (card.queuePlace !== undefined) badges.push({ text: `#${String(card.queuePlace)} in line`, tone: 'info' });
   if (card.projectFull === true) badges.push({ text: 'Project at limit', tone: 'warn' });
   if (card.origin) badges.push({ text: `${originNames[card.origin.kind]} ${card.origin.label}`, tone: 'quiet' });
-  badges.push(...waitsBadge(card.waitsOn ?? []));
+  badges.push(...waitsBadge(card.waitsOn ?? []), ...startedBadge(card));
   if (card.work === 'general') badges.push({ text: 'No repo', tone: 'quiet' });
   if (card.pullRequestUrl !== undefined) {
     badges.push({ text: card.pullRequestMerged === true ? 'Merged' : 'Pull request', tone: 'quiet' });
   }
   return badges;
+}
+
+/** A Ready or Running card its project's Backlog setting moved there as it was made. */
+function startedBadge(card: Pick<CardTileView, 'startedByProject' | 'column'>): Badge[] {
+  const started = card.startedByProject === true && (card.column === 'ready' || card.column === 'running');
+  return started ? [{ text: 'Started by project', tone: 'quiet' }] : [];
 }
 
 /** A ticket card's wait for the cards that block it: the first one's title, and how many more. */

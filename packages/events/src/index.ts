@@ -79,6 +79,11 @@ export interface CardCreated extends EventBase<'card.created', UserActor | Serve
   tasks: PlannedTask[];
   /** The schedule run that created the card; absent for a card the user created. */
   scheduledRun?: ScheduledRun;
+  /**
+   * Why the card waits in Backlog though its project's Backlog setting starts its kind at once, such as an issue whose
+   * text an account without write access wrote.
+   */
+  waitsInBacklog?: string;
   /** The GitHub issue the card was made from; absent for a card the user or a schedule created. */
   issue?: IssueLink;
   /** The webhook call that created the card. */
@@ -113,6 +118,8 @@ export interface CardMovedToReady extends CardTransition<
 > {
   /** The blocker whose merge or approval cleared the way, for a ticket card the server moved. */
   unblockedBy?: CardId;
+  /** The server moved the card as it was made, because its project starts that kind of card at once. */
+  byProject?: true;
 }
 
 /** A schedule's run was due while this card, its previous one, was not Done, so no new card was made. */

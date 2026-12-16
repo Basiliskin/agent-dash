@@ -15,6 +15,7 @@ import { describeAutoEvent, isAutoEvent } from './auto/auto-trace.js';
 import type { Card } from '../domain/card.js';
 import { describePlanEdit } from '../domain/plan.js';
 import { approvedLine, proposedCardsLine, ticketMadeBy } from './ticket-views.js';
+import { movedToReady, waitsLine } from './backlog-trace.js';
 import { describeFailure, describeReviewReason } from './failure-text.js';
 import { describeSessionGoingOn, goesOn } from './session-trace.js';
 
@@ -262,11 +263,9 @@ function describeCardEvent(
     case 'card.created':
       return created(event);
     case 'card.moved_to_ready':
-      return event.unblockedBy === undefined
-        ? PLAIN[event.type]
-        : `Moved to Ready: card ${event.unblockedBy} cleared the way`;
+      return movedToReady(event);
     case 'card.started':
-      return PLAIN[event.type];
+      return 'Started';
     case 'card.review_requested':
       return `Stopped for review: ${describeReviewReason(event.reason)}`;
     case 'card.approved':
@@ -278,11 +277,9 @@ function describeCardEvent(
   }
 }
 
-const PLAIN = { 'card.moved_to_ready': 'Moved to Ready', 'card.started': 'Started' } as const;
-
 function created(event: Extract<BoardEvent, { type: 'card.created' }>): string {
   const from = event.template === undefined ? '' : `template ${event.template}: `;
-  return `Created${madeBy(event)} with ${from}${event.tasks.map((t) => t.agent).join(' → ')}`;
+  return `Created${madeBy(event)} with ${from}${event.tasks.map((t) => t.agent).join(' → ')}${waitsLine(event)}`;
 }
 
 /** Where the merge went for a rule check: its card, or why none. */

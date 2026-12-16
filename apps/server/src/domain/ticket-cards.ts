@@ -22,14 +22,21 @@ export function maxCards(kind: CardsKind): number {
   return kind === 'findings' ? MAX_FINDINGS : MAX_CARDS;
 }
 
-/** How an agent proposes cards, for its prompt, with the templates it may pick from. Kept next to the parser. */
+/**
+ * How an agent proposes cards, for its prompt, with the templates it may pick from. Kept next to the parser.
+ * `findingsStart`: the card's project starts findings at once, so they do not wait for the user.
+ */
 export function cardInstructions(
   templates: readonly Pick<TemplateView, 'name' | 'summary'>[],
   kind: CardsKind = 'tickets',
+  findingsStart = false,
 ): string[] {
+  const findings = findingsStart
+    ? 'This project starts every card at once, without the user: propose only what is worth a paid run.'
+    : 'Every card waits in Backlog until the user moves it.';
   const start =
     kind === 'findings'
-      ? ['Every card waits in Backlog until the user moves it.']
+      ? [findings]
       : ['A card nothing blocks goes to Ready at once; the others wait until', 'each card blocking them is merged.'];
   return [
     'You may end your final message with a "## Cards" section after your handoff note: cards the board makes when',

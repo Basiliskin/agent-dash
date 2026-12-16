@@ -82,6 +82,8 @@ export interface CardTileView extends CardSummaryView {
   projectFull?: true;
   /** For a ticket card in Backlog: the titles of the cards it still waits on, in its list's order. */
   waitsOn?: string[];
+  /** The server moved the card to Ready as it was made, because its project starts that kind of card at once. */
+  startedByProject?: true;
   /** While the card waits in Needs review: why, in words, and who a rejection goes back to. */
   review?: CardReviewView;
   /** The draft pull request opened when the card was approved. */

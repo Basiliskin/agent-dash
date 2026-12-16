@@ -21,6 +21,7 @@ import { settingsToApply } from '../domain/project-setup.js';
 import { findingsComment } from '../domain/auto-findings.js';
 import { describePlanEdit } from '../domain/plan.js';
 import { describeFailure } from './card-trace.js';
+import { startedByProject } from './backlog-trace.js';
 
 /** What the board's tile is worked out from, besides the card: its events, sessions and running task. */
 export interface TileFacts {
@@ -54,6 +55,7 @@ export function toTileView(card: Card, facts: TileFacts): CardTileView {
     ...facts.glance,
     ...(facts.queuePlace === undefined ? {} : { queuePlace: facts.queuePlace }),
     ...(facts.waitsOn === undefined ? {} : { waitsOn: [...facts.waitsOn] }),
+    ...startedByProject(facts.history),
     ...(facts.projectFull ? { projectFull: true } : {}),
     ...(review ? { review } : {}),
     ...(origin ? { origin } : {}),

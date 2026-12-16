@@ -6,6 +6,14 @@ import { IssueTracker, JiraTracker, type TrackedIssue } from './ports.js';
 const UNTRUSTED_GITHUB =
   'The agent-board label was not added by an account with write access to the repo, so it makes no card';
 
+/** Why an issue card waits in Backlog though its project starts issue cards at once. */
+const UNTRUSTED_GITHUB_AUTHOR =
+  'Its project starts issue cards at once, but the issue was opened by an account without write access to the repo';
+
+/** Why a Jira issue card waits in Backlog though its project starts issue cards at once. */
+const UNTRUSTED_JIRA_AUTHOR =
+  'Its project starts issue cards at once, but the issue was created or its text changed by another account than the board’s, or Jira did not send its whole change history';
+
 /** Why a labelled Jira issue makes no card: only the account whose token the board uses can ask for work. */
 const UNTRUSTED_JIRA =
   'The agent-board label was not added by the account whose token the board uses, so it makes no card';
@@ -25,6 +33,13 @@ export interface ProjectTracker {
   state(issue: IssueLink): Promise<{ open: boolean; labels: string[] }>;
   /** Whether the label was added by someone whose label counts. */
   trusted(issue: IssueLink): Promise<boolean>;
+  /** Why an issue card waits in Backlog when `textTrusted` says no. */
+  readonly untrustedText: string;
+  /**
+   * Whether everyone who wrote the issue's text is someone whose label would count, so its card may start without
+   * the user reading it first.
+   */
+  textTrusted(issue: TrackedIssue): Promise<boolean>;
   comment(issue: IssueLink, body: string): Promise<string>;
 }
 
@@ -41,6 +56,9 @@ function githubTracker(tracker: IssueTracker, folder: string): ProjectTracker {
     labelled: () => tracker.labelled(folder),
     state: (issue) => tracker.state(folder, issue.number),
     trusted: (issue) => tracker.labelledByWriter(folder, issue.number),
+    untrustedText: UNTRUSTED_GITHUB_AUTHOR,
+    textTrusted: (issue) =>
+      issue.author === undefined ? Promise.resolve(false) : tracker.canWrite(folder, issue.author),
     comment: (issue, body) => tracker.comment(folder, issue.number, body),
   };
 }
@@ -54,6 +72,8 @@ function jiraTracker(tracker: JiraTracker, jira: JiraProject): ProjectTracker {
     labelled: () => tracker.labelled(jira),
     state: (issue) => tracker.state(jira, key(issue)),
     trusted: (issue) => tracker.labelledByMe(jira, key(issue)),
+    untrustedText: UNTRUSTED_JIRA_AUTHOR,
+    textTrusted: (issue) => tracker.writtenByMe(jira, key(issue)),
     comment: (issue, body) => tracker.comment(jira, key(issue), body),
   };
 }

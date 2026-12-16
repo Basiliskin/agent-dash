@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createCard } from '../domain/card.js';
 import { CardAccess, CardNotFoundError, LessonNotFoundError } from './card-access.js';
-import { fakeApp } from './fakes.test.js';
+import { fakeApp, FixedClock, InMemoryCardStore, RecordingFeed, SequentialIds } from './fakes.test.js';
 
 describe(CardAccess.name, () => {
   it('loads a stored card and refuses an unknown id', () => {
@@ -117,5 +117,20 @@ describe(CardAccess.name, () => {
     expect(await first).toBe('done');
     await expect(cards.decide('c1', () => Promise.reject(new Error('push')))).rejects.toThrow('push');
     expect(await cards.decide('c1', () => Promise.resolve('later'))).toBe('later');
+  });
+
+  it('starts no kind of card at once until it is told how to read projects, and then as each project says', async () => {
+    const lone = new CardAccess(new InMemoryCardStore(), new FixedClock(), new SequentialIds(), new RecordingFeed());
+    const work = { kind: 'repo', repoPath: '/r' } as const;
+    const tasks = [{ agent: 'builder', title: 'B' }];
+    const saved = lone.save(createCard({ title: 't', goal: 'g', work, projectId: 'p1', tasks }, lone.context()));
+    expect(saved.column).toBe('backlog');
+    expect(lone.startsAtOnce(saved, 'own')).toBe(false);
+    const { cards, projects } = fakeApp();
+    const project = await projects.create({ name: 'shop', description: '', folder: '/r' });
+    projects.setReadyAtOnce(project.id, ['own']);
+    expect(cards.startsAtOnce({ projectId: project.id }, 'own')).toBe(true);
+    expect(cards.startsAtOnce({ projectId: project.id }, 'issue')).toBe(false);
+    expect(cards.startsAtOnce({}, 'own')).toBe(false);
   });
 });

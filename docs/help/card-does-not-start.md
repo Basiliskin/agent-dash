@@ -18,6 +18,6 @@ A card you answered, sent back or passed at a checkpoint waits the same way when
 
 A card from To merge whose **Update from main** hits conflicts does not wait. If every slot is taken, the board pauses the running card least far through its chain to make room (its trace says "Paused to give its slot to a conflict task from To merge"). That card shows under **Paused** as resuming when a slot frees, and it goes on first once one does: before any held card and before the cards in Ready. Only while plan usage holds new starts, or every running card is itself resolving conflicts, does the conflict task wait like any other.
 
-A card in **Backlog** never starts by itself. Open it and click **Move to Ready**. The one exception is a card made from a ticket list that waits for other cards: the board moves it to Ready once they are merged ([Spec to cards](spec-to-cards.md)).
+A card in **Backlog** never starts by itself. Open it and click **Move to Ready**. There are two exceptions: a card made from a ticket list that waits for other cards, which the board moves to Ready once they are merged ([Spec to cards](spec-to-cards.md)); and a new card of a kind its project's Backlog setting ticks, which never waits in Backlog at all ([Projects](projects.md)).
 
 A card that started but failed while its task was being set up shows "Could not start the task" on the card. See [A task failed](task-failed.md).

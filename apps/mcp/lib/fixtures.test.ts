@@ -44,7 +44,11 @@ export function detail(extra: Partial<CardDetailView> = {}): CardDetailView {
 }
 
 /** A board that answers GETs from `routes` and records every POST, answering it with the card it names. */
-export function fakeBoard(routes: Record<string, unknown>): {
+/** `made` is the column `POST /cards` answers with: Ready when the project's Backlog setting started the card. */
+export function fakeBoard(
+  routes: Record<string, unknown>,
+  made: 'backlog' | 'ready' = 'backlog',
+): {
   api: BoardApi;
   posts: { path: string; body: unknown }[];
 } {
@@ -58,7 +62,8 @@ export function fakeBoard(routes: Record<string, unknown>): {
       posts.push({ path, body });
       if (path === '/projects') return Promise.resolve({ id: 'new-project', ...(body as object) } as T);
       const id = path.split('/')[2] ?? 'new-card';
-      return Promise.resolve({ id, title: 'Card', column: 'ready', work: 'repo', chain: [] } as T);
+      const column = path === '/cards' ? made : 'ready';
+      return Promise.resolve({ id, title: 'Card', column, work: 'repo', chain: [] } as T);
     },
   };
   return { api, posts };

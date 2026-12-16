@@ -81,6 +81,20 @@ export interface ProjectColorSet extends ProjectEventBase<'project.color_set'> {
 }
 
 /**
+ * A kind of card that lands in a project's Backlog: the user's own (from New card or the Board MCP), an issue card, an
+ * auditor's finding, a prevention card, or the rule check card.
+ */
+export type BacklogCardKind = 'own' | 'issue' | 'finding' | 'prevention' | 'rules_check';
+
+/**
+ * The user picked which kinds of new card the project moves from Backlog to Ready as soon as they are made, on the
+ * Projects page; none turns it off. Cards already in Backlog stay there.
+ */
+export interface ProjectReadyAtOnceSet extends ProjectEventBase<'project.ready_at_once_set'> {
+  readyAtOnce: BacklogCardKind[];
+}
+
+/**
  * The user set how many of the project's cards may be working at once on the Projects page: cards in Running or
  * Needs review. A Ready card of a full project waits there. `null` takes the limit off.
  */
@@ -158,6 +172,7 @@ export type ProjectEvent =
   | ProjectToolchainsSet
   | ProjectReviewSet
   | ProjectColorSet
+  | ProjectReadyAtOnceSet
   | ProjectLimitSet
   | ProjectOneAtATimeSet
   | ProjectBranchesDeleted
@@ -176,6 +191,8 @@ export interface ProjectView extends ProjectFields {
   buildPerTask: boolean;
   /** The review steps and strictness its new repo cards take. */
   review: ProjectReview;
+  /** The kinds of new card the project moves to Ready as soon as they are made; empty while it leaves them in Backlog. */
+  readyAtOnce: BacklogCardKind[];
   /** The colour the user picked, `#rrggbb`; absent while the board works one out from the id. */
   color?: string;
   /** How many of its cards may be working at once (Running or Needs review); absent for no limit. */

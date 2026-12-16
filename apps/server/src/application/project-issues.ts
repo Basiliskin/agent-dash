@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { IssueProblemView, IssueSyncView } from '@agent-board/events';
-import type { Card, CardIssue } from '../domain/card.js';
+import type { Card, CardIssue, Change } from '../domain/card.js';
+import { waitInBacklog } from '../domain/ready-at-once.js';
 import {
   followIssue,
   ISSUE_LABEL,
@@ -192,11 +193,22 @@ export class ProjectIssues {
         { title: issue.title, goal: issueGoal(issue), work, projectId: this.project.id, ...chain },
         { issue: { number: issue.number, url: issue.url, ...(issue.key === undefined ? {} : { key: issue.key }) } },
       );
-      cards.save(change);
+      cards.save(await this.held(tracker, issue, change));
       return undefined;
     } catch (error) {
       return (error as Error).message;
     }
+  }
+
+  /**
+   * The card, marked to wait in Backlog when its project starts issue cards at once but someone the board does not
+   * trust wrote the issue's text: an agent would run it before anyone who may push read it. A check that fails holds
+   * it too.
+   */
+  private async held(tracker: ProjectTracker, issue: TrackedIssue, change: Change): Promise<Change> {
+    if (!this.sources.cards.startsAtOnce(change.card, 'issue')) return change;
+    const trusted = await tracker.textTrusted(issue).catch(() => false);
+    return trusted ? change : waitInBacklog(change, tracker.untrustedText);
   }
 
   private async isTrusted(tracker: ProjectTracker, issue: TrackedIssue): Promise<boolean> {

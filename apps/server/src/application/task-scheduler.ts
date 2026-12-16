@@ -46,9 +46,9 @@ export class SchedulingSettings implements SchedulingLimits {
 
 /**
  * Starts Ready cards, and resumes paused tasks the user asked to continue, when there is room: when a card is moved
- * to Ready, when a task settles or is paused, resumed or killed, when a project's limit changes, and on a timer (see
- * `SchedulerTimer`). They wait while all slots are taken or plan usage is too high, and a Ready card also while its
- * project has as many working cards as its limit.
+ * to Ready (by its project's Backlog setting too), when a task settles or is paused, resumed or killed, when a
+ * project's limit changes, and on a timer (see `SchedulerTimer`). They wait while all slots are taken or plan usage is
+ * too high, and a Ready card also while its project has as many working cards as its limit.
  */
 @Injectable()
 export class TaskScheduler {
@@ -60,6 +60,10 @@ export class TaskScheduler {
   ) {
     launcher.whenTaskSettles(() => {
       this.fill();
+    });
+    // A card its project moved to Ready as it was made starts at once when a slot is free.
+    cards.onSaved((change) => {
+      if (change.events.some((e) => e.type === 'card.moved_to_ready' && e.byProject === true)) this.fill();
     });
   }
 

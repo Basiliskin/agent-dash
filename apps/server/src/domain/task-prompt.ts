@@ -26,6 +26,8 @@ export function buildTaskPrompt(input: {
   cardTemplates?: readonly Pick<TemplateView, 'name' | 'summary'>[];
   /** What those cards are: tickets when absent. */
   cardsKind?: CardsKind;
+  /** For an agent proposing findings: the card's project starts them at once, without the user. */
+  findingsStart?: boolean;
   /** For an agent proposing findings: the project's cards not yet Done, which it must not propose again. */
   openCards?: readonly { title: string; goal: string }[];
   /** Whether the agent can change files; one that cannot has nothing to run, so it gives no Try it. True when absent. */
@@ -65,15 +67,16 @@ export function buildTaskPrompt(input: {
 }
 
 /** How the task may propose cards, and the project's settings, when it may. */
-function proposalSections(input: {
-  cardTemplates?: readonly Pick<TemplateView, 'name' | 'summary'>[];
-  cardsKind?: CardsKind;
-  openCards?: readonly { title: string; goal: string }[];
-  settingsChoices?: SettingsChoices;
-}): string[] {
+type ProposalInput = Parameters<typeof buildTaskPrompt>[0];
+
+function proposalSections(
+  input: Pick<ProposalInput, 'cardTemplates' | 'cardsKind' | 'findingsStart' | 'openCards' | 'settingsChoices'>,
+): string[] {
   const { cardTemplates, openCards, settingsChoices } = input;
   return [
-    ...(cardTemplates === undefined ? [] : ['', ...cardInstructions(cardTemplates, input.cardsKind)]),
+    ...(cardTemplates === undefined
+      ? []
+      : ['', ...cardInstructions(cardTemplates, input.cardsKind, input.findingsStart)]),
     ...(openCards === undefined ? [] : ['', ...openCardLines(openCards)]),
     ...(settingsChoices === undefined ? [] : ['', ...settingsInstructions(settingsChoices)]),
   ];

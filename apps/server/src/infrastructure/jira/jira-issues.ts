@@ -8,7 +8,7 @@ import { ISSUE_LABEL } from '../../domain/issue-cards.js';
 export interface RawIssue {
   readonly key: string;
   readonly fields: Record<string, unknown>;
-  readonly changelog?: { readonly histories?: readonly RawHistory[] };
+  readonly changelog?: { readonly histories?: readonly RawHistory[]; readonly total?: number };
 }
 
 /** One change to an issue: who made it, when, and each field it changed. */
@@ -69,6 +69,23 @@ export function lastLabeller(issue: RawIssue): string | undefined {
   );
   if (added) return added.author?.accountId;
   return (issue.fields['creator'] as { accountId?: string } | undefined)?.accountId;
+}
+
+/**
+ * Every account that wrote the issue's text: its creator, and each one whose change set its summary or description.
+ * An account Jira no longer names is left out, so its change cannot count as anyone's. When the answer holds no
+ * change history, or only part of it (Jira's REST API sends at most 100 changes, with `total` the real count), an
+ * unknown writer is added too: a change the board did not see could have been anyone's.
+ */
+export function textWriters(issue: RawIssue): (string | undefined)[] {
+  const creator = (issue.fields['creator'] as { accountId?: string } | undefined)?.accountId;
+  const histories = issue.changelog?.histories ?? [];
+  const editors = histories
+    .filter((h) => h.items.some((item) => item.field === 'summary' || item.field === 'description'))
+    .map((h) => h.author?.accountId);
+  const total = issue.changelog?.total;
+  const whole = typeof total === 'number' && histories.length >= total;
+  return whole ? [creator, ...editors] : [creator, ...editors, undefined];
 }
 
 /** Jira writes times such as "2026-11-12T17:13:05.000+0200", with no colon in the offset. */

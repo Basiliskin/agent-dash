@@ -109,6 +109,16 @@ describe(ProjectsController.name, () => {
     expect((await json<ProjectView>(back)).color).toBeUndefined();
   });
 
+  it('picks which kinds of new card a project moves to Ready at once, refusing an unknown kind', async () => {
+    const project = await json<ProjectView>(await send('POST', '/projects', { name: 'eager', folder: makeTestRepo() }));
+    expect(project.readyAtOnce).toEqual([]);
+    const set = await send('PUT', `/projects/${project.id}/ready-at-once`, { readyAtOnce: ['issue', 'own'] });
+    expect((await json<ProjectView>(set)).readyAtOnce).toEqual(['own', 'issue']);
+    expect((await send('PUT', `/projects/${project.id}/ready-at-once`, { readyAtOnce: ['all'] })).status).toBe(409);
+    expect((await send('PUT', `/projects/${project.id}/ready-at-once`, { readyAtOnce: 'own' })).status).toBe(400);
+    expect((await send('PUT', '/projects/missing/ready-at-once', { readyAtOnce: [] })).status).toBe(404);
+  });
+
   it('sets how many of a project’s cards may be working, and takes the limit off, refusing a bad number', async () => {
     const project = await json<ProjectView>(await send('POST', '/projects', { name: 'one', folder: makeTestRepo() }));
     expect(project.limit).toBeUndefined();

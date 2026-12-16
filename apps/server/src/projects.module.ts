@@ -8,6 +8,7 @@ import {
   SetProjectColorHandler,
   SetProjectIssuesHandler,
   SetProjectLimitHandler,
+  SetProjectReadyAtOnceHandler,
   SetProjectReviewHandler,
   SetProjectToolServersHandler,
 } from './application/project-commands.js';
@@ -24,6 +25,7 @@ export function projectProviders(): Provider[] {
     SetProjectToolServersHandler,
     SetProjectColorHandler,
     SetProjectLimitHandler,
+    SetProjectReadyAtOnceHandler,
     SetProjectReviewHandler,
     GetToolServersHandler,
     GetProjectsHandler,

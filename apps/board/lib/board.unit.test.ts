@@ -225,6 +225,13 @@ describe('a card’s look', () => {
     ]);
   });
 
+  it('says a Ready or Running card was started by its project, and stops saying so once it waits for you', () => {
+    const started = { startedByProject: true } as const;
+    expect(cardBadges(tile('x', 'ready', started))).toEqual([{ text: 'Started by project', tone: 'quiet' }]);
+    expect(cardBadges(tile('x', 'running', started))).toEqual([{ text: 'Started by project', tone: 'quiet' }]);
+    expect(cardBadges(tile('x', 'done', started))).toEqual([]);
+  });
+
   it('puts run time, cost and age at its foot', () => {
     const at = (minutes: number) => new Date(NOW.getTime() - minutes * 60_000).toISOString();
     expect(cardFacts(tile('x', 'running', { runMs: 840_000, costUsd: 0.823, updatedAt: at(3) }), NOW)).toBe(
