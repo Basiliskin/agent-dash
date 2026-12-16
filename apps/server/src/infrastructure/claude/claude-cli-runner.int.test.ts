@@ -7,7 +7,7 @@ import type { SessionExit } from '../../domain/task-outcome.js';
 import { FileAgentCatalog } from '../file-agent-catalog.js';
 import { GitWorkspaces } from '../git-workspaces.js';
 import { makeTestRepo } from '../../test-support/test-repo.test.js';
-import { ClaudeCliRunner } from './claude-cli-runner.js';
+import { ClaudeCliRunner, defaultTmpRoot } from './claude-cli-runner.js';
 
 const FAKE_CLAUDE = join(import.meta.dirname, '../../test-support/fake-claude.mjs');
 const AGENTS = join(import.meta.dirname, '../../../../../agents');
@@ -271,6 +271,32 @@ describe(ClaudeCliRunner.name, () => {
     };
     expect(settings.sandbox.network.allowedDomains).toContain('crates.io');
     expect(settings.sandbox.filesystem.allowWrite).toContain('/home/me/.cargo/registry');
+  });
+
+  it('gives each task a temp folder of its own, and a resumed task the one it had', async () => {
+    const record = join(mkdtempSync(join(tmpdir(), 'rec-')), 'record.json');
+    vi.stubEnv('FAKE_CLAUDE_RECORD', record);
+    const { spec, dataDir } = await setup();
+    const tmpRoot = mkdtempSync(join(tmpdir(), 'tmp-root-'));
+    const runner = new ClaudeCliRunner({ claudeBin: FAKE_CLAUDE, dataDir, afterResultMs: 300, tmpRoot });
+    const tmpDirOf = async (run: RunSpec) => {
+      await new Promise<SessionExit>((resolve) => {
+        runner.start(run, { onLine: () => undefined, onExit: resolve });
+      });
+      return (JSON.parse(readFileSync(record, 'utf8')) as { env: Record<string, string> }).env['CLAUDE_CODE_TMPDIR'];
+    };
+    const first = await tmpDirOf(spec);
+    const second = await tmpDirOf({ ...spec, taskId: 't2', sessionId: 'session-2' });
+    const resumed = await tmpDirOf({ ...spec, resume: true });
+    expect(first).toBe(join(tmpRoot, 't1'));
+    expect(second).toBe(join(tmpRoot, 't2'));
+    expect(resumed).toBe(first);
+    expect(existsSync(first ?? '')).toBe(true);
+  });
+
+  it('roots the temp folders in a short path, or in the server’s own Claude Code temp folder', () => {
+    expect(defaultTmpRoot({})).toBe('/tmp/agent-board');
+    expect(defaultTmpRoot({ CLAUDE_CODE_TMPDIR: '/tmp/claude-501' })).toBe('/tmp/claude-501/agent-board');
   });
 
   it('continues the task’s session when resuming', async () => {

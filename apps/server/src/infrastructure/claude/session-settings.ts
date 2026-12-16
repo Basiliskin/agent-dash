@@ -155,8 +155,13 @@ export function sessionArgs(input: SessionArgsInput): string[] {
  * Git identity for the agent's commits, which wins over anything the agent tries to set, and its own cache and
  * config folders, so git and npm never reach for the user's (which the sandbox would refuse to read). A board the
  * agent starts from its worktree reads no env file: not the user's, which the sandbox refuses, nor one the server names.
+ * The task's own temp folder (`CLAUDE_CODE_TMPDIR`, which the sandbox's `$TMPDIR` comes from), so no two tasks, and
+ * no earlier session of another task, share scratch files.
  */
-export function agentEnv(agent: string, folders: { npmCache: string; configHome: string }): Record<string, string> {
+export function agentEnv(
+  agent: string,
+  folders: { npmCache: string; configHome: string; tmpDir: string },
+): Record<string, string> {
   const email = `${agent}@agent-board.local`;
   return {
     GIT_AUTHOR_NAME: agent,
@@ -167,5 +172,6 @@ export function agentEnv(agent: string, folders: { npmCache: string; configHome:
     npm_config_cache: folders.npmCache,
     XDG_CONFIG_HOME: folders.configHome,
     AGENT_BOARD_ENV_FILE: '/dev/null',
+    CLAUDE_CODE_TMPDIR: folders.tmpDir,
   };
 }
