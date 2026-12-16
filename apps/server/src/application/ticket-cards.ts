@@ -15,6 +15,7 @@ const CLEARING: ReadonlySet<BoardEvent['type']> = new Set([
   'card.approved',
   'card.pull_request_merged',
   'card.stopped_at_checkpoint',
+  'card.discarded',
 ]);
 
 /**

@@ -43,6 +43,7 @@ Tasks that have started, finished or been cancelled are greyed out and stay wher
 
 - **Archive** a Done card to take it off the Board. **Archive all merged** does it for every Done card whose pull request you merged from the board. The **Archive** page lists archived cards with search, filters and **Restore**. Archiving changes nothing on GitHub.
 - **Delete** a card in Backlog or Done to remove it for good, after one confirm. It cannot be restored. Its history, attachments, branches and pull request are kept. A card in Ready, Running or Needs review cannot be deleted.
+- **Discard** a card in Needs review whose task failed, when you have given up on it, after one confirm. Nothing more runs and nothing is pushed; it moves to Done marked **Discarded**, from where you archive or delete it. See [A task failed](task-failed.md).
 
 ## Find anything
 

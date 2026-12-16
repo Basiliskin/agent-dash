@@ -8,6 +8,7 @@ import {
   queuedCards,
   readyQueue,
   runningCount,
+  waitingForProject,
 } from './scheduling.js';
 
 const NOW = '2026-11-13T12:00:00.000Z';
@@ -161,5 +162,56 @@ describe('queuedCards', () => {
       },
     ]);
     expect(queuedCards([ready('x')], true)).toMatchObject([{ readyAt: '', waitsFor: 'usage' }]);
+  });
+});
+
+describe('project limits', () => {
+  const projects = new Map([['dash', 1]]);
+  const wide = { maxRunning: 5, usageHold: 0.8, projects };
+  const inProject = (c: Card, projectId: string): Card => ({ ...c, projectId });
+  const ready = (id: string, projectId: string | undefined, minute: number): Card => {
+    const c = card(id, 'ready', `2026-11-13T11:0${String(minute)}:00.000Z`);
+    return {
+      ...(projectId === undefined ? c : inProject(c, projectId)),
+      tasks: [{ id: `${id}-t`, agent: 'builder', title: 'T', status: 'pending' }],
+    };
+  };
+
+  it('holds a Ready card while its project has as many cards in Running or Needs review as its limit', () => {
+    for (const working of [inProject(card('w', 'running'), 'dash'), inProject(card('w', 'needs_review'), 'dash')]) {
+      const cards = [working, ready('next', 'dash', 1), ready('shop', 'shop', 2), ready('loose', undefined, 3)];
+      expect(cardsToStart(cards, wide, undefined, NOW).map((c) => c.id)).toEqual(['shop', 'loose']);
+      expect(queuedCards(cards, false, projects).map((q) => q.waitsFor)).toEqual(['project', 'slot', 'slot']);
+    }
+  });
+
+  it('counts a paused card and an earlier Ready card of the project, but not a Done one', () => {
+    const cards = [
+      inProject(card('done', 'done'), 'dash'),
+      ready('first', 'dash', 1),
+      ready('second', 'dash', 2),
+      inProject(paused('p'), 'shop'),
+      ready('shop', 'shop', 3),
+    ];
+    const both = new Map([...projects, ['shop', 1]]);
+    expect(cardsToStart(cards, { ...wide, projects: both }, undefined, NOW).map((c) => c.id)).toEqual(['first']);
+    expect(queuedCards(cards, true, both).map((q) => q.waitsFor)).toEqual(['usage', 'project', 'project']);
+  });
+
+  it('names the Ready cards their project holds', () => {
+    const cards = [inProject(card('w', 'running'), 'dash'), ready('next', 'dash', 1), ready('shop', 'shop', 2)];
+    expect([...waitingForProject(cards, projects)]).toEqual(['next']);
+    expect(waitingForProject(cards, new Map()).size).toBe(0);
+  });
+
+  it('never holds a paused task asked to resume, and lets a project without a limit run freely', () => {
+    const resuming = inProject(paused('p', '2026-11-13T10:00:00.000Z'), 'dash');
+    const cards = [
+      resuming,
+      inProject(card('w', 'needs_review'), 'dash'),
+      ready('a', 'shop', 1),
+      ready('b', 'shop', 2),
+    ];
+    expect(cardsToStart(cards, wide, undefined, NOW).map((c) => c.id)).toEqual(['p', 'a', 'b']);
   });
 });

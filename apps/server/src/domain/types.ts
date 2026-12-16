@@ -105,9 +105,27 @@ export interface NewCard {
   readonly setsUpProject?: true;
 }
 
-/** How a held task starts: `launch` a new session, `note` after its first prompt; `resume` its own with `prompt`. */
+/**
+ * What a send-back that starts a fresh session tells it besides its first prompt: the send-back's comment with the
+ * lines naming its files, and the task's last handoff note.
+ */
+export interface SendBackBrief {
+  readonly comment: string;
+  readonly attached: readonly string[];
+  /** The note the task last finished with; none if it never finished. */
+  readonly handoffNote?: HandoffNote | undefined;
+  /** The comment of an earlier fresh send-back whose session never ran, when it differs from `comment`. */
+  readonly earlierComment?: string;
+}
+
+/**
+ * How a held task starts: `launch` a new session, `note` after its first prompt; `resume` its own with `prompt`;
+ * `fresh` a new session in the worktree it already has, briefed on the send-back.
+ */
 export type HeldStart =
-  { readonly kind: 'launch'; readonly note?: string } | { readonly kind: 'resume'; readonly prompt: string };
+  | { readonly kind: 'launch'; readonly note?: string }
+  | { readonly kind: 'resume'; readonly prompt: string }
+  | { readonly kind: 'fresh'; readonly brief: SendBackBrief };
 
 /** The issue behind an issue card: whether it has left (closed or unlabelled), and the comment made on approve. */
 export interface CardIssue extends IssueLink {

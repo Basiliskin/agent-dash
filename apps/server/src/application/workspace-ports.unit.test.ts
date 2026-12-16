@@ -18,6 +18,9 @@ describe('Workspaces', () => {
       hasMerged(): Promise<boolean> {
         return Promise.resolve(true);
       }
+      commits(): Promise<string[]> {
+        return Promise.resolve([]);
+      }
     }
     const workspaces = new Planned();
     const planned = workspaces.plan({ repoPath: '/repo', taskId: 't1' });

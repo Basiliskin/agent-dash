@@ -185,6 +185,7 @@ describe('a card’s look', () => {
   it('shows why it waits, its flag, the queue, where it came from and its kind of work', () => {
     const full = tile('x', 'ready', {
       queuePlace: 2,
+      projectFull: true,
       review: review('resume_failed'),
       flag: 'looks_stuck',
       origin: { kind: 'webhook', label: 'build-failed' },
@@ -195,6 +196,7 @@ describe('a card’s look', () => {
       { text: 'Task failed', tone: 'bad' },
       { text: 'Looks stuck', tone: 'warn' },
       { text: '#2 in line', tone: 'info' },
+      { text: 'Project at limit', tone: 'warn' },
       { text: 'Webhook build-failed', tone: 'quiet' },
       { text: 'No repo', tone: 'quiet' },
       { text: 'Pull request', tone: 'quiet' },
@@ -206,6 +208,13 @@ describe('a card’s look', () => {
     expect(cardBadges(rulesCheck)).toEqual([{ text: 'Rule check 2 merged', tone: 'quiet' }]);
     const merged = tile('x', 'done', { pullRequestUrl: 'https://github.com/o/r/pull/1', pullRequestMerged: true });
     expect(cardBadges(merged)).toEqual([{ text: 'Merged', tone: 'quiet' }]);
+    const discarded = tile('x', 'done', {
+      chain: [
+        { taskId: 'b', agent: 'builder', status: 'failed', failure: 'stopped_by_user' },
+        { taskId: 'r', agent: 'reviewer', status: 'cancelled' },
+      ],
+    });
+    expect(cardBadges(discarded)).toEqual([{ text: 'Discarded', tone: 'quiet' }]);
     const ticket = tile('x', 'backlog', { origin: { kind: 'ticket', label: '2' }, waitsOn: ['Store', 'Load'] });
     expect(cardBadges(ticket)).toEqual([
       { text: 'Ticket 2', tone: 'quiet' },

@@ -28,13 +28,13 @@ export class SqliteProjectStore extends ProjectStore {
       this.db
         .prepare(
           `INSERT INTO projects (id, name, description, folder, archived, issues_on, issues_chain, issues_jira,
-             tool_servers, toolchains, build_per_task, review, color, created_seq)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COUNT(*) FROM projects))
+             tool_servers, toolchains, build_per_task, review, color, card_limit, created_seq)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COUNT(*) FROM projects))
            ON CONFLICT(id) DO UPDATE SET name = excluded.name, description = excluded.description,
              folder = excluded.folder, archived = excluded.archived, issues_on = excluded.issues_on,
              issues_chain = excluded.issues_chain, issues_jira = excluded.issues_jira, tool_servers = excluded.tool_servers,
              toolchains = excluded.toolchains, build_per_task = excluded.build_per_task, review = excluded.review,
-             color = excluded.color`,
+             color = excluded.color, card_limit = excluded.card_limit`,
         )
         .run(
           project.id,
@@ -50,6 +50,7 @@ export class SqliteProjectStore extends ProjectStore {
           project.buildPerTask ? 1 : 0,
           JSON.stringify(project.review),
           project.color ?? null,
+          project.limit ?? null,
         );
       this.db
         .prepare('INSERT INTO domain_events (id, type, card_id, at, body) VALUES (?, ?, ?, ?, ?)')
@@ -82,5 +83,6 @@ function toProject(row: Record<string, SQLOutputValue>): Project {
     buildPerTask: row['build_per_task'] === 1,
     review: JSON.parse(String(row['review'])) as ProjectReview,
     ...(typeof row['color'] === 'string' ? { color: row['color'] } : {}),
+    ...(typeof row['card_limit'] === 'number' ? { limit: row['card_limit'] } : {}),
   };
 }

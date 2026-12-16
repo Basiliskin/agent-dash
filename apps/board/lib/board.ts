@@ -1,6 +1,7 @@
 import type { CardColumn, CardReviewView, CardTileView, IsoTimestamp, TaskView } from '@agent-board/events';
 import { columnLabel } from './board-columns';
 import { duration, flagLabel } from './fleet';
+import { wasDiscarded } from './discard';
 
 /**
  * A card waits on the user: it is in Needs review, or its running task looks stuck (Auto never acts on that). A card
@@ -183,13 +184,19 @@ export function canMerge(card: Pick<CardTileView, 'column' | 'pullRequestUrl' | 
   return card.column === 'done' && card.pullRequestUrl !== undefined && card.pullRequestMerged !== true;
 }
 
+/** Why the card waits for review, or that the user discarded it. */
+function outcomeBadges(card: CardTileView): Badge[] {
+  if (card.review) return [{ text: reviewLabel(card.review), tone: REVIEW_TONES[card.review.reason] }];
+  return wasDiscarded(card) ? [{ text: 'Discarded', tone: 'quiet' }] : [];
+}
+
 /** The labels across a card's top: why it waits, its badge, where it came from, and what kind of work it is. */
 export function cardBadges(card: CardTileView): Badge[] {
-  const badges: Badge[] = [];
-  if (card.review) badges.push({ text: reviewLabel(card.review), tone: REVIEW_TONES[card.review.reason] });
+  const badges: Badge[] = outcomeBadges(card);
   const flag = flagLabel(card.flag);
   if (flag !== undefined) badges.push({ text: flag, tone: 'warn' });
   if (card.queuePlace !== undefined) badges.push({ text: `#${String(card.queuePlace)} in line`, tone: 'info' });
+  if (card.projectFull === true) badges.push({ text: 'Project at limit', tone: 'warn' });
   if (card.origin) badges.push({ text: `${originNames[card.origin.kind]} ${card.origin.label}`, tone: 'quiet' });
   badges.push(...waitsBadge(card.waitsOn ?? []));
   if (card.work === 'general') badges.push({ text: 'No repo', tone: 'quiet' });

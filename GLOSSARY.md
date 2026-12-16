@@ -60,6 +60,11 @@ _Avoid_: Critical issue, error
 A repo on the user's machine that cards work on, with a name and a description its agents are told, and a colour that tints its cards: worked out from the project until the user picks one. Projects are archived, never deleted. The sidebar's project list narrows the Board, Archive, Fleet, Stats and Schedules to one project.
 _Avoid_: Repo (the folder itself), workspace
 
+**Working cards limit**:
+How many of a project's cards may be working at once, set on the Projects page; none by default. A working card is one in Running, paused or held included, or in Needs review. While the project is full, its next Ready card waits there and cards of other projects behind it start first. Cards already working are never stopped, and a card restarted from Needs review or a conflict task from To merge is not held by it.
+Projects that had the earlier "Run one card at a time" switch on were given a limit of 1.
+_Avoid_: Project concurrency, WIP limit, One at a time
+
 **Review steps**:
 A project's list of review agents that every new card in it gets after its work, in order, such as the reviewer, security reviewer and design reviewer agents. A card keeps the steps its project had when it was made. A plan edit may add more, or move one; it never cancels or splits one the project set.
 _Avoid_: Review (that word is reserved for the user's decision), review pipeline, gates
@@ -95,6 +100,10 @@ _Avoid_: Hide, close, done-done
 **Delete (a card)**:
 Removing a Done or Backlog card for good, after one confirm: it shows nowhere and cannot be restored. Its events, attachments, folder, branches and pull request are kept, so history is never rewritten. A card in Ready, Running or Needs review cannot be deleted.
 _Avoid_: Trash, purge, remove
+
+**Discard (a card)**:
+Giving up on a card in Needs review whose task failed, after one confirm: the failed task stays failed, the tasks that had not started are cancelled, nothing is pushed, and the card moves to Done marked Discarded, from where it is archived or deleted as usual. Its branches are kept.
+_Avoid_: Abandon, drop, close, reject (that word is for a send-back)
 
 **Task branch**:
 The local `task/<taskId>` branch a task works on, kept after the card is approved. The Branches table on the Projects page marks each one Safe to delete (its work exists somewhere else), Check first (its commits may be nowhere else) or Keep (a worktree has it, or its card is not Done), and deletes them locally only.
@@ -207,6 +216,10 @@ _Avoid_: Auto-land, automerge
 **Send-back draft**:
 The comment the server writes, when a task fails, for the user to send it back with: from the failure, the failed session and the earlier tasks' handoff notes and checkpoint decisions. The board puts it in the empty send-back box and never over the user's own text. Its cost is outside the card's budget. Not written when the user stopped the task or the card is over its cost limit.
 _Avoid_: Auto-reply, suggested comment, retry prompt
+
+**Fresh session**:
+A new Claude Code session that a send-back starts its task in, in the same worktree and on the same branch, instead of resuming the task's own session. It begins with the task's usual first prompt and a short brief: the task's last handoff note, the commits on its branch and the send-back comment, not the old conversation. The server picks it for a task that finished when other tasks ran after it, when its session was already sent back twice, or when its last run cost $3.00 or more; a failed task, answers and Ask <agent> to fix it resume the own session. `task.reopened` says `fresh` with why, and the task's Session tab lists each of its sessions.
+_Avoid_: New task, restart (a restart starts the card again), rerun (that is a requeued task running from the start)
 
 **Review**:
 The user's approve-or-reject decision on a finished card, or on a plan edit.

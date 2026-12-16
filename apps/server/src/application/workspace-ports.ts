@@ -33,4 +33,9 @@ export abstract class Workspaces {
   abstract remove(spec: WorktreeSpec): Promise<void>;
   /** Whether `ref` is merged into the worktree's committed HEAD. */
   abstract hasMerged(worktreePath: string, ref: string): Promise<boolean>;
+  /**
+   * The commits on the worktree's HEAD that `base` does not have, newest first, as "<short hash> <subject>". Without
+   * `base`, the repo's default branch as last fetched from origin, or the repo's current branch when it has no origin.
+   */
+  abstract commits(input: { repoPath: string; worktreePath: string; base?: string }): Promise<string[]>;
 }

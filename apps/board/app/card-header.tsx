@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useState, type ReactElement } from 'react';
 import type { CardDetailView } from '@agent-board/events';
 import { canMerge, cardTone, money, reviewLabel } from '../lib/board';
-import { columnLabel } from '../lib/board-columns';
+import { canDiscard, columnText } from '../lib/discard';
 import { controlActions, costRoom, lessonLabel, reviewActions } from '../lib/card-detail';
 import { canEdit } from '../lib/edit-card';
 import { originText } from '../lib/card-page';
@@ -14,7 +14,7 @@ import { ActButton } from './act-button';
 import { AutoNote, AutoSwitch } from './auto-controls';
 import { useShell } from './shell-data';
 import { ApproveButton } from './approve-button';
-import { DeleteButton } from './board-tile';
+import { DeleteButton, DiscardButton } from './board-tile';
 import { PullRequestActions } from './pull-request-actions';
 import { CostLimit } from './cost-limit';
 import { EditCard } from './edit-card';
@@ -36,7 +36,7 @@ export function CardHeader({ card }: { card: CardDetailView }): ReactElement {
       <div className="card-head-title">
         <h1>{card.title}</h1>
         <p className="card-head-meta">
-          <span className="chip">{columnLabel(card.column)}</span>
+          <span className="chip">{columnText(card)}</span>
           {card.review && <span className={`chip tone-${tone ?? 'quiet'}`}>{reviewLabel(card.review)}</span>}
           <Origin card={card} />
           {card.costUsd > 0 && <span>{money(card.costUsd)}</span>}
@@ -184,6 +184,7 @@ function ReviewButtons({ card }: { card: CardDetailView }): ReactElement | null 
         Send back…
       </button>
       <ApproveButton card={card} server={server} />
+      {canDiscard(card) && <DiscardButton card={card} server={server} />}
       {server.error && <p className="error">{server.error}</p>}
       {(sendingBack || costRoom(card).over) && <CostLimit key={card.costLimitUsd} card={card} server={server} />}
       {sendingBack && (

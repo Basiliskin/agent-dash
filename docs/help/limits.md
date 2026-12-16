@@ -22,10 +22,12 @@ A card past its budget shows **Raise limit** in its review panel. It gives that 
 
 ## How many run at once
 
-Three cards run at once by default; the others wait in Ready. A card you send back, answer or pass at a checkpoint waits for a slot too, ahead of Ready. A conflict task from **Update from main** does not wait: it pauses the running card least far through its chain, which resumes first once a slot frees ([A card does not start](card-does-not-start.md)). New starts also wait while your five-hour plan usage is at 80% or more. The foot of the sidebar shows both, for example "Running 2 of 3 · plan usage 45%". To change these, see [Server settings](server-settings.md).
+Three cards run at once by default; the others wait in Ready. A card you send back, answer or pass at a checkpoint waits for a slot too, ahead of Ready. A conflict task from **Update from main** does not wait: it pauses the running card least far through its chain, which resumes first once a slot frees ([A card does not start](card-does-not-start.md)). New starts also wait while your five-hour plan usage is at 80% or more. The foot of the sidebar shows both, for example "Running 2 of 3 · plan usage 45%". A project can also limit how many of its own cards are working at once, in Running or Needs review ([Projects](projects.md)). To change these, see [Server settings](server-settings.md).
 
 ## What a card cost
 
-The card's **Trace** shows the turns, time and cost of each session. The **Fleet** shows what each running task has cost so far.
+The card's **Trace** shows the turns, time and cost of each session. A task's **Session** tab lists its sessions, each with its turns and cost, when it has more than one. The **Fleet** shows what each running task has cost so far.
+
+A send-back that goes on in the task's own session re-reads the whole session so far, so it costs more each time. A send-back on findings, or to a session that was already sent back twice or whose last run cost $3.00 or more, starts a fresh session instead and costs about as much as its own work ([When a card needs you](needs-you.md)).
 
 A [failure analysis](task-failed.md) and a send-back draft cost a little too, outside the card's budget. A failure analysis's cost shows on the failed card.

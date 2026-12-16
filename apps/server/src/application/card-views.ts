@@ -38,6 +38,8 @@ export interface TileFacts {
   readonly queuePlace?: number;
   /** For a ticket card in Backlog: the titles of the cards it still waits on. */
   readonly waitsOn?: readonly string[];
+  /** While it waits in Ready: its project has as many working cards as its limit. */
+  readonly projectFull?: true;
 }
 
 export function toTileView(card: Card, facts: TileFacts): CardTileView {
@@ -52,6 +54,7 @@ export function toTileView(card: Card, facts: TileFacts): CardTileView {
     ...facts.glance,
     ...(facts.queuePlace === undefined ? {} : { queuePlace: facts.queuePlace }),
     ...(facts.waitsOn === undefined ? {} : { waitsOn: [...facts.waitsOn] }),
+    ...(facts.projectFull ? { projectFull: true } : {}),
     ...(review ? { review } : {}),
     ...(origin ? { origin } : {}),
     ...pullRequestOf(card),

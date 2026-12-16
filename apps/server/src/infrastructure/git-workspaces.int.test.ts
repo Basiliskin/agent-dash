@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { addGitHubLikeOrigin, makeTestRepo } from '../test-support/test-repo.test.js';
@@ -255,6 +255,47 @@ describe('GitWorkspaces starting a chain’s first task', () => {
     expect(existsSync(join(repo, 'merged.txt'))).toBe(false);
     // No upstream: git exits 1 for a setting that is not there.
     expect(() => execFileSync('git', ['config', '--get', 'branch.task/t1.merge'], { cwd: repo })).toThrow();
+  });
+});
+
+describe('GitWorkspaces listing a task’s commits', () => {
+  it('never reads a branch name from the repo as an option to git log', async () => {
+    const out = mkdtempSync(join(tmpdir(), 'board-out-'));
+    const trap = `--output=${join(out, 'x')}`;
+    const remote = makeTestRepo();
+    const run = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, stdio: 'ignore' });
+    run(remote, 'update-ref', `refs/heads/${trap}`, 'HEAD');
+    run(remote, 'symbolic-ref', 'HEAD', `refs/heads/${trap}`);
+    const repo = join(mkdtempSync(join(tmpdir(), 'board-clone-')), 'local');
+    execFileSync('git', ['clone', '-q', remote, repo], { stdio: 'ignore' });
+    // origin/HEAD still names the branch, which origin no longer has: the base is the bare, hostile name.
+    run(repo, 'update-ref', '-d', `refs/remotes/origin/${trap}`);
+    const { workspaces, spec } = planned(repo);
+    await workspaces.prepare({ ...spec, base: 'HEAD' });
+
+    await workspaces.commits(spec).catch(() => []);
+
+    expect(readdirSync(out)).toEqual([]);
+  });
+
+  it('lists the commits on the task’s branch that its base lacks, newest first', async () => {
+    const { workspaces, spec } = planned(makeTestRepo());
+    await workspaces.prepare(spec);
+    expect(await workspaces.commits({ ...spec, base: 'main' })).toEqual([]);
+    commitFile(spec.worktreePath, 'one.txt');
+    commitFile(spec.worktreePath, 'two.txt');
+    const commits = await workspaces.commits({ ...spec, base: 'main' });
+    expect(commits.map((c) => c.replace(/^\w+ /, ''))).toEqual(['two.txt', 'one.txt']);
+    // With no origin, a first task's commits count from the repo's current branch.
+    expect(await workspaces.commits(spec)).toEqual(commits);
+  });
+
+  it('counts a first task’s commits from origin’s default branch when the repo has one', async () => {
+    const { repo } = repoBehindOrigin();
+    const { workspaces, spec } = planned(repo);
+    await workspaces.prepare(spec);
+    commitFile(spec.worktreePath, 'mine.txt');
+    expect((await workspaces.commits(spec)).map((c) => c.replace(/^\w+ /, ''))).toEqual(['mine.txt']);
   });
 });
 

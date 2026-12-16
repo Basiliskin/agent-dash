@@ -1,4 +1,4 @@
-import type { TaskFailureReason } from '@agent-board/events';
+import type { ReviewRequestReason, TaskFailureReason } from '@agent-board/events';
 import { usd } from '../domain/cost.js';
 
 /** Why a task failed, in words: "turn limit (40)". */
@@ -38,4 +38,20 @@ function isPlainFailure(
   reason: TaskFailureReason,
 ): reason is Extract<TaskFailureReason, { kind: keyof typeof PLAIN_FAILURES }> {
   return reason.kind in PLAIN_FAILURES;
+}
+
+const REVIEW_REASONS: Record<ReviewRequestReason['kind'], string> = {
+  chain_finished: 'the chain finished',
+  plan_edit: 'plan edits to approve',
+  task_failed: 'a task failed',
+  resume_failed: 'a task failed after its resume',
+  checkpoint: 'a checkpoint: try the work, then pass it or stop here',
+  questions: 'questions for you to answer',
+  blocking_findings: 'blocking findings to send back',
+  review_notes: 'a strict review’s notes for you to weigh',
+};
+
+/** Why a card stopped for review, in words: "a task failed". */
+export function describeReviewReason(reason: ReviewRequestReason): string {
+  return REVIEW_REASONS[reason.kind];
 }

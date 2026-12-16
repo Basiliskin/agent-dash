@@ -3,6 +3,7 @@
 import type { CSSProperties, ReactElement } from 'react';
 import type { CardSummaryView, CardTileView, ChainStepView } from '@agent-board/events';
 import { canDelete, canPutAway, deleteQuestion } from '../lib/archive';
+import { canDiscard, discardQuestion } from '../lib/discard';
 import type { ProjectTag } from '../lib/projects';
 import { cardAction, cardBadges, cardFacts, cardTone } from '../lib/board';
 import { suggestedReplies } from '../lib/suggested-replies';
@@ -71,14 +72,15 @@ export function BoardTile({ card, project, selected, now, onSelect, server }: Ti
 }
 
 /**
- * The tile's quick action, Archive and Delete once the card is Done, and Delete while it waits in Backlog. A card
+ * The tile's quick action, Discard on a failed task, Archive and Delete once the card is Done, and Delete while it
+ * waits in Backlog. A card
  * with suggested replies shows those in place of the quick action, and none while one of them is being sent.
  */
 function TileActions({ card, server }: { readonly card: CardTileView; readonly server: ServerAction }) {
   const sending = useReplySending(card.id);
   if (sending) return null;
   const action = suggestedReplies(card).length > 0 ? ({ kind: 'none' } as const) : cardAction(card);
-  if (action.kind === 'none' && !canDelete(card)) return null;
+  if (action.kind === 'none' && !canDelete(card) && !canDiscard(card)) return null;
   return (
     <div className="tile-actions">
       {action.kind !== 'none' && (
@@ -92,13 +94,16 @@ function TileActions({ card, server }: { readonly card: CardTileView; readonly s
           call={() => QUICK_CALLS[action.kind](card.id)}
         />
       )}
-      {canPutAway(card) ? (
-        <PutAwayButtons card={card} server={server} />
-      ) : (
-        canDelete(card) && <DeleteButton card={card} server={server} />
-      )}
+      <EndButtons card={card} server={server} />
     </div>
   );
+}
+
+/** Discard while the card waits on a failed task; Archive and Delete once it is Done; Delete in Backlog. */
+function EndButtons({ card, server }: { readonly card: CardTileView; readonly server: ServerAction }) {
+  if (canDiscard(card)) return <DiscardButton card={card} server={server} />;
+  if (canPutAway(card)) return <PutAwayButtons card={card} server={server} />;
+  return canDelete(card) ? <DeleteButton card={card} server={server} /> : null;
 }
 
 /** Archive and Delete on a Done card. Delete asks first, since nothing brings the card back. */
@@ -125,6 +130,27 @@ export function PutAwayButtons(props: {
       />
       <DeleteButton card={card} server={server} />
     </>
+  );
+}
+
+/**
+ * Discard, after one confirm, on a card waiting on a failed task: nothing more runs, nothing is pushed, and the card
+ * moves to Done, from where it can be archived or deleted.
+ */
+export function DiscardButton(props: {
+  readonly card: Pick<CardSummaryView, 'id' | 'title' | 'work'>;
+  readonly server: ServerAction;
+}): ReactElement {
+  const { card, server } = props;
+  return (
+    <ConfirmButton
+      label="Discard"
+      ask={discardQuestion(card)}
+      busy={server.busy}
+      onYes={() => {
+        server.act(() => serverApi.discard(card.id), { key: `discard:${card.id}`, toast: 'Discarded: moved to Done' });
+      }}
+    />
   );
 }
 

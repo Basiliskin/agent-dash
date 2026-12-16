@@ -14,6 +14,7 @@ import { ToolchainCatalog } from './toolchain-ports.js';
 import { toolchainViews } from './toolchains.js';
 import { ToolServerCatalog } from './tool-server-ports.js';
 import { Projects } from './projects.js';
+import { TaskScheduler } from './task-scheduler.js';
 import { toolServerViews } from './tool-servers.js';
 
 /** The user makes a project: a name, a description for the agents, and the repo's folder. */
@@ -74,6 +75,14 @@ export class SetProjectColorCommand {
   constructor(
     readonly projectId: ProjectId,
     readonly color: string | undefined,
+  ) {}
+}
+
+/** The user sets how many of a project's cards may be working at once, or `undefined` for no limit. */
+export class SetProjectLimitCommand {
+  constructor(
+    readonly projectId: ProjectId,
+    readonly limit: number | undefined,
   ) {}
 }
 
@@ -179,6 +188,21 @@ export class SetProjectColorHandler implements ICommandHandler<SetProjectColorCo
 
   execute(command: SetProjectColorCommand): Promise<ProjectView> {
     return Promise.resolve(this.projects.view(this.projects.setColor(command.projectId, command.color)));
+  }
+}
+
+@CommandHandler(SetProjectLimitCommand)
+export class SetProjectLimitHandler implements ICommandHandler<SetProjectLimitCommand, ProjectView> {
+  constructor(
+    private readonly projects: Projects,
+    private readonly scheduler: TaskScheduler,
+  ) {}
+
+  /** A higher limit, or none, lets the project's waiting Ready cards start at once. */
+  execute(command: SetProjectLimitCommand): Promise<ProjectView> {
+    const project = this.projects.setLimit(command.projectId, command.limit);
+    this.scheduler.fill();
+    return Promise.resolve(this.projects.view(project));
   }
 }
 

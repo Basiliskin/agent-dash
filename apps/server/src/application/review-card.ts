@@ -1,7 +1,7 @@
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import type { CardId, CardSummaryView, CardWork, CheckpointRecord } from '@agent-board/events';
 import { Injectable } from '@nestjs/common';
-import type { Card, Change, EventContext, HeldStart, Task } from '../domain/card.js';
+import type { Card, Change, EventContext, HeldStart, SendBackBrief, Task } from '../domain/card.js';
 import type { ProjectChange } from '../domain/project.js';
 import { DomainError } from '../domain/card.js';
 import {
@@ -15,6 +15,7 @@ import {
   approveCard,
   branchOf,
   continueChain,
+  inFreshSession,
   pullRequestText,
   rejectCard,
   rejectionTarget,
@@ -27,7 +28,7 @@ import { askAgentToFix } from '../domain/fix.js';
 import { buildFixPrompt, buildRejectionPrompt, buildSendBackNote } from '../domain/task-prompt.js';
 import { Attachments } from './attachments.js';
 import { CardAccess } from './card-access.js';
-import { ChainPolicy } from './chain-policy.js';
+import { ChainPolicy, type FreshStart } from './chain-policy.js';
 import { toSummaryView } from './card-views.js';
 import { LessonDrafting } from './lesson-drafting.js';
 import { Publisher, type NewAttachment } from './ports.js';
@@ -147,7 +148,8 @@ export class ApproveCardHandler implements ICommandHandler<ApproveCardCommand, C
    * Publishes repo work first: if the push fails, the card stays in Needs review and nothing is recorded.
    * General work has nothing to publish; its folder stays as it is. The worktrees go before the card is saved as
    * Done, so no page shows Merge PR while this decision still holds the card. The cards its last task proposed are
-   * saved with it.
+   * saved with it. Leaving Needs review frees a place in a project that limits its working cards, so a Ready card
+   * waiting for it starts now.
    */
   private async publish(card: Card): Promise<CardSummaryView> {
     const ctx = this.cards.context();
@@ -161,6 +163,7 @@ export class ApproveCardHandler implements ICommandHandler<ApproveCardCommand, C
     );
     this.cards.saveAll([approved, ...made]);
     this.keeping.applySettings(settings);
+    this.scheduler.fill();
     return toSummaryView(approved.card);
   }
 }
@@ -192,6 +195,7 @@ export class StopAtCheckpointHandler implements ICommandHandler<StopAtCheckpoint
     private readonly cards: CardAccess,
     private readonly keeping: WorkKeeping,
     private readonly chain: ChainPolicy,
+    private readonly scheduler: TaskScheduler,
   ) {}
 
   execute(command: StopAtCheckpointCommand): Promise<CardSummaryView> {
@@ -207,7 +211,10 @@ export class StopAtCheckpointHandler implements ICommandHandler<StopAtCheckpoint
     );
     // As with an approval: the worktrees go first, so the card is not shown Done while still being decided.
     await this.chain.removeWorktrees(card);
-    return toSummaryView(this.cards.save(stopping));
+    const stopped = this.cards.save(stopping);
+    // Leaving Needs review frees a place in a project that limits its working cards.
+    this.scheduler.fill();
+    return toSummaryView(stopped);
   }
 }
 
@@ -267,23 +274,40 @@ export class RejectCardHandler implements ICommandHandler<RejectCardCommand, Car
     this.chain.requireCostRoom(card);
     const ctx = this.cards.context();
     const target = rejectionTarget(card, canChangeFiles);
-    const rejection = rejectCard(card, command.comment, ctx, canChangeFiles);
+    const fresh = this.chain.freshSession(card, target);
+    const rejected = rejectCard(card, command.comment, ctx, canChangeFiles);
+    const rejection = fresh ? inFreshSession(rejected, fresh) : rejected;
     const { change, lines } = await this.extras.add(rejection, command, { target, ctx });
-    const running = this.scheduler.restart(change, startAfterRejection(target, command.comment, card.work.kind, lines));
+    const sent = { comment: command.comment, lines, work: card.work.kind, fresh };
+    const running = this.scheduler.restart(change, startAfterRejection(target, sent));
     this.extras.draft(change);
     return toSummaryView(running);
   }
 }
 
-/** A rejected task continues its own session with the comment, or starts fresh if it was stopped before it began. */
+/**
+ * How a rejected task starts again: in its own session with the comment; in a fresh one in the same workspace with a
+ * brief, when `fresh`; or as a new task if it was stopped before it began.
+ */
 function startAfterRejection(
   target: Task,
-  comment: string,
-  work: CardWork['kind'],
-  lines: readonly string[],
+  sent: { comment: string; lines: readonly string[]; work: CardWork['kind']; fresh: FreshStart | undefined },
 ): HeldStart {
+  const { comment, lines, fresh } = sent;
   if (neverStarted(target)) return { kind: 'launch', note: buildSendBackNote(comment, lines) };
-  return { kind: 'resume', prompt: buildRejectionPrompt(comment, work, lines) };
+  if (fresh) return { kind: 'fresh', brief: sendBackBrief(fresh, comment, lines) };
+  return { kind: 'resume', prompt: buildRejectionPrompt(comment, sent.work, lines) };
+}
+
+/** What a fresh session is told of the task's earlier work: its last handoff note, and a comment it never got. */
+function sendBackBrief(fresh: FreshStart, comment: string, attached: readonly string[]): SendBackBrief {
+  const { handoffNote, earlierComment } = fresh;
+  return {
+    comment,
+    attached: [...attached],
+    handoffNote,
+    ...(earlierComment === undefined || earlierComment === comment ? {} : { earlierComment }),
+  };
 }
 
 /**

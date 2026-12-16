@@ -31,6 +31,14 @@ Answers, a send-back, a passed checkpoint and approved plan edits all start the 
 
 **Send back** returns the work to the agent with your comment, and the task runs again. You can attach files to the comment, such as a screenshot of what is wrong.
 
+Every time a task goes on in its own session, it reads the whole conversation so far again, so each send-back to a long session costs more than the last. So the board sends a task that finished back into a **fresh session**, in the same worktree and on the same branch, when:
+
+- other tasks ran after it, such as a checker or reviewer whose findings you are sending back;
+- its session was already sent back 2 times; or
+- its last run cost $3.00 or more.
+
+A fresh session starts with a short brief instead of the old conversation: the card's goal, the task's last handoff note, your comment and the commits it already made on its branch. The agent reads again only the code it needs. Otherwise the task goes on in its own session, where what it was doing is the point: a task you send back right after it finished, a failed task you tell to keep going, your answers to its questions, and **Ask <agent> to fix it**. If you stop a fresh session before it starts, or it cannot start, your next send-back starts a fresh session again and passes on the comment it never got. The card's **Trace** says which happened and why, and the task's **Session** tab shows each of its sessions with its turns and cost.
+
 When a task failed, the board writes a comment for you in a few seconds and puts it in the empty send-back box. Edit it or send it as it is. It never replaces text you typed; click **Replace my text with the suggested comment** if you want it.
 
 Tick **Also suggest a change to <agent>'s instructions** to have the board draft a [lesson](lessons.md) from your comment, so the agent does better next time.

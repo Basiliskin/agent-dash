@@ -105,6 +105,7 @@ import { ChainPicker, NewCards } from './new-cards.js';
 import { ScheduleRunner } from './schedule-runner.js';
 import { IssueSync, IssueSyncSettings } from './issue-sync.js';
 import { IssueSources } from './project-issues.js';
+import { BoardReads } from './card-queries.js';
 import { SchedulingSettings, TaskScheduler } from './task-scheduler.js';
 import { TicketCards } from './ticket-cards.js';
 import { TaskSession } from './task-session.js';
@@ -234,6 +235,15 @@ export class FakeWorkspaces extends Workspaces {
   merged = true;
   hasMerged(): Promise<boolean> {
     return Promise.resolve(this.merged);
+  }
+  /** What `commits` answers, and the bases it was asked about. */
+  branchCommits: string[] = [];
+  readonly commitBases: (string | undefined)[] = [];
+  failCommits = false;
+  commits(input: { base?: string }): Promise<string[]> {
+    if (this.failCommits) return Promise.reject(new Error('git log failed'));
+    this.commitBases.push(input.base);
+    return Promise.resolve([...this.branchCommits]);
   }
   remove(spec: WorktreeSpec): Promise<void> {
     if (this.failRemove) return Promise.reject(new Error('git worktree remove failed'));
@@ -768,6 +778,7 @@ export interface FakeApp {
   readonly templates: FakeTemplates;
   readonly policy: ChainPolicy;
   readonly scheduler: TaskScheduler;
+  readonly reads: BoardReads;
   readonly watch: TaskWatch;
   readonly drafter: FakeDrafter;
   readonly drafting: LessonDrafting;
@@ -828,7 +839,9 @@ export function fakeApp(): FakeApp {
     ports,
   );
   const launcher = new TaskLauncher(policy, briefs, runner, session);
-  const scheduler = new TaskScheduler(cards, log, launcher, new SchedulingSettings(2, 0.8));
+  const limits = new SchedulingSettings(2, 0.8, projectStore);
+  const scheduler = new TaskScheduler(cards, log, launcher, limits);
+  const reads = new BoardReads(store, limits);
   const watch = new TaskWatch(cards, log, new StuckSettings(5, 3), cost);
   const drafter = new FakeDrafter();
   const drafting = new LessonDrafting(cards, store, agents, drafter);
@@ -845,7 +858,7 @@ export function fakeApp(): FakeApp {
   const issueSync = new IssueSync(issueSources, projectStore, new IssueSyncSettings(5));
   return {
     ...{ store, log, clock, feed, runner, workspaces, publisher, cards, session, launcher },
-    ...{ agents, templates, policy, scheduler, watch, drafter, drafting, instructions, folders },
+    ...{ agents, templates, policy, scheduler, reads, watch, drafter, drafting, instructions, folders },
     ...{
       schedules,
       newCards,

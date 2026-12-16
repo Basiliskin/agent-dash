@@ -5,7 +5,6 @@ import type {
   ChainEvent,
   LessonEvent,
   PreventionEvent,
-  ReviewRequestReason,
   SendBackDraftEvent,
   SessionLineView,
   TaskEvent,
@@ -16,7 +15,8 @@ import { describeAutoEvent, isAutoEvent } from './auto/auto-trace.js';
 import type { Card } from '../domain/card.js';
 import { describePlanEdit } from '../domain/plan.js';
 import { approvedLine, proposedCardsLine, ticketMadeBy } from './ticket-views.js';
-import { describeFailure } from './failure-text.js';
+import { describeFailure, describeReviewReason } from './failure-text.js';
+import { describeSessionGoingOn, goesOn } from './session-trace.js';
 
 export { describeFailure } from './failure-text.js';
 
@@ -38,7 +38,8 @@ export function cardTrace(
 function eventEntry(card: Card, event: BoardEvent): TraceEntryView {
   const task = 'taskId' in event ? { taskId: event.taskId, agent: agentOf(card, event.taskId) } : {};
   const attachments = 'attachments' in event ? { attachments: event.attachments } : {};
-  return { at: event.at, type: event.type, text: describeEvent(card, event), ...task, ...attachments };
+  const session = 'sessionId' in event ? { sessionId: event.sessionId } : {};
+  return { at: event.at, type: event.type, text: describeEvent(card, event), ...task, ...attachments, ...session };
 }
 
 function resultEntry(card: Card, line: SessionLineView): TraceEntryView {
@@ -70,11 +71,23 @@ function describeAnyEvent(card: Card, event: BoardEvent): string {
   if (isPreventionEvent(event)) return describePreventionEvent(event);
   if (isSendBackDraftEvent(event)) return describeSendBackDraftEvent(event);
   if (isCheckpointEvent(event)) return describeCheckpointEvent(event);
-  if (event.type === 'card.questions_answered') return answered(event);
-  if (event.type === 'task.tool_servers_picked') return toolServersPicked(event);
+  if (isOwnLineEvent(event)) return (OWN_LINES[event.type] as (e: OwnLineEvent) => string)(event);
   if (isChainEvent(event)) return describeChainEvent(card, event);
   if ('taskId' in event) return describeTaskEvent(event);
   return describeCardEvent(event);
+}
+
+/** Events with a line of their own, whatever group their type is in. */
+const OWN_LINES = {
+  'card.questions_answered': answered,
+  'task.tool_servers_picked': toolServersPicked,
+  'card.discarded': () => 'Discarded: moved to Done, nothing published; the tasks not started were cancelled',
+} as const;
+
+type OwnLineEvent = Extract<BoardEvent, { type: keyof typeof OWN_LINES }>;
+
+function isOwnLineEvent(event: BoardEvent): event is OwnLineEvent {
+  return event.type in OWN_LINES;
 }
 
 function isChainEvent(event: BoardEvent): event is ChainEvent {
@@ -242,7 +255,7 @@ function describeNoteEvent(event: NoteEvent): string {
 }
 
 function describeCardEvent(
-  event: Exclude<CardEvent, CheckpointEvent | AutoEvent | { type: 'card.questions_answered' }>,
+  event: Exclude<CardEvent, CheckpointEvent | AutoEvent | { type: 'card.questions_answered' | 'card.discarded' }>,
 ): string {
   if (isNoteEvent(event)) return describeNoteEvent(event);
   switch (event.type) {
@@ -255,7 +268,7 @@ function describeCardEvent(
     case 'card.started':
       return PLAIN[event.type];
     case 'card.review_requested':
-      return `Stopped for review: ${reviewReason(event.reason)}`;
+      return `Stopped for review: ${describeReviewReason(event.reason)}`;
     case 'card.approved':
       return approvedLine(event);
     case 'card.chain_continued':
@@ -301,7 +314,6 @@ const PLAIN_TASK = {
   'task.held': 'Waits for a slot, or for plan usage to drop',
   'task.bumped': 'Paused to give its slot to a conflict task from To merge; resumes first',
   'task.killed': 'Stopped by you',
-  'task.reopened': 'Reopened with the review comment',
   'task.requeued': 'Will run again after the rework',
   'task.cancelled': 'Cancelled by an approved plan edit',
 } as const;
@@ -312,12 +324,16 @@ function describeTaskEvent(event: Exclude<TaskEvent, CheckpointEvent | { type: '
   if (event.type === 'task.finished') return `Finished: ${firstLine(event.handoffNote.done)}`;
   if (event.type === 'task.failed') return `Failed: ${describeFailure(event.reason)}`;
   if (event.type === 'task.fix_requested') return `Asked to fix its final message: ${describeFailure(event.reason)}`;
-  if (event.type === 'task.cancelled' && event.stopEventId !== undefined) {
-    return 'Cancelled: the card stopped at the checkpoint';
-  }
+  if (event.type === 'task.cancelled') return cancelledLine(event);
   if (event.type === 'task.asked') return `Asked you: ${event.questions.map((q) => firstLine(q.text)).join(' · ')}`;
-  if (event.type === 'task.resumed') return describeResumed(event);
+  if (goesOn(event)) return describeSessionGoingOn(event);
   return PLAIN_TASK[event.type];
+}
+
+/** Why a task was cancelled: an approved plan edit, Stop here at a checkpoint, or Discard. */
+function cancelledLine(event: Extract<TaskEvent, { type: 'task.cancelled' }>): string {
+  if (event.stopEventId !== undefined) return 'Cancelled: the card stopped at the checkpoint';
+  return event.discardEventId === undefined ? PLAIN_TASK[event.type] : 'Cancelled: the card was discarded';
 }
 
 /** Which tool servers a session got, and which it skipped with why: "Tool servers: playwright; skipped db: …". */
@@ -327,32 +343,11 @@ function toolServersPicked(event: Extract<TaskEvent, { type: 'task.tool_servers_
   return `Tool servers: ${got}${skipped}`;
 }
 
-const RESUMED = {
-  paused: 'Resumed after the pause',
-  interrupted: 'Resumed after the restart',
-  asking: 'Went on with your answers',
-  launch: 'Started once a slot was free',
-  resume: 'Went on once a slot was free',
-} as const;
-const describeResumed = (e: Extract<TaskEvent, { type: 'task.resumed' }>): string => RESUMED[e.held ?? e.from];
-
 /** The first line of a handoff note's part, without its list marker; the whole part is on the task. */
 function firstLine(text: string): string {
   const line = text.split('\n').find((l) => l.trim() !== '') ?? '';
   return line.replace(/^\s*(?:[-*]|\d+[.)])\s+/, '').trim();
 }
-
-const REVIEW_REASONS: Record<ReviewRequestReason['kind'], string> = {
-  chain_finished: 'the chain finished',
-  plan_edit: 'plan edits to approve',
-  task_failed: 'a task failed',
-  resume_failed: 'a task failed after its resume',
-  checkpoint: 'a checkpoint: try the work, then pass it or stop here',
-  questions: 'questions for you to answer',
-  blocking_findings: 'blocking findings to send back',
-  review_notes: 'a strict review’s notes for you to weigh',
-};
-const reviewReason = (reason: ReviewRequestReason): string => REVIEW_REASONS[reason.kind];
 
 /** Where a card was deleted from, when it was not the Board's Done list. */
 function deletedFrom(event: Extract<CardEvent, { type: 'card.deleted' }>): string {

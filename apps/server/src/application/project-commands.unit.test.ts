@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { fakeApp } from './fakes.test.js';
+import { createCard, moveCardToReady } from '../domain/card.js';
+import { fakeApp, settle } from './fakes.test.js';
 import {
   ArchiveProjectCommand,
   ArchiveProjectHandler,
@@ -12,6 +13,8 @@ import {
   SetProjectColorCommand,
   SetProjectColorHandler,
   SetProjectIssuesCommand,
+  SetProjectLimitCommand,
+  SetProjectLimitHandler,
   SetProjectIssuesHandler,
   SetProjectToolServersCommand,
   SetProjectToolServersHandler,
@@ -130,5 +133,34 @@ describe('project commands', () => {
     expect((await handler.execute(new SetProjectColorCommand(made.id, '#0D9488'))).color).toBe('#0d9488');
     expect((await handler.execute(new SetProjectColorCommand(made.id, undefined))).color).toBeUndefined();
     expect(() => handler.execute(new SetProjectColorCommand(made.id, 'teal'))).toThrow('#rrggbb');
+  });
+
+  it('sets a project’s limit, holding its next Ready card, and starts it once the limit is raised', async () => {
+    const app = fakeApp();
+    const made = await app.projects.create(SHOP);
+    const handler = new SetProjectLimitHandler(app.projects, app.scheduler);
+    expect((await handler.execute(new SetProjectLimitCommand(made.id, 1))).limit).toBe(1);
+    const ids = ['A', 'B'].map((title) => {
+      const card = createCard(
+        {
+          title,
+          goal: 'G',
+          work: { kind: 'repo', repoPath: SHOP.folder },
+          projectId: made.id,
+          tasks: [{ agent: 'builder', title: 'Build' }],
+        },
+        app.cards.context(),
+      );
+      return app.cards.save(moveCardToReady(app.cards.save(card), app.cards.context())).id;
+    });
+    app.scheduler.fill();
+    await settle();
+    expect(ids.map((id) => app.store.get(id)?.column)).toEqual(['running', 'ready']);
+    expect(app.scheduler.queue()).toMatchObject([{ cardId: ids[1], waitsFor: 'project' }]);
+
+    expect((await handler.execute(new SetProjectLimitCommand(made.id, undefined))).limit).toBeUndefined();
+    await settle();
+    expect(app.store.get(ids[1] ?? '')?.column).toBe('running');
+    expect(() => handler.execute(new SetProjectLimitCommand(made.id, 0))).toThrow('1 or more');
   });
 });
