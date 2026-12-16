@@ -16,7 +16,8 @@ import {
 } from '../lib/card-page';
 import { duration } from '../lib/fleet';
 import { skippedServerLine } from '../lib/tool-servers';
-import { sessionLabel, taskSessions, type TaskSession } from '../lib/task-sessions';
+import { sessionAt, sessionLabel, taskSessions, type TaskSession } from '../lib/task-sessions';
+import type { Run } from '../lib/timeline';
 import { SessionTurns } from './session-turns';
 import { ReplayView } from './replay-view';
 
@@ -40,7 +41,7 @@ export function CardRail({ card, trace, pane, onPane }: RailProps): ReactElement
         }}
       >
         <b>Overview</b>
-        <small>why · goal · trace</small>
+        <small>why · goal · timeline</small>
       </button>
       {card.tasks.map((task, i) => (
         <button
@@ -68,13 +69,17 @@ interface TaskPaneProps {
   readonly card: CardDetailView;
   readonly task: TaskView;
   readonly trace: readonly TraceEntryView[];
+  /** The task's runs, for the dividers in its Session tab. */
+  readonly runs: readonly Run[];
+  /** The run whose session to open on, from the Overview's timeline. */
+  readonly focusRun?: string;
 }
 
 /** One task: its handoff note, its session, a replay once it has ended, and its details. */
-export function TaskPane({ card, task, trace }: TaskPaneProps): ReactElement {
+export function TaskPane({ card, task, trace, runs, focusRun }: TaskPaneProps): ReactElement {
   const lines = linesOf(card, task.id);
   const tabs = taskTabs(task, lines.length);
-  const [picked, setPicked] = useState<TaskTab>();
+  const [picked, setPicked] = useState<TaskTab | undefined>(focusRun === undefined ? undefined : 'session');
   const tab = picked !== undefined && tabs.some((t) => t.key === picked) ? picked : initialTab(task);
   return (
     <div className="task-pane">
@@ -97,19 +102,33 @@ export function TaskPane({ card, task, trace }: TaskPaneProps): ReactElement {
         ))}
       </div>
       {tab === 'handoff' && <Handoff task={task} />}
-      {tab === 'session' && <TaskSessions sessions={taskSessions(trace, lines, task.id)} task={task} />}
+      {tab === 'session' && (
+        <TaskSessions
+          sessions={taskSessions(trace, lines, task.id)}
+          task={task}
+          runs={runs}
+          focus={runs.find((r) => r.key === focusRun)}
+        />
+      )}
       {tab === 'replay' && <ReplayView lines={lines} />}
       {tab === 'details' && <Details task={task} run={taskRun(trace, task.id)} />}
     </div>
   );
 }
 
+interface TaskSessionsProps {
+  readonly sessions: TaskSession[];
+  readonly task: TaskView;
+  readonly runs: readonly Run[];
+  readonly focus: Run | undefined;
+}
+
 /**
  * The task's sessions, newest shown first: a send-back may start a fresh one, and each run's cost shows beside it.
- * With one session there is nothing to pick.
+ * With one session there is nothing to pick. Opened on a run, it shows that run's session and scrolls to its divider.
  */
-function TaskSessions({ sessions, task }: { sessions: TaskSession[]; task: TaskView }): ReactElement {
-  const [picked, setPicked] = useState<string>();
+function TaskSessions({ sessions, task, runs, focus }: TaskSessionsProps): ReactElement {
+  const [picked, setPicked] = useState(() => (focus ? sessionAt(sessions, focus.startedAt)?.sessionId : undefined));
   const shown = sessions.find((s) => s.sessionId === picked) ?? sessions.at(-1);
   const latest = shown === sessions.at(-1);
   return (
@@ -130,7 +149,12 @@ function TaskSessions({ sessions, task }: { sessions: TaskSession[]; task: TaskV
           ))}
         </div>
       )}
-      <SessionTurns lines={shown?.lines ?? []} running={latest && task.status === 'running'} />
+      <SessionTurns
+        lines={shown?.lines ?? []}
+        running={latest && task.status === 'running'}
+        runs={runs}
+        {...(focus ? { focusRun: focus.key } : {})}
+      />
     </>
   );
 }

@@ -9,18 +9,23 @@ import { AttachmentList } from './attachments';
 import { CheckpointDecision, TryOut } from './checkpoint-decision';
 import { QuestionRound } from './question-round';
 import { SuggestedReplies } from './suggested-replies';
-import { TraceTable } from './trace-view';
 import { PreventionSection } from './prevention-section';
 import { TicketSection } from './ticket-section';
 import { WorkFiles } from './work-files';
+import { CardTimelineView } from './card-timeline';
+import type { CardTimeline, Run } from '../lib/timeline';
 
 /** The card as a whole: why it waits, any plan edits, its goal, where it works, and how it got here. */
 export function CardOverview({
   card,
   trace,
+  timeline,
+  onOpenRun,
 }: {
   card: CardDetailView;
   trace: readonly TraceEntryView[];
+  timeline: CardTimeline;
+  onOpenRun: (run: Run) => void;
 }): ReactElement {
   return (
     <div className="overview">
@@ -53,8 +58,8 @@ export function CardOverview({
       )}
       {card.work === 'general' && <WorkFiles id={card.id} version={cardVersion(card)} />}
       <PreventionSection card={card} />
-      <h2>Trace</h2>
-      <TraceTable cardId={card.id} trace={trace} />
+      <h2>Timeline</h2>
+      <CardTimelineView cardId={card.id} timeline={timeline} trace={trace} onOpenRun={onOpenRun} />
     </div>
   );
 }

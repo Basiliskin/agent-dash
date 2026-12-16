@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SessionLineView, TraceEntryView } from '@agent-board/events';
-import { sessionLabel, taskSessions } from './task-sessions';
+import { sessionAt, sessionLabel, taskSessions } from './task-sessions';
 
 function entry(at: string, type: string, sessionId?: string, taskId = 't1'): TraceEntryView {
   return { at, type, text: type, taskId, ...(sessionId === undefined ? {} : { sessionId }) };
@@ -63,5 +63,26 @@ describe('sessionLabel', () => {
     expect(second && sessionLabel(second)).toBe('Session 2 · fresh send-back · 5 turns · $0.80');
     const empty = taskSessions([entry('01', 'task.started', 's1')], [], 't1')[0];
     expect(empty && sessionLabel(empty)).toBe('Session 1');
+  });
+});
+
+describe('sessionAt', () => {
+  const session = (sessionId: string, at: string) => ({
+    sessionId,
+    at,
+    number: 1,
+    fromSendBack: false,
+    sendBacks: 0,
+    lines: [],
+    turns: 0,
+    costUsd: 0,
+  });
+
+  it('finds the session a run happened in, or the first when the run began before any', () => {
+    const sessions = [session('s1', '02'), session('s2', '20')];
+    expect(sessionAt(sessions, '10')?.sessionId).toBe('s1');
+    expect(sessionAt(sessions, '20')?.sessionId).toBe('s2');
+    expect(sessionAt(sessions, '01')?.sessionId).toBe('s1');
+    expect(sessionAt([], '01')).toBeUndefined();
   });
 });

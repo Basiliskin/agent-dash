@@ -40,7 +40,14 @@ function eventEntry(card: Card, event: BoardEvent): TraceEntryView {
   const task = 'taskId' in event ? { taskId: event.taskId, agent: agentOf(card, event.taskId) } : {};
   const attachments = 'attachments' in event ? { attachments: event.attachments } : {};
   const session = 'sessionId' in event ? { sessionId: event.sessionId } : {};
-  return { at: event.at, type: event.type, text: describeEvent(card, event), ...task, ...attachments, ...session };
+  const text = describeEvent(card, event);
+  return { at: event.at, type: event.type, text, ...task, ...attachments, ...session, ...sendBack(event) };
+}
+
+/** A send-back's own comment, and whether Auto sent it, so the board can show it apart from the line. */
+function sendBack(event: BoardEvent): Pick<TraceEntryView, 'comment' | 'auto'> {
+  if (event.type !== 'card.rejected') return {};
+  return { comment: event.comment.trim(), ...(event.auto === true ? { auto: true } : {}) };
 }
 
 function resultEntry(card: Card, line: SessionLineView): TraceEntryView {

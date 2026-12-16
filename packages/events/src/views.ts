@@ -335,6 +335,10 @@ export interface TraceEntryView {
   attachments?: Attachment[];
   /** The task's Claude Code session the event names; a fresh send-back names a new one. */
   sessionId?: string;
+  /** For a send-back (`card.rejected`): the comment the work went back with. */
+  comment?: string;
+  /** For a send-back: Auto sent it, not the user. */
+  auto?: boolean;
 }
 
 /** What the live endpoint pushes for one card. */
