@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Prototype · Card timeline</title>
+<link rel="stylesheet" href="../app/theme.css" />
+<link rel="stylesheet" href="../app/shell.css" />
+<link rel="stylesheet" href="../app/card.css" />
+<style>
+  /* Prototype-only: the variant bar */
+  .proto-bar { position: fixed; inset: 0 0 auto 0; height: 60px; z-index: 50; display: flex; gap: 6px; align-items: stretch;
+    padding: 6px 12px; background: var(--panel); border-bottom: 2px solid var(--accent); font: 13px/1.3 var(--sans); color: var(--ink); }
+  .proto-bar .q { align-self: center; margin-right: 10px; font-weight: 700; max-width: 230px; }
+  .proto-bar button { flex: 0 1 260px; text-align: left; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--ink); padding: 4px 10px; cursor: pointer; font: inherit; }
+  .proto-bar button small { display: block; color: var(--dim); font-size: 11.5px; }
+  .proto-bar button.on { border-color: var(--accent); background: var(--quiet-bg); }
+  .proto-bar button b { color: var(--accent); }
+  .app-shell { margin-top: 60px; height: calc(100vh - 60px); }
+  .sidebar-nav { display: flex; flex-direction: column; gap: 1px; }
+  .sidebar-nav a { display: flex; gap: 8px; padding: 4px 8px; border-radius: 7px; color: var(--dim); text-decoration: none; }
+  .sidebar-nav a.on { background: var(--quiet-bg); color: var(--ink); font-weight: 600; }
+  .kill { color: var(--bad) !important; }
+
+  /* Shared new bits */
+  .run-chip { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: var(--quiet-bg); color: var(--dim); white-space: nowrap; }
+  .run-chip.bad { background: var(--bad-bg); color: var(--bad); }
+  .run-chip.ok { background: var(--ok-bg); color: var(--ok); }
+  .run-chip.info { background: var(--info-bg); color: var(--info); }
+  .findings { margin: 4px 0 0; padding-left: 20px; }
+  .findings li { margin: 2px 0; }
+  .linkish { border: 0 !important; background: none !important; padding: 0 !important; color: var(--accent) !important; font-size: 12.5px !important; }
+  .run-divider { display: flex; gap: 10px; align-items: flex-start; margin: 14px 0 8px; padding: 8px 12px; border-radius: 8px; background: var(--bad-bg); font-size: 13px; }
+  .run-divider.plain { background: var(--quiet-bg); }
+  .run-divider b { white-space: nowrap; }
+  .run-divider.flash { outline: 2px solid var(--accent); }
+
+  /* Variant 1: story in the Overview */
+  .tl { position: relative; margin: 4px 0 0; padding: 0 0 0 22px; list-style: none; }
+  .tl::before { content: ''; position: absolute; left: 6px; top: 6px; bottom: 6px; width: 2px; background: var(--line); }
+  .tl > li { position: relative; margin: 0 0 10px; }
+  .tl > li::before { content: ''; position: absolute; left: -21px; top: 7px; width: 10px; height: 10px; border-radius: 50%; background: var(--line); border: 2px solid var(--bg); }
+  .tl > li.quiet { color: var(--dim); font-size: 13px; }
+  .tl > li.run::before { background: var(--ok); }
+  .tl > li.run.running::before { background: var(--info); }
+  .tl > li.back::before { background: var(--bad); }
+  .tl > li.waiting::before { background: transparent; border: 2px dashed var(--line); }
+  .tl .time { display: inline-block; min-width: 64px; font-variant-numeric: tabular-nums; color: var(--dim); font-size: 12.5px; }
+  .tl .block { padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+  .tl .block-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+  .tl .block-head .meta { margin-left: auto; color: var(--dim); font-size: 12px; white-space: nowrap; }
+  .tl .block p { margin: 6px 0 0; }
+  .tl .sub { margin: 6px 0 0; padding: 6px 10px; border-radius: 8px; background: var(--quiet-bg); font-size: 13px; }
+  .tl .back .block { border-color: transparent; background: var(--bad-bg); }
+  .tl-tools { display: flex; gap: 8px; align-items: center; margin: 0 0 8px; }
+  .every { margin-top: 18px; }
+  .every summary { cursor: pointer; color: var(--dim); font-size: 13px; }
+
+  /* Variant 2: rail in time order */
+  .rail-heading { margin: 10px 8px 2px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); }
+  .rail-back { margin: 0 0 0 18px; padding: 2px 8px; border-left: 2px solid var(--bad); color: var(--bad); font-size: 12px; }
+  .card-page .card-rail button .done-line { color: var(--dim); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+
+  /* Variant 3: lanes */
+  .lanes { position: relative; padding: 8px 0 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+  .lane { display: grid; grid-template-columns: 150px 1fr; align-items: center; height: 40px; }
+  .lane-name { padding: 0 10px; font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lane-name small { display: block; font-weight: 400; color: var(--dim); }
+  .lane-track { position: relative; height: 100%; border-left: 1px solid var(--line); }
+  .bar { position: absolute; top: 9px; height: 22px; border-radius: 6px; border: 1px solid transparent; font-size: 11.5px; font-weight: 600; padding: 2px 6px; overflow: hidden; white-space: nowrap; cursor: pointer; }
+  .bar.done { background: var(--ok-bg); color: var(--ok); }
+  .bar.back { background: var(--bad-bg); color: var(--bad); }
+  .bar.running { background: var(--info-bg); color: var(--info); }
+  .bar.on { border-color: var(--ink); }
+  .axis { display: grid; grid-template-columns: 150px 1fr; font-size: 11px; color: var(--dim); }
+  .axis-track { position: relative; height: 16px; }
+  .axis-track span { position: absolute; transform: translateX(-50%); }
+  .lanes svg { position: absolute; left: 150px; top: 8px; pointer-events: none; overflow: visible; }
+  .lane-detail { margin-top: 10px; }
+</style>
+</head>
+<body>
+<div class="proto-bar" id="bar"></div>
+<div class="app-shell">
+  <aside class="sidebar" aria-label="Pages">
+    <div class="sidebar-top"><strong class="brand">Agent Board</strong><button class="sidebar-toggle">«</button></div>
+    <nav class="sidebar-projects">
+      <span class="sidebar-heading">Projects</span>
+      <button class="on"><span class="project-dot all"></span><span class="sidebar-label">All projects</span><span class="sidebar-count">9</span></button>
+      <button><span class="project-dot" style="background:#f59e0b"></span><span class="sidebar-label">rentbook</span><span class="sidebar-count">5</span></button>
+      <button><span class="project-dot" style="background:#6366f1"></span><span class="sidebar-label">agent-dash</span><span class="sidebar-count">4</span></button>
+    </nav>
+    <nav class="sidebar-nav">
+      <a class="on" href="#"><span class="sidebar-icon">▦</span><span class="sidebar-label">Board</span></a>
+      <a href="#"><span class="sidebar-icon">▭</span><span class="sidebar-label">Archive</span></a>
+      <a href="#"><span class="sidebar-icon">▤</span><span class="sidebar-label">Projects</span></a>
+      <a href="#"><span class="sidebar-icon">⚙</span><span class="sidebar-label">Fleet</span></a>
+      <a href="#"><span class="sidebar-icon">▥</span><span class="sidebar-label">Stats</span></a>
+      <a href="#"><span class="sidebar-icon">◉</span><span class="sidebar-label">Agents</span></a>
+      <a href="#"><span class="sidebar-icon">⏱</span><span class="sidebar-label">Schedules</span></a>
+      <a href="#"><span class="sidebar-icon">⚒</span><span class="sidebar-label">Settings</span></a>
+    </nav>
+  </aside>
+  <div class="app-main">
+    <main class="ui card-page">
+      <header class="card-head">
+        <a href="#" class="card-back">←</a>
+        <div class="card-head-title">
+          <h1>Fix the setup gaps: no-path test, pre-push parity, pin check, window minimum, chrono and serde</h1>
+          <p class="card-head-meta"><span class="chip">Running</span><span>$10.78</span></p>
+        </div>
+        <div class="card-actions"><button>Edit</button><button>Pause</button><button class="kill">Kill</button></div>
+      </header>
+      <div class="card-split">
+        <nav class="card-rail" id="rail"></nav>
+        <div class="card-pane" id="pane"></div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<script>
+const VARIANTS = [
+  { name: 'Story in the Overview', sub: 'runs and send-backs as one vertical story; rail stays per task' },
+  { name: 'Rail in time order', sub: 'rail lists every run as it happened; each run opens its own page' },
+  { name: 'Lanes', sub: 'one lane per task on a clock; arrows show who sent it back' },
+];
+
+const TASKS = [
+  { agent: 'builder', title: 'Build the change', status: 'running', note: 'running · run 3 · 29m 12s · $7.92' },
+  { agent: 'reviewer', title: 'Review the change', status: 'pending', note: 'waiting · 2 runs · 15m 48s · $2.86' },
+  { agent: 'security-reviewer', title: 'Review the change as security-reviewer', status: 'pending', note: 'waiting' },
+  { agent: 'design-reviewer', title: 'Review the change as design-reviewer', status: 'pending', note: 'waiting' },
+];
+
+// Each run: one stretch of a task's work, from start or send-back to its handoff.
+const RUNS = [
+  { id: 'b1', task: 0, n: 1, start: '14:02', end: '14:31', s: 2, e: 31, status: 'done', turns: 48, dur: '28m 40s', cost: 4.10,
+    how: 'Started on task/65950da0',
+    done: 'Added the no-path test, made pre-push run the same steps as CI, and pinned chrono and serde.',
+    asked: { at: '14:12', q: 'Should the pin check cover dev-dependencies too?', a: 'Yes' } },
+  { id: 'r1', task: 1, n: 1, start: '14:31', end: '14:44', s: 31, e: 44, status: 'back', turns: 19, dur: '13m 05s', cost: 1.40,
+    how: 'Started on task/65950da0',
+    done: 'The tests pass, but two findings block.',
+    blocking: ['scripts/check-pins.sh passes when Cargo.lock is missing: `rm Cargo.lock && scripts/check-pins.sh` exits 0.',
+               'The window minimum is 640×480 in tauri.conf.json, but CLAUDE.md says 800×600.'] },
+  { id: 'b2', task: 0, n: 2, start: '14:44', end: '15:05', s: 44, e: 65, status: 'done', turns: 31, dur: '21m 10s', cost: 2.20,
+    how: 'Sent back into its own session', from: 'r1',
+    done: 'The pin check now fails without Cargo.lock, and the window minimum is 800×600.' },
+  { id: 'r2', task: 1, n: 2, start: '15:05', end: '15:12', s: 65, e: 72, status: 'back', turns: 11, dur: '2m 43s', cost: 1.46,
+    how: 'Ran again after the rework',
+    done: 'Both earlier findings are fixed; one new finding blocks.',
+    blocking: ['The no-path test still passes against the old script: it stops at the first of its eight cases.'] },
+  { id: 'b3', task: 0, n: 3, start: '15:12', end: 'now', s: 72, e: 96, status: 'running', turns: 50, dur: '29m 12s', cost: 1.62,
+    how: 'Sent back into its own session', from: 'r2',
+    done: 'Now the full gate, using my own target dir…' },
+];
+const run = (id) => RUNS.find((r) => r.id === id);
+const sentBackTo = (r) => RUNS.find((x) => x.from === r.id);
+const money = (n) => '$' + n.toFixed(2);
+const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/`([^`]+)`/g, '<code>$1</code>');
+const label = (r) => `${TASKS[r.task].agent} · run ${r.n}`;
+const chip = (r) => r.status === 'back' ? `<span class="run-chip bad">sent back</span>`
+  : r.status === 'running' ? `<span class="run-chip info">running</span>` : `<span class="run-chip ok">handed on</span>`;
+
+const TRACE = [
+  ['14:01', '', 'Created with builder → reviewer → security-reviewer → design-reviewer'],
+  ['14:02', '', 'Moved to Ready'], ['14:02', '', 'Started'],
+  ['14:02', 'builder', 'Started on task/65950da0'],
+  ['14:02', 'builder', 'Tool servers: none'],
+  ['14:12', 'builder', 'Asked you: Should the pin check cover dev-dependencies too?'],
+  ['14:15', 'builder', 'You answered: 1. Should the pin check cover dev-dependencies too? Yes'],
+  ['14:15', 'builder', 'Went on with your answers'],
+  ['14:31', 'builder', 'Finished: Added the no-path test, made pre-push run the same steps as CI…', '48 turns · 28m 40s · $4.10'],
+  ['14:31', 'reviewer', 'Started on task/65950da0'],
+  ['14:44', 'reviewer', 'Finished: The tests pass, but two findings block.', '19 turns · 13m 5s · $1.40'],
+  ['14:44', 'builder', 'Sent back into its own session'],
+  ['14:44', 'reviewer', 'Will run again after the rework'],
+  ['15:05', 'builder', 'Finished: The pin check now fails without Cargo.lock…', '31 turns · 21m 10s · $2.20'],
+  ['15:05', 'reviewer', 'Went on once a slot was free'],
+  ['15:12', 'reviewer', 'Finished: Both earlier findings are fixed; one new finding blocks.', '11 turns · 2m 43s · $1.46'],
+  ['15:12', 'builder', 'Sent back into its own session'],
+  ['15:12', 'reviewer', 'Will run again after the rework'],
+];
+const traceTable = () => `<table class="trace"><tbody>${TRACE.map(([t, a, x, s]) =>
+  `<tr class="${s ? 'quiet' : ''}"><td><time>${t}:00 PM</time></td><td class="agent">${a}</td><td>${esc(x)}</td><td class="stats">${s ?? ''}</td></tr>`).join('')}</tbody></table>`;
+
+const overviewTop = () => `
+  <h2>Goal</h2>
+  <p class="pre">Close the gaps the setup card left: a test for the no-path case, pre-push running what CI runs, a pin check that fails on drift, the window minimum from CLAUDE.md, and chrono and serde pinned.</p>
+  <h2>Repo</h2><p><code>~/code/rentbook</code></p>`;
+
+// ---------- state, one per variant ----------
+const state = VARIANTS.map(() => ({ pane: 'overview', run: undefined, tab: 'session', picked: 'b1', flash: undefined, all: false }));
+let v = Math.min(Math.max(parseInt(location.hash.slice(1), 10) || 1, 1), VARIANTS.length) - 1;
+
+// ---------- the rail ----------
+function railTasks(st) {
+  return `<button class="${st.pane === 'overview' ? 'on' : ''}" data-pane="overview"><b>Overview</b><small>why · goal · ${v === 0 ? 'timeline' : v === 2 ? 'lanes' : 'trace'}</small></button>` +
+    TASKS.map((t, i) => `<button class="${st.pane === 't' + i ? 'on' : ''}" data-pane="t${i}"><b><span class="dot ${t.status}"></span>${i + 1}. ${t.agent}</b><span>${t.title}</span><small>${t.note}</small></button>`).join('');
+}
+function railRuns(st) {
+  let h = `<button class="${st.pane === 'overview' ? 'on' : ''}" data-pane="overview"><b>Overview</b><small>why · goal · trace</small></button><div class="rail-heading">As it happened</div>`;
+  for (const r of RUNS) {
+    if (r.from) { const f = run(r.from); h += `<div class="rail-back">↩ ${TASKS[f.task].agent} sent it back · ${f.blocking.length} blocking</div>`; }
+    const dot = r.status === 'running' ? 'running' : r.status === 'back' ? 'failed' : 'done';
+    h += `<button class="${st.pane === r.id ? 'on' : ''}" data-pane="${r.id}"><b><span class="dot ${dot}"></span>${TASKS[r.task].agent} <span class="dim" style="font-weight:400">· run ${r.n}</span></b><span class="done-line">${esc(r.done)}</span><small>${r.start} · ${r.dur} · ${money(r.cost)}</small></button>`;
+  }
+  h += `<div class="rail-heading">Still to run</div>`;
+  h += TASKS.slice(2).map((t, i) => `<button class="${st.pane === 't' + (i + 2) ? 'on' : ''}" data-pane="t${i + 2}"><b><span class="dot pending"></span>${i + 3}. ${t.agent}</b><span>${t.title}</span><small>waiting</small></button>`).join('');
+  return h;
+}
+
+// ---------- task pane (shared): its session shows where each run starts ----------
+function turnsFor(r) {
+  const lines = {
+    b1: ['Reading CLAUDE.md and the setup card’s handoff to see which gaps are left.', 'The no-path test needs a fixture without PATH; adding it under tests/setup.', 'Asking whether dev-dependencies count for the pin check.', 'Pre-push now runs fmt, clippy and test like CI does.', 'All green. Writing the handoff.'],
+    b2: ['Reproducing the first finding: `rm Cargo.lock && scripts/check-pins.sh` exits 0, confirmed.', 'check-pins.sh now exits 1 with a message when Cargo.lock is missing.', 'Setting minWidth 800 and minHeight 600 in tauri.conf.json.', 'Both findings fixed, gate green.'],
+    b3: ['The test stops at the first failure, so I’ll check all eight new cases against the old script in a scratch folder:', 'Both pass. Now checking that the new cases fail against the previous script:', 'The old script misses all 8 and the new one catches all 8. Now updating CLAUDE.md’s description of the no-path test:', 'Now the full gate, using my own target dir:'],
+    r1: ['Running the full gate on the branch.', 'Trying the pin check without Cargo.lock.', 'Comparing the window minimum with CLAUDE.md.', 'Writing two blocking findings.'],
+    r2: ['Checking the two earlier findings are fixed.', 'Running the no-path test against the old script: it still passes.', 'Writing one blocking finding.'],
+  }[r.id];
+  return lines.map((l, i) => ({ text: l, time: r.start, tools: (i * 3) % 7 + 1 }));
+}
+function taskPane(st, taskIndex, focusRun) {
+  const t = TASKS[taskIndex];
+  const runs = RUNS.filter((r) => r.task === taskIndex);
+  const tabs = ['handoff', 'session', 'details'];
+  let body = '';
+  if (!runs.length) body = `<p class="dim">This task has not started: it runs after ${taskIndex === 2 ? 'the reviewer' : 'the security-reviewer'} hands on.</p>`;
+  else if (st.tab === 'session') {
+    body = `<div class="session-filters"><button>Only errors 0</button><span>${runs.reduce((n, r) => n + r.turns, 0)} turns</span><input placeholder="Search the session…" /></div><div class="session-turns">`;
+    for (const r of [...runs].reverse()) {
+      const ts = turnsFor(r).reverse();
+      body += ts.map((x, i) => `<details class="turn${r.status === 'running' && i === 0 ? ' latest' : ''}"${r.status === 'running' && i === 0 ? ' open' : ''}><summary>${r.status === 'running' && i === 0 ? '<span class="pulse"></span>' : ''}<span class="said-line">${esc(x.text)}</span><span class="turn-meta">${x.time}:00 PM · ${x.tools} tools</span></summary><p class="said">${esc(x.text)}</p></details>`).join('');
+      const f = r.from && run(r.from);
+      body += f
+        ? `<div class="run-divider${focusRun === r.id ? ' flash' : ''}" id="div-${r.id}"><b>↩ Run ${r.n} · ${r.start}</b><div>${TASKS[f.task].agent} sent it back with ${f.blocking.length} blocking finding${f.blocking.length > 1 ? 's' : ''}:<ol class="findings">${f.blocking.map((b) => `<li>${esc(b)}</li>`).join('')}</ol></div></div>`
+        : `<div class="run-divider plain${focusRun === r.id ? ' flash' : ''}" id="div-${r.id}"><b>Run ${r.n} · ${r.start}</b><div>${r.how}</div></div>`;
+    }
+    body += '</div>';
+  } else if (st.tab === 'handoff') {
+    const last = [...runs].reverse().find((r) => r.status !== 'running');
+    body = `<dl class="handoff"><div class="done"><dt>done</dt><dd class="pre">${esc(last.done)}</dd></div><div class="found"><dt>found</dt><dd class="pre">CI runs clippy with -D warnings; pre-push now does too.</dd></div><div class="left"><dt>left</dt><dd class="pre">Nothing.</dd></div><div class="risks"><dt>risks</dt><dd class="pre">The pin check reads Cargo.lock by path; a workspace move would break it.</dd></div></dl>`;
+  } else {
+    body = `<dl class="details"><dt>Status</dt><dd>${t.status}</dd><dt>Branch</dt><dd><code>task/65950da0</code></dd><dt>Runs</dt><dd>${runs.length}</dd><dt>Cost</dt><dd>${money(runs.reduce((n, r) => n + r.cost, 0))}</dd></dl>`;
+  }
+  return `<div class="task-pane"><h2 class="task-title">${t.agent}: ${t.title}</h2>
+    <div class="tabs" role="tablist">${tabs.map((k) => `<button role="tab" data-tab="${k}" aria-selected="${st.tab === k}">${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}</div>${body}</div>`;
+}
+
+// ---------- variant 1: story ----------
+function story(st) {
+  let h = `<ol class="tl">
+    <li class="quiet"><span class="time">2:01 PM</span>Created with builder → reviewer → security-reviewer → design-reviewer</li>
+    <li class="quiet"><span class="time">2:02 PM</span>Moved to Ready and started</li>`;
+  for (const r of RUNS) {
+    if (r.from) {
+      const f = run(r.from);
+      h += `<li class="back"><div class="block"><div class="block-head"><b>↩ ${TASKS[f.task].agent} sent it back to ${TASKS[r.task].agent}</b><span class="meta">${f.end} · ${f.blocking.length} blocking</span></div><ol class="findings">${f.blocking.map((b) => `<li>${esc(b)}</li>`).join('')}</ol></div></li>`;
+    }
+    h += `<li class="run${r.status === 'running' ? ' running' : ''}"><div class="block">
+      <div class="block-head"><b>${label(r)}</b>${chip(r)}<span class="meta">${r.start}–${r.end} · ${r.turns} turns · ${r.dur} · ${money(r.cost)}</span></div>
+      <p>${r.status === 'running' ? '<span class="dim">Now: </span>' : ''}${esc(r.done)}</p>
+      ${r.asked ? `<div class="sub"><b>Asked you</b> ${r.asked.at}: ${esc(r.asked.q)} <b>· You answered:</b> ${r.asked.a}</div>` : ''}
+      <p><button class="linkish" data-open="${r.id}">Open this run’s session →</button></p></div></li>`;
+  }
+  h += `<li class="waiting quiet"><span class="time">next</span>security-reviewer, then design-reviewer, once the reviewer hands on</li></ol>`;
+  return `${overviewTop()}<h2>Timeline</h2>${h}<details class="every"><summary>Every event (${TRACE.length})</summary>${traceTable()}</details>`;
+}
+
+// ---------- variant 2: run page ----------
+function runPane(st, r) {
+  const t = TASKS[r.task];
+  const f = r.from && run(r.from);
+  const next = sentBackTo(r);
+  const why = f ? `<div class="card-why tone-bad"><b>Why it ran again:</b> ${TASKS[f.task].agent} run ${f.n} sent it back at ${f.end} with ${f.blocking.length} blocking finding${f.blocking.length > 1 ? 's' : ''}<ol class="findings">${f.blocking.map((b) => `<li>${esc(b)}</li>`).join('')}</ol></div>` : '';
+  const out = r.blocking ? `<div class="card-why tone-bad"><b>Sent back to builder:</b><ol class="findings">${r.blocking.map((b) => `<li>${esc(b)}</li>`).join('')}</ol>${next ? `<p style="margin:6px 0 0"><button class="linkish" data-pane="${next.id}">See builder run ${next.n} →</button></p>` : ''}</div>` : '';
+  const turns = turnsFor(r).reverse().map((x, i) => `<details class="turn${r.status === 'running' && i === 0 ? ' latest' : ''}"${r.status === 'running' && i === 0 ? ' open' : ''}><summary>${r.status === 'running' && i === 0 ? '<span class="pulse"></span>' : ''}<span class="said-line">${esc(x.text)}</span><span class="turn-meta">${x.time}:00 PM · ${x.tools} tools</span></summary><p class="said">${esc(x.text)}</p></details>`).join('');
+  return `<div class="task-pane"><h2 class="task-title">${t.agent}: ${t.title} <span class="run-chip">run ${r.n} of ${RUNS.filter((x) => x.task === r.task).length}</span> ${chip(r)}</h2>
+    <p class="dim" style="margin:-4px 0 10px">${r.start}–${r.end} · ${r.how} · ${r.turns} turns · ${r.dur} · ${money(r.cost)}</p>
+    ${why}
+    <div class="tabs" role="tablist"><button role="tab" aria-selected="true">Session</button><button role="tab">Handoff</button><button role="tab">Details</button></div>
+    ${out}
+    <div class="session-turns">${turns}</div></div>`;
+}
+
+// ---------- variant 3: lanes ----------
+const MIN = 0, MAX = 100;
+const pct = (m) => ((m - MIN) / (MAX - MIN)) * 100;
+function lanes(st) {
+  const rows = TASKS.map((t, i) => `<div class="lane"><div class="lane-name">${i + 1}. ${t.agent}<small>${t.note.split(' · ')[0]}</small></div><div class="lane-track">${
+    RUNS.filter((r) => r.task === i).map((r) => `<div class="bar ${r.status}${st.picked === r.id ? ' on' : ''}" data-pick="${r.id}" style="left:${pct(r.s)}%;width:${pct(r.e) - pct(r.s)}%" title="${label(r)}">run ${r.n}${r.status === 'running' ? ' · now' : ''}</div>`).join('')}</div></div>`).join('');
+  const ticks = [0, 20, 40, 60, 80, 100].map((m) => `<span style="left:${pct(m)}%">${m < 60 ? '2' : '3'}:${String(m % 60).padStart(2, '0')}</span>`).join('');
+  const r = run(st.picked);
+  const f = r.from && run(r.from);
+  const detail = `<div class="lane-detail tl"><div class="block" style="border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--panel)">
+    <div class="block-head" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b>${label(r)}</b>${chip(r)}<span class="dim" style="margin-left:auto;font-size:12px">${r.start}–${r.end} · ${r.turns} turns · ${r.dur} · ${money(r.cost)}</span></div>
+    ${f ? `<div class="card-why tone-bad" style="margin-top:8px"><b>Sent back by ${TASKS[f.task].agent}:</b><ol class="findings">${f.blocking.map((b) => `<li>${esc(b)}</li>`).join('')}</ol></div>` : ''}
+    <p style="margin:8px 0 0">${esc(r.done)}</p>
+    ${r.blocking ? `<ol class="findings" style="color:var(--bad)">${r.blocking.map((b) => `<li>${esc(b)}</li>`).join('')}</ol>` : ''}
+    ${r.asked ? `<p class="dim" style="margin:6px 0 0">Asked you at ${r.asked.at}: ${esc(r.asked.q)} You answered: ${r.asked.a}</p>` : ''}
+    <p style="margin:8px 0 0"><button class="linkish" data-open="${r.id}">Open this run’s session →</button></p></div></div>`;
+  return `${overviewTop()}<h2>Lanes</h2><p class="dim" style="margin:0 0 8px;font-size:13px">Click a run to see what it did. Red arrows are send-backs.</p>
+    <div class="lanes" id="lanes">${rows}<div class="axis"><span></span><div class="axis-track">${ticks}</div></div><svg id="arrows"></svg></div>${detail}
+    <h2>Trace</h2>${traceTable()}`;
+}
+function drawArrows() {
+  const box = document.getElementById('lanes'); const svg = document.getElementById('arrows');
+  if (!box || !svg) return;
+  const w = box.clientWidth - 150; svg.setAttribute('width', w); svg.setAttribute('height', 4 * 40);
+  svg.innerHTML = `<defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L10,5L0,10z" fill="var(--bad)"/></marker></defs>` +
+    RUNS.filter((r) => r.from).map((r) => { const f = run(r.from); const x1 = (pct(f.e) / 100) * w, y1 = f.task * 40 + 20, x2 = (pct(r.s) / 100) * w + 4, y2 = r.task * 40 + 20;
+      return `<path d="M${x1},${y1} C${x1 + 18},${y1} ${x2 - 10},${y2 + 22} ${x2},${y2 + 12}" fill="none" stroke="var(--bad)" stroke-width="1.6" marker-end="url(#ah)"/>`; }).join('');
+}
+
+// ---------- render ----------
+function render() {
+  const st = state[v];
+  document.getElementById('bar').innerHTML = `<div class="q">How do I see a card’s history across send-backs?</div>` +
+    VARIANTS.map((x, i) => `<button class="${i === v ? 'on' : ''}" data-v="${i}"><b>${i + 1}</b> · ${x.name}<small>${x.sub}</small></button>`).join('');
+  document.getElementById('rail').innerHTML = v === 1 ? railRuns(st) : railTasks(st);
+  let pane;
+  if (st.pane === 'overview') pane = v === 0 ? `<div class="overview">${story(st)}</div>` : v === 2 ? `<div class="overview">${lanes(st)}</div>` : `<div class="overview">${overviewTop()}<h2>Trace</h2>${traceTable()}</div>`;
+  else if (st.pane.startsWith('t')) pane = taskPane(st, +st.pane.slice(1), st.run);
+  else pane = runPane(st, run(st.pane));
+  document.getElementById('pane').innerHTML = pane;
+  if (v === 2 && st.pane === 'overview') drawArrows();
+  if (st.run && st.pane.startsWith('t')) { const d = document.getElementById('div-' + st.run); if (d) d.scrollIntoView({ block: 'center' }); st.run = undefined; }
+}
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-v],[data-pane],[data-tab],[data-open],[data-pick]'); if (!el) return;
+  const st = state[v];
+  if (el.dataset.v) { v = +el.dataset.v; location.hash = '#' + (v + 1); }
+  else if (el.dataset.pane) { st.pane = el.dataset.pane; document.getElementById('pane').scrollTop = 0; }
+  else if (el.dataset.tab) st.tab = el.dataset.tab;
+  else if (el.dataset.pick) st.picked = el.dataset.pick;
+  else if (el.dataset.open) { const r = run(el.dataset.open); st.pane = 't' + r.task; st.tab = 'session'; st.run = r.id; }
+  render();
+});
+document.addEventListener('keydown', (e) => {
+  if (e.target.matches('input,textarea')) return;
+  const n = parseInt(e.key, 10); if (n >= 1 && n <= VARIANTS.length) { v = n - 1; location.hash = '#' + n; render(); }
+});
+window.addEventListener('hashchange', () => { const n = parseInt(location.hash.slice(1), 10); if (n >= 1 && n <= VARIANTS.length && n - 1 !== v) { v = n - 1; render(); } });
+window.addEventListener('resize', drawArrows);
+render();
+</script>
+</body>
+</html>
