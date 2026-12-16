@@ -48,6 +48,6 @@ A project whose repo is not on GitHub shows as **Not followed** until you pick a
 
 ## While the card waits
 
-While the card is in Backlog, its title and goal follow the issue's summary and description. Moving the issue to Done or removing the label is noted in the card's trace; the card stays. When the project's Backlog setting ticks **Issue cards**, the card moves to Ready as it is made instead ([Projects](projects.md)), but only if the board's own account created the issue and no other account changed its summary or description; otherwise it waits for you, and the card's history says why.
+While the card is in Backlog, its title and goal follow the issue's summary and description. Moving the issue to Done or removing the label is noted in the card's trace; the card stays. When the project's Backlog setting ticks **Issue cards**, the card moves to Ready as it is made instead ([Projects](projects.md)), but only if the board's own account created the issue and no other account changed its summary or description. An issue with more than 100 changes always waits, because Jira sends only the newest 100 and an older edit could be anyone's. Any card that doesn't move waits for you, and the card's history says why.
 
 After you approve the card, the board posts one comment on the issue with the pull request's link. It never changes an issue's status, assignee or fields.

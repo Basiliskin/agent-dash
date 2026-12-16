@@ -18,7 +18,7 @@ import {
 const issue = (fields: Record<string, unknown>, histories: RawHistory[] = []): RawIssue => ({
   key: 'SHOP-12',
   fields,
-  changelog: { histories },
+  changelog: { histories, total: histories.length },
 });
 
 describe('reading Jira issues', () => {
@@ -83,7 +83,24 @@ describe('reading Jira issues', () => {
     });
     const histories = [by('a', 'summary'), by('b', 'labels'), by('c', 'description'), by(undefined, 'summary')];
     expect(textWriters(issue({ creator: { accountId: 'maker' } }, histories))).toEqual(['maker', 'a', 'c', undefined]);
-    expect(textWriters({ key: 'K', fields: {} })).toEqual([undefined]);
+    expect(textWriters(issue({ creator: { accountId: 'maker' } }))).toEqual(['maker']);
+  });
+
+  it('adds an unknown writer when the answer holds no change history or only part of it', () => {
+    const me = { creator: { accountId: 'me' } };
+    const filler: RawHistory[] = Array.from({ length: 100 }, () => ({
+      created: '2026-12-01T00:00:00.000+0000',
+      author: { accountId: 'mallory' },
+      items: [{ field: 'priority', fromString: 'Low', toString: 'High' }],
+    }));
+    expect(textWriters({ key: 'K', fields: me })).toEqual(['me', undefined]);
+    expect(textWriters({ key: 'K', fields: me, changelog: { histories: [] } })).toEqual(['me', undefined]);
+    expect(textWriters({ key: 'K', fields: me, changelog: { histories: filler, total: 150 } })).toEqual([
+      'me',
+      undefined,
+    ]);
+    expect(textWriters({ key: 'K', fields: me, changelog: { histories: filler, total: 100 } })).toEqual(['me']);
+    expect(textWriters({ key: 'K', fields: {} })).toEqual([undefined, undefined]);
   });
 
   it('reads a description as text, from Markdown or from a document tree', () => {

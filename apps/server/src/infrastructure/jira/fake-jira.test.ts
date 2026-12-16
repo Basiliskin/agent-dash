@@ -17,6 +17,8 @@ export interface FakeJiraIssue {
   done?: boolean;
   creator: string;
   histories?: RawHistory[];
+  /** How many changes the issue really has, when more than the answer holds, as when Jira cuts it to 100. */
+  changeCount?: number;
 }
 
 export const ME = 'acc-me';
@@ -123,7 +125,7 @@ function full(t: FakeJiraIssue): RawIssue {
   return {
     key: t.key,
     fields: { labels: t.labels, status: status(t), creator: { accountId: t.creator } },
-    changelog: { histories: t.histories ?? [] },
+    changelog: { histories: t.histories ?? [], total: t.changeCount ?? t.histories?.length ?? 0 },
   };
 }
 

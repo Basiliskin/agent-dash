@@ -12,7 +12,7 @@ const UNTRUSTED_GITHUB_AUTHOR =
 
 /** Why a Jira issue card waits in Backlog though its project starts issue cards at once. */
 const UNTRUSTED_JIRA_AUTHOR =
-  'Its project starts issue cards at once, but the issue was created or its text changed by another account than the board’s';
+  'Its project starts issue cards at once, but the issue was created or its text changed by another account than the board’s, or Jira did not send its whole change history';
 
 /** Why a labelled Jira issue makes no card: only the account whose token the board uses can ask for work. */
 const UNTRUSTED_JIRA =
