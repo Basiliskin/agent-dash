@@ -82,3 +82,102 @@
   flex-basis: 100%;
   margin: 0;
 }
+
+/* Backup and restore, below the limits: the parts to tick, then a restore's table of what differs. */
+.settings-backup {
+  margin-top: 8px;
+  padding-top: 4px;
+  border-top: 1px solid var(--line);
+}
+
+.backup-picks {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px 0;
+}
+
+.backup-picks label {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.backup-passphrase {
+  width: min(320px, 100%);
+}
+
+.backup-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 8px 0;
+}
+
+.backup-file {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 12px;
+}
+
+.backup-panel {
+  margin: 12px 0;
+  padding: 10px 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.backup-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.backup-table th,
+.backup-table td {
+  padding: 6px 8px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--line);
+}
+
+.backup-group {
+  font-weight: 600;
+  color: var(--dim);
+}
+
+.backup-seg {
+  display: inline-flex;
+}
+
+.backup-seg button.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+.backup-folder {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+/* On a phone each row of the table becomes a block, each cell labelled. */
+@media (max-width: 640px) {
+  .backup-table thead {
+    display: none;
+  }
+
+  .backup-table tr,
+  .backup-table td {
+    display: block;
+  }
+
+  .backup-table td[data-label]::before {
+    content: attr(data-label) ': ';
+    color: var(--dim);
+  }
+}

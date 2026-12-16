@@ -5,6 +5,7 @@ import { pauseTask } from '../domain/control.js';
 import { finishedChain } from '../domain/fixtures.test.js';
 import { CardNotFoundError } from './card-access.js';
 import {
+  BoardReads,
   GetArchiveHandler,
   GetArchiveQuery,
   GetBoardHandler,
@@ -15,6 +16,7 @@ import {
   GetCardTraceQuery,
 } from './card-queries.js';
 import { fakeApp, settle } from './fakes.test.js';
+import { SchedulingSettings } from './task-scheduler.js';
 
 function appWithCard() {
   const app = fakeApp();
@@ -38,7 +40,7 @@ describe(`${GetBoardHandler.name} badges`, () => {
     app.scheduler.fill();
     await settle();
     app.cards.save(pauseTask(app.cards.load(card.id), 1, app.cards.context()));
-    expect(await new GetBoardHandler(app.store, app.watch, app.log, app.policy).execute()).toMatchObject([
+    expect(await new GetBoardHandler(app.reads, app.watch, app.log, app.policy).execute()).toMatchObject([
       { id: card.id, flag: 'paused', runMs: 1 },
     ]);
   });
@@ -48,14 +50,38 @@ describe(`${GetBoardHandler.name} queue`, () => {
   it('gives each Ready card its place in line', async () => {
     const app = appWithCard();
     app.cards.save(moveCardToReady(app.card, app.cards.context()));
-    const board = await new GetBoardHandler(app.store, app.watch, app.log, app.policy).execute();
+    const board = await new GetBoardHandler(app.reads, app.watch, app.log, app.policy).execute();
     expect(board).toMatchObject([{ id: app.card.id, column: 'ready', queuePlace: 1 }]);
+  });
+
+  it('marks a Ready card its project’s limit holds, and no other', async () => {
+    const app = fakeApp();
+    const shop = await app.projects.create({ name: 'shop', description: '', folder: '/code/shop' });
+    app.projects.setLimit(shop.id, 1);
+    const ready = (title: string, projectId?: string) => {
+      const tasks = [{ agent: 'builder', title: 'Build' }];
+      const work = { kind: 'repo', repoPath: '/r' } as const;
+      const made = app.cards.save(
+        createCard({ title, goal: 'G', work, tasks, ...(projectId ? { projectId } : {}) }, app.cards.context()),
+      );
+      app.cards.save(moveCardToReady(made, app.cards.context()));
+    };
+    ready('first', shop.id);
+    ready('second', shop.id);
+    ready('other');
+    const reads = new BoardReads(app.store, new SchedulingSettings(2, 0.8, app.projectStore));
+    const board = await new GetBoardHandler(reads, app.watch, app.log, app.policy).execute();
+    expect(board.map((t) => [t.title, t.projectFull])).toEqual([
+      ['first', undefined],
+      ['second', true],
+      ['other', undefined],
+    ]);
   });
 });
 
 describe(GetBoardHandler.name, () => {
   it('lists every card as a tile: its summary, cost and when it last changed', async () => {
-    const { store, watch, log, policy, card, clock } = appWithCard();
+    const { reads, watch, log, policy, card, clock } = appWithCard();
     log.append({
       cardId: card.id,
       taskId: 'x',
@@ -64,7 +90,7 @@ describe(GetBoardHandler.name, () => {
       summaries: [{ kind: 'result', text: '', costUsd: 0.5 }],
     });
     expect(new GetBoardQuery()).toBeInstanceOf(GetBoardQuery);
-    expect(await new GetBoardHandler(store, watch, log, policy).execute()).toEqual([
+    expect(await new GetBoardHandler(reads, watch, log, policy).execute()).toEqual([
       {
         id: card.id,
         title: 'T',
@@ -91,7 +117,7 @@ describe(`${GetArchiveHandler.name}, answering ${GetArchiveQuery.name}`, () => {
     make('older', { kind: 'archived', at: '2026-11-01T00:00:00.000Z' });
     make('newer', { kind: 'archived', at: '2026-11-02T00:00:00.000Z' });
     make('gone', { kind: 'deleted', at: '2026-11-03T00:00:00.000Z' });
-    const deps = [app.store, app.watch, app.log, app.policy] as const;
+    const deps = [app.reads, app.watch, app.log, app.policy] as const;
 
     const archive = await new GetArchiveHandler(...deps).execute();
     const board = await new GetBoardHandler(...deps).execute();
@@ -114,7 +140,7 @@ describe(`${GetArchiveHandler.name}, answering ${GetArchiveQuery.name}`, () => {
     make('kept');
     app.cards.save(deleteCard(gone, app.cards.context()));
 
-    const board = await new GetBoardHandler(app.store, app.watch, app.log, app.policy).execute();
+    const board = await new GetBoardHandler(app.reads, app.watch, app.log, app.policy).execute();
 
     expect(board.map((t) => t.title)).toEqual(['kept']);
   });

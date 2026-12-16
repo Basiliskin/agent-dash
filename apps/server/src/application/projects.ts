@@ -15,6 +15,7 @@ import {
   createProject,
   editProject,
   setProjectColor,
+  setProjectLimit,
   setProjectIssues,
   setProjectReadyAtOnce,
   setProjectToolServers,
@@ -178,6 +179,13 @@ export class Projects implements OnModuleInit {
   /** Picks the project's colour, `#rrggbb`, or with `undefined` goes back to the one worked out from its id. */
   setColor(id: ProjectId, color: string | undefined): Project {
     const change = setProjectColor(this.get(id), color, this.cards.context());
+    this.store.save(change);
+    return change.project;
+  }
+
+  /** Sets how many of the project's cards may be working at once, or with `undefined` takes the limit off. */
+  setLimit(id: ProjectId, limit: number | undefined): Project {
+    const change = setProjectLimit(this.get(id), limit, this.cards.context());
     this.store.save(change);
     return change.project;
   }

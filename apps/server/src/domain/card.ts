@@ -38,7 +38,7 @@ import type {
 
 export type { CardIssue, CardSchedule, Proposal } from './types.js';
 
-export type { FailureAnalysis, HeldStart, Lesson, NewCard, TaskToolServers } from './types.js';
+export type { FailureAnalysis, HeldStart, Lesson, NewCard, SendBackBrief, TaskToolServers } from './types.js';
 
 export interface Task {
   readonly id: TaskId;

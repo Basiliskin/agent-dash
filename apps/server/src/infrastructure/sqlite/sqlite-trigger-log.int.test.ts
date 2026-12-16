@@ -19,4 +19,12 @@ describe(SqliteTriggerLog.name, () => {
     ]);
     expect(JSON.parse(String(rows[0]?.['body']))).toEqual({ ...base, id: 'e1', type: 'schedule.deleted' });
   });
+
+  it('appends backups and restores to the stream of the board itself', () => {
+    const db = openDatabase(join(mkdtempSync(join(tmpdir(), 'board-')), 'board.db'));
+    const picks = { settings: true, projects: false, schedules: false, webhooks: false, secrets: false };
+    new SqliteTriggerLog(db).append({ id: 'b1', type: 'board.backed_up', at: 'now', actor: { kind: 'user' }, picks });
+    const rows = db.prepare('SELECT type, card_id FROM domain_events').all();
+    expect(rows.map((r) => [r['type'], r['card_id']])).toEqual([['board.backed_up', 'board']]);
+  });
 });

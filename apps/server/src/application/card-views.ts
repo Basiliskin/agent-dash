@@ -21,6 +21,7 @@ import { settingsToApply } from '../domain/project-setup.js';
 import { findingsComment } from '../domain/auto-findings.js';
 import { describePlanEdit } from '../domain/plan.js';
 import { describeFailure } from './card-trace.js';
+import { startedByProject } from './backlog-trace.js';
 
 /** What the board's tile is worked out from, besides the card: its events, sessions and running task. */
 export interface TileFacts {
@@ -38,6 +39,8 @@ export interface TileFacts {
   readonly queuePlace?: number;
   /** For a ticket card in Backlog: the titles of the cards it still waits on. */
   readonly waitsOn?: readonly string[];
+  /** While it waits in Ready: its project has as many working cards as its limit. */
+  readonly projectFull?: true;
 }
 
 export function toTileView(card: Card, facts: TileFacts): CardTileView {
@@ -52,9 +55,8 @@ export function toTileView(card: Card, facts: TileFacts): CardTileView {
     ...facts.glance,
     ...(facts.queuePlace === undefined ? {} : { queuePlace: facts.queuePlace }),
     ...(facts.waitsOn === undefined ? {} : { waitsOn: [...facts.waitsOn] }),
-    ...(facts.history.some((e) => e.type === 'card.moved_to_ready' && e.byProject === true)
-      ? { startedByProject: true as const }
-      : {}),
+    ...startedByProject(facts.history),
+    ...(facts.projectFull ? { projectFull: true } : {}),
     ...(review ? { review } : {}),
     ...(origin ? { origin } : {}),
     ...pullRequestOf(card),

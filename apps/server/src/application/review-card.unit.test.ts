@@ -25,10 +25,16 @@ const BUILD: ChainStep[] = [
   { agent: 'reviewer', title: 'Review' },
 ];
 
-function cardInReview(app: FakeApp, resultText = HANDOFF, tasks: ChainStep[] = BUILD.slice(0, 1)): Card {
+function cardInReview(
+  app: FakeApp,
+  resultText = HANDOFF,
+  tasks: ChainStep[] = BUILD.slice(0, 1),
+  projectId?: string,
+): Card {
   const { cards, launcher } = app;
+  const work = { kind: 'repo', repoPath: '/repo' } as const;
   const created = cards.save(
-    createCard({ title: 'T', goal: 'G', work: { kind: 'repo', repoPath: '/repo' }, tasks }, cards.context()),
+    createCard({ title: 'T', goal: 'G', work, tasks, ...(projectId ? { projectId } : {}) }, cards.context()),
   );
   const ready = cards.save(moveCardToReady(created, cards.context()));
   const running = cards.save(
@@ -60,6 +66,32 @@ function columnsAtRemoval(app: FakeApp, card: Card): string[] {
   return columns;
 }
 
+/**
+ * A project limited to one working card, its card in Needs review with `tasks`, and a second card of it waiting in
+ * Ready for that place.
+ */
+async function fullProject(app: FakeApp, tasks?: ChainStep[]): Promise<{ card: Card; waiting: string }> {
+  const project = await app.projects.create({ name: 'shop', description: '', folder: '/repo' });
+  app.projects.setLimit(project.id, 1);
+  const card = cardInReview(app, HANDOFF, tasks, project.id);
+  const { cards } = app;
+  const next = createCard(
+    {
+      title: 'Next',
+      goal: 'G',
+      work: { kind: 'repo', repoPath: '/repo' },
+      projectId: project.id,
+      tasks: [{ agent: 'builder', title: 'Build' }],
+    },
+    cards.context(),
+  );
+  const waiting = cards.save(moveCardToReady(cards.save(next), cards.context())).id;
+  app.scheduler.fill();
+  await settle();
+  expect(app.store.get(waiting)?.column).toBe('ready');
+  return { card, waiting };
+}
+
 function approve(app: FakeApp): ApproveCardHandler {
   return new ApproveCardHandler(
     app.cards,
@@ -74,6 +106,15 @@ function reject(app: FakeApp): RejectCardHandler {
 }
 
 describe(ApproveCardHandler.name, () => {
+  it('starts the Ready card its project held once the approved card leaves Needs review', async () => {
+    const app = fakeApp();
+    const { card, waiting } = await fullProject(app);
+    await approve(app).execute(new ApproveCardCommand(card.id));
+    await settle();
+    expect(app.store.get(card.id)?.column).toBe('done');
+    expect(app.store.get(waiting)?.column).toBe('running');
+  });
+
   it('publishes the branch as a draft pull request, moves the card to Done and removes the worktree', async () => {
     const app = fakeApp();
     const card = cardInReview(app);
@@ -182,13 +223,13 @@ describe('approving a chain', () => {
 });
 
 describe('rejecting a chain', () => {
-  it('resumes the last task that can change files and requeues the tasks after it', async () => {
+  it('restarts the last task that can change files, fresh as the reviewer ran after it, and requeues it', async () => {
     const app = fakeApp();
     const card = chainInReview(app);
     await reject(app).execute(new RejectCardCommand(card.id, 'Handle errors'));
     await settle();
     expect(app.store.get(card.id)?.tasks.map((t) => t.status)).toEqual(['running', 'pending']);
-    expect(app.runner.started[0]?.spec).toMatchObject({ taskId: card.tasks[0]?.id, resume: true });
+    expect(app.runner.started[0]?.spec).toMatchObject({ taskId: card.tasks[0]?.id, resume: false });
   });
 
   it('goes back to the last task when the agents cannot be read', async () => {
@@ -223,6 +264,7 @@ describe(RejectCardHandler.name, () => {
     const card = cardInReview(app);
 
     const view = await reject(app).execute(new RejectCardCommand(card.id, 'Use other words'));
+    await settle();
 
     expect(view.column).toBe('running');
     expect(app.store.events.slice(-2).map((e) => e.type)).toEqual(['card.rejected', 'task.reopened']);
@@ -274,6 +316,138 @@ describe(RejectCardHandler.name, () => {
     );
     expect(app.store.get(card.id)?.column).toBe('needs_review');
     expect(app.runner.started).toHaveLength(0);
+  });
+
+  it('starts the builder in a fresh session in its own worktree when the reviewer ran after it', async () => {
+    const app = fakeApp();
+    const card = chainInReview(app);
+    const builder = card.tasks[0];
+    const prepared = app.workspaces.prepared.length;
+    app.workspaces.branchCommits = ['abc1234 Add the button'];
+
+    await reject(app).execute(new RejectCardCommand(card.id, 'Fix finding 1: the button is unlabelled'));
+    await settle();
+
+    const sessionId = app.store.get(card.id)?.tasks[0]?.sessionId;
+    expect(sessionId).not.toBe('session-1');
+    expect(app.store.events.find((e) => e.type === 'task.reopened')).toMatchObject({
+      sessionId,
+      fresh: 'later_work',
+      previousSessionId: 'session-1',
+    });
+    const spec = app.runner.started[0]?.spec;
+    expect(spec).toMatchObject({ sessionId, resume: false, worktreePath: builder?.worktreePath });
+    expect(spec?.prompt).toMatch(/# Card: T[\s\S]*# Sent back: a fresh session[\s\S]*- abc1234 Add the button/);
+    expect(spec?.prompt).toContain('Fix finding 1: the button is unlabelled');
+    expect(app.workspaces.prepared).toHaveLength(prepared);
+    // The builder was the chain's first task, so its commits are counted from the default branch.
+    expect(app.workspaces.commitBases).toEqual([undefined]);
+  });
+
+  it('starts a fresh session when the task’s last run cost a lot, and resumes after a cheap one', async () => {
+    const app = fakeApp();
+    const card = cardInReview(app);
+    const taskId = card.tasks[0]?.id ?? '';
+    app.log.append({
+      cardId: card.id,
+      taskId,
+      at: 'now',
+      raw: '',
+      summaries: [{ kind: 'result', text: 'x', costUsd: 3.5 }],
+    });
+
+    await reject(app).execute(new RejectCardCommand(card.id, 'Again'));
+    await settle();
+
+    expect(app.store.events.find((e) => e.type === 'task.reopened')).toMatchObject({ fresh: 'costly_run' });
+    expect(app.runner.started[0]?.spec.prompt).toContain('### Done\nA');
+  });
+
+  it('fails the task when its fresh session cannot start', async () => {
+    const app = fakeApp();
+    const card = chainInReview(app);
+    app.workspaces.failCommits = true;
+
+    await reject(app).execute(new RejectCardCommand(card.id, 'Fix it'));
+    await settle();
+
+    expect(app.runner.started).toEqual([]);
+    expect(app.store.get(card.id)?.tasks[0]?.failure).toMatchObject({
+      message: expect.stringContaining("Could not start the task's fresh session") as unknown,
+    });
+  });
+
+  it('starts fresh again, never resuming, after a fresh session that could not start', async () => {
+    const app = fakeApp();
+    const card = chainInReview(app);
+    app.workspaces.failCommits = true;
+    await reject(app).execute(new RejectCardCommand(card.id, 'Fix finding 1'));
+    await settle();
+    const unstarted = app.store.get(card.id)?.tasks[0]?.sessionId;
+    app.workspaces.failCommits = false;
+
+    await reject(app).execute(new RejectCardCommand(card.id, 'Try again'));
+    await settle();
+
+    const spec = app.runner.started[0]?.spec;
+    expect(spec?.resume).toBe(false);
+    expect(spec?.sessionId).not.toBe(unstarted);
+    expect(spec?.prompt).toMatch(/# Sent back: a fresh session[\s\S]*### Done\nA[\s\S]*Fix finding 1[\s\S]*Try again/);
+    expect(app.store.events.filter((e) => e.type === 'task.reopened').at(-1)).toMatchObject({ fresh: 'later_work' });
+  });
+
+  it('starts fresh again when claude never spawned for the fresh session', async () => {
+    const app = fakeApp();
+    const card = chainInReview(app);
+    await reject(app).execute(new RejectCardCommand(card.id, 'Fix finding 1'));
+    await settle();
+    const first = app.runner.started[0];
+    first?.listener.onLine(JSON.stringify({ type: 'runner_error', message: 'Error: spawn claude ENOENT' }));
+    first?.listener.onExit({ code: null });
+    await settle();
+    expect(app.store.get(card.id)?.tasks[0]?.status).toBe('failed');
+
+    await reject(app).execute(new RejectCardCommand(card.id, 'Try again'));
+    await settle();
+
+    expect(app.runner.started[1]?.spec).toMatchObject({ resume: false });
+    expect(app.runner.started[1]?.spec.sessionId).not.toBe(first?.spec.sessionId);
+  });
+
+  it('resumes a fresh session once claude started it, after it failed', async () => {
+    const app = fakeApp();
+    const card = chainInReview(app);
+    await reject(app).execute(new RejectCardCommand(card.id, 'Fix finding 1'));
+    await settle();
+    const first = app.runner.started[0];
+    first?.listener.onLine(JSON.stringify({ type: 'system', subtype: 'init', model: 'opus' }));
+    first?.listener.onExit({ code: 1 });
+    await settle();
+    expect(app.store.get(card.id)?.tasks[0]?.status).toBe('failed');
+
+    await reject(app).execute(new RejectCardCommand(card.id, 'Keep going from where you stopped'));
+    await settle();
+
+    expect(app.runner.started[1]?.spec).toMatchObject({ resume: true, sessionId: first?.spec.sessionId });
+  });
+
+  it('starts fresh again after a fresh send-back stopped while it waited for a slot', async () => {
+    const app = fakeApp();
+    const card = chainInReview(app);
+    app.log.usage = { fiveHourUtilization: 0.9, fiveHourResetsAt: '2099-01-01T00:00:00.000Z' };
+    await reject(app).execute(new RejectCardCommand(card.id, 'Fix finding 1'));
+    expect(app.store.get(card.id)?.tasks[0]).toMatchObject({ status: 'paused', heldStart: { kind: 'fresh' } });
+    await new KillTaskHandler(app.cards, app.runner, app.scheduler).execute(new KillTaskCommand(card.id));
+    app.log.usage = undefined;
+
+    await reject(app).execute(new RejectCardCommand(card.id, 'Fix finding 1'));
+    await settle();
+
+    const spec = app.runner.started[0]?.spec;
+    expect(spec?.resume).toBe(false);
+    expect(spec?.prompt).toContain('# Sent back: a fresh session');
+    // The same comment twice is said once.
+    expect(spec?.prompt).not.toContain('An earlier send-back comment');
   });
 
   it('refuses an empty comment and starts nothing', async () => {
@@ -388,8 +562,18 @@ describe(StopAtCheckpointHandler.name, () => {
       app.cards,
       new WorkKeeping(app.publisher, app.attachments, app.tickets, app.setup),
       app.policy,
+      app.scheduler,
     );
   }
+
+  it('starts the Ready card its project held once the stopped card leaves Needs review', async () => {
+    const app = fakeApp();
+    const { card, waiting } = await fullProject(app, PROTOTYPE);
+    await stop(app).execute(new StopAtCheckpointCommand(card.id, 'Not worth it'));
+    await settle();
+    expect(app.store.get(card.id)?.column).toBe('done');
+    expect(app.store.get(waiting)?.column).toBe('running');
+  });
 
   it('keeps the branch, cancels the rest of the chain, moves the card to Done and removes the worktree', async () => {
     const app = fakeApp();

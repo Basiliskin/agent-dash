@@ -24,6 +24,17 @@ export interface ClaudeCliRunnerOptions {
   readonly afterResultMs?: number;
   /** The server variables holding secrets, which a session never gets. */
   readonly secrets?: SecretVariables;
+  /** Where each task's own temp folder goes; default {@link defaultTmpRoot}. */
+  readonly tmpRoot?: string;
+}
+
+/**
+ * A short root for the tasks' temp folders, because tools put Unix sockets under `$TMPDIR` and a socket's path may
+ * be at most about 100 bytes: `/tmp/agent-board`, not `os.tmpdir()`, which is long on macOS. A server that itself
+ * runs in a Claude Code sandbox may write only under its own temp folder, so the root goes there instead.
+ */
+export function defaultTmpRoot(env: NodeJS.ProcessEnv = process.env): string {
+  return join(env['CLAUDE_CODE_TMPDIR'] ?? '/tmp', 'agent-board');
 }
 
 /** A running session, and whether its exit should be reported. */
@@ -85,7 +96,8 @@ export class ClaudeCliRunner extends TaskRunner implements OnApplicationShutdown
     const folders = await this.folders();
     const settingsPath = await this.settingsFile(spec, tools, folders);
     const mcp = await this.mcpFile(spec);
-    const env = await this.sessionEnv({ ...spec.toolchain?.env, ...agentEnv(name, folders) });
+    const tmpDir = await this.tmpDir(spec.taskId);
+    const env = await this.sessionEnv({ ...spec.toolchain?.env, ...agentEnv(name, { ...folders, tmpDir }) });
     if (this.stopping) return;
     const options = {
       ...{ settingsPath, mcpConfig: mcp, tools, maxTurns },
@@ -190,6 +202,13 @@ export class ClaudeCliRunner extends TaskRunner implements OnApplicationShutdown
     const port = spec.port === undefined ? {} : { port: spec.port };
     await writeFile(file, mcpConfig(servers, { ...port, outputDir }));
     return file;
+  }
+
+  /** The task's own temp folder, keyed by its id, so a resumed or sent-back task finds the one it had. */
+  private async tmpDir(taskId: TaskId): Promise<string> {
+    const folder = join(this.options.tmpRoot ?? defaultTmpRoot(), taskId);
+    await mkdir(folder, { recursive: true });
+    return folder;
   }
 
   private async folders(): Promise<{ npmCache: string; configHome: string }> {

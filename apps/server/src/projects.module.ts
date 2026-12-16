@@ -7,17 +7,16 @@ import {
   GetToolServersHandler,
   SetProjectColorHandler,
   SetProjectIssuesHandler,
+  SetProjectLimitHandler,
   SetProjectReadyAtOnceHandler,
   SetProjectReviewHandler,
   SetProjectToolServersHandler,
 } from './application/project-commands.js';
-import { Projects, StartRepo } from './application/projects.js';
-import type { ServerConfig } from './infrastructure/config.js';
+import { Projects } from './application/projects.js';
 
-/** Projects, made from the repo the server was started with first, and the commands that make and change them. */
-export function projectProviders(config: symbol): Provider[] {
+/** Projects for BoardModule: making, changing and listing them, and their settings on the Projects page. */
+export function projectProviders(): Provider[] {
   return [
-    { provide: StartRepo, useFactory: (c: ServerConfig) => new StartRepo(c.defaultRepoPath), inject: [config] },
     Projects,
     CreateProjectHandler,
     EditProjectHandler,
@@ -25,6 +24,7 @@ export function projectProviders(config: symbol): Provider[] {
     SetProjectIssuesHandler,
     SetProjectToolServersHandler,
     SetProjectColorHandler,
+    SetProjectLimitHandler,
     SetProjectReadyAtOnceHandler,
     SetProjectReviewHandler,
     GetToolServersHandler,

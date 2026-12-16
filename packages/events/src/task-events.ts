@@ -39,9 +39,9 @@ export interface TaskResumed extends TaskTransition<
   sessionId: string;
   /**
    * The paused task was held for a slot when the card restarted, not paused by the user: `launch` when it starts its
-   * first session now, `resume` when it continues its own.
+   * first session now, `resume` when it continues its own, `fresh` when a send-back starts it in a fresh session.
    */
-  held?: 'launch' | 'resume';
+  held?: 'launch' | 'resume' | 'fresh';
 }
 
 /** running → paused. The user stopped the session to continue it later; its slot is free meanwhile. */
@@ -109,12 +109,24 @@ export interface TaskFixRequested extends TaskTransition<'task.fix_requested', '
 }
 
 /**
- * done or failed → running. The user rejected the card; the task's agent continues
- * in the same session, with the comment as its input.
+ * Why a send-back starts its task in a fresh session instead of resuming the old one: other tasks ran after it (a
+ * checker's or reviewer's findings, say), its session was already sent back often, or its last run cost a lot.
+ */
+export type FreshSessionReason = 'later_work' | 'sent_back_often' | 'costly_run';
+
+/**
+ * done or failed → running. The user rejected the card; the task's agent continues in the same session, with the
+ * comment as its input, or, when `fresh` is set, starts a fresh session (`sessionId`) in the same worktree and branch
+ * with a short brief: the goal, its last handoff note, the comment and its commits on the branch.
  */
 export interface TaskReopened extends TaskTransition<'task.reopened', 'done' | 'failed', 'running', UserActor> {
+  /** The session the task works in now: its old one, or the fresh one when `fresh` is set. */
   sessionId: string;
   comment: string;
+  /** Why the task started a fresh session; absent when it resumed its old one. */
+  fresh?: FreshSessionReason;
+  /** The session the task left, when it started a fresh one. */
+  previousSessionId?: string;
 }
 
 /**
@@ -126,12 +138,17 @@ export interface TaskRequeued extends TaskTransition<'task.requeued', 'done' | '
   rejectionEventId: EventId;
 }
 
-/** pending → cancelled. Only pending tasks are cancelled: by an approved `cancel_task` plan edit, or by Stop here. */
+/**
+ * pending → cancelled. Only pending tasks are cancelled: by an approved `cancel_task` plan edit, by Stop here, or by
+ * Discard.
+ */
 export interface TaskCancelled extends TaskTransition<'task.cancelled', 'pending', 'cancelled', UserActor> {
   /** The `cancel_task` edit's event; absent when the card was stopped at a checkpoint. */
   planEditEventId?: EventId;
   /** The `card.stopped_at_checkpoint` event, when that cancelled it. */
   stopEventId?: EventId;
+  /** The `card.discarded` event, when that cancelled it. */
+  discardEventId?: EventId;
 }
 
 /** A tool server an agent names that its session did not get, and why: "not on for this project". */

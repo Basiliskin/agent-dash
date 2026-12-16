@@ -22,6 +22,7 @@ import {
 } from './fixtures.test.js';
 import {
   findingsStopTask,
+  inFreshSession,
   branchOf,
   approveCard,
   continueChain,
@@ -134,6 +135,28 @@ describe('rejectCard', () => {
   it('refuses an empty comment and a card outside Needs review', () => {
     expect(() => rejectCard(reviewCard(), '  ', context(), canChangeFiles)).toThrow('needs a comment');
     expect(() => rejectCard(runningCard(), 'x', context(), canChangeFiles)).toThrow('Cannot reject card');
+  });
+});
+
+describe('inFreshSession', () => {
+  it('moves the reopened task to the new session and records it, why, and the session it left', () => {
+    const before = finishedChain();
+    const rejection = rejectCard(before, 'Fix the finding', context(), canChangeFiles);
+    const { card, events } = inFreshSession(rejection, { sessionId: 'fresh-1', reason: 'later_work' });
+    expect(card.tasks[0]).toMatchObject({ status: 'running', sessionId: 'fresh-1', worktreePath: '/wt/t' });
+    expect(card.tasks[1]?.status).toBe('pending');
+    expect(events.map((e) => e.type)).toEqual(['card.rejected', 'task.reopened', 'task.requeued']);
+    expect(events[1]).toMatchObject({ sessionId: 'fresh-1', fresh: 'later_work', previousSessionId: 'session-1' });
+  });
+
+  it('refuses a change that reopens no task', () => {
+    const card = reviewCard();
+    expect(() => inFreshSession({ card, events: [] }, { sessionId: 'f', reason: 'costly_run' })).toThrow(
+      'Only a rejection',
+    );
+    const rejection = rejectCard(card, 'x', context(), canChangeFiles);
+    const gone = { ...rejection, card: { ...rejection.card, tasks: [] } };
+    expect(() => inFreshSession(gone, { sessionId: 'f', reason: 'costly_run' })).toThrow('is not on card');
   });
 });
 

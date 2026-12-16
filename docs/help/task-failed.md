@@ -22,10 +22,14 @@ When a task fails, its card stops in **Needs review** and says why. Most failure
 | `questions_invalid` | Its questions could not be read, such as more than three at once | **Ask <agent> to fix it** |
 | `cards_invalid` | The cards it proposed could not be read, such as a template that does not exist, or it proposed cards before the last task of the chain | **Ask <agent> to fix it** |
 | `merge_unfinished` | A task resolving a pull request's conflicts ended without finishing the merge | **Ask <agent> to fix it** |
-| `resume_failed` | It was interrupted twice by the board restarting | Send it back |
-| `stopped_by_user` | You killed it | Send it back, or leave it |
+| `resume_failed` | It was interrupted twice by the board restarting | Send it back, or discard it |
+| `stopped_by_user` | You killed it | Send it back, or discard it |
 
-**Ask <agent> to fix it** sends the task back with a comment the board writes, saying what it left out.
+**Ask <agent> to fix it** sends the task back with a comment the board writes, saying what it left out. It, and any send-back of a failed task, goes on in the task's own session, since where it stopped is there and not in a handoff note. A long session costs more on each resume; if a failed task's session is already costly, a send-back such as "Keep going from where you stopped" may cost a lot.
+
+## Discard a card you have given up on
+
+**Discard**, next to the send-back choices on the Board and on the card's page, ends a card whose task failed, after one confirm. Nothing more runs: the failed task stays failed, and the tasks that had not started are cancelled. Nothing is pushed and no pull request is opened; the card's branches are kept, like any other card's. The card moves to Done, marked **Discarded**, where you can [archive or delete it](the-board.md) as usual.
 
 A tool the sandbox refused shows as an error in the task's session, right after the tool use.
 

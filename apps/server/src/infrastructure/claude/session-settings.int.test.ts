@@ -168,8 +168,8 @@ describe('sessionArgs', () => {
 });
 
 describe('agentEnv', () => {
-  it('makes the agent the author and committer, points npm and git at the agent’s own folders, and names no env file', () => {
-    expect(agentEnv('builder', { npmCache: '/cache', configHome: '/config' })).toEqual({
+  it('makes the agent the author and committer, points npm, git and temp files at the agent’s own folders, and names no env file', () => {
+    expect(agentEnv('builder', { npmCache: '/cache', configHome: '/config', tmpDir: '/tmp/agent-board/t1' })).toEqual({
       GIT_AUTHOR_NAME: 'builder',
       GIT_AUTHOR_EMAIL: 'builder@agent-board.local',
       GIT_COMMITTER_NAME: 'builder',
@@ -178,6 +178,7 @@ describe('agentEnv', () => {
       npm_config_cache: '/cache',
       XDG_CONFIG_HOME: '/config',
       AGENT_BOARD_ENV_FILE: '/dev/null',
+      CLAUDE_CODE_TMPDIR: '/tmp/agent-board/t1',
     });
   });
 });

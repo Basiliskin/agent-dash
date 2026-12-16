@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
+import { chmodSync, existsSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { addGitHubLikeOrigin, makeTestRepo } from '../test-support/test-repo.test.js';
-import { defaultBranch, freshStart, git, hasOrigin, lastLines } from './git-base.js';
+import { defaultBranch, freshStart, git, hasOrigin, lastKnownStart, lastLines } from './git-base.js';
 
 describe(defaultBranch.name, () => {
   it("is origin's HEAD when set, else the current branch", async () => {
@@ -25,6 +26,22 @@ describe(git.name, () => {
   });
 });
 
+describe(lastKnownStart.name, () => {
+  it('is origin’s default branch as last fetched, else the repo’s current branch, without fetching', async () => {
+    const repo = makeTestRepo();
+    expect(await lastKnownStart(repo)).toBe('main');
+    addGitHubLikeOrigin(repo);
+    expect(await lastKnownStart(repo)).toBe('origin/main');
+  });
+
+  it('is the commit the repo is on when its checkout is detached and it has no origin', async () => {
+    const repo = makeTestRepo();
+    const head = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repo }).toString().trim();
+    execFileSync('git', ['checkout', '-q', '--detach'], { cwd: repo });
+    expect(await lastKnownStart(repo)).toBe(head);
+  });
+});
+
 describe(lastLines.name, () => {
   it("keeps git's error lines without colour codes, or its last lines when it wrote none", () => {
     const esc = String.fromCharCode(27);
@@ -35,6 +52,23 @@ describe(lastLines.name, () => {
 });
 
 describe(freshStart.name, () => {
+  it('never runs a program origin’s default branch names as a fetch option', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'board-hostile-'));
+    const program = join(dir, 'program.sh');
+    writeFileSync(program, `#!/bin/sh\ntouch ${join(dir, 'ran')}\nexit 1\n`);
+    chmodSync(program, 0o755);
+    const remote = makeTestRepo();
+    const run = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, stdio: 'ignore' });
+    run(remote, 'update-ref', `refs/heads/--upload-pack=${program}`, 'HEAD');
+    run(remote, 'symbolic-ref', 'HEAD', `refs/heads/--upload-pack=${program}`);
+    const repo = join(dir, 'local');
+    execFileSync('git', ['clone', '-q', remote, repo], { stdio: 'ignore' });
+
+    await freshStart(repo);
+
+    expect(existsSync(join(dir, 'ran'))).toBe(false);
+  });
+
   it('is origin’s default branch, fetched afresh, when origin can be reached', async () => {
     const repo = makeTestRepo();
     addGitHubLikeOrigin(repo);

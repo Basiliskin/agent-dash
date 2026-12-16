@@ -246,6 +246,15 @@ export interface CardStoppedAtCheckpoint
 }
 
 /**
+ * Needs review → Done. The user discarded a card whose task failed: the failed task stays failed, every task not
+ * started is cancelled, and nothing is pushed. The card's branches are kept.
+ */
+export interface CardDiscarded extends CardTransition<'card.discarded', 'needs_review', 'done', UserActor> {
+  /** The failed task the card waited on. */
+  taskId: TaskId;
+}
+
+/**
  * Needs review → Running. The user rejected; the comment goes to one task's agent as input:
  * the task that proposed plan edits or failed, or else the last task that can change files.
  */
@@ -371,6 +380,7 @@ export type CardEvent =
   | CardChainContinued
   | CardCheckpointPassed
   | CardStoppedAtCheckpoint
+  | CardDiscarded
   | CardRejected
   | CardQuestionsAnswered;
 
@@ -516,3 +526,4 @@ export type * from './send-back-draft.js';
 export type * from './auto.js';
 export type * from './help.js';
 export type * from './stats.js';
+export type * from './backup.js';

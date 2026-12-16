@@ -11,7 +11,7 @@ Most settings are on the **Settings** page. A few are set when you start the boa
 AGENT_BOARD_MAX_RUNNING=5 npm run dev
 ```
 
-Or keep them in the board's env file, `~/.config/agent-board/env`, one `NAME=value` per line, read each time the board starts. A variable set when you start the board wins over the file. `AGENT_BOARD_ENV_FILE` points the board at another file.
+Or keep them in the board's env file, `~/.config/agent-board/env`, one `NAME=value` per line, read each time the board starts. A variable set when you start the board wins over the file. `AGENT_BOARD_ENV_FILE` points the board at another file. A [backup](backup.md) with its secrets ticked carries the env file to another Mac.
 
 Keep secrets, such as `JIRA_API_TOKEN` or a webhook's `secretEnv`, in the env file. It is read by the board alone and sits outside your repos, so it is never copied into a task's folder. Agents, and the dependency installs run for them, get the variables the board was started with, except each one a tool server or webhook file names as holding a secret. Any other secret set that way can be read by any agent.
 

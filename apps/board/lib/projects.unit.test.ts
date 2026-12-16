@@ -8,6 +8,7 @@ import {
   filtersTo,
   initialProjectPane,
   keepsProject,
+  limitToSave,
   pickedProject,
   PROJECT_COLORS,
   autoColor,
@@ -181,5 +182,13 @@ describe('projectsHeadline', () => {
   it('counts the projects and the archived ones', () => {
     expect(projectsHeadline([DOCS])).toBe('1 project');
     expect(projectsHeadline(ALL)).toBe('4 projects · 2 archived');
+  });
+});
+
+describe('limitToSave', () => {
+  it('saves an empty field as no limit and anything else as the number typed', () => {
+    expect(limitToSave('  ')).toBeUndefined();
+    expect(limitToSave(' 2 ')).toBe(2);
+    expect(limitToSave('x')).toBeNaN();
   });
 });

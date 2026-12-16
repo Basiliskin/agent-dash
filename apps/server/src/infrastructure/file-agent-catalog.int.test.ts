@@ -203,6 +203,18 @@ describe(FileAgentCatalog.name, () => {
     ]);
   });
 
+  it('has the checker try the browser before it installs or starts the app, and end with a note if it fails', async () => {
+    const catalog = new FileAgentCatalog(join(import.meta.dirname, '../../../../agents'));
+    const checker = (await catalog.list()).find((a) => a.name === 'checker');
+    const role = checker?.role ?? '';
+    const probe = role.indexOf('browser_navigate');
+    expect(probe).toBeGreaterThan(-1);
+    expect(probe).toBeLessThan(role.indexOf('Install what the app needs'));
+    expect(probe).toBeLessThan(role.indexOf('start it'));
+    expect(role).toMatch(/do not ask a question/);
+    expect(role).toMatch(/under Left, the browser error/);
+  });
+
   it('gives no file-editing tool to a starter agent whose role says it changes no files', async () => {
     const catalog = new FileAgentCatalog(join(import.meta.dirname, '../../../../agents'));
     const readOnly = (await catalog.list()).filter((a) => /you change no files/i.test(a.role));

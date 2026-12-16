@@ -6,6 +6,7 @@ import {
   createProject,
   editProject,
   setProjectColor,
+  setProjectLimit,
   setProjectIssues,
   setProjectReadyAtOnce,
   setProjectReview,
@@ -63,7 +64,12 @@ describe(SqliteProjectStore.name, () => {
     const colored = setProjectColor(ticked.project, '#db2777', context());
     store.save(colored);
     expect(store.get(made.project.id)?.color).toBe('#db2777');
-    store.save(setProjectColor(colored.project, undefined, context()));
+    const back = setProjectColor(colored.project, undefined, context());
+    store.save(back);
+    const limited = setProjectLimit(back.project, 2, context());
+    store.save(limited);
+    expect(store.get(made.project.id)?.limit).toBe(2);
+    store.save(setProjectLimit(limited.project, undefined, context()));
 
     expect(store.get(made.project.id)).toEqual({
       ...edited.project,
@@ -81,6 +87,8 @@ describe(SqliteProjectStore.name, () => {
       'project.tool_servers_set',
       'project.color_set',
       'project.color_set',
+      'project.limit_set',
+      'project.limit_set',
     ]);
   });
 

@@ -78,6 +78,8 @@ export interface CardTileView extends CardSummaryView {
   origin?: CardOriginView;
   /** The card's place in the Ready queue, from 1, while it waits there. */
   queuePlace?: number;
+  /** While it waits in Ready: its project has as many working cards (Running or Needs review) as its limit. */
+  projectFull?: true;
   /** For a ticket card in Backlog: the titles of the cards it still waits on, in its list's order. */
   waitsOn?: string[];
   /** The server moved the card to Ready as it was made, because its project starts that kind of card at once. */
@@ -208,14 +210,17 @@ export interface FleetTaskView {
   maxTurns?: number;
 }
 
-/** A Ready card waiting to start, and what it waits for: a free slot, or plan usage to drop. */
+/**
+ * A Ready card waiting to start, and what it waits for: a free slot, plan usage to drop, or one of its project's
+ * working cards to finish, when the project limits them.
+ */
 export interface QueuedCardView {
   cardId: CardId;
   cardTitle: string;
   /** The agent of the task that starts first. */
   agent: AgentName;
   readyAt: IsoTimestamp;
-  waitsFor: 'slot' | 'usage';
+  waitsFor: 'slot' | 'usage' | 'project';
 }
 
 /** Every running and paused task, the Ready cards in the order they start, and how full the board is. */
@@ -328,6 +333,8 @@ export interface TraceEntryView {
   costUsd?: number;
   /** The files the user added with this event's text: the goal, a send-back comment or answers. */
   attachments?: Attachment[];
+  /** The task's Claude Code session the event names; a fresh send-back names a new one. */
+  sessionId?: string;
 }
 
 /** What the live endpoint pushes for one card. */

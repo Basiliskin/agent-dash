@@ -1,6 +1,6 @@
 import type { CardWork, ProjectFields, TemplateView } from '@agent-board/events';
 import { attachmentLines, attachmentPaths, goalAttachments } from './attachments.js';
-import type { Card, CheckpointPassed, Task } from './card.js';
+import type { Card, CheckpointPassed, SendBackBrief, Task } from './card.js';
 import { checkpointThen } from './checkpoint.js';
 import { whatToFix, type FixableFailure } from './fix.js';
 import { PLAN_EDIT_INSTRUCTIONS } from './plan-edits.js';
@@ -67,13 +67,11 @@ export function buildTaskPrompt(input: {
 }
 
 /** How the task may propose cards, and the project's settings, when it may. */
-function proposalSections(input: {
-  cardTemplates?: readonly Pick<TemplateView, 'name' | 'summary'>[];
-  cardsKind?: CardsKind;
-  findingsStart?: boolean;
-  openCards?: readonly { title: string; goal: string }[];
-  settingsChoices?: SettingsChoices;
-}): string[] {
+type ProposalInput = Parameters<typeof buildTaskPrompt>[0];
+
+function proposalSections(
+  input: Pick<ProposalInput, 'cardTemplates' | 'cardsKind' | 'findingsStart' | 'openCards' | 'settingsChoices'>,
+): string[] {
   const { cardTemplates, openCards, settingsChoices } = input;
   return [
     ...(cardTemplates === undefined
@@ -276,6 +274,66 @@ export function buildRejectionPrompt(
     '',
     ...HANDOFF_INSTRUCTIONS,
   ].join('\n');
+}
+
+/** How many of the branch's commits a fresh session's brief lists; it says how many more there are. */
+export const BRIEF_COMMITS = 30;
+
+/**
+ * What follows the first prompt of a task a send-back starts in a fresh session, in the worktree it already worked
+ * in: its last handoff note, the commits it already made on its branch (`commits`, newest first, one
+ * line each; repo work only) and the send-back's comment. The agent reads again the code it needs.
+ */
+export function buildFreshSendBackNote(
+  brief: SendBackBrief,
+  commits: readonly string[] | undefined,
+  work: CardWork['kind'],
+): string {
+  const note = brief.handoffNote;
+  const last = note
+    ? ['## Your last handoff note', '', '### Done', note.done, '### Found', note.found, '### Left', note.left]
+    : [];
+  const risks = note ? ['### Risks', note.risks, ''] : [];
+  return [
+    '# Sent back: a fresh session',
+    '',
+    'You worked on this task before, in an earlier session, and it was sent back with the comment below. This is',
+    `a fresh session ${work === 'repo' ? 'in the same worktree, on the same branch' : 'in the same folder'}: the`,
+    'work you did is there, but not the conversation. Read again only the code and files you need for the comment.',
+    '',
+    ...last,
+    ...risks,
+    ...(commits === undefined ? [] : commitLines(commits)),
+    ...(brief.earlierComment === undefined
+      ? []
+      : [
+          '## An earlier send-back comment',
+          '',
+          'Your session for it never started, so it still stands:',
+          '',
+          brief.earlierComment.trim(),
+          '',
+        ]),
+    '## The send-back comment',
+    '',
+    brief.comment.trim(),
+    '',
+    ...(brief.attached.length === 0 ? [] : [...brief.attached, '']),
+    KEEP_WORK[work].reject,
+    'Your new handoff note replaces the last one, so it covers all the work on this task so far, not only this change.',
+  ].join('\n');
+}
+
+function commitLines(commits: readonly string[]): string[] {
+  if (commits.length === 0) return ['## Commits on your branch', '', 'None yet.', ''];
+  const more = commits.length - BRIEF_COMMITS;
+  return [
+    '## Commits on your branch, newest first',
+    '',
+    ...commits.slice(0, BRIEF_COMMITS).map((c) => `- ${c}`),
+    ...(more > 0 ? [`- …and ${String(more)} older`] : []),
+    '',
+  ];
 }
 
 /**

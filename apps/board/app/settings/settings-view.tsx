@@ -18,6 +18,7 @@ import { ActButton } from '../act-button';
 import { serverApi } from '../server-api';
 import { useServerError } from '../use-polling';
 import { useServerAction } from '../use-server-action';
+import { BackupSection } from './backup-section';
 import './settings.css';
 
 /**
@@ -35,43 +36,57 @@ export function SettingsView(): ReactElement {
     <main className="ui settings-page">
       <header className="settings-head">
         <h1>Settings</h1>
-        <span className="dim">Auto, and the turns, time and cost tasks may use</span>
+        <span className="dim">Auto, the turns, time and cost tasks may use, and backups</span>
       </header>
       {error && <p className="error">{error}</p>}
       <AutoSetting />
-      {view && (
-        <section className="settings-body">
-          <h2>Default limits</h2>
-          <p className="hint">
-            For every agent that sets nothing of its own, and the budget of every card whose limit you have not raised.
-            An empty box follows the server.
-          </p>
-          <LimitsRow
-            key={JSON.stringify(view.defaults.set)}
-            fields={DEFAULT_LIMIT_FIELDS}
-            set={view.defaults.set}
-            inForce={view.defaults.inForce}
-            onSaved={setView}
-          />
-          <h2>Agents</h2>
-          <p className="hint">An empty box follows the agent’s agent.json, then the defaults.</p>
-          {view.agents.map((agent) => (
-            <LimitsRow
-              key={`${agent.name}:${JSON.stringify(agent.set)}`}
-              agent={agent.name}
-              fields={AGENT_LIMIT_FIELDS}
-              set={agent.set}
-              inForce={agent.inForce}
-              onSaved={setView}
-            />
-          ))}
-          <p className="hint">
-            Time and cost limits apply to running tasks at once. A new turn limit applies from a task’s next start or
-            resume. Task cost counts one run of a task: from its start or a send-back, fixes and answers included.
-          </p>
-        </section>
-      )}
+      <section className="settings-body">
+        {view && <LimitsSection view={view} setView={setView} />}
+        <BackupSection />
+      </section>
     </main>
+  );
+}
+
+/** The default limits, then each agent's. */
+function LimitsSection({
+  view,
+  setView,
+}: {
+  readonly view: LimitsView;
+  readonly setView: (view: LimitsView) => void;
+}): ReactElement {
+  return (
+    <>
+      <h2>Default limits</h2>
+      <p className="hint">
+        For every agent that sets nothing of its own, and the budget of every card whose limit you have not raised. An
+        empty box follows the server.
+      </p>
+      <LimitsRow
+        key={JSON.stringify(view.defaults.set)}
+        fields={DEFAULT_LIMIT_FIELDS}
+        set={view.defaults.set}
+        inForce={view.defaults.inForce}
+        onSaved={setView}
+      />
+      <h2>Agents</h2>
+      <p className="hint">An empty box follows the agent’s agent.json, then the defaults.</p>
+      {view.agents.map((agent) => (
+        <LimitsRow
+          key={`${agent.name}:${JSON.stringify(agent.set)}`}
+          agent={agent.name}
+          fields={AGENT_LIMIT_FIELDS}
+          set={agent.set}
+          inForce={agent.inForce}
+          onSaved={setView}
+        />
+      ))}
+      <p className="hint">
+        Time and cost limits apply to running tasks at once. A new turn limit applies from a task’s next start or
+        resume. Task cost counts one run of a task: from its start or a send-back, fixes and answers included.
+      </p>
+    </>
   );
 }
 

@@ -28,13 +28,13 @@ export class SqliteProjectStore extends ProjectStore {
       this.db
         .prepare(
           `INSERT INTO projects (id, name, description, folder, archived, issues_on, issues_chain, issues_jira,
-             tool_servers, toolchains, build_per_task, review, color, ready_at_once, created_seq)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COUNT(*) FROM projects))
+             tool_servers, toolchains, build_per_task, review, color, ready_at_once, card_limit, created_seq)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COUNT(*) FROM projects))
            ON CONFLICT(id) DO UPDATE SET name = excluded.name, description = excluded.description,
              folder = excluded.folder, archived = excluded.archived, issues_on = excluded.issues_on,
              issues_chain = excluded.issues_chain, issues_jira = excluded.issues_jira, tool_servers = excluded.tool_servers,
              toolchains = excluded.toolchains, build_per_task = excluded.build_per_task, review = excluded.review,
-             color = excluded.color, ready_at_once = excluded.ready_at_once`,
+             color = excluded.color, ready_at_once = excluded.ready_at_once, card_limit = excluded.card_limit`,
         )
         .run(
           project.id,
@@ -51,6 +51,7 @@ export class SqliteProjectStore extends ProjectStore {
           JSON.stringify(project.review),
           project.color ?? null,
           JSON.stringify(project.readyAtOnce),
+          project.limit ?? null,
         );
       this.db
         .prepare('INSERT INTO domain_events (id, type, card_id, at, body) VALUES (?, ?, ?, ?, ?)')
@@ -84,5 +85,6 @@ function toProject(row: Record<string, SQLOutputValue>): Project {
     review: JSON.parse(String(row['review'])) as ProjectReview,
     readyAtOnce: JSON.parse(String(row['ready_at_once'])) as BacklogCardKind[],
     ...(typeof row['color'] === 'string' ? { color: row['color'] } : {}),
+    ...(typeof row['card_limit'] === 'number' ? { limit: row['card_limit'] } : {}),
   };
 }

@@ -60,7 +60,13 @@ describe(TaskScheduler.name, () => {
     expect(app.scheduler.queue()).toMatchObject([{ cardId: id, waitsFor: 'usage' }]);
   });
 
-  it('takes its limits from the settings', () => {
-    expect(new SchedulingSettings(3, 0.8)).toEqual({ maxRunning: 3, usageHold: 0.8 });
+  it('takes its limits from the settings, and each project’s from the project', async () => {
+    const app = fakeApp();
+    const settings = new SchedulingSettings(3, 0.8, app.projectStore);
+    expect(settings).toMatchObject({ maxRunning: 3, usageHold: 0.8 });
+    const shop = await app.projects.create({ name: 'shop', description: '', folder: '/code/shop' });
+    await app.projects.create({ name: 'blog', description: '', folder: '/code/blog' });
+    app.projects.setLimit(shop.id, 1);
+    expect(settings.projects).toEqual(new Map([[shop.id, 1]]));
   });
 });

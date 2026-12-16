@@ -353,7 +353,8 @@
 }
 
 /* Session */
-.session-filters {
+.session-filters,
+.session-picker {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -361,11 +362,13 @@
   margin-bottom: 10px;
 }
 
-.card-page .session-filters button {
+.card-page .session-filters button,
+.card-page .session-picker button {
   border-radius: 999px;
 }
 
-.card-page .session-filters button[aria-pressed='true'] {
+.card-page .session-filters button[aria-pressed='true'],
+.card-page .session-picker button[aria-pressed='true'] {
   background: var(--ink);
   color: var(--bg);
   border-color: var(--ink);

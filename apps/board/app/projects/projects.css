@@ -118,6 +118,7 @@
 }
 
 .project-color,
+.project-limit,
 .project-tool-servers,
 .project-toolchains,
 .project-backlog,
@@ -131,6 +132,7 @@
 }
 
 .project-color h2,
+.project-limit h2,
 .project-tool-servers h2,
 .project-toolchains h2,
 .project-backlog h2,
@@ -140,11 +142,16 @@
 }
 
 .project-color p,
+.project-limit p,
 .project-tool-servers p,
 .project-toolchains p,
 .project-backlog p,
 .project-review p {
   margin: 0;
+}
+
+.project-limit input {
+  width: 6em;
 }
 
 .project-tool-servers ul,

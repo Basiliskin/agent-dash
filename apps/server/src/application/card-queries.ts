@@ -1,8 +1,9 @@
+import { Injectable } from '@nestjs/common';
 import { QueryHandler, type IQueryHandler } from '@nestjs/cqrs';
 import type { CardDetailView, CardId, CardTileView, TraceEntryView } from '@agent-board/events';
 import type { Card } from '../domain/card.js';
 import { cardSpendUsd } from '../domain/cost.js';
-import { readyQueue } from '../domain/scheduling.js';
+import { readyQueue, waitingForProject } from '../domain/scheduling.js';
 import { rejectsTo } from '../domain/review.js';
 import { CardAccess } from './card-access.js';
 import { ChainPolicy } from './chain-policy.js';
@@ -11,19 +12,35 @@ import { reviewOf, toDetailView, toTileView } from './card-views.js';
 import { preventionOf } from './prevention-views.js';
 import { ticketsOf, waitsOn } from './ticket-views.js';
 import { CardStore, SessionLog, WorkFolders } from './ports.js';
+import { SchedulingSettings } from './task-scheduler.js';
 import { TaskWatch } from './task-watch.js';
 
 // eslint-disable-next-line @typescript-eslint/no-extraneous-class -- Nest CQRS routes queries by class; this one needs no data.
 export class GetBoardQuery {}
 
+/** What the Board's list reads together: the cards, and the limits that say which Ready cards wait for their project. */
+@Injectable()
+export class BoardReads {
+  constructor(
+    readonly cards: CardStore,
+    readonly limits: SchedulingSettings,
+  ) {}
+}
+
 @QueryHandler(GetBoardQuery)
 export class GetBoardHandler implements IQueryHandler<GetBoardQuery, CardTileView[]> {
+  protected readonly store: CardStore;
+  private readonly limits: SchedulingSettings;
+
   constructor(
-    protected readonly store: CardStore,
+    reads: BoardReads,
     private readonly watch: TaskWatch,
     private readonly log: SessionLog,
     private readonly chain: ChainPolicy,
-  ) {}
+  ) {
+    this.store = reads.cards;
+    this.limits = reads.limits;
+  }
 
   /** The cards on the Board: every card but those archived or deleted. */
   async execute(): Promise<CardTileView[]> {
@@ -32,22 +49,33 @@ export class GetBoardHandler implements IQueryHandler<GetBoardQuery, CardTileVie
     const cards = all.filter((card) => card.away === undefined);
     const queue = readyQueue(cards).map((c) => c.id);
     const byId = new Map(all.map((c) => [c.id, c]));
-    return cards.map((card) => this.tile(card, canChangeFiles, queue.indexOf(card.id) + 1, waitsOn(card, byId)));
+    const held = waitingForProject(cards, this.limits.projects);
+    return cards.map((card) =>
+      this.tile(
+        card,
+        canChangeFiles,
+        { place: queue.indexOf(card.id) + 1, held: held.has(card.id) },
+        waitsOn(card, byId),
+      ),
+    );
   }
 
   protected async tiles(cards: readonly Card[]): Promise<CardTileView[]> {
     const canChangeFiles = await this.chain.canChangeFiles();
-    return cards.map((card) => this.tile(card, canChangeFiles, 0, []));
+    return cards.map((card) => this.tile(card, canChangeFiles, { place: 0, held: false }, []));
   }
 
+  /** `queue` is the card's place in the Ready queue, 0 when it is not there, and whether its project's limit holds it. */
   private tile(
     card: Card,
     canChangeFiles: (agent: string) => boolean,
-    queuePlace: number,
+    queue: { readonly place: number; readonly held: boolean },
     waits: readonly string[],
   ): CardTileView {
+    const queuePlace = queue.place;
     return toTileView(card, {
       ...(queuePlace > 0 ? { queuePlace } : {}),
+      ...(queue.held ? { projectFull: true } : {}),
       ...(waits.length > 0 ? { waitsOn: [...waits] } : {}),
       history: this.store.history(card.id),
       costUsd: cardSpendUsd(this.log.resultsForCard(card.id)),

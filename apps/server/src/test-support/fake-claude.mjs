@@ -11,7 +11,7 @@
 //   FAKE_CLAUDE_LINGER    "1" keeps running after the last line, until killed, as a session waiting on a
 //                         background task it started would
 //   FAKE_CLAUDE_RECORD    a file to write {args, cwd, env, settings} into, so tests can check what the runner passed
-//                         (env: the GIT_, npm cache, XDG config, FAKE_SECRET_ and password hash variables)
+//                         (env: the GIT_, npm cache, XDG config, temp folder, FAKE_SECRET_ and password hash variables)
 //                         (settings: the contents of the --settings file)
 //   FAKE_CLAUDE_COMMIT    "1" makes an empty commit in the working folder, as an agent that did work would
 //   FAKE_CLAUDE_REPORT    text to write to REPORT.md in the working folder, as a general-work agent would
@@ -35,7 +35,9 @@ const record = process.env.FAKE_CLAUDE_RECORD;
 if (record) {
   const env = Object.fromEntries(
     Object.entries(process.env).filter(([key]) =>
-      /^(GIT_|npm_config_cache|XDG_CONFIG_HOME|FAKE_SECRET_|AGENT_BOARD_PASSWORD_HASH|AGENT_BOARD_ENV_FILE)/.test(key),
+      /^(GIT_|npm_config_cache|XDG_CONFIG_HOME|FAKE_SECRET_|AGENT_BOARD_PASSWORD_HASH|AGENT_BOARD_ENV_FILE|CLAUDE_CODE_TMPDIR)/.test(
+        key,
+      ),
     ),
   );
   const settingsFile = args.includes('--settings') ? args[args.indexOf('--settings') + 1] : undefined;

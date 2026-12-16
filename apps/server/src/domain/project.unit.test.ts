@@ -9,6 +9,7 @@ import {
   editProject,
   projectFields,
   setProjectColor,
+  setProjectLimit,
   setProjectIssues,
   setProjectReadyAtOnce,
   setProjectReview,
@@ -259,5 +260,22 @@ describe('setProjectReadyAtOnce', () => {
       'There is no kind of card called everything',
     );
     expect(setProjectReadyAtOnce(set, [], laterContext()).project.readyAtOnce).toEqual([]);
+  });
+});
+
+describe('setProjectLimit', () => {
+  it('sets a whole number of working cards, takes it off, and refuses anything else or no change', () => {
+    const { project } = createProject(FIELDS, context());
+    const { project: limited, event } = setProjectLimit(project, 1, laterContext());
+    expect(limited.limit).toBe(1);
+    expect(event).toMatchObject({ type: 'project.limit_set', actor: { kind: 'user' }, limit: 1 });
+    expect(() => setProjectLimit(limited, 1, laterContext())).toThrow('The project already has that limit');
+    for (const bad of [0, -1, 1.5, Number.NaN]) {
+      expect(() => setProjectLimit(project, bad, laterContext())).toThrow('whole number of cards, 1 or more');
+    }
+    const off = setProjectLimit(limited, undefined, laterContext());
+    expect(off.project).toEqual(project);
+    expect(off.event).toMatchObject({ type: 'project.limit_set', limit: null });
+    expect(() => setProjectLimit(project, undefined, laterContext())).toThrow('The project has no limit');
   });
 });

@@ -1,5 +1,10 @@
 import type {
   AgentView,
+  BackupFile,
+  BackupPicks,
+  RestorePreviewView,
+  RestoreResultView,
+  RestoreTake,
   AutoBoardView,
   BacklogCardKind,
   BranchesDeletedView,
@@ -84,6 +89,8 @@ interface ServerApi {
   pause(id: string): Promise<CardSummaryView>;
   resume(id: string): Promise<CardSummaryView>;
   kill(id: string): Promise<CardSummaryView>;
+  /** Gives up on a card whose task failed: the rest of its chain is cancelled and it moves to Done. */
+  discard(id: string): Promise<CardSummaryView>;
   reject(
     id: string,
     comment: string,
@@ -142,6 +149,7 @@ interface ServerApi {
   setProjectColor(id: string, color: string | undefined): Promise<ProjectView>;
   /** Picks which kinds of new card the project moves to Ready as soon as they are made; none turns it off. */
   setProjectReadyAtOnce(id: string, readyAtOnce: readonly BacklogCardKind[]): Promise<ProjectView>;
+  setProjectLimit(id: string, limit: number | undefined): Promise<ProjectView>;
   /** Makes (`name` in the body) or changes a schedule's or webhook's file; answers with every one of its kind. */
   saveTrigger(kind: 'schedule' | 'webhook', name: string | undefined, body: TriggerBody): Promise<unknown>;
   deleteTrigger(kind: 'schedule' | 'webhook', name: string): Promise<unknown>;
@@ -158,6 +166,12 @@ interface ServerApi {
   auto(): Promise<AutoBoardView>;
   /** Turns Auto on or off in Settings. */
   saveAuto(on: boolean): Promise<AutoBoardView>;
+  /** A backup of the parts picked; secrets need the passphrase that locks them. */
+  backup(picks: BackupPicks, passphrase: string): Promise<BackupFile>;
+  /** What restoring the backup would do; with the passphrase, its secrets too. */
+  previewRestore(file: unknown, passphrase: string): Promise<RestorePreviewView>;
+  /** Restores the items taken from the backup. */
+  restore(file: unknown, passphrase: string, take: readonly RestoreTake[]): Promise<RestoreResultView>;
   /** Sets the card's own Auto switch; null makes it follow Settings again. */
   setCardAuto(id: string, auto: boolean | null): Promise<AutoBoardView>;
   /** Turns the card's Auto merge on or off. */
@@ -228,6 +242,7 @@ export const serverApi: ServerApi = {
   pause: (id) => call(`/cards/${id}/pause`, { method: 'POST' }),
   resume: (id) => call(`/cards/${id}/resume`, { method: 'POST' }),
   kill: (id) => call(`/cards/${id}/kill`, { method: 'POST' }),
+  discard: (id) => call(`/cards/${id}/discard`, { method: 'POST' }),
   reject: (id, comment, lesson, attachments = []) =>
     call(`/cards/${id}/reject`, { method: 'POST', body: JSON.stringify({ comment, lesson, attachments }) }),
   agents: () => call('/agents'),
@@ -256,6 +271,8 @@ export const serverApi: ServerApi = {
   toolServers: () => call('/tool-servers'),
   setProjectColor: (id, color) =>
     call(`/projects/${id}/color`, { method: 'PUT', body: JSON.stringify({ color: color ?? null }) }),
+  setProjectLimit: (id, limit) =>
+    call(`/projects/${id}/limit`, { method: 'PUT', body: JSON.stringify({ limit: limit ?? null }) }),
   setProjectToolServers: (id, toolServers) =>
     call(`/projects/${id}/tool-servers`, { method: 'PUT', body: JSON.stringify({ toolServers }) }),
   toolchains: () => call('/toolchains'),
@@ -281,6 +298,11 @@ export const serverApi: ServerApi = {
     }),
   auto: () => call('/auto'),
   saveAuto: (on) => call('/auto', { method: 'PUT', body: JSON.stringify({ on }) }),
+  backup: (picks, passphrase) => call('/backup', { method: 'POST', body: JSON.stringify({ picks, passphrase }) }),
+  previewRestore: (file, passphrase) =>
+    call('/restore/preview', { method: 'POST', body: JSON.stringify({ file, passphrase }) }),
+  restore: (file, passphrase, take) =>
+    call('/restore', { method: 'POST', body: JSON.stringify({ file, passphrase, take }) }),
   setCardAuto: (id, auto) => call(`/cards/${id}/auto`, { method: 'PUT', body: JSON.stringify({ auto }) }),
   setCardAutoMerge: (id, on) => call(`/cards/${id}/auto-merge`, { method: 'PUT', body: JSON.stringify({ on }) }),
   undoAuto: (id) => call(`/cards/${id}/auto/undo`, { method: 'POST' }),

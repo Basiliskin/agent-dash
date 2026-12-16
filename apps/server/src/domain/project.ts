@@ -32,6 +32,8 @@ export interface Project extends ProjectFields {
   readonly readyAtOnce: readonly BacklogCardKind[];
   /** The colour the user picked, `#rrggbb`; absent while the board works one out from the id. */
   readonly color?: string;
+  /** How many of its cards may be working at once, in Running or Needs review; absent for no limit. */
+  readonly limit?: number;
 }
 
 /** A project's new state and the event that explains it. Saved together or not at all. */
@@ -266,6 +268,32 @@ export function setProjectColor(project: Project, input: string | undefined, ctx
       projectId: project.id,
       actor: USER,
       color: color ?? null,
+    },
+  };
+}
+
+/**
+ * The user sets how many of the project's cards may be working at once (in Running or Needs review), a whole number
+ * from 1, or `undefined` to take the limit off. Its Ready cards wait while it is full.
+ */
+export function setProjectLimit(project: Project, limit: number | undefined, ctx: EventContext): ProjectChange {
+  if (limit !== undefined && (!Number.isInteger(limit) || limit < 1)) {
+    throw new DomainError('A project’s limit is a whole number of cards, 1 or more');
+  }
+  if (limit === project.limit) {
+    throw new DomainError(limit === undefined ? 'The project has no limit' : 'The project already has that limit');
+  }
+  const rest = { ...project };
+  delete rest.limit;
+  return {
+    project: limit === undefined ? rest : { ...rest, limit },
+    event: {
+      id: ctx.nextId(),
+      type: 'project.limit_set',
+      at: ctx.at,
+      projectId: project.id,
+      actor: USER,
+      limit: limit ?? null,
     },
   };
 }
