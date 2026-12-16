@@ -16,7 +16,7 @@ For pull requests you also need the GitHub CLI: see [Connect GitHub](github.md).
 npx playwright install chromium
 ```
 
-Until it is installed, the **Agents** page lists the `playwright` tool server with this command as its problem, and a checker or design reviewer task stops before its session starts.
+Until it is installed, the **Agents** page lists the `playwright` tool server with this command as its problem, and a checker or design reviewer task stops before its session starts. If the browser still fails once the session runs, the checker finds out with its first step and ends at once, with the browser's error under **Left** in its handoff note.
 
 ## Install and start
 
