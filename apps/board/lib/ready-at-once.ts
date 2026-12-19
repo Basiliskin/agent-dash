@@ -25,9 +25,12 @@ export interface ReadyAtOnceForm {
   readonly kinds: readonly BacklogCardKind[];
 }
 
-/** The section as the project has it saved: off with the default ticks when nothing is saved. */
-export function readyAtOnceForm(saved: readonly BacklogCardKind[]): ReadyAtOnceForm {
-  return saved.length === 0 ? { on: false, kinds: DEFAULT_KINDS } : { on: true, kinds: saved };
+/**
+ * The section as the project has it saved: off with the default ticks when nothing is saved. A server older than
+ * this setting sends no list at all, which reads as nothing saved.
+ */
+export function readyAtOnceForm(saved: readonly BacklogCardKind[] | undefined): ReadyAtOnceForm {
+  return saved === undefined || saved.length === 0 ? { on: false, kinds: DEFAULT_KINDS } : { on: true, kinds: saved };
 }
 
 /** Ticks a kind on or off, keeping the server's order. */

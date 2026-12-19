@@ -6,6 +6,10 @@ describe('readyAtOnceForm', () => {
     expect(readyAtOnceForm([])).toEqual({ on: false, kinds: ['own', 'issue'] });
   });
 
+  it('is off with the default ticks when an older server sends no list', () => {
+    expect(readyAtOnceForm(undefined)).toEqual({ on: false, kinds: ['own', 'issue'] });
+  });
+
   it('is on with the saved kinds once the project has some', () => {
     expect(readyAtOnceForm(['prevention'])).toEqual({ on: true, kinds: ['prevention'] });
   });
