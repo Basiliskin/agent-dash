@@ -34,7 +34,7 @@ After 5 wrong passwords in a row, logins wait 1 minute, and the wait doubles wit
 
 ## Keep it running: npm run serve
 
-`npm run dev` is for working on the board. For a board that stays up, use:
+`npm run dev` is for working on the board, on the Mac only: opened by the remote name, its pages show an empty board and never ask you to log in. For a board that stays up, and for using it from your phone, use:
 
 ```sh
 npm run serve
@@ -96,7 +96,9 @@ launchctl kickstart -k gui/$(id -u)/local.agent-board                           
 launchctl bootout gui/$(id -u)/local.agent-board                                  # stop it and don't restart
 ```
 
-Stopping or restarting it stops running tasks, as **Ctrl-C** does. They pick up where they left off at the next start. While it is loaded, don't also run `npm run dev` on the same ports.
+Stopping or restarting it stops running tasks, as **Ctrl-C** does. They pick up where they left off at the next start. While it is loaded, don't also run `npm run dev` on the same ports: stop it with `bootout` first, or give `npm run dev` other ports, such as `PORT=4401 BOARD_PORT=4400 npm run dev`. Ports alone don't give it its own cards: both boards read the same database.
+
+It does not pick up new code by itself. After pulling or changing the board, restart it with `kickstart -k`: it builds again before it starts.
 
 ## With Tailscale
 
@@ -147,4 +149,5 @@ Tailscale makes a private network between your own devices, called a tailnet. Th
 - **The board keeps showing the login page.** Your login is missing or expired, or the phone's browser does not keep cookies for the board. Log in again.
 - **"This server only answers requests sent to localhost, 127.0.0.1 or the board's remote host."** The name you opened is not `AGENT_BOARD_REMOTE_HOST`. Check that it is the Mac's full name, and that the board was restarted after you set it.
 - **"Too many wrong passwords: try again in …"** Wait the time it says, or restart the board.
+- **The board is empty, with every count at 0, and no login page.** The board runs with `npm run dev`, whose pages work only on the Mac itself. Run it with `npm run serve`, or restart the launchd service.
 - **The page does not load at all.** Check that the phone is on the tailnet, that the Mac is awake, that `tailscale serve status` lists the board's port, and the board's log for why it stopped.

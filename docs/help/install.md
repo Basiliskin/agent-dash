@@ -37,7 +37,7 @@ If those ports are taken, pick others:
 PORT=4401 BOARD_PORT=4400 npm run dev
 ```
 
-For a board that stays up, run `npm run serve` instead: it builds the board first and does not rebuild it as its code changes. [Use the board from your phone](phone.md) shows how to start it at login.
+For a board that stays up, run `npm run serve` instead: it builds the board first and does not rebuild it as its code changes. Use it too for the board from your phone: `npm run dev` works only on this machine. [Use the board from your phone](phone.md) shows how to start it at login.
 
 Other settings, such as how many cards run at once, are listed in [Server settings](server-settings.md).
 

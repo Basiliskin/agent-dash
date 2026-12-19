@@ -22,6 +22,10 @@ The board cannot run with `npm run dev` inside a sandbox that blocks file watchi
 
 `npm run serve` is that build-then-start for a board that stays up: it builds the server, the MCP and the board (into `apps/board/.next/serve`, beside the `.next/dev` that `next dev` uses, so neither cleans away the other; a plain `next build` into `.next` would), then runs `next start -H 127.0.0.1` beside the server. It also runs inside the sandbox. Both commands are `scripts/board.mjs`, with the mode `dev` or `serve`. Starting it at login with launchd, and Tailscale, are in [Use the board from your phone](help/phone.md).
 
+Remote access needs `npm run serve`. `next dev` refuses its own dev resources to any host but `localhost` unless the host is in `allowedDevOrigins`, so a page opened by `AGENT_BOARD_REMOTE_HOST` never hydrates: it shows the empty shell, every count 0, and no redirect to `/login`, because the redirect runs in the browser. The board's log says `Blocked cross-origin request to Next.js dev resource`. Don't add the tailnet name to `allowedDevOrigins`: it is one machine's name, and the repo's config is everyone's.
+
+When launchd runs the board (`local.agent-board`), it holds ports 4310 and 4311 and logs to `~/Library/Logs/agent-board.log`. To work on the board meanwhile, run `npm run dev` on other ports with its own `AGENT_BOARD_DATA_DIR`, or `launchctl bootout gui/$(id -u)/local.agent-board` first. After merging a change, `launchctl kickstart -k gui/$(id -u)/local.agent-board` rebuilds and restarts it.
+
 ### Trying remote access locally
 
 The remote path can be tried without a phone or Tailscale: `phone.localhost` resolves to this machine, and curl can send any `Host` or `X-Forwarded-For`.
@@ -53,7 +57,7 @@ The remote path can be tried without a phone or Tailscale: `phone.localhost` res
 
 4. Ctrl-C, and delete `<temp>`.
 
-Unverified here: a real phone through `tailscale serve`, and a phone browser keeping the `Secure` cookie.
+Checked on 2026-12-19: a Mac browser on the tailnet opening the remote name through `tailscale serve` reaches `/login` with `npm run serve`, and gets the empty shell with `npm run dev`. Unverified here: a real phone logging in, and a phone browser keeping the `Secure` cookie.
 
 ### A trial run that costs little
 
