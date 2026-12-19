@@ -1,8 +1,31 @@
 import { describe, expect, it } from 'vitest';
-import { NO_SERVERS, agentEnv, mcpConfig, sessionArgs, sessionSettings, sessionTools } from './session-settings.js';
+import {
+  NO_SERVERS,
+  agentEnv,
+  mcpConfig,
+  sessionArgs,
+  sessionSettings,
+  sessionTools,
+  socketFolder,
+} from './session-settings.js';
 
 describe('sessionSettings', () => {
   const base = { repoPath: '/r', worktreePath: '/wt', npmCache: '/cache', configHome: '/config' };
+
+  it('lets the session use Unix sockets in its socket folder only, and never every socket', () => {
+    const settings = sessionSettings({ ...base, tools: ['Bash'], unixSocketDir: '/x/claude-501' }) as {
+      sandbox: { network: Record<string, unknown> };
+    };
+    expect(settings.sandbox.network).toEqual({
+      allowedDomains: ['registry.npmjs.org'],
+      allowLocalBinding: true,
+      allowUnixSockets: ['/x/claude-501'],
+    });
+  });
+
+  it('puts the socket folder in Claude Code’s own folder inside the task’s temp folder, never the temp folder itself', () => {
+    expect(socketFolder('/tmp/agent-board/t1', 501)).toBe('/tmp/agent-board/t1/claude-501');
+  });
 
   it('sandboxes the session to its worktree and the repo’s git folder, and denies push and the web', () => {
     expect(sessionSettings({ ...base, tools: ['Bash', 'Read'] })).toEqual({
@@ -180,6 +203,11 @@ describe('agentEnv', () => {
       AGENT_BOARD_ENV_FILE: '/dev/null',
       CLAUDE_CODE_TMPDIR: '/tmp/agent-board/t1',
     });
+  });
+
+  it('names the socket folder when the task has one', () => {
+    const folders = { npmCache: '/cache', configHome: '/config', tmpDir: '/t1', socketDir: '/t1/claude-501' };
+    expect(agentEnv('builder', folders)).toMatchObject({ AGENT_BOARD_SOCKET_DIR: '/t1/claude-501' });
   });
 });
 

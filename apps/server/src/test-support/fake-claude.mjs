@@ -35,7 +35,7 @@ const record = process.env.FAKE_CLAUDE_RECORD;
 if (record) {
   const env = Object.fromEntries(
     Object.entries(process.env).filter(([key]) =>
-      /^(GIT_|npm_config_cache|XDG_CONFIG_HOME|FAKE_SECRET_|AGENT_BOARD_PASSWORD_HASH|AGENT_BOARD_ENV_FILE|CLAUDE_CODE_TMPDIR)/.test(
+      /^(GIT_|npm_config_cache|XDG_CONFIG_HOME|FAKE_SECRET_|AGENT_BOARD_PASSWORD_HASH|AGENT_BOARD_ENV_FILE|AGENT_BOARD_SOCKET_DIR|CLAUDE_CODE_TMPDIR)/.test(
         key,
       ),
     ),

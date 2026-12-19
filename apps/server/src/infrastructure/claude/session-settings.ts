@@ -18,6 +18,17 @@ export interface SessionSettingsInput {
   readonly skills?: string;
   /** The folders and websites the project's toolchains open, beside the sandbox's own. */
   readonly toolchain?: ToolchainAccess;
+  /** The one folder where the task's tools may bind and connect Unix sockets; none anywhere when absent. */
+  readonly unixSocketDir?: string;
+}
+
+/**
+ * The task's socket folder: the folder Claude Code makes for itself inside the task's temp folder, `claude-<uid>`.
+ * Never the temp folder itself, which holds Claude Code's own control socket (`cc-socks/`), nor the `/tmp/claude-<uid>`
+ * every session of the user shares.
+ */
+export function socketFolder(tmpDir: string, uid: number): string {
+  return join(tmpDir, `claude-${String(uid)}`);
 }
 
 const WEB_TOOLS = ['WebFetch', 'WebSearch'];
@@ -67,7 +78,12 @@ export function sessionSettings(input: SessionSettingsInput): object {
       failIfUnavailable: true,
       allowUnsandboxedCommands: false,
       autoAllowBashIfSandboxed: true,
-      network: { allowedDomains: ['registry.npmjs.org', ...toolchain.websites], allowLocalBinding: true },
+      network: {
+        allowedDomains: ['registry.npmjs.org', ...toolchain.websites],
+        allowLocalBinding: true,
+        // One folder of the task's own, never `allowAllUnixSockets`, which would open Docker's or the SSH agent's.
+        ...(input.unixSocketDir === undefined ? {} : { allowUnixSockets: [input.unixSocketDir] }),
+      },
       filesystem: {
         denyRead: ['~/'],
         allowRead: readable,
@@ -155,12 +171,13 @@ export function sessionArgs(input: SessionArgsInput): string[] {
  * Git identity for the agent's commits, which wins over anything the agent tries to set, and its own cache and
  * config folders, so git and npm never reach for the user's (which the sandbox would refuse to read). A board the
  * agent starts from its worktree reads no env file: not the user's, which the sandbox refuses, nor one the server names.
- * The task's own temp folder (`CLAUDE_CODE_TMPDIR`, which the sandbox's `$TMPDIR` comes from), so no two tasks, and
- * no earlier session of another task, share scratch files.
+ * The task's own temp folder (`CLAUDE_CODE_TMPDIR`), where Claude Code keeps its own files for the task; Claude Code
+ * 2.1.353 still gives Bash the shared `/tmp/claude-<uid>` as `$TMPDIR`. With `socketDir`, `AGENT_BOARD_SOCKET_DIR`
+ * names the folder where the task's tools may use Unix sockets, for `TMPDIR=$AGENT_BOARD_SOCKET_DIR <command>`.
  */
 export function agentEnv(
   agent: string,
-  folders: { npmCache: string; configHome: string; tmpDir: string },
+  folders: { npmCache: string; configHome: string; tmpDir: string; socketDir?: string },
 ): Record<string, string> {
   const email = `${agent}@agent-board.local`;
   return {
@@ -173,5 +190,6 @@ export function agentEnv(
     XDG_CONFIG_HOME: folders.configHome,
     AGENT_BOARD_ENV_FILE: '/dev/null',
     CLAUDE_CODE_TMPDIR: folders.tmpDir,
+    ...(folders.socketDir === undefined ? {} : { AGENT_BOARD_SOCKET_DIR: folders.socketDir }),
   };
 }

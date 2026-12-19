@@ -35,6 +35,11 @@ export interface Toolchain {
   readonly env: Readonly<Record<string, string>>;
   readonly install?: ToolchainInstall;
   readonly buildFolder?: ToolchainBuildFolder;
+  /**
+   * Lets the task's tools bind and connect Unix sockets, inside the task's own socket folder only (macOS; Linux
+   * ignores it). Never any other socket, such as Docker's or the SSH agent's.
+   */
+  readonly unixSockets?: boolean;
 }
 
 /** A toolchain file, or why it cannot be used. */
@@ -51,6 +56,8 @@ export interface ToolchainAccess {
   readonly write: readonly string[];
   readonly websites: readonly string[];
   readonly env: Readonly<Record<string, string>>;
+  /** Set when a toolchain lets the task's tools use Unix sockets in the task's own socket folder. */
+  readonly unixSockets?: true;
 }
 
 /** An install to run before a task starts, with the variables of the toolchain it comes from. */

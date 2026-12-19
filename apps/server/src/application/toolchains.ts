@@ -23,7 +23,7 @@ export function projectToolchains(files: readonly ToolchainFile[], turnedOn: rea
 /**
  * What a session may use from its toolchains: every folder each one names, its websites and its variables. A
  * toolchain's build folder is the shared one, or with `buildPerTask` one inside the task's worktree, which the
- * session may write already.
+ * session may write already. Unix sockets are open when any of them opens them.
  */
 export function toolchainAccess(
   toolchains: readonly Toolchain[],
@@ -39,6 +39,7 @@ export function toolchainAccess(
     write: unique([...toolchains.flatMap((t) => t.write), ...(buildPerTask ? [] : builds.map((b) => b.shared))]),
     websites: unique(toolchains.flatMap((t) => t.websites)),
     env: { ...Object.fromEntries(toolchains.flatMap((t) => Object.entries(t.env))), ...buildEnv },
+    ...(toolchains.some((t) => t.unixSockets === true) ? { unixSockets: true } : {}),
   };
 }
 
