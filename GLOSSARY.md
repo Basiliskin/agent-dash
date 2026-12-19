@@ -313,6 +313,18 @@ _Avoid_: Hook (Claude Code hooks are something else), endpoint
 A schedule or a webhook: a file the user keeps that makes cards without them. The user makes, changes and deletes triggers on the Schedules page or by hand. The issue sync is not a trigger; it follows an issue tracker.
 _Avoid_: Automation, rule
 
+**Routine**:
+A file in `routines/` the user keeps, with a cron time, instructions in their own words, a model and a cost limit. Each time it fires, a read-only agent reads the connected Jira and GitHub accounts and makes a briefing; it never makes a card and never changes anything. Not a trigger: triggers make cards.
+_Avoid_: Scheduled report, digest job, scheduled task
+
+**Briefing**:
+What a routine gives back each time it fires: a summary line, items grouped as Needs you, FYI and All clear, each tagged New, Still open or Resolved since the last successful briefing, and suggested actions with steps where they need them. It is Unread or Read, and Failed or Partial when a source could not be read.
+_Avoid_: Report (a general-work card's answer), digest, result
+
+**Routine writer**:
+The agent behind New routine on the Routines page: it asks the user what to watch, drafts the routine, and shows a trial briefing before the routine is saved.
+_Avoid_: Routine wizard, routine builder
+
 **Issue tracker**:
 A service outside the board where the user's issues live: GitHub Issues, Jira or Linear. A project follows at most one.
 _Avoid_: Integration, connector, provider
