@@ -88,6 +88,6 @@ describe(FileToolchainCatalog.name, () => {
 
   it('reads the board’s own toolchains without a problem', async () => {
     const files = await new FileToolchainCatalog(resolve(import.meta.dirname, '../../../../toolchains'), HOME).list();
-    expect(files.map((f) => ('problem' in f ? f.problem : f.name))).toEqual(['python-uv', 'rust']);
+    expect(files.map((f) => ('problem' in f ? f.problem : f.name))).toEqual(['firebase-web', 'python-uv', 'rust']);
   });
 });

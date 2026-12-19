@@ -54,7 +54,7 @@ A card's agents work in a sandbox that keeps them out of your home folder. To bu
 - the websites they may reach to download packages, such as crates.io;
 - the install the board runs in each new worktree before the agent starts, such as `cargo fetch` when the repo has a `Cargo.lock`. It runs outside the sandbox, like `npm ci`. When the program is missing or the install fails, the task still starts and its first event says why.
 
-The board ships `rust` and `python-uv`. Every other folder in your home folder, such as `~/.ssh` or `~/.npmrc`, stays closed whatever you tick. A toolchain the board cannot read shows its problem, and a task whose project ticked it does not start until you fix the file.
+The board ships `rust`, `python-uv` and `firebase-web` (the Firebase emulators and Playwright's Chromium). Every other folder in your home folder, such as `~/.ssh` or `~/.npmrc`, stays closed whatever you tick. A toolchain the board cannot read shows its problem, and a task whose project ticked it does not start until you fix the file.
 
 **Build folder per task:** by default, every task of a project builds in one shared folder, such as Rust's `~/.cache/cargo-target`, to save disk space. Tick this to give each task its own build folder inside its worktree: cards that run at once no longer wait on each other, but each takes its own disk space. In the shared folder, the board deletes the project's own builds each time you approve a card or stop it at a checkpoint, keeping the downloaded crates' builds; see [Cleaning up](cleaning-up.md).
 
