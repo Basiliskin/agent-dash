@@ -86,8 +86,21 @@ describe(FileToolchainCatalog.name, () => {
     }
   });
 
+  it('opens Unix sockets only for a file that sets "unixSockets" to true', async () => {
+    const socketsOf = async (fields: object) => {
+      const [listed] = await new FileToolchainCatalog(folder({ 't.json': file(fields) }), HOME).list();
+      return listed && 'toolchain' in listed ? listed.toolchain.unixSockets : 'refused';
+    };
+    expect(await socketsOf({ unixSockets: true })).toBe(true);
+    expect(await socketsOf({ unixSockets: false })).toBeUndefined();
+    expect(await socketsOf({})).toBeUndefined();
+    expect(await problemOf({ unixSockets: 'yes' })).toBe('"unixSockets" must be true or false');
+  });
+
   it('reads the board’s own toolchains without a problem', async () => {
     const files = await new FileToolchainCatalog(resolve(import.meta.dirname, '../../../../toolchains'), HOME).list();
     expect(files.map((f) => ('problem' in f ? f.problem : f.name))).toEqual(['firebase-web', 'python-uv', 'rust']);
+    const firebase = files.find((f) => f.name === 'firebase-web');
+    expect(firebase && 'toolchain' in firebase && firebase.toolchain.unixSockets).toBe(true);
   });
 });

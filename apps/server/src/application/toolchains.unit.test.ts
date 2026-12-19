@@ -62,6 +62,14 @@ describe('toolchainAccess', () => {
   it('opens nothing for a toolchain that names nothing', () => {
     expect(toolchainAccess([BARE], false, '/wt/t1')).toEqual({ read: [], write: [], websites: [], env: {} });
   });
+
+  it('opens Unix sockets when any toolchain asks for them', () => {
+    expect(toolchainAccess([BARE, { ...BARE, name: 'web', unixSockets: true }], false, '/wt/t1')).toEqual({
+      ...{ read: [], write: [], websites: [], env: {} },
+      unixSockets: true,
+    });
+    expect(toolchainAccess([BARE, { ...BARE, unixSockets: false }], false, '/wt/t1')).not.toHaveProperty('unixSockets');
+  });
 });
 
 describe('sharedBuildFolders', () => {

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { AgentProfile, RunSpec } from '../../application/ports.js';
@@ -292,6 +292,36 @@ describe(ClaudeCliRunner.name, () => {
     expect(second).toBe(join(tmpRoot, 't2'));
     expect(resumed).toBe(first);
     expect(existsSync(first ?? '')).toBe(true);
+  });
+
+  it('opens Unix sockets in the task’s socket folder, by its real path, only when a toolchain asks', async () => {
+    const record = join(mkdtempSync(join(tmpdir(), 'rec-')), 'record.json');
+    vi.stubEnv('FAKE_CLAUDE_RECORD', record);
+    const { spec, dataDir } = await setup();
+    const tmpRoot = mkdtempSync(join(tmpdir(), 'tmp-root-'));
+    const runner = new ClaudeCliRunner({ claudeBin: FAKE_CLAUDE, dataDir, afterResultMs: 300, tmpRoot });
+    const run = async (toolchain: NonNullable<RunSpec['toolchain']>) => {
+      await new Promise<SessionExit>((resolve) => {
+        runner.start({ ...spec, toolchain }, { onLine: () => undefined, onExit: resolve });
+      });
+      const { args, env } = JSON.parse(readFileSync(record, 'utf8')) as { args: string[]; env: Record<string, string> };
+      const settings = JSON.parse(readFileSync(args[args.indexOf('--settings') + 1] ?? '', 'utf8')) as {
+        sandbox: { network: Record<string, unknown> };
+      };
+      return { network: settings.sandbox.network, socketDir: env['AGENT_BOARD_SOCKET_DIR'] };
+    };
+    const empty = { read: [], write: [], websites: [], env: {} };
+    const opened = await run({ ...empty, unixSockets: true });
+    const folder = realpathSync(join(tmpRoot, 't1', `claude-${String(process.getuid?.() ?? 0)}`));
+    expect(opened).toEqual({
+      network: { allowedDomains: ['registry.npmjs.org'], allowLocalBinding: true, allowUnixSockets: [folder] },
+      socketDir: folder,
+    });
+    const closed = await run(empty);
+    expect(closed).toEqual({
+      network: { allowedDomains: ['registry.npmjs.org'], allowLocalBinding: true },
+      socketDir: undefined,
+    });
   });
 
   it('roots the temp folders in a short path, or in the server’s own Claude Code temp folder', () => {

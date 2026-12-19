@@ -3,5 +3,6 @@
   "read": ["~/Library/Caches/ms-playwright"],
   "write": ["~/.cache/firebase/emulators"],
   "websites": ["storage.googleapis.com"],
-  "env": { "JAVA_HOME": "/opt/homebrew/opt/openjdk" }
+  "env": { "JAVA_HOME": "/opt/homebrew/opt/openjdk" },
+  "unixSockets": true
 }

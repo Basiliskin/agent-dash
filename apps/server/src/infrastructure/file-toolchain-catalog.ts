@@ -17,7 +17,8 @@ const VARIABLE = /^[A-Za-z_][A-Za-z0-9_]*$/;
  * files agents may `read` and may `write`, each absolute or starting `~/`; the `websites` (host names) their commands
  * may reach; the variables in `env`, given as they are; an `install`, `{ "lock": "Cargo.lock", "command": ["cargo",
  * "fetch"] }`, run before a task when the lock file is at the top of its worktree; and a `buildFolder`,
- * `{ "variable", "shared", "perTask" }`. No folder may be the home folder itself or hold it: a toolchain names
+ * `{ "variable", "shared", "perTask" }`; and `unixSockets`, `true` to let the tools use Unix sockets in the task's
+ * own socket folder. No folder may be the home folder itself or hold it: a toolchain names
  * what it opens. A file that cannot be read is listed with the reason.
  */
 export class FileToolchainCatalog extends ToolchainCatalog {
@@ -45,7 +46,7 @@ export class FileToolchainCatalog extends ToolchainCatalog {
   }
 
   private toolchain(name: string, fields: Record<string, unknown>): Toolchain {
-    const { description, read = [], write = [], env = {}, install, buildFolder } = fields;
+    const { description, read = [], write = [], env = {}, install, buildFolder, unixSockets } = fields;
     if (description !== undefined && typeof description !== 'string') throw new Error('"description" must be text');
     return {
       name,
@@ -56,6 +57,7 @@ export class FileToolchainCatalog extends ToolchainCatalog {
       env: variables(env),
       ...(install === undefined ? {} : { install: installOf(install) }),
       ...(buildFolder === undefined ? {} : { buildFolder: this.buildFolder(buildFolder) }),
+      ...socketsOf(unixSockets),
     };
   }
 
@@ -104,6 +106,12 @@ function installOf(value: unknown): ToolchainInstall {
   }
   const [program = '', ...args] = command;
   return { lock, command: program, args };
+}
+
+/** `unixSockets: true` when the file turns them on; nothing when it is false or missing. */
+function socketsOf(value: unknown): { unixSockets?: true } {
+  if (value !== undefined && typeof value !== 'boolean') throw new Error('"unixSockets" must be true or false');
+  return value === true ? { unixSockets: true } : {};
 }
 
 function variables(value: unknown): Record<string, string> {

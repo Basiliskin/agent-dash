@@ -1,5 +1,5 @@
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, realpath, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { promisify } from 'node:util';
@@ -8,7 +8,15 @@ import type { TaskId } from '@agent-board/events';
 import { TaskRunner, type RunListener, type RunSpec } from '../../application/ports.js';
 import type { SessionExit } from '../../domain/task-outcome.js';
 import { stopListeners } from '../file-task-ports.js';
-import { NO_SERVERS, agentEnv, mcpConfig, sessionArgs, sessionSettings, sessionTools } from './session-settings.js';
+import {
+  NO_SERVERS,
+  agentEnv,
+  mcpConfig,
+  sessionArgs,
+  sessionSettings,
+  sessionTools,
+  socketFolder,
+} from './session-settings.js';
 import { attachmentFolder } from '../data-dir-attachment-files.js';
 import { withoutSecrets, type SecretVariables } from '../secret-variables.js';
 import { withoutPasswordHash } from '../../domain/remote-access.js';
@@ -94,10 +102,12 @@ export class ClaudeCliRunner extends TaskRunner implements OnApplicationShutdown
     const { name, maxTurns, model, skills } = spec.profile;
     const tools = sessionTools(spec.profile.tools, spec.work, skills !== undefined);
     const folders = await this.folders();
-    const settingsPath = await this.settingsFile(spec, tools, folders);
-    const mcp = await this.mcpFile(spec);
     const tmpDir = await this.tmpDir(spec.taskId);
-    const env = await this.sessionEnv({ ...spec.toolchain?.env, ...agentEnv(name, { ...folders, tmpDir }) });
+    const sockets = await socketDir(spec, tmpDir);
+    const settingsPath = await this.settingsFile(spec, tools, { ...folders, ...sockets });
+    const mcp = await this.mcpFile(spec);
+    const own = agentEnv(name, { ...folders, tmpDir, ...(sockets && { socketDir: sockets.unixSocketDir }) });
+    const env = await this.sessionEnv({ ...spec.toolchain?.env, ...own });
     if (this.stopping) return;
     const options = {
       ...{ settingsPath, mcpConfig: mcp, tools, maxTurns },
@@ -176,7 +186,7 @@ export class ClaudeCliRunner extends TaskRunner implements OnApplicationShutdown
   private async settingsFile(
     spec: RunSpec,
     tools: string[],
-    folders: { npmCache: string; configHome: string },
+    folders: { npmCache: string; configHome: string; unixSocketDir?: string },
   ): Promise<string> {
     const { skills } = spec.profile;
     const settingsPath = join(this.options.dataDir, 'settings', `${spec.taskId}.json`);
@@ -220,6 +230,17 @@ export class ClaudeCliRunner extends TaskRunner implements OnApplicationShutdown
     await mkdir(folders.configHome, { recursive: true });
     return folders;
   }
+}
+
+/**
+ * The task's socket folder, made and with its real path (the sandbox matches real paths, and on macOS `/tmp` is
+ * `/private/tmp`), when one of its toolchains opens Unix sockets; nothing otherwise.
+ */
+async function socketDir(spec: RunSpec, tmpDir: string): Promise<{ unixSocketDir: string } | undefined> {
+  if (spec.toolchain?.unixSockets !== true) return undefined;
+  const folder = socketFolder(tmpDir, process.getuid?.() ?? 0);
+  await mkdir(folder, { recursive: true, mode: 0o700 });
+  return { unixSocketDir: await realpath(folder) };
 }
 
 /**
