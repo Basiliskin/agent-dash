@@ -1,0 +1,7 @@
+{
+  "description": "Firebase emulators (Java 25+ from Homebrew OpenJDK) and Playwright's Chromium for web apps. Agents run the emulators and browser tests; they cannot change the JDK or the browsers, and reach only the emulator download host.",
+  "read": ["~/Library/Caches/ms-playwright"],
+  "write": ["~/.cache/firebase/emulators"],
+  "websites": ["storage.googleapis.com"],
+  "env": { "JAVA_HOME": "/opt/homebrew/opt/openjdk" }
+}
