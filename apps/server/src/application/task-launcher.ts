@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { ProjectFields, SkippedToolServer } from '@agent-board/events';
+import type { ProjectCheck, ProjectFields, SkippedToolServer } from '@agent-board/events';
 import type { Card, SendBackBrief, Task, Workspace } from '../domain/card.js';
 import { proposesSettings, settingsChoices, type SettingsChoices } from '../domain/project-setup.js';
 import type { CardsKind } from '../domain/ticket-cards.js';
@@ -83,7 +83,7 @@ export class CardBackground {
     return project?.readyAtOnce.includes('finding') === true;
   }
 
-  of(card: Card): { project?: ProjectFields; attachmentsFolder: string } {
+  of(card: Card): { project?: ProjectFields & { check?: ProjectCheck }; attachmentsFolder: string } {
     const project = card.projectId === undefined ? undefined : this.projects.get(card.projectId);
     return { attachmentsFolder: this.attachments.folder(card.id), ...(project ? { project } : {}) };
   }

@@ -13,6 +13,7 @@ import {
   parseNewTemplateBody,
   parseNoteBody,
   parseProjectBody,
+  parseProjectCheckBody,
   parseProjectIssuesBody,
   parseProjectToolServersBody,
   parseProjectReviewBody,
@@ -380,5 +381,19 @@ describe('parseAutoSettingBody and parseCardAutoBody', () => {
     expect(parseCardAutoBody({ auto: null })).toBeNull();
     expect(parseCardAutoBody({ auto: true })).toBe(true);
     expect(() => parseCardAutoBody({})).toThrow(BadRequestException);
+  });
+});
+
+describe('parseProjectCheckBody', () => {
+  it('takes a command with an optional time limit, or null for none', () => {
+    expect(parseProjectCheckBody({ check: null })).toBeUndefined();
+    expect(parseProjectCheckBody({ check: { command: 'npm test' } })).toEqual({ command: 'npm test' });
+    expect(parseProjectCheckBody({ check: { command: 'npm test', timeoutMinutes: 5 } })).toEqual({
+      command: 'npm test',
+      timeoutMinutes: 5,
+    });
+    expect(() => parseProjectCheckBody({ check: 'npm test' })).toThrow(BadRequestException);
+    expect(() => parseProjectCheckBody({ check: { command: 1 } })).toThrow(BadRequestException);
+    expect(() => parseProjectCheckBody({ check: { command: 'x', timeoutMinutes: '5' } })).toThrow(BadRequestException);
   });
 });

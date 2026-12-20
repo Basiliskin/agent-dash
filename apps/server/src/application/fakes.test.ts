@@ -30,6 +30,8 @@ import { CardAccess } from './card-access.js';
 import { BuildFolderCleanup } from './build-folder-cleanup.js';
 import { CardCost, Catalogs, ChainPolicy } from './chain-policy.js';
 import { WorkPlaces } from './work-places.js';
+import { CheckRunner, ProjectChecks, type CheckSpec } from './project-checks.js';
+import type { CheckRun } from '../domain/project-check.js';
 import type {
   AgentProfile,
   BranchUpdate,
@@ -409,6 +411,30 @@ export class FakeToolServers extends ToolServerCatalog {
 }
 
 /** Toolchain files, none until a test adds them. */
+/**
+ * Runs no command: each check answers `result`, or rejects with `fail`, and is remembered. While `hold` is set, a check
+ * waits for `release()`.
+ */
+export class FakeCheckRunner extends CheckRunner {
+  readonly specs: CheckSpec[] = [];
+  result: Omit<CheckRun, 'command'> = { passed: true, exitCode: 0, durationMs: 1000, output: 'all good' };
+  fail = false;
+  hold = false;
+  private waiting: (() => void)[] = [];
+  run(spec: CheckSpec): Promise<CheckRun> {
+    this.specs.push(spec);
+    const answer = (): Promise<CheckRun> =>
+      this.fail ? Promise.reject(new Error('sh failed')) : Promise.resolve({ command: spec.command, ...this.result });
+    if (!this.hold) return answer();
+    return new Promise<void>((resolve) => this.waiting.push(resolve)).then(answer);
+  }
+  /** Lets every held check finish. */
+  release(): void {
+    this.hold = false;
+    for (const go of this.waiting.splice(0)) go();
+  }
+}
+
 export class FakeToolchains extends ToolchainCatalog {
   files: ToolchainFile[] = [];
   list(): Promise<ToolchainFile[]> {
@@ -784,6 +810,8 @@ export interface FakeApp {
   readonly publisher: FakePublisher;
   readonly cards: CardAccess;
   readonly session: TaskSession;
+  readonly checkRunner: FakeCheckRunner;
+  readonly checks: ProjectChecks;
   readonly launcher: TaskLauncher;
   readonly agents: FakeAgents;
   readonly templates: FakeTemplates;
@@ -835,7 +863,9 @@ export function fakeApp(): FakeApp {
   const places = new WorkPlaces(workspaces, folders, builds);
   const cost = new CardCost({ cardCostUsd: () => 5 }, log);
   const policy = new ChainPolicy(new Catalogs(agents, templates), places, cards, cost);
-  const session = new TaskSession(cards, log, feed, policy);
+  const checkRunner = new FakeCheckRunner();
+  const checks = new ProjectChecks(projectStore, toolchains, workspaces, checkRunner);
+  const session = new TaskSession(cards, log, policy, checks);
   const repos = new FakeRepoCheck();
   const projects = new Projects(projectStore, cards, repos, new StartRepo('/repo'));
   const toolServers = new FakeToolServers();
@@ -868,7 +898,7 @@ export function fakeApp(): FakeApp {
   const issueSources = new IssueSources(issues, jira, newCards, cards);
   const issueSync = new IssueSync(issueSources, projectStore, new IssueSyncSettings(5));
   return {
-    ...{ store, log, clock, feed, runner, workspaces, publisher, cards, session, launcher },
+    ...{ store, log, clock, feed, runner, workspaces, publisher, cards, session, launcher, checkRunner, checks },
     ...{ agents, templates, policy, scheduler, reads, watch, drafter, drafting, instructions, folders },
     ...{
       schedules,

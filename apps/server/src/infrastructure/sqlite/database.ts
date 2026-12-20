@@ -142,6 +142,7 @@ const ADDED_COLUMNS: readonly { table: string; column: string; definition: strin
   { table: 'cards', column: 'sets_up_project', definition: 'INTEGER NOT NULL DEFAULT 0' },
   { table: 'projects', column: 'ready_at_once', definition: "TEXT NOT NULL DEFAULT '[]'" },
   { table: 'projects', column: 'card_limit', definition: 'INTEGER' },
+  { table: 'projects', column: 'project_check', definition: 'TEXT' },
 ];
 
 function addMissingColumns(db: DatabaseSync): void {

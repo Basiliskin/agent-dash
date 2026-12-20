@@ -23,21 +23,35 @@ export function answerFindings(
   const findings = task?.handoffNote?.blocking;
   if (task === undefined || findings === undefined) return { hold: 'The blocking findings are gone' };
   const sent = findingsSentBack(history, task);
-  const why = findingsLeftToUser(card, task.agent, sent, overCostLimit);
+  const fixable = checkFailed(history, task) || taskBeforeFinder(card) !== undefined;
+  const why = findingsLeftToUser(card, { agent: task.agent, fixable }, sent, overCostLimit);
   if (why !== undefined) return { hold: why };
   const words = `Send the work back for ${task.agent}’s blocking findings (${String(sent + 1)} of ${String(AUTO_SEND_BACKS)})`;
   return { comment: findingsComment(task.agent, findings), words };
 }
 
 /**
- * Why Auto leaves blocking findings to the user: a checkpoint, nothing before their finder to fix them, the cost
- * limit, or sent back enough already.
+ * Whether the task's own work failed the project's check, the last time it ran: the task that committed that work
+ * fixes it, even when nothing ran before it.
  */
-function findingsLeftToUser(card: Card, agent: string, sent: number, over: boolean): string | undefined {
+function checkFailed(history: readonly BoardEvent[], task: Task): boolean {
+  const ran = history.filter((event) => event.type === 'task.check_ran' && event.taskId === task.id).at(-1);
+  return ran?.type === 'task.check_ran' && !ran.passed;
+}
+
+/**
+ * Why Auto leaves blocking findings to the user: a checkpoint, no task to fix them (nothing ran before their finder
+ * and they are not its own failed check), the cost limit, or sent back enough already.
+ */
+function findingsLeftToUser(
+  card: Card,
+  finder: { agent: string; fixable: boolean },
+  sent: number,
+  over: boolean,
+): string | undefined {
+  const { agent } = finder;
   if (atCheckpoint(card)) return 'Checkpoints stop for you, even with Auto on';
-  if (taskBeforeFinder(card) === undefined) {
-    return `Nothing ran before the ${agent} to fix its findings: they are about the card’s goal`;
-  }
+  if (!finder.fixable) return `Nothing ran before the ${agent} to fix its findings: they are about the card’s goal`;
   if (over) return 'Over its cost limit, so the server refuses a send-back';
   if (sent < AUTO_SEND_BACKS) return undefined;
   return `Auto sent the work back for ${agent}’s blocking findings ${String(sent)} times already`;

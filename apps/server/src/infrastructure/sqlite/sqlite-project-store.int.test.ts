@@ -5,6 +5,7 @@ import {
   assignProject,
   createProject,
   editProject,
+  setProjectCheck,
   setProjectColor,
   setProjectLimit,
   setProjectIssues,
@@ -34,6 +35,20 @@ describe(SqliteProjectStore.name, () => {
     store.save(setProjectReview(made.project, review, new Set(['reviewer']), context()));
     expect(store.get(made.project.id)?.review).toEqual(review);
     expect(store.history(made.project.id).at(-1)).toMatchObject({ type: 'project.review_set', review });
+  });
+
+  it('keeps a project’s check, none by default, and forgets it once taken off', () => {
+    const store = new SqliteProjectStore(openDatabase(':memory:'));
+    const made = createProject(SHOP, context());
+    store.save(made);
+    expect(store.get(made.project.id)?.check).toBeUndefined();
+    const check = { command: 'npm run test:e2e', timeoutMinutes: 20 };
+    const set = setProjectCheck(made.project, check, context());
+    store.save(set);
+    expect(store.get(made.project.id)?.check).toEqual(check);
+    expect(store.history(made.project.id).at(-1)).toMatchObject({ type: 'project.check_set', check });
+    store.save(setProjectCheck(set.project, undefined, context()));
+    expect(store.get(made.project.id)?.check).toBeUndefined();
   });
 
   it('keeps which kinds of new card a project moves to Ready at once, none by default', () => {

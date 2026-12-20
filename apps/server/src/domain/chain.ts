@@ -24,6 +24,7 @@ import {
   type Workspace,
 } from './card.js';
 import { checkpointThen } from './checkpoint.js';
+import { checkRan, withCheckFinding, type CheckRun } from './project-check.js';
 import { requestFix } from './fix.js';
 import { parseHandoffNote } from './handoff-note.js';
 import { readPlanEdits } from './plan-edits.js';
@@ -58,6 +59,11 @@ export interface ChainRules {
   readonly changesFiles?: (agent: string) => boolean;
   /** What the agent's proposed cards are: findings, which are fewer and wait in Backlog, or tickets when absent. */
   readonly cardsKind?: (agent: string) => CardsKind;
+  /**
+   * What the project's check did, run by the server after the session ended because the task would finish. A failed
+   * check is a blocking finding in the task's note; absent when no check ran.
+   */
+  readonly check?: CheckRun;
 }
 
 /**
@@ -66,7 +72,8 @@ export interface ChainRules {
  * has not been asked to yet in this run: then the task keeps running and the server asks it to. A finished task with plan edits
  * stops it too, with the edits as a proposal, and so does a task whose note has blocking findings, a strict review
  * step's task whose note has notes for the user, and a finished
- * checkpoint. A last task that proposed cards ends
+ * checkpoint. A project check that failed is a blocking finding too, and sets the task's plan edits and cards aside.
+ * A last task that proposed cards ends
  * the chain with them waiting on the card. Otherwise the next pending task
  * starts, or, at the end of the chain, the card goes to Needs review.
  */
@@ -76,7 +83,7 @@ export function finishTask(card: Card, outcome: TaskOutcome, ctx: EventContext, 
   const ending = settle(card, outcome, { ...rules, ctx });
   const settled = ending.settled;
   const tasks = replaceTask(card.tasks, settled.task);
-  const events = [settled.event(card.id, ctx)];
+  const events = [...checkEvents(card.id, settled, rules.check, ctx), settled.event(card.id, ctx)];
   if (settled.task.status === 'failed') {
     const fix = settled.task.failure && requestFix(card, task, settled.task.failure, ctx);
     if (fix) return { card: { ...card, tasks: replaceTask(card.tasks, fix.task) }, events: [fix.event] };
@@ -97,6 +104,16 @@ export function finishTask(card: Card, outcome: TaskOutcome, ctx: EventContext, 
     card: { ...card, tasks: replaceTask(tasks, { ...next, status: 'running', ...workspace }) },
     events: [...events, taskStarted(card.id, next, workspace, ctx)],
   };
+}
+
+/** What the project's check did, recorded before the task finishes; nothing when none ran or the task did not finish. */
+function checkEvents(
+  cardId: Card['id'],
+  settled: Settled,
+  check: CheckRun | undefined,
+  ctx: EventContext,
+): BoardEvent[] {
+  return check !== undefined && settled.task.status === 'done' ? [checkRan(cardId, settled.task, check, ctx)] : [];
 }
 
 interface Ending {
@@ -130,9 +147,18 @@ function settle(card: Card, outcome: TaskOutcome, rules: ChainRules & { ctx: Eve
   if (!resolved.ok) return fail({ kind: 'plan_edit_invalid', message: resolved.message });
   const missing = missingWork(card, task, resolved.edits.length, rules);
   if (missing) return fail(missing);
+  const edits = [
+    ...resolved.edits.map((edit, i) => ({ edit, reason: String(read.edits[i]?.reason) })),
+    ...againChecks(card, resolved.edits, rules),
+  ];
+  return checked(finished(task, note.note, edits, proposed.cards), rules.check);
+}
+
+/** The task done with its note, the plan edits it proposed and the cards it proposed. */
+function finished(task: Task, handoffNote: HandoffNote, edits: Ending['edits'], cards: Ending['cards']): Ending {
   return {
     settled: {
-      task: { ...task, status: 'done', handoffNote: note.note },
+      task: { ...task, status: 'done', handoffNote },
       event: (cardId, c) => ({
         id: c.nextId(),
         type: 'task.finished',
@@ -143,15 +169,22 @@ function settle(card: Card, outcome: TaskOutcome, rules: ChainRules & { ctx: Eve
         agent: task.agent,
         from: 'running',
         to: 'done',
-        handoffNote: note.note,
+        handoffNote,
       }),
     },
-    edits: [
-      ...resolved.edits.map((edit, i) => ({ edit, reason: String(read.edits[i]?.reason) })),
-      ...againChecks(card, resolved.edits, rules),
-    ],
-    cards: proposed.cards,
+    edits,
+    cards,
   };
+}
+
+/**
+ * The done task after the project's check: a failed check is a blocking finding in its note, and goes alone as
+ * blocking findings do, so its plan edits and cards are set aside until the work is fixed.
+ */
+function checked(ending: Ending, check: CheckRun | undefined): Ending {
+  const { task } = ending.settled;
+  if (check === undefined || check.passed || task.handoffNote === undefined) return ending;
+  return finished(task, withCheckFinding(task.handoffNote, check), [], []);
 }
 
 /** The chain's checks, added again by the board when the agent's edits put new work behind them. */

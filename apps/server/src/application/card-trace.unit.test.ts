@@ -389,6 +389,14 @@ const EVENTS: [BoardEvent, string][] = [
   [
     {
       ...task('b', 'builder'),
+      ...{ at: '15', type: 'task.check_started', actor: server, from: 'running', to: 'running' },
+      command: 'npm run test:e2e',
+    },
+    "Running the project's check outside the sandbox: npm run test:e2e",
+  ],
+  [
+    {
+      ...task('b', 'builder'),
       ...{ at: '15', type: 'task.bumped', actor: server, from: 'running', to: 'paused' },
       ...{ sessionId: 's', ranMs: 1, byCardId: 'merging' },
     },

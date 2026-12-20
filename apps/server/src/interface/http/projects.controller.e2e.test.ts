@@ -129,6 +129,20 @@ describe(ProjectsController.name, () => {
     expect((await json<ProjectView>(off)).limit).toBeUndefined();
   });
 
+  it('sets a project’s check and takes it off, refusing a bad one', async () => {
+    const project = await json<ProjectView>(
+      await send('POST', '/projects', { name: 'checked', folder: makeTestRepo() }),
+    );
+    const set = await send('PUT', `/projects/${project.id}/check`, { check: { command: 'npm run test:e2e' } });
+    expect((await json<ProjectView>(set)).check).toEqual({ command: 'npm run test:e2e', timeoutMinutes: 15 });
+    const long = { check: { command: 'npm run test:e2e', timeoutMinutes: 121 } };
+    expect((await send('PUT', `/projects/${project.id}/check`, long)).status).toBe(409);
+    expect((await send('PUT', `/projects/${project.id}/check`, { check: 'npm test' })).status).toBe(400);
+    const off = await send('PUT', `/projects/${project.id}/check`, { check: null });
+    expect((await json<ProjectView>(off)).check).toBeUndefined();
+    expect((await send('PUT', '/projects/missing/check', { check: null })).status).toBe(404);
+  });
+
   it('answers 404 for an unknown project, and 400 for a project and a repo path together', async () => {
     expect((await send('POST', '/projects/missing/archive')).status).toBe(404);
     const both = await send('POST', '/cards', { title: 'T', goal: 'G', projectId: 'p', repoPath: '/r' });

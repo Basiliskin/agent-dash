@@ -1,10 +1,11 @@
-import type { CardWork, ProjectFields, TemplateView } from '@agent-board/events';
+import type { CardWork, TemplateView } from '@agent-board/events';
 import { attachmentLines, attachmentPaths, goalAttachments } from './attachments.js';
 import type { Card, CheckpointPassed, SendBackBrief, Task } from './card.js';
 import { checkpointThen } from './checkpoint.js';
 import { whatToFix, type FixableFailure } from './fix.js';
 import { PLAN_EDIT_INSTRUCTIONS } from './plan-edits.js';
 import { QUESTION_INSTRUCTIONS } from './questions.js';
+import { projectSection, type PromptProject } from './project-prompt.js';
 import { settingsInstructions, type SettingsChoices } from './project-setup.js';
 import { reviewInstructions, strictnessOf } from './review-steps.js';
 import { cardInstructions, openCardLines, type CardsKind } from './ticket-cards.js';
@@ -17,7 +18,8 @@ export function buildTaskPrompt(input: {
   card: Card;
   task: Task;
   role: string;
-  project?: ProjectFields;
+  /** The card's project, with the check the server runs after each task that commits, when it has one. */
+  project?: PromptProject;
   /** The task's own port, when its tool servers include a browser held to it. */
   port?: number;
   /** The card's attachment folder, where the files of the goal and of checkpoint notes are kept. */
@@ -43,7 +45,7 @@ export function buildTaskPrompt(input: {
   return [
     role.trim(),
     '',
-    ...(project ? projectSection(project) : []),
+    ...(project ? projectSection(project, card.work.kind === 'repo') : []),
     `# Card: ${card.title}`,
     '',
     card.goal.trim(),
@@ -80,11 +82,6 @@ function proposalSections(
     ...(openCards === undefined ? [] : ['', ...openCardLines(openCards)]),
     ...(settingsChoices === undefined ? [] : ['', ...settingsInstructions(settingsChoices)]),
   ];
-}
-
-/** The project the card belongs to, with its description as background. */
-function projectSection(project: ProjectFields): string[] {
-  return [`# Project: ${project.name}`, '', ...(project.description === '' ? [] : [project.description, ''])];
 }
 
 function chainSection(card: Card, task: Task, folder: string | undefined): string[] {

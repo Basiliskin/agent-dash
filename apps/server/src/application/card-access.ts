@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { BacklogCardKind, BoardEvent, CardId, ProjectId, TaskId } from '@agent-board/events';
+import type { BacklogCardKind, BoardEvent, CardId, LiveItem, ProjectId, TaskId } from '@agent-board/events';
 import {
   DomainError,
   type Card,
@@ -157,6 +157,11 @@ export class CardAccess {
   private marked(change: Change): Change {
     const ready = readyAtOnce(change, this.projectOf, this.context());
     return byAuto(ready, this.byAuto.has(change.card.id));
+  }
+
+  /** Tells the card's live viewers something that is not a saved change, such as new session lines. */
+  publish(cardId: CardId, item: LiveItem): void {
+    this.feed.publish(cardId, item);
   }
 
   /** Tells the card's live viewers, then every `onSaved` listener. */

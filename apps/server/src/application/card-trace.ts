@@ -14,6 +14,7 @@ import { usd } from '../domain/cost.js';
 import { describeAutoEvent, isAutoEvent } from './auto/auto-trace.js';
 import type { Card } from '../domain/card.js';
 import { describePlanEdit } from '../domain/plan.js';
+import { checkLine, isCheckEvent } from './check-trace.js';
 import { approvedLine, proposedCardsLine, ticketMadeBy } from './ticket-views.js';
 import { movedToReady, waitsLine } from './backlog-trace.js';
 import { describeFailure, describeReviewReason } from './failure-text.js';
@@ -330,6 +331,7 @@ function describeTaskEvent(event: Exclude<TaskEvent, CheckpointEvent | { type: '
   if (event.type === 'task.fix_requested') return `Asked to fix its final message: ${describeFailure(event.reason)}`;
   if (event.type === 'task.cancelled') return cancelledLine(event);
   if (event.type === 'task.asked') return `Asked you: ${event.questions.map((q) => firstLine(q.text)).join(' · ')}`;
+  if (isCheckEvent(event)) return checkLine(event);
   if (goesOn(event)) return describeSessionGoingOn(event);
   return PLAIN_TASK[event.type];
 }

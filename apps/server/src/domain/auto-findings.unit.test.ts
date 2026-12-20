@@ -34,4 +34,24 @@ describe('answerFindings', () => {
       hold: 'Nothing ran before the product-reviewer to fix its findings: they are about the card’s goal',
     });
   });
+
+  it('sends a task’s own failed check back to it, even when nothing ran before it, but not once it passed', () => {
+    const built = card([{ ...task, agent: 'builder', status: 'done', handoffNote: note }]);
+    const ran = { id: 'e', at: 't', cardId: 'c', taskId: 'p', agent: 'builder', actor: { kind: 'server' } } as const;
+    const check = {
+      ...ran,
+      type: 'task.check_ran',
+      from: 'running',
+      to: 'running',
+      command: 'npm run test:e2e',
+    } as const;
+    const failed = { ...check, passed: false, exitCode: 1, durationMs: 1, output: '' };
+    const passed = { ...check, passed: true, exitCode: 0, durationMs: 1, output: '' };
+    expect(answerFindings(built, 'p', [failed], false)).toMatchObject({
+      comment: findingsComment('builder', note.blocking),
+    });
+    expect(answerFindings(built, 'p', [failed, passed], false)).toEqual({
+      hold: 'Nothing ran before the builder to fix its findings: they are about the card’s goal',
+    });
+  });
 });

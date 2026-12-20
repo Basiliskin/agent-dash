@@ -224,6 +224,22 @@ export function parseProjectLimitBody(body: unknown): number | undefined {
   return limit;
 }
 
+/**
+ * Checks the body of `PUT /projects/:id/check`: `{ check: { command, timeoutMinutes? } }`, or `{ check: null }` for
+ * none. The domain trims the command and checks the time limit.
+ */
+export function parseProjectCheckBody(body: unknown): { command: string; timeoutMinutes?: number } | undefined {
+  const { check } = asObject(body);
+  if (check === null) return undefined;
+  if (typeof check !== 'object') throw new BadRequestException('check must be an object, or null');
+  const { command, timeoutMinutes } = check as Record<string, unknown>;
+  if (typeof command !== 'string') throw new BadRequestException('check.command must be text');
+  if (timeoutMinutes !== undefined && typeof timeoutMinutes !== 'number') {
+    throw new BadRequestException('check.timeoutMinutes must be a number of minutes');
+  }
+  return timeoutMinutes === undefined ? { command } : { command, timeoutMinutes };
+}
+
 /** Checks the body of `POST /cards/:id/reject`: the comment for the agent, and whether to ask for a lesson. */
 /** A webhook's card as the Schedules page sends it; the domain trims it and checks what a card needs. */
 export function parseTriggerBody(body: unknown): TriggerFields {

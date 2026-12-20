@@ -55,11 +55,21 @@ A card's agents work in a sandbox that keeps them out of your home folder. To bu
 - the install the board runs in each new worktree before the agent starts, such as `cargo fetch` when the repo has a `Cargo.lock`. It runs outside the sandbox, like `npm ci`. When the program is missing or the install fails, the task still starts and its first event says why;
 - whether its tools may use Unix sockets (`"unixSockets": true`), which tools such as the Firebase emulators and `tsx` need. They may, but only in the task's own socket folder, which `$AGENT_BOARD_SOCKET_DIR` names. Run such a tool as `TMPDIR=$AGENT_BOARD_SOCKET_DIR firebase emulators:start`, for example by saying so in the project's `CLAUDE.md`. This works on macOS only: on Linux, sockets stay closed.
 
-The board ships `rust`, `python-uv` and `firebase-web` (the Firebase emulators and Playwright's Chromium; it opens Unix sockets). Every other socket, such as Docker's or the SSH agent's, stays closed whatever you tick. Every other folder in your home folder, such as `~/.ssh` or `~/.npmrc`, stays closed whatever you tick. A toolchain the board cannot read shows its problem, and a task whose project ticked it does not start until you fix the file.
+The board ships `rust`, `python-uv` and `firebase-web` (the Firebase emulators and Playwright's Chromium; it opens Unix sockets). Chromium cannot start inside the sandbox on macOS, so run browser tests as the project's [check](#check). Every other socket, such as Docker's or the SSH agent's, stays closed whatever you tick. Every other folder in your home folder, such as `~/.ssh` or `~/.npmrc`, stays closed whatever you tick. A toolchain the board cannot read shows its problem, and a task whose project ticked it does not start until you fix the file.
 
 **Build folder per task:** by default, every task of a project builds in one shared folder, such as Rust's `~/.cache/cargo-target`, to save disk space. Tick this to give each task its own build folder inside its worktree: cards that run at once no longer wait on each other, but each takes its own disk space. In the shared folder, the board deletes the project's own builds each time you approve a card or stop it at a checkpoint, keeping the downloaded crates' builds; see [Cleaning up](cleaning-up.md).
 
 A change applies from each task's next session.
+
+## Check
+
+Some checks cannot run in the sandbox: on macOS, a browser such as Playwright's Chromium cannot start there. Put such a check under **Check** on the project, as one command, such as `npm run test:e2e`, with a time limit in minutes (15 when empty, at most 120), and save. **Remove check** takes it off.
+
+After each task that commits, before its card goes on, the board runs the command in the task's worktree, outside the sandbox. A task that changed no files, such as a reviewer's, is not checked, nor is a task whose card works in a folder rather than a repo. The command gets the variables of the project's toolchains, such as `JAVA_HOME`, but none of the board's secrets. One check runs at a time across the board; the others wait their turn. The card's trace shows when the check started and how it ended.
+
+If the command fails or runs out of time, the board stops it with whatever it started, and the card stops in **Needs review** with a blocking finding that quotes the end of its output. Any plan edits or cards the task proposed are set aside. Send the card back to have the agent fix it, or with **Auto** on, the board sends it back for you, as for any blocking finding ([Needs you](needs-you.md), [Auto](auto.md)). Agents are told about the check and do not run it themselves.
+
+If you pause or stop the task while its check runs, the board drops the check's result.
 
 ## Start cards from Backlog
 

@@ -160,3 +160,16 @@ export function limitToSave(text: string): number | undefined {
   const trimmed = text.trim();
   return trimmed === '' ? undefined : Number(trimmed);
 }
+
+/**
+ * The check fields as the Projects page saves them: an empty command for no check, else the command with the minutes
+ * typed, or the server's 15 when the minutes are empty. The server trims the command and checks the minutes.
+ */
+export function checkToSave(
+  command: string,
+  minutes: string,
+): { command: string; timeoutMinutes?: number } | undefined {
+  if (command.trim() === '') return undefined;
+  const timeoutMinutes = limitToSave(minutes);
+  return timeoutMinutes === undefined ? { command } : { command, timeoutMinutes };
+}

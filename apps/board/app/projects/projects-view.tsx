@@ -9,6 +9,7 @@ import { useServerError } from '../use-polling';
 import { ProjectBranches } from './project-branches';
 import { ProjectColor } from './project-color';
 import { ProjectBacklog } from './project-backlog';
+import { ProjectCheck } from './project-check';
 import { ProjectLimit } from './project-limit';
 import { ProjectPane } from './project-pane';
 import { ProjectToolServers } from './project-tool-servers';
@@ -70,6 +71,7 @@ function ProjectSections({ project, onSaved }: { readonly project: ProjectView; 
       <ProjectLimit key={`limit-${project.id}`} project={project} onSaved={onSaved} />
       <ProjectToolServers key={`tools-${project.id}`} project={project} onSaved={onSaved} />
       <ProjectToolchains key={`toolchains-${project.id}`} project={project} onSaved={onSaved} />
+      <ProjectCheck key={`check-${project.id}`} project={project} onSaved={onSaved} />
       <ProjectBacklog key={`backlog-${project.id}`} project={project} onSaved={onSaved} />
       <ProjectReview key={`review-${project.id}`} project={project} onSaved={onSaved} />
       {!project.archived && <ProjectBranches key={`branches-${project.id}`} project={project} />}

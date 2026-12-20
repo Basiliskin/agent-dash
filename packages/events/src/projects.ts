@@ -103,6 +103,24 @@ export interface ProjectLimitSet extends ProjectEventBase<'project.limit_set'> {
 }
 
 /**
+ * The command the server runs, outside the sandbox, in a task's worktree after the task commits, such as
+ * `npm run test:e2e`, and how many minutes it may take.
+ */
+export interface ProjectCheck {
+  command: string;
+  timeoutMinutes: number;
+}
+
+/**
+ * The user set the project's check on the Projects page: a command the server runs outside the sandbox after each
+ * of its repo tasks that commits, because some tests, such as Chromium's on macOS, cannot run inside it. A failed
+ * check is a blocking finding on the task. `null` takes the check off.
+ */
+export interface ProjectCheckSet extends ProjectEventBase<'project.check_set'> {
+  check: ProjectCheck | null;
+}
+
+/**
  * An old event, no longer recorded: the user ticked or cleared "Run one card at a time" on the Projects page. The
  * working cards limit (`project.limit_set`) replaced it; a project that had it on was given a limit of 1.
  */
@@ -174,6 +192,7 @@ export type ProjectEvent =
   | ProjectColorSet
   | ProjectReadyAtOnceSet
   | ProjectLimitSet
+  | ProjectCheckSet
   | ProjectOneAtATimeSet
   | ProjectBranchesDeleted
   | ProjectBuildFolderCleaned;
@@ -197,6 +216,8 @@ export interface ProjectView extends ProjectFields {
   color?: string;
   /** How many of its cards may be working at once (Running or Needs review); absent for no limit. */
   limit?: number;
+  /** The command the server runs outside the sandbox after each task that commits; absent for none. */
+  check?: ProjectCheck;
   /** How many cards the project has, Done included. */
   cards: number;
   /** How many of them are open: not Done. */

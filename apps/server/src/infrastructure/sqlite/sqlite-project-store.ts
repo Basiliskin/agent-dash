@@ -1,5 +1,12 @@
 import type { DatabaseSync, SQLOutputValue } from 'node:sqlite';
-import type { BacklogCardKind, JiraProject, ProjectEvent, ProjectId, ProjectReview } from '@agent-board/events';
+import type {
+  BacklogCardKind,
+  JiraProject,
+  ProjectCheck,
+  ProjectEvent,
+  ProjectId,
+  ProjectReview,
+} from '@agent-board/events';
 import { ProjectStore } from '../../application/ports.js';
 import type { Project, ProjectChange } from '../../domain/project.js';
 import { inTransaction } from './database.js';
@@ -28,13 +35,15 @@ export class SqliteProjectStore extends ProjectStore {
       this.db
         .prepare(
           `INSERT INTO projects (id, name, description, folder, archived, issues_on, issues_chain, issues_jira,
-             tool_servers, toolchains, build_per_task, review, color, ready_at_once, card_limit, created_seq)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COUNT(*) FROM projects))
+             tool_servers, toolchains, build_per_task, review, color, ready_at_once, card_limit, project_check,
+             created_seq)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COUNT(*) FROM projects))
            ON CONFLICT(id) DO UPDATE SET name = excluded.name, description = excluded.description,
              folder = excluded.folder, archived = excluded.archived, issues_on = excluded.issues_on,
              issues_chain = excluded.issues_chain, issues_jira = excluded.issues_jira, tool_servers = excluded.tool_servers,
              toolchains = excluded.toolchains, build_per_task = excluded.build_per_task, review = excluded.review,
-             color = excluded.color, ready_at_once = excluded.ready_at_once, card_limit = excluded.card_limit`,
+             color = excluded.color, ready_at_once = excluded.ready_at_once, card_limit = excluded.card_limit,
+             project_check = excluded.project_check`,
         )
         .run(
           project.id,
@@ -52,6 +61,7 @@ export class SqliteProjectStore extends ProjectStore {
           project.color ?? null,
           JSON.stringify(project.readyAtOnce),
           project.limit ?? null,
+          project.check ? JSON.stringify(project.check) : null,
         );
       this.db
         .prepare('INSERT INTO domain_events (id, type, card_id, at, body) VALUES (?, ?, ?, ?, ?)')
@@ -86,5 +96,6 @@ function toProject(row: Record<string, SQLOutputValue>): Project {
     readyAtOnce: JSON.parse(String(row['ready_at_once'])) as BacklogCardKind[],
     ...(typeof row['color'] === 'string' ? { color: row['color'] } : {}),
     ...(typeof row['card_limit'] === 'number' ? { limit: row['card_limit'] } : {}),
+    ...(typeof row['project_check'] === 'string' ? { check: JSON.parse(row['project_check']) as ProjectCheck } : {}),
   };
 }

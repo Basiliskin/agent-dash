@@ -121,6 +121,7 @@
 .project-limit,
 .project-tool-servers,
 .project-toolchains,
+.project-check,
 .project-backlog,
 .project-review {
   display: flex;
@@ -135,6 +136,7 @@
 .project-limit h2,
 .project-tool-servers h2,
 .project-toolchains h2,
+.project-check h2,
 .project-backlog h2,
 .project-review h2 {
   margin: 0;
@@ -145,13 +147,32 @@
 .project-limit p,
 .project-tool-servers p,
 .project-toolchains p,
+.project-check p,
 .project-backlog p,
 .project-review p {
   margin: 0;
 }
 
-.project-limit input {
+.project-limit input,
+.project-check input[type='number'] {
   width: 6em;
+}
+
+.project-check label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+}
+
+.project-check input[type='text'] {
+  width: 100%;
+  font-family: ui-monospace, monospace;
+}
+
+.project-check .buttons {
+  display: flex;
+  gap: 8px;
 }
 
 .project-tool-servers ul,

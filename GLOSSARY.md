@@ -93,6 +93,10 @@ _Avoid_: Onboarding card, bootstrap
 What a project's agents need to use one language's tools, such as Rust: the programs they may run, the download caches and build folder they may write, the websites they may reach, and the install the board runs before a task starts. Each is a file kept with the board; a project turns on the toolchains it uses. It only ever adds named folders: everything else in the user's home folder stays closed.
 _Avoid_: Environment, dependencies, allowlist, trusted project
 
+**Project check**:
+A command the board runs for a project in the task's worktree, outside the sandbox, after each task that commits, such as `npm run test:e2e`: for checks the sandbox stops, such as browser tests. It gets the project's toolchain variables but none of the board's secrets, and one runs at a time across the board. A failure stops the card in Needs review as a blocking finding, with the end of the command's output. Set on the Projects page; none by default.
+_Avoid_: CI, post-task hook, gate
+
 **Card**:
 One piece of work the user asked for, shown as a single item on the board.
 _Avoid_: Ticket, issue, job, parent task

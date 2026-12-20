@@ -150,6 +150,8 @@ interface ServerApi {
   /** Picks which kinds of new card the project moves to Ready as soon as they are made; none turns it off. */
   setProjectReadyAtOnce(id: string, readyAtOnce: readonly BacklogCardKind[]): Promise<ProjectView>;
   setProjectLimit(id: string, limit: number | undefined): Promise<ProjectView>;
+  /** Sets the command the server runs outside the sandbox after each task that commits; `undefined` takes it off. */
+  setProjectCheck(id: string, check: { command: string; timeoutMinutes?: number } | undefined): Promise<ProjectView>;
   /** Makes (`name` in the body) or changes a schedule's or webhook's file; answers with every one of its kind. */
   saveTrigger(kind: 'schedule' | 'webhook', name: string | undefined, body: TriggerBody): Promise<unknown>;
   deleteTrigger(kind: 'schedule' | 'webhook', name: string): Promise<unknown>;
@@ -273,6 +275,8 @@ export const serverApi: ServerApi = {
     call(`/projects/${id}/color`, { method: 'PUT', body: JSON.stringify({ color: color ?? null }) }),
   setProjectLimit: (id, limit) =>
     call(`/projects/${id}/limit`, { method: 'PUT', body: JSON.stringify({ limit: limit ?? null }) }),
+  setProjectCheck: (id, check) =>
+    call(`/projects/${id}/check`, { method: 'PUT', body: JSON.stringify({ check: check ?? null }) }),
   setProjectToolServers: (id, toolServers) =>
     call(`/projects/${id}/tool-servers`, { method: 'PUT', body: JSON.stringify({ toolServers }) }),
   toolchains: () => call('/toolchains'),

@@ -6,6 +6,7 @@ import type {
   ProjectFields,
   ProjectId,
   ProjectIssueSettings,
+  ProjectCheck,
   ProjectReview,
 } from '@agent-board/events';
 import { DomainError, SERVER, USER, type Card, type Change, type EventContext } from './card.js';
@@ -34,6 +35,8 @@ export interface Project extends ProjectFields {
   readonly color?: string;
   /** How many of its cards may be working at once, in Running or Needs review; absent for no limit. */
   readonly limit?: number;
+  /** The command the server runs outside the sandbox after each of its repo tasks that commits; absent for none. */
+  readonly check?: ProjectCheck;
 }
 
 /** A project's new state and the event that explains it. Saved together or not at all. */
@@ -294,6 +297,29 @@ export function setProjectLimit(project: Project, limit: number | undefined, ctx
       projectId: project.id,
       actor: USER,
       limit: limit ?? null,
+    },
+  };
+}
+
+/**
+ * The user sets the command the server runs outside the sandbox after each of the project's repo tasks that commits,
+ * or `undefined` to take it off. Cards already made get it too: the check is read when a task ends.
+ */
+export function setProjectCheck(project: Project, check: ProjectCheck | undefined, ctx: EventContext): ProjectChange {
+  const same = check?.command === project.check?.command && check?.timeoutMinutes === project.check?.timeoutMinutes;
+  if (same)
+    throw new DomainError(check === undefined ? 'The project has no check' : 'The project already has that check');
+  const rest = { ...project };
+  delete rest.check;
+  return {
+    project: check === undefined ? rest : { ...rest, check },
+    event: {
+      id: ctx.nextId(),
+      type: 'project.check_set',
+      at: ctx.at,
+      projectId: project.id,
+      actor: USER,
+      check: check ?? null,
     },
   };
 }

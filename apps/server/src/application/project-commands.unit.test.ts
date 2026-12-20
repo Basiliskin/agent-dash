@@ -15,6 +15,8 @@ import {
   SetProjectIssuesCommand,
   SetProjectReadyAtOnceCommand,
   SetProjectReadyAtOnceHandler,
+  SetProjectCheckCommand,
+  SetProjectCheckHandler,
   SetProjectLimitCommand,
   SetProjectLimitHandler,
   SetProjectIssuesHandler,
@@ -146,6 +148,21 @@ describe('project commands', () => {
     expect(set.readyAtOnce).toEqual(['own', 'issue']);
     expect(app.projectStore.history(made.id).at(-1)).toMatchObject({ type: 'project.ready_at_once_set' });
     expect((await handler.execute(new SetProjectReadyAtOnceCommand(made.id, []))).readyAtOnce).toEqual([]);
+  });
+
+  it('sets a project’s check with its time limit, 15 minutes unless given, and takes it off', async () => {
+    const app = fakeApp();
+    const made = await app.projects.create(SHOP);
+    const handler = new SetProjectCheckHandler(app.projects);
+    const set = await handler.execute(new SetProjectCheckCommand(made.id, { command: ' npm run test:e2e ' }));
+    expect(set.check).toEqual({ command: 'npm run test:e2e', timeoutMinutes: 15 });
+    expect(app.projectStore.history(made.id).at(-1)).toMatchObject({ type: 'project.check_set' });
+    const longer = await handler.execute(
+      new SetProjectCheckCommand(made.id, { command: 'npm run test:e2e', timeoutMinutes: 30 }),
+    );
+    expect(longer.check?.timeoutMinutes).toBe(30);
+    expect(() => handler.execute(new SetProjectCheckCommand(made.id, { command: '' }))).toThrow('needs a command');
+    expect((await handler.execute(new SetProjectCheckCommand(made.id, undefined))).check).toBeUndefined();
   });
 
   it('sets a project’s limit, holding its next Ready card, and starts it once the limit is raised', async () => {

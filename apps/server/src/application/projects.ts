@@ -2,6 +2,7 @@ import { Injectable, type OnModuleInit } from '@nestjs/common';
 import type {
   BacklogCardKind,
   CardWork,
+  ProjectCheck,
   ProjectFields,
   ProjectId,
   ProjectIssueSettings,
@@ -15,6 +16,7 @@ import {
   createProject,
   editProject,
   setProjectColor,
+  setProjectCheck,
   setProjectLimit,
   setProjectIssues,
   setProjectReadyAtOnce,
@@ -186,6 +188,13 @@ export class Projects implements OnModuleInit {
   /** Sets how many of the project's cards may be working at once, or with `undefined` takes the limit off. */
   setLimit(id: ProjectId, limit: number | undefined): Project {
     const change = setProjectLimit(this.get(id), limit, this.cards.context());
+    this.store.save(change);
+    return change.project;
+  }
+
+  /** Sets the command the server runs outside the sandbox after each task that commits, or takes it off. */
+  setCheck(id: ProjectId, check: ProjectCheck | undefined): Project {
+    const change = setProjectCheck(this.get(id), check, this.cards.context());
     this.store.save(change);
     return change.project;
   }

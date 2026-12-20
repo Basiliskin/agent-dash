@@ -8,6 +8,7 @@ import {
   filtersTo,
   initialProjectPane,
   keepsProject,
+  checkToSave,
   limitToSave,
   pickedProject,
   PROJECT_COLORS,
@@ -190,5 +191,13 @@ describe('limitToSave', () => {
     expect(limitToSave('  ')).toBeUndefined();
     expect(limitToSave(' 2 ')).toBe(2);
     expect(limitToSave('x')).toBeNaN();
+  });
+});
+
+describe('checkToSave', () => {
+  it('saves an empty command as no check, and the minutes only when typed', () => {
+    expect(checkToSave('  ', '20')).toBeUndefined();
+    expect(checkToSave('npm run test:e2e', ' ')).toEqual({ command: 'npm run test:e2e' });
+    expect(checkToSave('npm run test:e2e', '20')).toEqual({ command: 'npm run test:e2e', timeoutMinutes: 20 });
   });
 });

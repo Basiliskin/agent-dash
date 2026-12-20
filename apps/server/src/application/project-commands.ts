@@ -17,6 +17,7 @@ import { ToolServerCatalog } from './tool-server-ports.js';
 import { Projects } from './projects.js';
 import { TaskScheduler } from './task-scheduler.js';
 import { toolServerViews } from './tool-servers.js';
+import { projectCheck } from '../domain/project-check.js';
 
 /** The user makes a project: a name, a description for the agents, and the repo's folder. */
 export class CreateProjectCommand {
@@ -92,6 +93,17 @@ export class SetProjectLimitCommand {
   constructor(
     readonly projectId: ProjectId,
     readonly limit: number | undefined,
+  ) {}
+}
+
+/**
+ * The user sets the command the server runs outside the sandbox after each of a project's tasks that commits, with
+ * its time limit in minutes (15 unless given), or `undefined` for none.
+ */
+export class SetProjectCheckCommand {
+  constructor(
+    readonly projectId: ProjectId,
+    readonly check: { command: string; timeoutMinutes?: number } | undefined,
   ) {}
 }
 
@@ -221,6 +233,16 @@ export class SetProjectLimitHandler implements ICommandHandler<SetProjectLimitCo
     const project = this.projects.setLimit(command.projectId, command.limit);
     this.scheduler.fill();
     return Promise.resolve(this.projects.view(project));
+  }
+}
+
+@CommandHandler(SetProjectCheckCommand)
+export class SetProjectCheckHandler implements ICommandHandler<SetProjectCheckCommand, ProjectView> {
+  constructor(private readonly projects: Projects) {}
+
+  execute(command: SetProjectCheckCommand): Promise<ProjectView> {
+    const check = command.check === undefined ? undefined : projectCheck(command.check);
+    return Promise.resolve(this.projects.view(this.projects.setCheck(command.projectId, check)));
   }
 }
 

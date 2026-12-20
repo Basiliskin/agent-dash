@@ -3,7 +3,8 @@ import type { CardId, TaskId } from '@agent-board/events';
 import { runningTask, type Card, type TaskOutcome, type TaskToolServers } from '../domain/card.js';
 import { pickToolServers } from '../domain/tool-server-picks.js';
 import { currentRunMs } from '../domain/control.js';
-import { finishTask } from '../domain/chain.js';
+import { finishTask, type ChainRules } from '../domain/chain.js';
+import { checkStarted, type CheckRun } from '../domain/project-check.js';
 import { agentCanFix } from '../domain/fix.js';
 import { buildFixPrompt } from '../domain/task-prompt.js';
 import { cardSpendUsd, taskRunSpendUsd, withinCostLimit, withinTaskCostLimit } from '../domain/cost.js';
@@ -12,7 +13,8 @@ import { summarizeSessionLine } from '../domain/session-line.js';
 import { taskOutcome, type SessionExit } from '../domain/task-outcome.js';
 import { CardAccess } from './card-access.js';
 import { ChainPolicy } from './chain-policy.js';
-import { LiveFeed, SessionLog, type RunListener } from './ports.js';
+import { ProjectChecks } from './project-checks.js';
+import { SessionLog, type RunListener } from './ports.js';
 
 /**
  * Handles what a running task's session reports: each output line, then its exit. Ending a task may start
@@ -27,8 +29,8 @@ export class TaskSession {
   constructor(
     private readonly cards: CardAccess,
     private readonly log: SessionLog,
-    private readonly feed: LiveFeed,
     private readonly policy: ChainPolicy,
+    private readonly checks: ProjectChecks,
   ) {}
 
   /** Reports for one task's session; `maxTurns` is the turn limit it runs with. */
@@ -66,7 +68,7 @@ export class TaskSession {
       raw,
       summaries: summarizeSessionLine(raw),
     });
-    if (lines.length > 0) this.feed.publish(cardId, { type: 'session_lines', lines });
+    if (lines.length > 0) this.cards.publish(cardId, { type: 'session_lines', lines });
   }
 
   /** Whether the task is still running: the user may have paused or killed it while its worktree was set up. */
@@ -101,11 +103,13 @@ export class TaskSession {
 
   private async end(cardId: CardId, outcome: TaskOutcome): Promise<void> {
     const rules = await this.policy.rules(this.cards.load(cardId));
+    const check = await this.check(cardId, outcome, rules);
+    if (check === 'dropped') return;
     // Loaded again after the wait, so the change applies to the card as it is now.
     const now = this.cards.load(cardId);
     const ctx = this.cards.context();
     const runMs = currentRunMs(this.cards.history(cardId), runningTask(now).id, ctx.at);
-    const change = finishTask(now, outcome, ctx, { ...rules, runMs });
+    const change = finishTask(now, outcome, ctx, { ...rules, runMs, ...(check ? { check } : {}) });
     const card = this.cards.save(change);
     const next = card.tasks.find((t) => t.status === 'running');
     const fix = change.events.find((e) => e.type === 'task.fix_requested');
@@ -115,5 +119,30 @@ export class TaskSession {
     }
     if (next) for (const listener of this.startedListeners) listener(card, workedTask(next));
     for (const listener of this.settledListeners) listener();
+  }
+
+  /**
+   * Runs the project's check, outside the sandbox, when the task would finish now and its branch has new commits;
+   * nothing otherwise. `dropped` when the task stopped running while its check waited or ran, as when the user paused
+   * or killed it: its next run checks again.
+   */
+  private async check(
+    cardId: CardId,
+    outcome: TaskOutcome,
+    rules: ChainRules,
+  ): Promise<CheckRun | 'dropped' | undefined> {
+    const card = this.cards.load(cardId);
+    if (outcome.kind !== 'succeeded' || this.checks.checkOf(card) === undefined) return undefined;
+    // Tried on its own ids, so nothing is saved and the real change's ids stay in order.
+    const tried = finishTask(card, outcome, { at: this.cards.context().at, nextId: () => 'tried' }, rules);
+    if (!tried.events.some((e) => e.type === 'task.finished')) return undefined;
+    const task = runningTask(card);
+    const spec = await this.checks.specFor(card, task);
+    if (spec === undefined) return undefined;
+    const started = this.cards.load(cardId);
+    this.cards.save({ card: started, events: [checkStarted(cardId, task, spec.command, this.cards.context())] });
+    const run = await this.checks.run(spec);
+    const after = this.cards.load(cardId);
+    return after.tasks.some((t) => t.id === task.id && t.status === 'running') ? run : 'dropped';
   }
 }

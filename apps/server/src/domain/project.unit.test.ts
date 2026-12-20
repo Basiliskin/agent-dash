@@ -8,6 +8,7 @@ import {
   DEFAULT_ISSUE_SETTINGS,
   editProject,
   projectFields,
+  setProjectCheck,
   setProjectColor,
   setProjectLimit,
   setProjectIssues,
@@ -277,5 +278,22 @@ describe('setProjectLimit', () => {
     expect(off.project).toEqual(project);
     expect(off.event).toMatchObject({ type: 'project.limit_set', limit: null });
     expect(() => setProjectLimit(project, undefined, laterContext())).toThrow('The project has no limit');
+  });
+});
+
+describe('setProjectCheck', () => {
+  it('sets a check, changes its time limit, takes it off, and refuses no change', () => {
+    const { project } = createProject(FIELDS, context());
+    const e2e = { command: 'npm run test:e2e', timeoutMinutes: 15 };
+    const { project: checked, event } = setProjectCheck(project, e2e, laterContext());
+    expect(checked.check).toEqual(e2e);
+    expect(event).toMatchObject({ type: 'project.check_set', actor: { kind: 'user' }, check: e2e });
+    expect(() => setProjectCheck(checked, { ...e2e }, laterContext())).toThrow('The project already has that check');
+    const longer = setProjectCheck(checked, { ...e2e, timeoutMinutes: 30 }, laterContext());
+    expect(longer.project.check?.timeoutMinutes).toBe(30);
+    const off = setProjectCheck(checked, undefined, laterContext());
+    expect(off.project).toEqual(project);
+    expect(off.event).toMatchObject({ type: 'project.check_set', check: null });
+    expect(() => setProjectCheck(project, undefined, laterContext())).toThrow('The project has no check');
   });
 });

@@ -346,3 +346,54 @@ describe('finishTask for general work', () => {
     expect(proposing.card.proposal?.edits).toHaveLength(1);
   });
 });
+
+describe('finishTask with a project check', () => {
+  const failedCheck = {
+    command: 'npm run test:e2e',
+    passed: false,
+    exitCode: 1,
+    durationMs: 60_000,
+    output: '1 failed',
+  } as const;
+
+  it('records a passed check before the task finishes, and the chain goes on', () => {
+    const check = { ...failedCheck, passed: true, exitCode: 0, output: '12 passed' };
+    const { card, events } = finishTask(runningCard(BUILD), succeeded(HANDOFF), laterContext(), { ...RULES, check });
+    expect(card.column).toBe('running');
+    expect(card.tasks[0]?.handoffNote?.blocking).toBeUndefined();
+    expect(events).toMatchObject([
+      { type: 'task.check_ran', taskId: 'id-2', passed: true, command: 'npm run test:e2e' },
+      { type: 'task.finished', taskId: 'id-2' },
+      { type: 'task.started', taskId: 'id-3' },
+    ]);
+  });
+
+  it('stops the card on a failed check as on blocking findings, with tasks left', () => {
+    const rules = { ...RULES, check: failedCheck };
+    const { card, events } = finishTask(runningCard(BUILD), succeeded(HANDOFF), laterContext(), rules);
+    expect(card.column).toBe('needs_review');
+    expect(card.tasks[0]?.handoffNote?.blocking?.[0]).toContain("The project's check `npm run test:e2e` failed");
+    expect(events).toMatchObject([
+      { type: 'task.check_ran', passed: false, exitCode: 1 },
+      { type: 'task.finished', handoffNote: { blocking: [expect.stringContaining('1 failed')] } },
+      { type: 'card.review_requested', reason: { kind: 'blocking_findings', taskId: 'id-2' } },
+    ]);
+  });
+
+  it('sets the plan edits a task proposed aside when its check fails', () => {
+    const text = `${HANDOFF}\n\n## Plan edits\n- add architect after 1: Choose the approach. Reason: two ways.`;
+    const rules = { ...RULES, isAgent: () => true, check: failedCheck };
+    const { card, events } = finishTask(runningCard(BUILD), succeeded(text), laterContext(), rules);
+    expect(card.proposal).toBeUndefined();
+    expect(events.map((e) => e.type)).not.toContain('chain.plan_edit_proposed');
+    expect(events.at(-1)).toMatchObject({ reason: { kind: 'blocking_findings' } });
+  });
+
+  it('records no check for a task that does not finish', () => {
+    const { events } = finishTask(asked(runningCard()), succeeded('## Done\nx'), laterContext(), {
+      ...RULES,
+      check: failedCheck,
+    });
+    expect(events.map((e) => e.type)).toEqual(['task.failed', 'card.review_requested']);
+  });
+});

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createCard, moveCardToReady, startCard, type Card } from '../domain/card.js';
+import { killTask } from '../domain/control.js';
+import { createProject, setProjectCheck } from '../domain/project.js';
 import { fakeApp, settle } from './fakes.test.js';
 import { TaskSession } from './task-session.js';
 
@@ -7,12 +9,14 @@ const HANDOFF = '## Done\nA\n## Found\nB\n## Left\nC\n## Risks\nD';
 const result = (text: string, isError = false): string =>
   JSON.stringify({ type: 'result', result: text, is_error: isError });
 
-function runningApp() {
+function runningApp(projectId?: string) {
   const app = fakeApp();
   const { cards } = app;
+  const work = { kind: 'repo', repoPath: '/r' } as const;
+  const tasks = [{ agent: 'builder', title: 'Build' }];
   const created = cards.save(
     createCard(
-      { title: 'T', goal: 'G', work: { kind: 'repo', repoPath: '/r' }, tasks: [{ agent: 'builder', title: 'Build' }] },
+      { title: 'T', goal: 'G', work, tasks, ...(projectId === undefined ? {} : { projectId }) },
       cards.context(),
     ),
   );
@@ -174,5 +178,62 @@ describe('TaskSession.fail', () => {
       kind: 'session_error',
       message: 'Could not start the task',
     });
+  });
+});
+
+/** A running card in a project whose check is `npm run test:e2e`, its task's branch one commit ahead. */
+function checkedApp() {
+  const made = createProject({ name: 'shop', description: '', folder: '/r' }, fakeApp().cards.context()).project;
+  const check = { command: 'npm run test:e2e', timeoutMinutes: 15 };
+  const project = setProjectCheck(made, check, fakeApp().cards.context()).project;
+  const app = runningApp(project.id);
+  app.projectStore.projects.set(project.id, project);
+  app.workspaces.branchCommits = ['abc1234 Add the join screen'];
+  app.session.record(app.card.id, app.taskId, result(HANDOFF));
+  return app;
+}
+
+describe(`${TaskSession.name} with a project check`, () => {
+  it('runs the check in the worktree before the task finishes, and records it', async () => {
+    const { session, card, taskId, store, checkRunner } = checkedApp();
+    await session.finish(card.id, taskId, { code: 0 }, 40);
+    expect(checkRunner.specs).toEqual([
+      { worktreePath: '/wt', command: 'npm run test:e2e', timeoutMs: 900_000, env: {} },
+    ]);
+    const types = store.history(card.id).map((e) => e.type);
+    expect(types.slice(-4)).toEqual(['task.check_started', 'task.check_ran', 'task.finished', 'card.review_requested']);
+    expect(store.get(card.id)?.tasks[0]?.handoffNote?.blocking).toBeUndefined();
+  });
+
+  it('stops the card on blocking findings when the check fails', async () => {
+    const { session, card, taskId, store, checkRunner } = checkedApp();
+    checkRunner.result = { passed: false, exitCode: 1, durationMs: 5000, output: '1 failed' };
+    await session.finish(card.id, taskId, { code: 0 }, 40);
+    expect(store.get(card.id)?.column).toBe('needs_review');
+    expect(store.history(card.id).at(-1)).toMatchObject({ reason: { kind: 'blocking_findings', taskId } });
+  });
+
+  it('runs no check for a task that committed nothing, or one that does not finish', async () => {
+    const quiet = checkedApp();
+    quiet.workspaces.branchCommits = [];
+    await quiet.session.finish(quiet.card.id, quiet.taskId, { code: 0 }, 40);
+    expect(quiet.checkRunner.specs).toHaveLength(0);
+    const broken = checkedApp();
+    broken.session.record(broken.card.id, broken.taskId, result('## Done\nonly'));
+    await broken.session.finish(broken.card.id, broken.taskId, { code: 0 }, 40);
+    expect(broken.checkRunner.specs).toHaveLength(0);
+    expect(broken.store.get(broken.card.id)?.tasks[0]).toMatchObject({ status: 'running', fixAsked: true });
+  });
+
+  it('drops the result of a check whose task was stopped while it ran', async () => {
+    const { session, card, taskId, store, checkRunner, cards } = checkedApp();
+    checkRunner.hold = true;
+    const finishing = session.finish(card.id, taskId, { code: 0 }, 40);
+    await settle();
+    cards.save(killTask(cards.load(card.id), cards.context()));
+    checkRunner.release();
+    await finishing;
+    expect(store.get(card.id)?.tasks[0]).toMatchObject({ status: 'failed', failure: { kind: 'stopped_by_user' } });
+    expect(store.history(card.id).map((e) => e.type)).not.toContain('task.check_ran');
   });
 });

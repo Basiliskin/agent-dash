@@ -10,6 +10,7 @@ import {
   SetProjectColorCommand,
   SetProjectReadyAtOnceCommand,
   SetProjectLimitCommand,
+  SetProjectCheckCommand,
   SetProjectIssuesCommand,
   SetProjectToolServersCommand,
   SetProjectReviewCommand,
@@ -21,6 +22,7 @@ import {
   parseProjectBody,
   parseProjectColorBody,
   parseProjectLimitBody,
+  parseProjectCheckBody,
   parseProjectIssuesBody,
   parseProjectToolServersBody,
   parseProjectReviewBody,
@@ -122,6 +124,16 @@ export class ProjectsController {
   @Put(':id/limit')
   setLimit(@Param('id') id: string, @Body() body: unknown): Promise<ProjectView> {
     return this.commands.execute(new SetProjectLimitCommand(id, parseProjectLimitBody(body)));
+  }
+
+  /**
+   * Sets the command the server runs outside the sandbox, in a task's worktree, after each of the project's tasks that
+   * commits: `{ check: { command: "npm run test:e2e", timeoutMinutes: 15 } }`, or `{ check: null }` for none. A failed
+   * check is a blocking finding on the task.
+   */
+  @Put(':id/check')
+  setCheck(@Param('id') id: string, @Body() body: unknown): Promise<ProjectView> {
+    return this.commands.execute(new SetProjectCheckCommand(id, parseProjectCheckBody(body)));
   }
 
   /** The project's local `task/*` branches, each with whether it is safe to delete; refused for an archived project. */

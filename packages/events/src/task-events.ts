@@ -171,6 +171,30 @@ export interface TaskToolServersPicked extends TaskTransition<
   skipped: SkippedToolServer[];
 }
 
+/**
+ * running → running. The task's session ended and the task would finish: the server starts the project's check
+ * outside the sandbox, in the task's worktree, once the checks of other tasks ahead of it have run.
+ */
+export interface TaskCheckStarted extends TaskTransition<'task.check_started', 'running', 'running', ServerActor> {
+  command: string;
+}
+
+/**
+ * running → running, saved with the change that ends the task. What the project's check did: a check that failed or
+ * timed out is a blocking finding in the task's handoff note.
+ */
+export interface TaskCheckRan extends TaskTransition<'task.check_ran', 'running', 'running', ServerActor> {
+  command: string;
+  passed: boolean;
+  /** The command's exit code; null when it was stopped, as when it ran out of time. */
+  exitCode: number | null;
+  /** It ran longer than the project's time limit and was stopped. */
+  timedOut?: true;
+  durationMs: number;
+  /** The last lines of what it printed, standard output and error together. */
+  output: string;
+}
+
 export type TaskEvent =
   | TaskStarted
   | TaskFinished
@@ -187,4 +211,6 @@ export type TaskEvent =
   | TaskRequeued
   | TaskFailed
   | TaskToolServersPicked
+  | TaskCheckStarted
+  | TaskCheckRan
   | TaskCancelled;
