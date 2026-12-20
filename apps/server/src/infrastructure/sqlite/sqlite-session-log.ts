@@ -2,6 +2,7 @@ import type { DatabaseSync, SQLOutputValue } from 'node:sqlite';
 import type { CardId, SessionLineSummary, SessionLineView, TaskId } from '@agent-board/events';
 import { SessionLog, type SessionLineInput } from '../../application/ports.js';
 import type { PlanUsage } from '../../domain/scheduling.js';
+import { summarizeSessionLine } from '../../domain/session-line.js';
 
 type Row = Record<string, SQLOutputValue>;
 
@@ -44,13 +45,19 @@ export class SqliteSessionLog extends SessionLog {
       .filter((line) => line.kind === 'result');
   }
 
+  /**
+   * The plan usage in the latest line that reported it. The raw line is read again, so a figure the board learned to
+   * read after the line was stored (such as the weekly window) shows without waiting for a new session.
+   */
   latestUsage(): PlanUsage | undefined {
     const rows = this.db
       .prepare(
-        `SELECT summaries FROM session_lines WHERE summaries LIKE '%"fiveHourUtilization"%' ORDER BY seq DESC LIMIT 1`,
+        `SELECT raw, summaries FROM session_lines WHERE summaries LIKE '%"fiveHourUtilization"%' ORDER BY seq DESC LIMIT 1`,
       )
       .all();
-    const summary = rows.flatMap(parseSummaries).find((s) => s.fiveHourUtilization !== undefined);
+    const summary = rows
+      .flatMap((row) => [...summarizeSessionLine(String(row['raw'])), ...parseSummaries(row)])
+      .find((s) => s.fiveHourUtilization !== undefined);
     if (summary?.fiveHourUtilization === undefined) return undefined;
     const { fiveHourUtilization, fiveHourResetsAt, sevenDayUtilization, sevenDayResetsAt } = summary;
     return {

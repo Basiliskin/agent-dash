@@ -92,4 +92,26 @@ describe(SqliteSessionLog.name, () => {
     });
     expect(log.latestUsage()).toEqual({ fiveHourUtilization: 0.7, sevenDayUtilization: 0.44, sevenDayResetsAt: AT });
   });
+
+  it('reads a stored line again for usage its summary was stored without, such as the weekly window', () => {
+    const log = new SqliteSessionLog(openDatabase(':memory:'));
+    const raw = JSON.stringify({
+      type: 'rate_limit_event',
+      rate_limit_info: {
+        unifiedWindows: { five_hour: { utilization: 0.5 }, seven_day: { utilization: 0.44, resetsAt: 1794569400 } },
+      },
+    });
+    log.append({
+      cardId: 'c1',
+      taskId: 't1',
+      at: AT,
+      raw,
+      summaries: [{ kind: 'rate_limit', text: 'Plan usage: 50% of the five-hour window', fiveHourUtilization: 0.5 }],
+    });
+    expect(log.latestUsage()).toEqual({
+      fiveHourUtilization: 0.5,
+      sevenDayUtilization: 0.44,
+      sevenDayResetsAt: '2026-11-13T11:30:00.000Z',
+    });
+  });
 });
