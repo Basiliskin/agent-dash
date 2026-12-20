@@ -1,4 +1,4 @@
-import type { SessionLineSummary } from '@agent-board/events';
+import type { IsoTimestamp, SessionLineSummary } from '@agent-board/events';
 
 const MAX_TEXT = 500;
 
@@ -56,17 +56,41 @@ function summarizeToolResult(block: Json): SessionLineSummary[] {
   return [{ kind: 'tool_result', text: clip(resultText(block['content'])), isError: block['is_error'] === true }];
 }
 
-function summarizeRateLimit(event: Json): SessionLineSummary {
-  const window = asObject(asObject(asObject(event['rate_limit_info'])?.['unifiedWindows'])?.['five_hour']);
+interface UsageWindow {
+  readonly utilization: number;
+  readonly resetsAt?: IsoTimestamp;
+}
+
+/** One window of a rate_limit_event, such as `five_hour`, when it carries a utilisation. */
+function usageWindow(event: Json, name: string): UsageWindow | undefined {
+  const window = asObject(asObject(asObject(event['rate_limit_info'])?.['unifiedWindows'])?.[name]);
   const utilization = window?.['utilization'];
-  if (typeof utilization !== 'number') return { kind: 'rate_limit', text: 'Plan usage updated' };
+  if (typeof utilization !== 'number') return undefined;
   const resetsAt = window?.['resetsAt'];
+  // Claude Code gives the reset time in Unix seconds.
+  return typeof resetsAt === 'number'
+    ? { utilization, resetsAt: new Date(resetsAt * 1000).toISOString() }
+    : { utilization };
+}
+
+function percent(share: number): string {
+  return `${String(Math.round(share * 100))}%`;
+}
+
+function summarizeRateLimit(event: Json): SessionLineSummary {
+  const fiveHour = usageWindow(event, 'five_hour');
+  const sevenDay = usageWindow(event, 'seven_day');
+  const parts = [
+    ...(fiveHour ? [`${percent(fiveHour.utilization)} of the five-hour window`] : []),
+    ...(sevenDay ? [`${percent(sevenDay.utilization)} of the week`] : []),
+  ];
   return {
     kind: 'rate_limit',
-    text: `Plan usage: ${String(Math.round(utilization * 100))}% of the five-hour window`,
-    fiveHourUtilization: utilization,
-    // Claude Code gives the reset time in Unix seconds.
-    ...(typeof resetsAt === 'number' ? { fiveHourResetsAt: new Date(resetsAt * 1000).toISOString() } : {}),
+    text: parts.length === 0 ? 'Plan usage updated' : `Plan usage: ${parts.join(', ')}`,
+    ...(fiveHour ? { fiveHourUtilization: fiveHour.utilization } : {}),
+    ...(fiveHour?.resetsAt === undefined ? {} : { fiveHourResetsAt: fiveHour.resetsAt }),
+    ...(sevenDay ? { sevenDayUtilization: sevenDay.utilization } : {}),
+    ...(sevenDay?.resetsAt === undefined ? {} : { sevenDayResetsAt: sevenDay.resetsAt }),
   };
 }
 

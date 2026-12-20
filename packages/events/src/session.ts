@@ -27,6 +27,10 @@ export interface SessionLineSummary {
   fiveHourUtilization?: number;
   /** rate_limit entries: when the five-hour window resets. */
   fiveHourResetsAt?: IsoTimestamp;
+  /** rate_limit entries: share of the plan's weekly window used, 0 to 1. */
+  sevenDayUtilization?: number;
+  /** rate_limit entries: when the weekly window resets. */
+  sevenDayResetsAt?: IsoTimestamp;
   /** result entries: Claude Code's cost estimate in dollars. */
   costUsd?: number;
   /** result entries: number of turns the session took. */

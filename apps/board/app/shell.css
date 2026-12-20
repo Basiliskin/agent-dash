@@ -406,3 +406,98 @@
     width: calc(100vw - 24px);
   }
 }
+
+/*
+ * Plan usage on top of every page: a meter per window, with a tick at an even pace and a dotted line at the hold.
+ * It stays in view as the page scrolls, except on a phone, where the sidebar's bar does.
+ */
+.usage-strip {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 24px;
+  padding: 5px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--dim);
+  font: 12px/1.3 var(--sans);
+}
+
+.usage-strip.held {
+  background: var(--warn-bg);
+}
+
+.usage-meter {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 260px;
+  --level: var(--ok);
+}
+
+.usage-meter.warn {
+  --level: var(--warn);
+}
+
+.usage-meter.bad {
+  --level: var(--bad);
+}
+
+.usage-label {
+  min-width: 52px;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.usage-track {
+  position: relative;
+  flex: 1;
+  max-width: 220px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--quiet-bg);
+}
+
+.usage-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 4px;
+  background: var(--level);
+}
+
+.usage-pace {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--ink);
+  opacity: 0.55;
+}
+
+.usage-hold {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  border-left: 2px dotted var(--bad);
+}
+
+.usage-held {
+  color: var(--warn);
+  font-weight: 600;
+}
+
+@media (max-width: 640px) {
+  .usage-strip {
+    position: static;
+    padding: 6px 12px;
+  }
+
+  .usage-meter {
+    min-width: 100%;
+  }
+}

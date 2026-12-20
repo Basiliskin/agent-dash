@@ -52,8 +52,13 @@ export class SqliteSessionLog extends SessionLog {
       .all();
     const summary = rows.flatMap(parseSummaries).find((s) => s.fiveHourUtilization !== undefined);
     if (summary?.fiveHourUtilization === undefined) return undefined;
-    const { fiveHourUtilization, fiveHourResetsAt } = summary;
-    return { fiveHourUtilization, ...(fiveHourResetsAt === undefined ? {} : { fiveHourResetsAt }) };
+    const { fiveHourUtilization, fiveHourResetsAt, sevenDayUtilization, sevenDayResetsAt } = summary;
+    return {
+      fiveHourUtilization,
+      ...(fiveHourResetsAt === undefined ? {} : { fiveHourResetsAt }),
+      ...(sevenDayUtilization === undefined ? {} : { sevenDayUtilization }),
+      ...(sevenDayResetsAt === undefined ? {} : { sevenDayResetsAt }),
+    };
   }
 }
 

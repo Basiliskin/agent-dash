@@ -83,5 +83,13 @@ describe(SqliteSessionLog.name, () => {
       summaries: [{ kind: 'rate_limit', text: 'Plan usage updated' }],
     });
     expect(log.latestUsage()).toEqual({ fiveHourUtilization: 0.6 });
+    log.append({
+      cardId: 'c2',
+      taskId: 't2',
+      at: AT,
+      raw: 'u3',
+      summaries: [{ ...usage(0.7), sevenDayUtilization: 0.44, sevenDayResetsAt: AT }],
+    });
+    expect(log.latestUsage()).toEqual({ fiveHourUtilization: 0.7, sevenDayUtilization: 0.44, sevenDayResetsAt: AT });
   });
 });

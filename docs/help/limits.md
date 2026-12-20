@@ -22,7 +22,18 @@ A card past its budget shows **Raise limit** in its review panel. It gives that 
 
 ## How many run at once
 
-Three cards run at once by default; the others wait in Ready. A card you send back, answer or pass at a checkpoint waits for a slot too, ahead of Ready. A conflict task from **Update from main** does not wait: it pauses the running card least far through its chain, which resumes first once a slot frees ([A card does not start](card-does-not-start.md)). New starts also wait while your five-hour plan usage is at 80% or more. The foot of the sidebar shows both, for example "Running 2 of 3 · plan usage 45%". A project can also limit how many of its own cards are working at once, in Running or Needs review ([Projects](projects.md)). To change these, see [Server settings](server-settings.md).
+Three cards run at once by default; the others wait in Ready. A card you send back, answer or pass at a checkpoint waits for a slot too, ahead of Ready. A conflict task from **Update from main** does not wait: it pauses the running card least far through its chain, which resumes first once a slot frees ([A card does not start](card-does-not-start.md)). New starts also wait while your five-hour plan usage is at 80% or more. The foot of the sidebar shows how many run, for example "Running 2 of 3", and says when plan usage holds new starts. A project can also limit how many of its own cards are working at once, in Running or Needs review ([Projects](projects.md)). To change these, see [Server settings](server-settings.md).
+
+## Plan usage
+
+The strip on top of every page shows your plan usage, as the agents' sessions last reported it:
+
+| Meter | What it shows |
+| --- | --- |
+| **Session** | The five-hour window: how much is used, when it resets, and the dotted line at the hold, where new starts wait |
+| **Weekly** | The seven-day window: how much is used and when it resets. It does not hold new starts |
+
+The dark tick on each bar is where usage would be if it were spread evenly over the window. Past it, the words say **ahead of pace**. A meter turns amber when its window is 70% used or far ahead of pace, and red at the hold. While new starts wait, the whole strip turns amber. A meter shows once a session has reported its window, so after an update the Weekly meter appears with the next session.
 
 ## What a card cost
 

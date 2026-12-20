@@ -112,6 +112,34 @@ describe('summarizeSessionLine', () => {
     expect(summarizeSessionLine(raw)[0]?.fiveHourResetsAt).toBe('2026-11-13T11:30:00.000Z');
   });
 
+  it('reads the weekly plan usage beside the five-hour one, or alone', () => {
+    const both = line({
+      type: 'rate_limit_event',
+      rate_limit_info: {
+        unifiedWindows: {
+          five_hour: { utilization: 0.1 },
+          seven_day: { utilization: 0.44, resetsAt: 1794569400 },
+        },
+      },
+    });
+    expect(summarizeSessionLine(both)).toEqual([
+      {
+        kind: 'rate_limit',
+        text: 'Plan usage: 10% of the five-hour window, 44% of the week',
+        fiveHourUtilization: 0.1,
+        sevenDayUtilization: 0.44,
+        sevenDayResetsAt: '2026-11-13T11:30:00.000Z',
+      },
+    ]);
+    const weekOnly = line({
+      type: 'rate_limit_event',
+      rate_limit_info: { unifiedWindows: { seven_day: { utilization: 0.5 } } },
+    });
+    expect(summarizeSessionLine(weekOnly)).toEqual([
+      { kind: 'rate_limit', text: 'Plan usage: 50% of the week', sevenDayUtilization: 0.5 },
+    ]);
+  });
+
   it('reads the final result with cost and turns when present', () => {
     const full = line({
       type: 'result',

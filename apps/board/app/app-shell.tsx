@@ -9,11 +9,12 @@ import { ShellProvider } from './shell-data';
 import { Sidebar } from './sidebar';
 import { ReplyProvider } from './suggested-replies';
 import { ToastProvider } from './toast';
+import { UsageStrip } from './usage-strip';
 import './shell.css';
 
 /**
- * Every page but the login page, which sits alone: the sidebar with the projects, pages, capacity and notifications, the page beside it under the project
- * it is filtered to, and Jump (⌘K).
+ * Every page but the login page, which sits alone: the sidebar with the projects, pages, capacity and notifications, the page beside it under plan usage
+ * and the project it is filtered to, and Jump (⌘K).
  */
 export function AppShell({ children }: { children: ReactNode }): ReactElement {
   const pathname = usePathname();
@@ -25,6 +26,7 @@ export function AppShell({ children }: { children: ReactNode }): ReactElement {
           <div className="app-shell">
             <Sidebar />
             <div className="app-main">
+              <UsageStrip />
               <FilterStrip />
               {children}
             </div>

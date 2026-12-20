@@ -352,6 +352,10 @@ export interface CapacityView {
   fiveHourUtilization?: number;
   /** When the five-hour usage window resets. */
   fiveHourResetsAt?: IsoTimestamp;
+  /** The share, 0 to 1, of the plan's weekly window used. It does not hold new starts. */
+  sevenDayUtilization?: number;
+  /** When the weekly usage window resets. */
+  sevenDayResetsAt?: IsoTimestamp;
   /** The usage share, 0 to 1, at which new starts wait. */
   usageHold: number;
   /** New tasks wait in Ready until plan usage drops or the window resets. */

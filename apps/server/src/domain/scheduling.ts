@@ -6,6 +6,9 @@ import { activeTask, resumeQueue } from './control.js';
 export interface PlanUsage {
   readonly fiveHourUtilization: number;
   readonly fiveHourResetsAt?: IsoTimestamp;
+  /** Shown only: the weekly window does not hold new starts. */
+  readonly sevenDayUtilization?: number;
+  readonly sevenDayResetsAt?: IsoTimestamp;
 }
 
 export interface SchedulingLimits {

@@ -1,11 +1,11 @@
 import type { AgentView, CapacityView } from '@agent-board/events';
 
-/** One line on how full the board is, such as "Running 2 of 3 · plan usage 45%". */
+/**
+ * One line on how full the board is, such as "Running 2 of 3". Plan usage has its own strip on top of every page; the
+ * line only says when it holds new starts.
+ */
 export function capacityLine(capacity: CapacityView): string {
   const parts = [`Running ${String(capacity.running)} of ${String(capacity.limit)}`];
-  if (capacity.fiveHourUtilization !== undefined) {
-    parts.push(`plan usage ${String(Math.round(capacity.fiveHourUtilization * 100))}%`);
-  }
   if (capacity.heldForUsage) parts.push('new starts wait until plan usage resets');
   return parts.join(' · ');
 }

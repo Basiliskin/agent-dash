@@ -60,6 +60,22 @@ describe(TaskScheduler.name, () => {
     expect(app.scheduler.queue()).toMatchObject([{ cardId: id, waitsFor: 'usage' }]);
   });
 
+  it('shows weekly usage without holding new starts on it', () => {
+    const app = fakeApp();
+    app.log.usage = {
+      fiveHourUtilization: 0.1,
+      sevenDayUtilization: 0.95,
+      sevenDayResetsAt: '2099-01-01T00:00:00.000Z',
+    };
+
+    expect(app.scheduler.capacity()).toMatchObject({
+      fiveHourUtilization: 0.1,
+      sevenDayUtilization: 0.95,
+      sevenDayResetsAt: '2099-01-01T00:00:00.000Z',
+      heldForUsage: false,
+    });
+  });
+
   it('takes its limits from the settings, and each project’s from the project', async () => {
     const app = fakeApp();
     const settings = new SchedulingSettings(3, 0.8, app.projectStore);

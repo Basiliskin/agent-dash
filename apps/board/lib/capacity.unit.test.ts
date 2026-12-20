@@ -6,9 +6,9 @@ describe('capacityLine', () => {
     expect(capacityLine({ running: 1, limit: 3, usageHold: 0.8, heldForUsage: false })).toBe('Running 1 of 3');
   });
 
-  it('adds plan usage when it is known, and says when new starts wait for it', () => {
+  it('leaves plan usage to the usage strip, but says when new starts wait for it', () => {
     expect(capacityLine({ running: 2, limit: 3, fiveHourUtilization: 0.834, usageHold: 0.8, heldForUsage: true })).toBe(
-      'Running 2 of 3 · plan usage 83% · new starts wait until plan usage resets',
+      'Running 2 of 3 · new starts wait until plan usage resets',
     );
   });
 });

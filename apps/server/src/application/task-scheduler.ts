@@ -127,12 +127,10 @@ export class TaskScheduler {
 
   capacity(): CapacityView {
     const usage = this.log.latestUsage();
-    const resetsAt = usage?.fiveHourResetsAt;
     return {
       running: runningCount(this.cards.all()),
       limit: this.settings.maxRunning,
-      ...(usage ? { fiveHourUtilization: usage.fiveHourUtilization } : {}),
-      ...(resetsAt === undefined ? {} : { fiveHourResetsAt: resetsAt }),
+      ...usage,
       usageHold: this.settings.usageHold,
       heldForUsage: heldForUsage(usage, this.settings, this.cards.context().at),
     };

@@ -60,6 +60,10 @@ _Avoid_: Critical issue, error
 A repo on the user's machine that cards work on, with a name and a description its agents are told, and a colour that tints its cards: worked out from the project until the user picks one. Projects are archived, never deleted. The sidebar's project list narrows the Board, Archive, Fleet, Stats and Schedules to one project.
 _Avoid_: Repo (the folder itself), workspace
 
+**Plan usage**:
+How much of the user's Claude plan the agents' sessions have used, as Claude Code reports it in each session: the five-hour **session** window and the **weekly** window, each with when it resets. The usage strip on top of every page shows both. New starts wait while the session window is at or above the hold (80% by default); the weekly window is shown only and holds nothing.
+_Avoid_: Quota, rate limit, credits
+
 **Working cards limit**:
 How many of a project's cards may be working at once, set on the Projects page; none by default. A working card is one in Running, paused or held included, or in Needs review. While the project is full, its next Ready card waits there and cards of other projects behind it start first. Cards already working are never stopped, and a card restarted from Needs review or a conflict task from To merge is not held by it.
 Projects that had the earlier "Run one card at a time" switch on were given a limit of 1.
