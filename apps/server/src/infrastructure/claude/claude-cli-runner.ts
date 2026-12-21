@@ -1,4 +1,5 @@
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { mkdir, realpath, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -8,6 +9,7 @@ import type { TaskId } from '@agent-board/events';
 import { TaskRunner, type RunListener, type RunSpec } from '../../application/ports.js';
 import type { SessionExit } from '../../domain/task-outcome.js';
 import { stopListeners } from '../file-task-ports.js';
+import { SESSION_VARIABLE, stopSessionProcesses } from '../task-processes.js';
 import {
   NO_SERVERS,
   agentEnv,
@@ -50,6 +52,8 @@ interface Session {
   readonly child: ChildProcess;
   readonly exited: Promise<void>;
   silenced: boolean;
+  /** The session's own mark in its processes' environment, by which they are stopped once it ends. */
+  readonly mark: string;
   /** The task's own port, whose app is stopped once the session ends. */
   readonly port?: number;
   /** Sets the session's time limit anew, in milliseconds of the task's running time. */
@@ -106,8 +110,9 @@ export class ClaudeCliRunner extends TaskRunner implements OnApplicationShutdown
     const sockets = await socketDir(spec, tmpDir);
     const settingsPath = await this.settingsFile(spec, tools, { ...folders, ...sockets });
     const mcp = await this.mcpFile(spec);
+    const mark = `${spec.taskId}/${randomUUID()}`;
     const own = agentEnv(name, { ...folders, tmpDir, ...(sockets && { socketDir: sockets.unixSocketDir }) });
-    const env = await this.sessionEnv({ ...spec.toolchain?.env, ...own });
+    const env = await this.sessionEnv({ ...spec.toolchain?.env, ...own, [SESSION_VARIABLE]: mark });
     if (this.stopping) return;
     const options = {
       ...{ settingsPath, mcpConfig: mcp, tools, maxTurns },
@@ -129,6 +134,7 @@ export class ClaudeCliRunner extends TaskRunner implements OnApplicationShutdown
         }),
       ),
       silenced: false,
+      mark,
       ...(spec.port === undefined ? {} : { port: spec.port }),
     };
     this.sessions.set(spec.taskId, session);
@@ -159,6 +165,7 @@ export class ClaudeCliRunner extends TaskRunner implements OnApplicationShutdown
       clock.clear();
       clearTimeout(afterResult);
       if (session.port !== undefined) void stopListeners(session.port);
+      void stopSessionProcesses(session.mark);
       if (this.sessions.get(taskId) === session) this.sessions.delete(taskId);
       if (exited || this.stopping || session.silenced) return;
       exited = true;

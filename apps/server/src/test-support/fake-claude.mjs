@@ -16,6 +16,8 @@
 //   FAKE_CLAUDE_COMMIT    "1" makes an empty commit in the working folder, as an agent that did work would
 //   FAKE_CLAUDE_REPORT    text to write to REPORT.md in the working folder, as a general-work agent would
 //   FAKE_CLAUDE_LISTEN    a port to leave an app listening on after the session ends, as an agent that started one would
+//   FAKE_CLAUDE_LEAVE     a file to write the pid of a process left running, in a process group of its own, after the
+//                         session ends, as an emulator an agent started from Bash would be
 //   FAKE_CLAUDE_DRAFT_FIXTURE  what a lesson-drafting call (one with --no-session-persistence) prints,
 //                              default "lesson-draft.json"
 //   FAKE_CLAUDE_SEND_BACK_FIXTURE  what a send-back drafting call (a one-turn call whose prompt asks for a <comment>)
@@ -69,6 +71,14 @@ if (process.env.FAKE_CLAUDE_LISTEN !== undefined) {
   const app = `require('node:http').createServer((q, s) => s.end('app')).listen(${process.env.FAKE_CLAUDE_LISTEN}, '127.0.0.1')`;
   spawn(process.execPath, ['-e', app], { detached: true, stdio: 'ignore' }).unref();
   await sleep(300);
+}
+if (process.env.FAKE_CLAUDE_LEAVE !== undefined) {
+  const left = spawn(process.execPath, ['-e', 'setInterval(() => undefined, 1000)'], {
+    detached: true,
+    stdio: 'ignore',
+  });
+  writeFileSync(process.env.FAKE_CLAUDE_LEAVE, String(left.pid));
+  left.unref();
 }
 if (process.env.FAKE_CLAUDE_REPORT !== undefined) writeFileSync('REPORT.md', process.env.FAKE_CLAUDE_REPORT);
 if (process.env.FAKE_CLAUDE_COMMIT === '1') execFileSync('git', ['commit', '-q', '--allow-empty', '-m', 'Fake work']);
