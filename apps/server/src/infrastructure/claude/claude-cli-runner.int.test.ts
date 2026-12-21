@@ -362,6 +362,16 @@ describe(ClaudeCliRunner.name, () => {
   });
 });
 
+describe('processes a session leaves behind', () => {
+  it('are stopped once it ends, even in a process group of their own', async () => {
+    const pidFile = join(mkdtempSync(join(tmpdir(), 'left-')), 'pid');
+    vi.stubEnv('FAKE_CLAUDE_LEAVE', pidFile);
+    await runSession();
+    const pid = Number(readFileSync(pidFile, 'utf8'));
+    await expect.poll(() => alive(pid), { timeout: 5000 }).toBe(false);
+  });
+});
+
 describe('a session with tool servers', () => {
   const browser = {
     name: 'browser',
@@ -406,6 +416,15 @@ describe('a session with tool servers', () => {
     await expect.poll(() => answers(port), { timeout: 5000 }).toBe(false);
   });
 });
+
+function alive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 async function freePort(): Promise<number> {
   const { createServer } = await import('node:net');
