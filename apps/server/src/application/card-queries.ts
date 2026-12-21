@@ -123,6 +123,7 @@ export class GetCardHandler implements IQueryHandler<GetCardQuery, CardDetailVie
     const detail = toDetailView(card, this.log.listForCard(card.id), {
       costUsd: cardSpendUsd(this.log.resultsForCard(card.id)),
       costLimitUsd: this.chain.costLimitUsd(card),
+      canChangeFiles,
       ...(review ? { review } : {}),
       ...(to === undefined ? {} : { rejectsTo: to }),
       ...(card.work.kind === 'general' ? { folder: this.folders.pathFor(card.id) } : {}),

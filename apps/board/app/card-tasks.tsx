@@ -3,7 +3,7 @@
 import { useState, type ReactElement } from 'react';
 import type { CardDetailView, TaskView, TraceEntryView } from '@agent-board/events';
 import { money } from '../lib/board';
-import { failureText } from '../lib/card-detail';
+import { failureText, prototypePath } from '../lib/card-detail';
 import {
   OVERVIEW,
   initialTab,
@@ -20,6 +20,7 @@ import { sessionAt, sessionLabel, taskSessions, type TaskSession } from '../lib/
 import type { Run } from '../lib/timeline';
 import { SessionTurns } from './session-turns';
 import { ReplayView } from './replay-view';
+import { OpenPrototype } from './open-prototype';
 
 interface RailProps {
   readonly card: CardDetailView;
@@ -101,7 +102,7 @@ export function TaskPane({ card, task, trace, runs, focusRun }: TaskPaneProps): 
           </button>
         ))}
       </div>
-      {tab === 'handoff' && <Handoff task={task} />}
+      {tab === 'handoff' && <Handoff cardId={card.id} task={task} />}
       {tab === 'session' && (
         <TaskSessions
           sessions={taskSessions(trace, lines, task.id)}
@@ -160,10 +161,16 @@ function TaskSessions({ sessions, task, runs, focus }: TaskSessionsProps): React
 }
 
 /** What the task handed on: its blocking findings first, then done, found, left and risks; or why it failed. */
-function Handoff({ task }: { task: TaskView }): ReactElement {
+function Handoff({ cardId, task }: { cardId: string; task: TaskView }): ReactElement {
   const note = task.handoffNote;
+  const prototype = prototypePath(cardId, task);
   return (
     <>
+      {prototype && (
+        <p>
+          <OpenPrototype path={prototype} />
+        </p>
+      )}
       {task.failure && <p className="card-why tone-bad">Failed: {failureText(task.failure)}</p>}
       {task.skippedToolServers?.map((skipped) => (
         <p key={skipped.name} className="dim">

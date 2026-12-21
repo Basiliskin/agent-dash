@@ -12,7 +12,6 @@ import type {
   IssueLink,
   ProposalView,
   SessionLineView,
-  TaskView,
   TryOutView,
 } from '@agent-board/events';
 import type { Card, Proposal, Task } from '../domain/card.js';
@@ -21,6 +20,7 @@ import { settingsToApply } from '../domain/project-setup.js';
 import { findingsComment } from '../domain/auto-findings.js';
 import { describePlanEdit } from '../domain/plan.js';
 import { describeFailure } from './card-trace.js';
+import { toTaskView } from './task-view.js';
 import { startedByProject } from './backlog-trace.js';
 
 /** What the board's tile is worked out from, besides the card: its events, sessions and running task. */
@@ -290,12 +290,20 @@ export function toSummaryView(card: Card): CardSummaryView {
   };
 }
 
-/** `folder` is the card's own folder, for general work. */
-export function toDetailView(
-  card: Card,
-  sessionLines: SessionLineView[],
-  extra: { rejectsTo?: string; folder?: string; review?: CardReviewView; costUsd?: number; costLimitUsd?: number } = {},
-): CardDetailView {
+/**
+ * What the card's detail shows besides the card. `folder` is the card's own folder, for general work;
+ * `canChangeFiles` says which agents change files, and only their tasks give a prototype to open.
+ */
+interface DetailExtras {
+  rejectsTo?: string;
+  folder?: string;
+  review?: CardReviewView;
+  costUsd?: number;
+  costLimitUsd?: number;
+  canChangeFiles?: (agent: string) => boolean;
+}
+
+export function toDetailView(card: Card, sessionLines: SessionLineView[], extra: DetailExtras = {}): CardDetailView {
   const { rejectsTo, folder, review } = extra;
   return {
     ...toSummaryView(card),
@@ -303,7 +311,7 @@ export function toDetailView(
     ...(card.work.kind === 'repo' ? { repoPath: card.work.repoPath } : {}),
     ...(folder === undefined ? {} : { folder }),
     ...sourceAndResult(card),
-    tasks: card.tasks.map(toTaskView),
+    tasks: card.tasks.map((task) => toTaskView(card, task, extra.canChangeFiles ?? (() => false))),
     ...(card.proposal ? { proposal: toProposalView(card, card.proposal) } : {}),
     sessionLines,
     ...(rejectsTo === undefined ? {} : { rejectsTo }),
@@ -323,23 +331,6 @@ function sourceAndResult(
     ...(card.issue ? { issue: issueLink(card.issue) } : {}),
     ...(card.webhook ? { webhook: card.webhook.name } : {}),
     ...pullRequestOf(card),
-  };
-}
-
-function toTaskView(task: Task): TaskView {
-  return {
-    id: task.id,
-    agent: task.agent,
-    title: task.title,
-    status: task.status,
-    ...(task.branch === undefined ? {} : { branch: task.branch }),
-    ...(task.handoffNote === undefined ? {} : { handoffNote: task.handoffNote }),
-    ...(task.failure === undefined ? {} : { failure: task.failure }),
-    ...(task.resumeRequestedAt === undefined ? {} : { resumeRequested: true }),
-    ...(task.questions === undefined ? {} : { questions: [...task.questions] }),
-    ...(task.checkpoint === undefined ? {} : { checkpoint: task.checkpoint }),
-    ...(task.checkpointPassed === undefined ? {} : { checkpointPassed: task.checkpointPassed }),
-    ...(task.toolServers?.skipped.length ? { skippedToolServers: [...task.toolServers.skipped] } : {}),
   };
 }
 

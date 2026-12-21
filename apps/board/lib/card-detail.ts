@@ -5,6 +5,7 @@ import type {
   SessionLineKind,
   SessionLineView,
   TaskFailureReason,
+  TaskView,
 } from '@agent-board/events';
 
 /** Adds live session lines to the ones already shown, skipping any the card already has. */
@@ -248,7 +249,7 @@ export function checkpointChoice(card: CardDetailView): CheckpointChoice | undef
     wait.then === 'fresh'
       ? `${agent} starts fresh from the default branch, with your note and this work's branch to read.`
       : `${agent} builds on this work, with your note.`;
-  return { ...tryWork(wait), next, passLabel: card.proposal ? 'Pass & apply plan edits' : 'Pass checkpoint' };
+  return { ...tryWork(card, wait), next, passLabel: card.proposal ? 'Pass & apply plan edits' : 'Pass checkpoint' };
 }
 
 /** Where a checkpoint's work is and a command to paste into a terminal for it. */
@@ -261,6 +262,8 @@ export interface TryWork {
   readonly runs: boolean;
   /** Whether the checkpoint's agent changes no files, such as an architect: there is nothing to run, only options. */
   readonly readOnly: boolean;
+  /** Where the server serves the HTML prototype the command opens, below its address, when it opens one. */
+  readonly prototype?: string;
 }
 
 /**
@@ -269,18 +272,27 @@ export interface TryWork {
  */
 export function tryOut(card: CardDetailView): TryWork | undefined {
   const found = card.column === 'needs_review' ? card.review?.tryOut : undefined;
-  return found && tryWork(found);
+  return found && tryWork(card, found);
 }
 
 /** A read-only agent's Try it line, which notes written before it was told not to give one may still hold, is left out. */
-function tryWork(work: {
-  readonly worktreePath: string;
-  readonly tryIt?: string;
-  readonly changesFiles?: false;
-}): TryWork {
+function tryWork(
+  card: CardDetailView,
+  work: {
+    readonly taskId: string;
+    readonly worktreePath: string;
+    readonly tryIt?: string;
+    readonly changesFiles?: false;
+  },
+): TryWork {
   const readOnly = work.changesFiles === false;
   const tryIt = readOnly ? undefined : work.tryIt;
+  const prototype = prototypePath(
+    card.id,
+    card.tasks.find((t) => t.id === work.taskId),
+  );
   return {
+    ...(prototype === undefined ? {} : { prototype }),
     path: work.worktreePath,
     command: [`cd '${work.worktreePath.replaceAll("'", `'\\''`)}'`, ...(tryIt === undefined ? [] : [tryIt])].join(
       ' && ',
@@ -288,4 +300,17 @@ function tryWork(work: {
     runs: tryIt !== undefined,
     readOnly,
   };
+}
+
+/**
+ * Where the server serves a task's HTML prototype, below its address, with each part of the path escaped: the files it
+ * links sit beside it there. Nothing when the task has none.
+ */
+export function prototypePath(
+  cardId: string,
+  task: Pick<TaskView, 'id' | 'prototype'> | undefined,
+): string | undefined {
+  if (task?.prototype === undefined) return undefined;
+  const file = task.prototype.split('/').map(encodeURIComponent).join('/');
+  return `/cards/${encodeURIComponent(cardId)}/tasks/${encodeURIComponent(task.id)}/files/${file}`;
 }

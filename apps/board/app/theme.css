@@ -90,6 +90,18 @@ body {
   font-weight: 600;
 }
 
+/* A link that opens something in a new tab, such as Open prototype, drawn as a primary button. */
+.ui a.button {
+  display: inline-block;
+  border: 1px solid var(--accent);
+  border-radius: 7px;
+  padding: 5px 11px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+
 .ui button.danger {
   color: var(--bad);
 }

@@ -86,6 +86,8 @@ import { secretVariables } from './infrastructure/secret-variables.js';
 import { FileAgentCatalog } from './infrastructure/file-agent-catalog.js';
 import { FileAgentInstructions } from './infrastructure/file-agent-instructions.js';
 import { DataDirWorkFolders } from './infrastructure/data-dir-work-folders.js';
+import { GitBranchFiles } from './infrastructure/git-branch-files.js';
+import { BranchFiles, ReadTaskFileHandler } from './application/task-files.js';
 import { DataDirAttachmentFiles } from './infrastructure/data-dir-attachment-files.js';
 import { FileTemplateCatalog } from './infrastructure/file-template-catalog.js';
 import { GitWorkspaces } from './infrastructure/git-workspaces.js';
@@ -162,6 +164,7 @@ const DATABASE = Symbol('DATABASE');
       useFactory: (c: ServerConfig) => new DataDirWorkFolders(join(c.dataDir, 'work')),
       inject: [CONFIG],
     },
+    { provide: BranchFiles, useClass: GitBranchFiles },
     {
       provide: AttachmentFiles,
       useFactory: (c: ServerConfig) => new DataDirAttachmentFiles(c.dataDir),
@@ -250,6 +253,7 @@ const DATABASE = Symbol('DATABASE');
     ListCardFilesHandler,
     ReadCardFileHandler,
     ReadAttachmentHandler,
+    ReadTaskFileHandler,
     ...boardQueryProviders(),
     GetLessonsHandler,
     AcceptLessonHandler,

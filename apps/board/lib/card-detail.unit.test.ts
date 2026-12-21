@@ -12,6 +12,7 @@ import {
   costRoom,
   reviewActions,
   checkpointChoice,
+  prototypePath,
   tryOut,
   questionRound,
 } from './card-detail';
@@ -373,5 +374,32 @@ describe('questionRound', () => {
 
   it('shows why questions could not be read', () => {
     expect(failureText({ kind: 'questions_invalid', message: 'too many' })).toBe('too many');
+  });
+});
+
+describe('prototypePath', () => {
+  it('is where the server serves the task’s prototype, each part escaped, and nothing without one', () => {
+    expect(prototypePath('c1', { id: 't1', prototype: 'apps/x/my page.html' })).toBe(
+      '/cards/c1/tasks/t1/files/apps/x/my%20page.html',
+    );
+    expect(prototypePath('c1', { id: 't1' })).toBeUndefined();
+    expect(prototypePath('c1', undefined)).toBeUndefined();
+  });
+});
+
+describe('checkpointChoice with a prototype', () => {
+  it('gives where to open the prototype the waiting task built', () => {
+    const tasks = [
+      { id: 'p', agent: 'prototyper', title: 'P', status: 'done', checkpoint: 'fresh', prototype: 'x/demo.html' },
+      { id: 'b', agent: 'builder', title: 'B', status: 'pending' },
+    ] as const;
+    const checkpoint = { taskId: 'p', worktreePath: '/wt/p', then: 'fresh', tryIt: 'open x/demo.html' } as const;
+    const waiting: CardDetailView = {
+      ...card,
+      column: 'needs_review',
+      tasks: [...tasks],
+      review: { reason: 'checkpoint', summary: 's', checkpoint },
+    };
+    expect(checkpointChoice(waiting)?.prototype).toBe(`/cards/${card.id}/tasks/p/files/x/demo.html`);
   });
 });

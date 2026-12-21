@@ -237,6 +237,11 @@ export interface TaskView {
   status: TaskStatus;
   branch?: string;
   handoffNote?: HandoffNote;
+  /**
+   * The HTML prototype its `Try it` command opens, by its path on `branch`, which the board can open from the server:
+   * for repo work whose agent changes files.
+   */
+  prototype?: string;
   failure?: TaskFailureReason;
   /** A paused task the user asked to resume, waiting for a free slot. */
   resumeRequested?: true;

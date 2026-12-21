@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BoardEvent } from '@agent-board/events';
 import type { Card } from '../domain/card.js';
+import { checkpointCard } from '../domain/fixtures.test.js';
 import { reviewOf, toDetailView, toSummaryView, toTileView } from './card-views.js';
 
 const pending = { id: 't1', agent: 'builder', title: 'T', status: 'pending' } as const;
@@ -400,5 +401,16 @@ describe('toDetailView with a pull request', () => {
     const merged = { ...card, pullRequestUrl: 'https://pr/1', pullRequestMergedAt: '2026-11-15T10:00:00.000Z' };
     expect(toDetailView(merged, [])).toMatchObject({ pullRequestUrl: 'https://pr/1', pullRequestMerged: true });
     expect(toDetailView(card, [])).not.toHaveProperty('pullRequestMerged');
+  });
+});
+
+describe('toDetailView with a prototype', () => {
+  const opens = '## Done\nBuilt it.\nTry it: `open apps/x/demo.html`\n## Found\nx\n## Left\nx\n## Risks\nx';
+
+  it('gives a repo task’s prototype when its agent changes files, and none otherwise or without knowing', () => {
+    const card = checkpointCard(undefined, opens);
+    expect(toDetailView(card, [], { canChangeFiles: () => true }).tasks[0]?.prototype).toBe('apps/x/demo.html');
+    expect(toDetailView(card, [], { canChangeFiles: () => false }).tasks[0]).not.toHaveProperty('prototype');
+    expect(toDetailView(card, []).tasks[0]).not.toHaveProperty('prototype');
   });
 });

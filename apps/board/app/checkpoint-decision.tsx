@@ -3,6 +3,7 @@
 import { useState, type ReactElement } from 'react';
 import type { CardDetailView } from '@agent-board/events';
 import { removePlaceholder } from '../lib/attachments';
+import { OpenPrototype } from './open-prototype';
 import { checkpointChoice, tryOut, type CheckpointChoice, type TryWork } from '../lib/card-detail';
 import {
   AttachableTextarea,
@@ -138,7 +139,7 @@ function WorkCommand({ work }: { readonly work: TryWork }): ReactElement {
   }
   return work.runs ? (
     <p>
-      Try it: <code>{work.command}</code> <CopyCommand command={work.command} />
+      <OpenPrototype path={work.prototype} /> Try it: <code>{work.command}</code> <CopyCommand command={work.command} />
     </p>
   ) : (
     <p>

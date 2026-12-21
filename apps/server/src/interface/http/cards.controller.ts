@@ -30,6 +30,7 @@ import type {
 } from '@agent-board/events';
 import { AnswerQuestionsCommand } from '../../application/answer-questions.js';
 import { ReadAttachmentQuery } from '../../application/attachments.js';
+import { ReadTaskFileQuery, type TaskFile } from '../../application/task-files.js';
 import { ListCardFilesQuery, ReadCardFileQuery } from '../../application/card-files.js';
 import { ArchiveCardCommand, DeleteCardCommand, RestoreCardCommand } from '../../application/archive-card.js';
 import { DiscardCardCommand } from '../../application/discard-card.js';
@@ -131,6 +132,25 @@ export class CardsController {
       disposition: `${disposition}; filename*=UTF-8''${encodeURIComponent(attachment.name)}`,
       length: bytes.byteLength,
     });
+  }
+
+  /**
+   * A file of a task's branch, such as the HTML prototype it built and the styles it links, for the board to open in a
+   * tab. The page runs sandboxed in an origin of its own, so its scripts cannot call the server as the user.
+   */
+  @Get(':id/tasks/:taskId/files/*path')
+  @Header('Content-Security-Policy', 'sandbox allow-scripts allow-popups')
+  @Header('X-Content-Type-Options', 'nosniff')
+  @Header('Cache-Control', 'no-cache')
+  async taskFile(
+    @Param('id') id: string,
+    @Param('taskId') taskId: string,
+    @Param('path') path: string | string[],
+  ): Promise<StreamableFile> {
+    const file = await this.queries.execute<ReadTaskFileQuery, TaskFile>(
+      new ReadTaskFileQuery(id, taskId, Array.isArray(path) ? path.join('/') : path),
+    );
+    return new StreamableFile(file.bytes, { type: file.mediaType, length: file.bytes.byteLength });
   }
 
   @Post(':id/ready')

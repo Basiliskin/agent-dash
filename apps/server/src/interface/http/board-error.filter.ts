@@ -10,6 +10,7 @@ import {
   WorkFileNotFoundError,
 } from '../../application/ports.js';
 import { ProjectNotFoundError } from '../../application/projects.js';
+import { TaskFileNotFoundError } from '../../application/task-files.js';
 import { TriggerNotFoundError } from '../../application/trigger-commands.js';
 import { DomainError } from '../../domain/card.js';
 
@@ -18,7 +19,7 @@ interface JsonResponse {
 }
 
 /**
- * A missing card, attachment, lesson, project, folder file, schedule or webhook is 404; an agent that does not exist is 400; a push git refused, or
+ * A missing card, attachment, lesson, project, folder file, task file, schedule or webhook is 404; an agent that does not exist is 400; a push git refused, or
  * git or gh failing on GitHub's side, is 502; a move the rules forbid, or a merge GitHub refused, is 409.
  */
 @Catch(
@@ -27,6 +28,7 @@ interface JsonResponse {
   LessonNotFoundError,
   ProjectNotFoundError,
   WorkFileNotFoundError,
+  TaskFileNotFoundError,
   TriggerNotFoundError,
   UnknownAgentError,
   UnknownTemplateError,
@@ -49,6 +51,7 @@ function statusOf(error: Error): HttpStatus {
     LessonNotFoundError,
     ProjectNotFoundError,
     WorkFileNotFoundError,
+    TaskFileNotFoundError,
     TriggerNotFoundError,
   ].some((type) => error instanceof type);
   if (missing) return HttpStatus.NOT_FOUND;
