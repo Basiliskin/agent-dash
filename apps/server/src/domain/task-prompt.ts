@@ -152,7 +152,9 @@ function portLines(port: number): string[] {
     `sent to a file outside that folder (for example \`PORT=${String(port)} npm run dev > "$TMPDIR/app.log" 2>&1 &\`),`,
     'then wait until it answers.',
     'Use a plain `&`, not `nohup`: the sandbox refuses it with "can\'t detach from console".',
-    'Leave it running when you finish: the board stops it after your session ends.',
+    'Leave it running: whenever your session ends, a question included, the board stops all you started, so the port',
+    'is free when the answers bring you back. Never ask the user to stop a process or free a port; to restart the app',
+    'another way when you cannot stop it, ask a question recommending "Go on", and start it anew when you resume.',
   ];
 }
 

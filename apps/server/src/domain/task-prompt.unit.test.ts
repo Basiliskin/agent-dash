@@ -205,6 +205,11 @@ describe('buildTaskPrompt with a port', () => {
     const prompt = buildTaskPrompt({ card, task, role: 'R', port: 4517 });
     expect(prompt).toContain('Use a plain `&`, not `nohup`: the sandbox refuses it with "can\'t detach from console".');
   });
+
+  it('says the board frees the port when the session ends, so the agent never asks the user to', () => {
+    const prompt = buildTaskPrompt({ card, task, role: 'R', port: 4517 });
+    expect(prompt).toContain('Never ask the user to stop a process or free a port;');
+  });
 });
 
 describe('buildFixPrompt', () => {
