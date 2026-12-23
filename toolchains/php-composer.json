@@ -1,0 +1,7 @@
+{
+  "description": "PHP 8.4 and Composer from Homebrew. The board runs composer install before each task; agents use the board's own Composer cache and cannot read your Composer logins.",
+  "write": ["~/.cache/composer"],
+  "websites": ["repo.packagist.org", "packagist.org", "api.github.com", "codeload.github.com"],
+  "env": { "COMPOSER_CACHE_DIR": "~/.cache/composer" },
+  "install": { "lock": "composer.lock", "command": ["composer", "install", "--no-interaction"] }
+}

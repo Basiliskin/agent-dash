@@ -26,7 +26,7 @@ describe(FileToolchainCatalog.name, () => {
         read: ['~/.cargo/bin', '/opt/rust/'],
         write: ['~/.cargo/registry'],
         websites: ['crates.io'],
-        env: { RUST_BACKTRACE: '1' },
+        env: { RUST_BACKTRACE: '1', CARGO_HOME: '~/.cargo' },
         install: { lock: 'Cargo.lock', command: ['cargo', 'fetch', '--locked'] },
         buildFolder: { variable: 'CARGO_TARGET_DIR', shared: '~/.cache/cargo-target', perTask: 'target' },
       }),
@@ -44,7 +44,7 @@ describe(FileToolchainCatalog.name, () => {
           read: ['/Users/me/.cargo/bin', '/opt/rust'],
           write: ['/Users/me/.cargo/registry'],
           websites: ['crates.io'],
-          env: { RUST_BACKTRACE: '1' },
+          env: { RUST_BACKTRACE: '1', CARGO_HOME: '/Users/me/.cargo' },
           install: { lock: 'Cargo.lock', command: 'cargo', args: ['fetch', '--locked'] },
           buildFolder: { variable: 'CARGO_TARGET_DIR', shared: '/Users/me/.cache/cargo-target', perTask: 'target' },
         },
@@ -99,8 +99,21 @@ describe(FileToolchainCatalog.name, () => {
 
   it('reads the board’s own toolchains without a problem', async () => {
     const files = await new FileToolchainCatalog(resolve(import.meta.dirname, '../../../../toolchains'), HOME).list();
-    expect(files.map((f) => ('problem' in f ? f.problem : f.name))).toEqual(['firebase-web', 'python-uv', 'rust']);
+    expect(files.map((f) => ('problem' in f ? f.problem : f.name))).toEqual([
+      'firebase-web',
+      'php-composer',
+      'python-uv',
+      'rust',
+    ]);
     const firebase = files.find((f) => f.name === 'firebase-web');
     expect(firebase && 'toolchain' in firebase && firebase.toolchain.unixSockets).toBe(true);
+    expect(files.find((f) => f.name === 'php-composer')).toMatchObject({
+      toolchain: {
+        read: [],
+        write: ['/Users/me/.cache/composer'],
+        env: { COMPOSER_CACHE_DIR: '/Users/me/.cache/composer' },
+        install: { lock: 'composer.lock', command: 'composer', args: ['install', '--no-interaction'] },
+      },
+    });
   });
 });
