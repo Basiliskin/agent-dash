@@ -54,6 +54,7 @@ import {
   type ToolchainBuildFolder,
   type ToolchainFile,
 } from './toolchain-ports.js';
+import { ServiceCatalog, type ServiceFile } from './service-ports.js';
 import { ToolServerCatalog, type ToolServerFile } from './tool-server-ports.js';
 import { NOTHING_SAVED, type LimitsChange, type SavedLimits } from '../domain/limits.js';
 import {
@@ -102,7 +103,7 @@ import {
   type DraftAnswer,
 } from './sessions/ports.js';
 import { LessonDrafting } from './lesson-drafting.js';
-import { CardBackground, TaskBriefs, TaskLauncher } from './task-launcher.js';
+import { CardBackground, ProjectCatalogs, TaskBriefs, TaskLauncher } from './task-launcher.js';
 import { ChainPicker, NewCards } from './new-cards.js';
 import { ScheduleRunner } from './schedule-runner.js';
 import { IssueSync, IssueSyncSettings } from './issue-sync.js';
@@ -410,7 +411,6 @@ export class FakeToolServers extends ToolServerCatalog {
   }
 }
 
-/** Toolchain files, none until a test adds them. */
 /**
  * Runs no command: each check answers `result`, or rejects with `fail`, and is remembered. While `hold` is set, a check
  * waits for `release()`.
@@ -435,9 +435,18 @@ export class FakeCheckRunner extends CheckRunner {
   }
 }
 
+/** Toolchain files, none until a test adds them. */
 export class FakeToolchains extends ToolchainCatalog {
   files: ToolchainFile[] = [];
   list(): Promise<ToolchainFile[]> {
+    return Promise.resolve(this.files);
+  }
+}
+
+/** Service files, none until a test adds them. */
+export class FakeServices extends ServiceCatalog {
+  files: ServiceFile[] = [];
+  list(): Promise<ServiceFile[]> {
     return Promise.resolve(this.files);
   }
 }
@@ -834,6 +843,7 @@ export interface FakeApp {
   readonly projects: Projects;
   readonly toolServers: FakeToolServers;
   readonly toolchains: FakeToolchains;
+  readonly services: FakeServices;
   readonly buildFolders: FakeBuildFolders;
   readonly builds: BuildFolderCleanup;
   readonly ports: FakeTaskPorts;
@@ -858,6 +868,7 @@ export function fakeApp(): FakeApp {
   const templates = new FakeTemplates();
   const folders = new FakeWorkFolders();
   const toolchains = new FakeToolchains();
+  const services = new FakeServices();
   const buildFolders = new FakeBuildFolders();
   const builds = new BuildFolderCleanup(cards, projectStore, toolchains, buildFolders);
   const places = new WorkPlaces(workspaces, folders, builds);
@@ -875,7 +886,7 @@ export function fakeApp(): FakeApp {
   const catalogs = new Catalogs(agents, templates);
   const briefs = new TaskBriefs(
     catalogs,
-    new CardBackground(projectStore, attachmentFiles, store, toolchains),
+    new CardBackground(projectStore, attachmentFiles, store, new ProjectCatalogs(toolchains, services)),
     toolServers,
     ports,
   );
@@ -912,6 +923,7 @@ export function fakeApp(): FakeApp {
       projects,
       toolServers,
       toolchains,
+      services,
       buildFolders,
       builds,
       ports,

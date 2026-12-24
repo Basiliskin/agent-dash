@@ -163,23 +163,21 @@ export function parseProjectIssuesBody(body: unknown): ProjectIssueSettings {
   return { ...settings, jira: { site: requiredText(fields, 'site'), key: requiredText(fields, 'key') } };
 }
 
-/** The per-project tool servers the Projects page ticked on: `{ toolServers: string[] }`. */
-export function parseProjectToolServersBody(body: unknown): string[] {
-  const { toolServers } = asObject(body);
-  if (!Array.isArray(toolServers) || toolServers.some((n) => typeof n !== 'string')) {
-    throw new BadRequestException('toolServers must be a list of tool server names');
+/** The files the Projects page ticked in one of its pickers, such as `{ services: ["mysql"] }`. */
+export function parseNamesBody(body: unknown, key: 'toolServers' | 'toolchains' | 'services'): string[] {
+  const names = asObject(body)[key];
+  if (!Array.isArray(names) || names.some((n) => typeof n !== 'string')) {
+    throw new BadRequestException(`${key} must be a list of names`);
   }
-  return toolServers as string[];
+  return names as string[];
 }
 
 /** The toolchains the Projects page turned on, and the build folder choice: `{ toolchains: string[], buildPerTask }`. */
 export function parseProjectToolchainsBody(body: unknown): { toolchains: string[]; buildPerTask: boolean } {
-  const { toolchains, buildPerTask } = asObject(body);
-  if (!Array.isArray(toolchains) || toolchains.some((n) => typeof n !== 'string')) {
-    throw new BadRequestException('toolchains must be a list of toolchain names');
-  }
+  const toolchains = parseNamesBody(body, 'toolchains');
+  const { buildPerTask } = asObject(body);
   if (typeof buildPerTask !== 'boolean') throw new BadRequestException('buildPerTask must be true or false');
-  return { toolchains: toolchains as string[], buildPerTask };
+  return { toolchains, buildPerTask };
 }
 
 /** The review steps the Projects page set: `{ steps: [{ agent, strictness? }], strictness }`; the domain checks the names. */

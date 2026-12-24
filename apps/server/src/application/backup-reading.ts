@@ -72,11 +72,26 @@ export class BoardSettingsReader {
     const projects = this.projects
       .list()
       .filter((p) => !p.archived)
-      .map(({ id, name, description, folder, color, issues, toolServers, toolchains, buildPerTask, review }) => ({
-        ...{ id, name, description, folder },
-        ...(color === undefined ? {} : { color }),
-        ...{ issues, toolServers: [...toolServers], toolchains: [...toolchains], buildPerTask, review },
-      }));
+      .map(
+        ({
+          id,
+          name,
+          description,
+          folder,
+          color,
+          issues,
+          toolServers,
+          toolchains,
+          buildPerTask,
+          services,
+          review,
+        }) => ({
+          ...{ id, name, description, folder },
+          ...(color === undefined ? {} : { color }),
+          ...{ issues, toolServers: [...toolServers], toolchains: [...toolchains], buildPerTask },
+          ...{ services: [...services], review },
+        }),
+      );
     return {
       auto: this.auto.on(),
       limits: this.limits.saved(),

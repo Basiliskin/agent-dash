@@ -27,6 +27,8 @@ export interface BackupProject {
   toolServers: string[];
   toolchains: string[];
   buildPerTask: boolean;
+  /** The services ticked; absent in a backup made before services, which then leaves the board's own ticks alone. */
+  services?: string[];
   review: ProjectReview;
 }
 

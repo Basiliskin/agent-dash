@@ -81,6 +81,7 @@ function project(value: unknown, at: string): BackupProject {
     toolServers: list(v['toolServers'], `${at}.toolServers`, text),
     toolchains: list(v['toolchains'], `${at}.toolchains`, text),
     buildPerTask: flag(v['buildPerTask'], `${at}.buildPerTask`),
+    ...optional(v, 'services', (s) => list(s, `${at}.services`, text)),
     review: review(v['review'], `${at}.review`),
   };
 }

@@ -1,0 +1,27 @@
+# The database servers that services/mysql.json and services/redis.json name. You start them; the board never does.
+# Both answer on this Mac only. Start them from the board's folder:
+#   docker compose --env-file ~/.config/agent-board/env -f services/compose.yml up -d
+name: agent-board-services
+
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:3306:3306'
+    environment:
+      MYSQL_ROOT_PASSWORD: ${AGENT_BOARD_MYSQL_ADMIN_PASSWORD:?set it in the board's env file}
+    volumes:
+      - mysql-data:/var/lib/mysql
+
+  redis:
+    image: redis:7
+    restart: unless-stopped
+    # Nothing is saved to disk: a task's keys are never needed after a restart.
+    command: ['redis-server', '--save', '', '--appendonly', 'no']
+    # 6380, so tasks never reach another Redis on the usual 6379.
+    ports:
+      - '127.0.0.1:6380:6379'
+
+volumes:
+  mysql-data:

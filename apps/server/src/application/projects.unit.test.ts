@@ -32,6 +32,7 @@ describe('Projects', () => {
       toolServers: [],
       toolchains: [],
       buildPerTask: false,
+      services: [],
       review: { steps: [], strictness: 'normal' },
       readyAtOnce: [],
     });
@@ -106,6 +107,7 @@ describe('Projects', () => {
         toolServers: [],
         toolchains: [],
         buildPerTask: false,
+        services: [],
         review: { steps: [], strictness: 'normal' },
         readyAtOnce: [],
         cards: 2,

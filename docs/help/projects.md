@@ -63,6 +63,28 @@ The board ships `rust`, `python-uv`, `php-composer` and `firebase-web` (the Fire
 
 A change applies from each task's next session.
 
+## Services
+
+Some projects need a database server, such as MySQL or Redis. Tick each one in the project's **Services** section and save. Each service is a file in `services/`, one per engine, that names where the server answers, the commands that create and drop a task's own database there, and the `.env` keys it sets. The board ships `mysql` (MySQL 8.4) and `redis` (Redis 7).
+
+For now, ticking a service only makes the board check its file before a task starts: it does not create a database or change a task's `.env` yet.
+
+You run the servers; the board never starts or stops them, and agents never reach Docker. To set up the two the board ships:
+
+1. Install their command-line clients with `brew install mysql-client@8.4 redis`. Do not start Homebrew's own Redis: only its `redis-cli` is used.
+2. Add a line `AGENT_BOARD_MYSQL_ADMIN_PASSWORD=` with a password you choose to the board's env file, `~/.config/agent-board/env`. Use letters and digits only, because Docker reads the same line and treats other characters its own way. Then restart the board.
+3. With Docker or OrbStack running, start the servers from the board's folder:
+
+```sh
+docker compose --env-file ~/.config/agent-board/env -f services/compose.yml up -d
+```
+
+Both answer on this Mac only: MySQL on port 3306, and Redis on 6380 so it stays apart from any Redis you already run on 6379. Redis has no password. MySQL takes its admin password the first time it starts, so changing the line later does not change the server's.
+
+To use a server elsewhere, change `host` and `port` in the service's file. A service the board cannot use, such as `mysql` before its password is set, shows its problem, and a task whose project ticked it does not start until you fix it.
+
+A change applies from each task's next session.
+
 ## Check
 
 Some checks cannot run in the sandbox: on macOS, a browser such as Playwright's Chromium cannot start there. Put such a check under **Check** on the project, as one command, such as `npm run test:e2e`, with a time limit in minutes (15 when empty, at most 120), and save. **Remove check** takes it off.

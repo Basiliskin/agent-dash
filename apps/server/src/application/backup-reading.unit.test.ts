@@ -55,6 +55,7 @@ describe('BoardSettingsReader', () => {
         toolServers: [],
         toolchains: [],
         buildPerTask: false,
+        services: [],
         review: { steps: [], strictness: 'normal' },
       },
     ]);

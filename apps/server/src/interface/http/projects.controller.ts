@@ -14,6 +14,7 @@ import {
   SetProjectIssuesCommand,
   SetProjectToolServersCommand,
   SetProjectReviewCommand,
+  SetProjectServicesCommand,
   SetProjectToolchainsCommand,
 } from '../../application/project-commands.js';
 import { BoardErrorFilter } from './board-error.filter.js';
@@ -24,7 +25,7 @@ import {
   parseProjectLimitBody,
   parseProjectCheckBody,
   parseProjectIssuesBody,
-  parseProjectToolServersBody,
+  parseNamesBody,
   parseProjectReviewBody,
   parseProjectReadyAtOnceBody,
   parseProjectToolchainsBody,
@@ -81,7 +82,7 @@ export class ProjectsController {
    */
   @Put(':id/tool-servers')
   setToolServers(@Param('id') id: string, @Body() body: unknown): Promise<ProjectView> {
-    return this.commands.execute(new SetProjectToolServersCommand(id, parseProjectToolServersBody(body)));
+    return this.commands.execute(new SetProjectToolServersCommand(id, parseNamesBody(body, 'toolServers')));
   }
 
   /**
@@ -100,6 +101,12 @@ export class ProjectsController {
   @Put(':id/toolchains')
   setToolchains(@Param('id') id: string, @Body() body: unknown): Promise<ProjectView> {
     return this.commands.execute(new SetProjectToolchainsCommand(id, parseProjectToolchainsBody(body)));
+  }
+
+  /** Ticks the project's services, `{ services }`. Refused for a name that is not a file in `services/`. */
+  @Put(':id/services')
+  setServices(@Param('id') id: string, @Body() body: unknown): Promise<ProjectView> {
+    return this.commands.execute(new SetProjectServicesCommand(id, parseNamesBody(body, 'services')));
   }
 
   /**

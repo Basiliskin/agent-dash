@@ -15,6 +15,7 @@ import {
   setProjectReadyAtOnce,
   setProjectReview,
   setProjectToolServers,
+  setProjectServices,
   setProjectToolchains,
 } from './project.js';
 
@@ -45,6 +46,7 @@ describe('createProject', () => {
       toolServers: [],
       toolchains: [],
       buildPerTask: false,
+      services: [],
       review: { steps: [], strictness: 'normal' },
       readyAtOnce: [],
     });
@@ -162,6 +164,28 @@ describe('setProjectReview', () => {
     expect(() =>
       setProjectReview(project, { steps: [{ agent: 'builder' }], strictness: 'normal' }, reviewers, laterContext()),
     ).toThrow('builder cannot be a review step');
+  });
+});
+
+describe('setProjectServices', () => {
+  it('ticks services, sorted and once each, refusing an unknown file and a change to nothing', () => {
+    const { project } = createProject({ name: 'shop', description: '', folder: '/shop' }, laterContext());
+    const known = ['mysql', 'redis'];
+    const { project: set, event } = setProjectServices(project, ['redis', 'mysql', 'redis'], known, laterContext());
+    expect(set).toEqual({ ...project, services: ['mysql', 'redis'] });
+    expect(event).toMatchObject({
+      type: 'project.services_set',
+      projectId: project.id,
+      actor: { kind: 'user' },
+      services: ['mysql', 'redis'],
+    });
+    expect(() => setProjectServices(set, ['postgres'], known, laterContext())).toThrow(
+      'There is no service file services/postgres.json',
+    );
+    expect(() => setProjectServices(set, ['redis', 'mysql'], known, laterContext())).toThrow(
+      'The services are already so',
+    );
+    expect(setProjectServices(set, [], known, laterContext()).project.services).toEqual([]);
   });
 });
 

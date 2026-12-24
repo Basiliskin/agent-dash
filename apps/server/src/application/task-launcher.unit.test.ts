@@ -4,7 +4,7 @@ import { workedTask } from '../domain/review.js';
 import { fakeApp, type FakeApp } from './fakes.test.js';
 import type { Toolchain } from './toolchain-ports.js';
 import type { ToolServer } from './tool-server-ports.js';
-import { CardBackground, TaskBriefs, TaskLauncher } from './task-launcher.js';
+import { CardBackground, ProjectCatalogs, TaskBriefs, TaskLauncher } from './task-launcher.js';
 
 function runningCard(app: FakeApp): Card {
   const { cards, launcher } = app;
@@ -340,10 +340,69 @@ describe('a task whose project turned toolchains on', () => {
   });
 });
 
+describe('a task whose project ticked services', () => {
+  const PROBLEM = "The project's service mysql cannot be used: its admin login needs X set";
+  const redis = { name: 'redis', host: '127.0.0.1', port: 6380, drop: ['redis-cli', '{{task}}'], env: {} };
+
+  async function ticked(app: FakeApp, services: string[]) {
+    app.services.files = [
+      { name: 'mysql', problem: 'its admin login needs X set' },
+      { name: 'redis', service: redis },
+    ];
+    const project = await app.projects.create({ name: 'shop', description: '', folder: '/repo' });
+    if (services.length > 0) app.projects.setServices(project.id, services, ['mysql', 'redis']);
+    const card = { ...runningCard(app), projectId: project.id };
+    return { card, task: workedTask(card.tasks[0] ?? nextTask(card)) };
+  }
+
+  it('does not start when a ticked service cannot be used, and says why before a worktree is made', async () => {
+    const app = fakeApp();
+    const { card, task } = await ticked(app, ['mysql']);
+    await app.launcher.launch(card, task);
+    expect(app.runner.started).toEqual([]);
+    expect(app.workspaces.prepared).toEqual([]);
+    expect(app.store.get(card.id)?.tasks[0]?.failure).toEqual({
+      kind: 'session_error',
+      message: `Could not start the task: Error: ${PROBLEM}`,
+    });
+  });
+
+  it('does not start a fresh session or resume one either', async () => {
+    const fresh = fakeApp();
+    const sentBack = await ticked(fresh, ['mysql']);
+    await fresh.launcher.fresh(sentBack.card, sentBack.task, { comment: 'Again', attached: [] });
+    expect(fresh.runner.started).toEqual([]);
+    expect(fresh.store.get(sentBack.card.id)?.tasks[0]?.failure).toMatchObject({
+      message: expect.stringContaining(PROBLEM) as string,
+    });
+    const resumed = fakeApp();
+    const paused = await ticked(resumed, ['mysql']);
+    await resumed.launcher.resume(paused.card, paused.task, 'Go on');
+    expect(resumed.runner.started).toEqual([]);
+    expect(resumed.store.get(paused.card.id)?.tasks[0]?.failure).toMatchObject({
+      message: expect.stringContaining(PROBLEM) as string,
+    });
+  });
+
+  it('starts with a service that can be used, and with a broken one the project did not tick', async () => {
+    for (const services of [['redis'], []]) {
+      const app = fakeApp();
+      const { card, task } = await ticked(app, services);
+      await app.launcher.launch(card, task);
+      expect(app.runner.started).toHaveLength(1);
+    }
+  });
+});
+
 describe(CardBackground.name, () => {
   it('tells every task where the card’s files are kept, and the card’s project when it has one', () => {
     const app = fakeApp();
-    const background = new CardBackground(app.projectStore, app.attachmentFiles, app.store, app.toolchains);
+    const background = new CardBackground(
+      app.projectStore,
+      app.attachmentFiles,
+      app.store,
+      new ProjectCatalogs(app.toolchains, app.services),
+    );
     const card = createCard(
       { title: 'T', goal: 'G', work: { kind: 'general' }, tasks: [{ agent: 'builder', title: 'T' }] },
       app.cards.context(),

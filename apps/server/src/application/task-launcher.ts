@@ -17,6 +17,8 @@ import {
 } from './ports.js';
 import { ToolchainCatalog, type InstallStep, type Toolchain } from './toolchain-ports.js';
 import { installSteps, projectToolchains, toolchainAccess } from './toolchains.js';
+import { ServiceCatalog, type Service } from './service-ports.js';
+import { projectServices } from './services.js';
 import { ToolServerCatalog, usesPort, type ToolServer } from './tool-server-ports.js';
 import { TaskSession } from './task-session.js';
 import { agentServers } from './tool-servers.js';
@@ -59,6 +61,15 @@ export interface OpenCard {
   readonly goal: string;
 }
 
+/** The files a project ticks: its languages' toolchains and its services. */
+@Injectable()
+export class ProjectCatalogs {
+  constructor(
+    readonly toolchains: ToolchainCatalog,
+    readonly services: ServiceCatalog,
+  ) {}
+}
+
 /** What every task of a card is told about it beyond the card itself: its project, and where its files are kept. */
 @Injectable()
 export class CardBackground {
@@ -66,7 +77,7 @@ export class CardBackground {
     private readonly projects: ProjectStore,
     private readonly attachments: AttachmentFiles,
     private readonly cards: CardStore,
-    private readonly toolchainFiles: ToolchainCatalog,
+    private readonly files: ProjectCatalogs,
   ) {}
 
   /** The other cards in the card's project, or with no project when it has none, that are not Done nor gone. */
@@ -101,12 +112,22 @@ export class CardBackground {
     const project = card.projectId === undefined ? undefined : this.projects.get(card.projectId);
     if (!project || project.toolchains.length === 0) return undefined;
     const { toolchains, buildPerTask } = project;
-    return this.toolchainFiles.list().then((files) => ({ list: projectToolchains(files, toolchains), buildPerTask }));
+    return this.files.toolchains.list().then((files) => ({ list: projectToolchains(files, toolchains), buildPerTask }));
+  }
+
+  /**
+   * The services the card's project ticked, read from their files now; nothing, at once, when it has none. Rejects
+   * when one cannot be used.
+   */
+  services(card: Card): Promise<Service[]> | undefined {
+    const project = card.projectId === undefined ? undefined : this.projects.get(card.projectId);
+    if (!project || project.services.length === 0) return undefined;
+    return this.files.services.list().then((files) => projectServices(files, project.services));
   }
 
   /** The name of every toolchain file there is now. */
   async toolchainNames(): Promise<string[]> {
-    return (await this.toolchainFiles.list()).map((file) => file.name);
+    return (await this.files.toolchains.list()).map((file) => file.name);
   }
 }
 
@@ -124,9 +145,9 @@ export class TaskBriefs {
   ) {}
 
   /**
-   * Rejects when a tool server the agent names, or a toolchain the card's project turned on, cannot be used, so its
-   * task does not start without it. A per-project server the card's project has not ticked on is skipped instead;
-   * the ticks and toolchains are read each time a session starts.
+   * Rejects when a tool server the agent names, or a toolchain or service the card's project turned on, cannot be
+   * used, so its task does not start without it. A per-project server the card's project has not ticked on is skipped
+   * instead; the ticks, toolchains and services are read each time a session starts.
    */
   async kit(card: Card, task: Task): Promise<SessionKit> {
     const profile = await this.catalogs.agents.profile(task.agent);
@@ -143,6 +164,9 @@ export class TaskBriefs {
         : {};
     const chains = this.background.toolchains(card);
     const toolchains = chains === undefined ? {} : { toolchains: await chains };
+    // Asked for only after the toolchains: started beside them, its rejection would go unhandled when both are broken.
+    const services = this.background.services(card);
+    if (services !== undefined) await services;
     const setup = proposesSettings(card, task) ? { setup: await this.settingsChoices() } : {};
     const extra = { ...templates, ...findings, ...toolchains, ...setup };
     if (profile.mcp.length === 0) return { profile, servers: [], skipped: [], ...extra };

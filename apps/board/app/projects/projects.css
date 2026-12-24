@@ -121,6 +121,7 @@
 .project-limit,
 .project-tool-servers,
 .project-toolchains,
+.project-services,
 .project-check,
 .project-backlog,
 .project-review {
@@ -136,6 +137,7 @@
 .project-limit h2,
 .project-tool-servers h2,
 .project-toolchains h2,
+.project-services h2,
 .project-check h2,
 .project-backlog h2,
 .project-review h2 {
@@ -147,6 +149,7 @@
 .project-limit p,
 .project-tool-servers p,
 .project-toolchains p,
+.project-services p,
 .project-check p,
 .project-backlog p,
 .project-review p {
@@ -177,6 +180,7 @@
 
 .project-tool-servers ul,
 .project-toolchains ul,
+.project-services ul,
 .project-backlog ul,
 .project-review ol {
   display: flex;
@@ -189,6 +193,7 @@
 
 .project-tool-servers li,
 .project-toolchains li,
+.project-services li,
 .project-backlog li,
 .project-review li {
   display: flex;
@@ -198,6 +203,7 @@
 
 .project-tool-servers li.gone > span,
 .project-toolchains li.gone > span,
+.project-services li.gone > span,
 .project-review li.gone > span {
   text-decoration: line-through;
 }
@@ -365,6 +371,7 @@
   .project-actions,
   .project-tool-servers li,
   .project-toolchains li,
+  .project-services li,
   .project-review li {
     flex-wrap: wrap;
   }

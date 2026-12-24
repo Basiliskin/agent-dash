@@ -10,7 +10,7 @@ import type {
   TriggerEvent,
 } from '@agent-board/events';
 import type { EventContext } from '../domain/card.js';
-import { boardRestored, projectParts, type ProjectPart } from '../domain/backup.js';
+import { boardRestored, projectParts, withServices, type FullProject, type ProjectPart } from '../domain/backup.js';
 import { restorePlan, restoreTodo, type RestoreStep } from '../domain/restore-plan.js';
 import { triggerChanged } from '../domain/triggers.js';
 import { SaveAutoSettingCommand } from './auto/auto-commands.js';
@@ -25,6 +25,7 @@ import {
   SetProjectColorCommand,
   SetProjectIssuesCommand,
   SetProjectReviewCommand,
+  SetProjectServicesCommand,
   SetProjectToolchainsCommand,
   SetProjectToolServersCommand,
 } from './project-commands.js';
@@ -80,9 +81,11 @@ export class RestoreSteps {
     const fields = { name: backup.name, description: backup.description, folder };
     const id =
       hereId ?? (await this.commands.execute<CreateProjectCommand, ProjectView>(new CreateProjectCommand(fields))).id;
-    const parts = projectParts(this.projects.view(this.projects.get(id)), backup);
+    const mine = this.projects.view(this.projects.get(id));
+    const wanted = withServices(backup, mine);
+    const parts = projectParts(mine, wanted);
     try {
-      for (const part of parts) await this.run(projectCommand(part, id, backup, folder));
+      for (const part of parts) await this.run(projectCommand(part, id, wanted, folder));
     } catch (error) {
       const done = hereId === undefined ? 'made, but not all its settings were restored' : 'restored in part';
       throw new Error(`${done}: ${(error as Error).message}`, { cause: error });
@@ -94,7 +97,7 @@ export class RestoreSteps {
   }
 }
 
-function projectCommand(part: ProjectPart, id: ProjectId, backup: BackupProject, folder: string): object {
+function projectCommand(part: ProjectPart, id: ProjectId, backup: FullProject, folder: string): object {
   switch (part) {
     case 'fields':
       return new EditProjectCommand(id, { name: backup.name, description: backup.description, folder });
@@ -106,6 +109,8 @@ function projectCommand(part: ProjectPart, id: ProjectId, backup: BackupProject,
       return new SetProjectToolServersCommand(id, backup.toolServers);
     case 'toolchains':
       return new SetProjectToolchainsCommand(id, { toolchains: backup.toolchains, buildPerTask: backup.buildPerTask });
+    case 'services':
+      return new SetProjectServicesCommand(id, backup.services);
     case 'review':
       return new SetProjectReviewCommand(id, backup.review);
   }

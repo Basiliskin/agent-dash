@@ -27,6 +27,8 @@ export interface Project extends ProjectFields {
   readonly toolchains: readonly string[];
   /** Each task builds in its own folder instead of each toolchain's shared one. */
   readonly buildPerTask: boolean;
+  /** The services ticked, by name: the database servers its cards' tasks use. */
+  readonly services: readonly string[];
   /** The review steps and strictness its new repo cards take. */
   readonly review: ProjectReview;
   /** The kinds of new card it moves from Backlog to Ready as soon as they are made; empty leaves them all in Backlog. */
@@ -64,6 +66,7 @@ export function createProject(input: ProjectFields, ctx: EventContext, byServer 
     toolServers: [],
     toolchains: [],
     buildPerTask: false,
+    services: [],
     review: { steps: [], strictness: DEFAULT_STRICTNESS },
     readyAtOnce: [],
   };
@@ -198,6 +201,24 @@ export function setProjectToolchains(
       buildPerTask,
     },
   };
+}
+
+/**
+ * The user ticks the project's services on or off. `known` names every file in `services/` now: a name that is not
+ * one of them is refused rather than saved.
+ */
+export function setProjectServices(
+  project: Project,
+  ticked: readonly string[],
+  known: readonly string[],
+  ctx: EventContext,
+): ProjectChange {
+  const services = [...new Set(ticked)].sort();
+  const unknown = services.find((name) => !known.includes(name));
+  if (unknown !== undefined) throw new DomainError(`There is no service file services/${unknown}.json`);
+  if (services.join() === [...project.services].sort().join()) throw new DomainError('The services are already so');
+  const base = { id: ctx.nextId(), at: ctx.at, projectId: project.id, actor: USER };
+  return { project: { ...project, services }, event: { ...base, type: 'project.services_set', services } };
 }
 
 /**

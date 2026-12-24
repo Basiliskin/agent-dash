@@ -12,6 +12,7 @@ import {
   setProjectReadyAtOnce,
   setProjectReview,
   setProjectToolServers,
+  setProjectServices,
   setProjectToolchains,
 } from '../../domain/project.js';
 import { openDatabase } from './database.js';
@@ -119,6 +120,17 @@ describe(SqliteProjectStore.name, () => {
       toolchains: ['rust'],
       buildPerTask: true,
     });
+  });
+
+  it('keeps the services a project ticked, with their event, and none for a project saved before them', () => {
+    const db = openDatabase(':memory:');
+    const store = new SqliteProjectStore(db);
+    const made = createProject(SHOP, context());
+    store.save(setProjectServices(made.project, ['mysql'], ['mysql'], context()));
+    expect(store.get(made.project.id)?.services).toEqual(['mysql']);
+    expect(store.history(made.project.id)).toMatchObject([{ type: 'project.services_set', services: ['mysql'] }]);
+    db.exec("INSERT INTO projects (id, name, description, folder, created_seq) VALUES ('old', 'old', '', '/old', 9)");
+    expect(store.get('old')?.services).toEqual([]);
   });
 
   it('keeps the Jira project a project follows, and forgets it once it follows GitHub again', () => {

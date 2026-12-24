@@ -13,6 +13,7 @@ const project: Project = {
   toolServers: [],
   toolchains: [],
   buildPerTask: false,
+  services: [],
   readyAtOnce: [],
   review: { steps: [], strictness: 'normal' },
 };

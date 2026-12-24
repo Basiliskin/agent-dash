@@ -20,6 +20,7 @@ import { LimitsController } from './interface/http/limits.controller.js';
 import { WorkPlaces } from './application/work-places.js';
 import { archiveProviders } from './archive.module.js';
 import { sessionProviders } from './sessions.module.js';
+import { serviceProviders } from './services.module.js';
 import { toolchainProviders } from './toolchains.module.js';
 import { GetBoardHandler, GetCardHandler, GetCardTraceHandler } from './application/card-queries.js';
 import { ListCardFilesHandler, ReadCardFileHandler } from './application/card-files.js';
@@ -66,7 +67,7 @@ import { SchedulesController } from './interface/http/schedules.controller.js';
 import { AgentsController } from './interface/http/agents.controller.js';
 import { TemplatesController } from './interface/http/templates.controller.js';
 import { triggerProviders } from './triggers.module.js';
-import { CardBackground, TaskBriefs, TaskLauncher } from './application/task-launcher.js';
+import { CardBackground, ProjectCatalogs, TaskBriefs, TaskLauncher } from './application/task-launcher.js';
 import { TaskRecovery } from './application/task-recovery.js';
 import { TaskSession } from './application/task-session.js';
 import { SchedulingSettings, TaskScheduler } from './application/task-scheduler.js';
@@ -144,8 +145,7 @@ const DATABASE = Symbol('DATABASE');
     { provide: LiveFeed, useClass: InMemoryLiveFeed },
     {
       provide: Workspaces,
-      useFactory: (c: ServerConfig) =>
-        new GitWorkspaces(join(c.dataDir, 'npm-cache'), undefined, secretVariables(c.toolsDir, c.webhooksDir)),
+      useFactory: (c: ServerConfig) => new GitWorkspaces(join(c.dataDir, 'npm-cache'), undefined, secretVariables(c)),
       inject: [CONFIG],
     },
     { provide: Publisher, useFactory: (c: ServerConfig) => new GitHubPublisher(c.ghBin), inject: [CONFIG] },
@@ -159,6 +159,7 @@ const DATABASE = Symbol('DATABASE');
     ...reviewProviders(),
     ...sessionProviders(CONFIG),
     ...toolchainProviders(CONFIG),
+    ...serviceProviders(CONFIG, BOARD_ENV),
     {
       provide: WorkFolders,
       useFactory: (c: ServerConfig) => new DataDirWorkFolders(join(c.dataDir, 'work')),
@@ -186,7 +187,7 @@ const DATABASE = Symbol('DATABASE');
         new ClaudeCliRunner({
           claudeBin: c.claudeBin,
           dataDir: c.dataDir,
-          secrets: secretVariables(c.toolsDir, c.webhooksDir),
+          secrets: secretVariables(c),
         }),
       inject: [CONFIG],
     },
@@ -234,6 +235,7 @@ const DATABASE = Symbol('DATABASE');
     TaskLauncher,
     TaskBriefs,
     CardBackground,
+    ProjectCatalogs,
     TaskScheduler,
     TaskRecovery,
     LessonDrafting,

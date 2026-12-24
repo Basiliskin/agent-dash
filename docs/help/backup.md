@@ -5,7 +5,7 @@ order: 37
 pages: settings
 ---
 
-A backup is one file holding this board's settings, which you restore on the board of another Mac. It is not the board itself: cards and their history stay where they are. Agents, templates, tool servers and toolchains live in the board's repo, so they move with `git push` and a clone, not in a backup.
+A backup is one file holding this board's settings, which you restore on the board of another Mac. It is not the board itself: cards and their history stay where they are. Agents, templates, tool servers, toolchains and services live in the board's repo, so they move with `git push` and a clone, not in a backup.
 
 ## Make a backup
 
@@ -14,7 +14,7 @@ On the **Settings** page, under **Backup and restore**, tick what goes in:
 | Part | What it holds |
 | --- | --- |
 | Auto and limits | The Auto switch, the default limits and each agent's limits |
-| Projects | Each active project with its description, colour, toolchains, tool servers, review steps and issue tracker, and the folder it is in on this Mac. Archived projects stay out |
+| Projects | Each active project with its description, colour, toolchains, services, tool servers, review steps and issue tracker, and the folder it is in on this Mac. Archived projects stay out |
 | Schedules | Every schedule file that can be read |
 | Webhooks | Every webhook file that can be read, and which variable holds its secret when the board does not keep it |
 | Secrets | The webhook secrets the board keeps, and every line of the env file (`~/.config/agent-board/env`): your password hash, tokens such as `JIRA_API_TOKEN`, and the remote host |
@@ -34,6 +34,8 @@ The board compares the file with itself by name and lists each thing it holds:
 - **Same**: nothing to do.
 - **Add**: only the backup has it. Ticked unless it is a project whose folder is not on this Mac.
 - **Keep this Mac's** or **Take the backup's**: both have it, and they differ. The backup's is picked, except for secrets, where this Mac's is.
+
+A backup made before the board had services leaves each project's services here as they are.
 
 Nothing on this board is ever deleted, and each Mac keeps its own folders. A project only the backup has needs its folder on this Mac: the board looks at the path it had, then for a folder of the same name beside your other projects, and fills it in when it finds a git repo there (**folder found** or **found by its name**). Check it, or type the right one. A project marked **not on this Mac** cannot be added until you clone it and give its folder.
 
