@@ -200,6 +200,7 @@ describe('agentEnv', () => {
       GIT_CONFIG_GLOBAL: '/dev/null',
       npm_config_cache: '/cache',
       XDG_CONFIG_HOME: '/config',
+      COMPOSER_HOME: '/config',
       AGENT_BOARD_ENV_FILE: '/dev/null',
       CLAUDE_CODE_TMPDIR: '/tmp/agent-board/t1',
     });

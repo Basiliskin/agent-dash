@@ -169,7 +169,8 @@ export function sessionArgs(input: SessionArgsInput): string[] {
 
 /**
  * Git identity for the agent's commits, which wins over anything the agent tries to set, and its own cache and
- * config folders, so git and npm never reach for the user's (which the sandbox would refuse to read). A board the
+ * config folders, so git, npm and Composer never reach for the user's (which the sandbox would refuse to read).
+ * Composer needs its own variable, as it prefers an existing `~/.composer` to `XDG_CONFIG_HOME`. A board the
  * agent starts from its worktree reads no env file: not the user's, which the sandbox refuses, nor one the server names.
  * The task's own temp folder (`CLAUDE_CODE_TMPDIR`), where Claude Code keeps its own files for the task; Claude Code
  * 2.1.353 still gives Bash the shared `/tmp/claude-<uid>` as `$TMPDIR`. With `socketDir`, `AGENT_BOARD_SOCKET_DIR`
@@ -188,6 +189,7 @@ export function agentEnv(
     GIT_CONFIG_GLOBAL: '/dev/null',
     npm_config_cache: folders.npmCache,
     XDG_CONFIG_HOME: folders.configHome,
+    COMPOSER_HOME: folders.configHome,
     AGENT_BOARD_ENV_FILE: '/dev/null',
     CLAUDE_CODE_TMPDIR: folders.tmpDir,
     ...(folders.socketDir === undefined ? {} : { AGENT_BOARD_SOCKET_DIR: folders.socketDir }),

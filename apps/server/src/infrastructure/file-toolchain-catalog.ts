@@ -15,8 +15,8 @@ const VARIABLE = /^[A-Za-z_][A-Za-z0-9_]*$/;
 /**
  * Reads toolchains from `toolchains/<name>.json`. Never writes them. A file holds a `description`; the folders and
  * files agents may `read` and may `write`, each absolute or starting `~/`; the `websites` (host names) their commands
- * may reach; the variables in `env`, given as they are; an `install`, `{ "lock": "Cargo.lock", "command": ["cargo",
- * "fetch"] }`, run before a task when the lock file is at the top of its worktree; and a `buildFolder`,
+ * may reach; the variables in `env`, a value starting `~/` read as in the home folder; an `install`,
+ * `{ "lock": "Cargo.lock", "command": ["cargo", "fetch"] }`, run before a task when the lock file is at the top of its worktree; and a `buildFolder`,
  * `{ "variable", "shared", "perTask" }`; and `unixSockets`, `true` to let the tools use Unix sockets in the task's
  * own socket folder. No folder may be the home folder itself or hold it: a toolchain names
  * what it opens. A file that cannot be read is listed with the reason.
@@ -54,7 +54,7 @@ export class FileToolchainCatalog extends ToolchainCatalog {
       read: this.folders('read', read),
       write: this.folders('write', write),
       websites: hosts(fields['websites'] ?? []),
-      env: variables(env),
+      env: variables(env, this.home),
       ...(install === undefined ? {} : { install: installOf(install) }),
       ...(buildFolder === undefined ? {} : { buildFolder: this.buildFolder(buildFolder) }),
       ...socketsOf(unixSockets),
@@ -114,13 +114,14 @@ function socketsOf(value: unknown): { unixSockets?: true } {
   return value === true ? { unixSockets: true } : {};
 }
 
-function variables(value: unknown): Record<string, string> {
+function variables(value: unknown, home: string): Record<string, string> {
   const fields = asFields(value, 'env');
   const entries = Object.entries(fields);
   if (entries.some(([key, v]) => !VARIABLE.test(key) || typeof v !== 'string')) {
     throw new Error('"env" must map each variable name to its text');
   }
-  return Object.fromEntries(entries) as Record<string, string>;
+  const texts = entries as [string, string][];
+  return Object.fromEntries(texts.map(([key, v]) => [key, v.startsWith('~/') ? join(home, v.slice(2)) : v]));
 }
 
 function asFields(value: unknown, field: string): Record<string, unknown> {
