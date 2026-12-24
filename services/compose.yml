@@ -1,0 +1,28 @@
+# MySQL and Redis for the board's tasks, reachable from this Mac only. You start and stop them, never the board.
+# 1. Add a line MYSQL_ADMIN_PASSWORD=<a password you choose> to the board's env file, ~/.config/agent-board/env.
+#    MySQL takes it only on its first start, while its volume is empty.
+# 2. Run: docker compose --env-file ~/.config/agent-board/env -f services/compose.yml up -d
+name: agent-board
+
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ADMIN_PASSWORD:?add it to the env file, see the top of services/compose.yml}
+    ports:
+      - '127.0.0.1:3306:3306'
+    volumes:
+      - mysql-data:/var/lib/mysql
+
+  redis:
+    image: redis:7
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:6379:6379'
+    volumes:
+      - redis-data:/data
+
+volumes:
+  mysql-data:
+  redis-data:
