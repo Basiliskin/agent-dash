@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { Toolchain, ToolchainFile } from './toolchain-ports.js';
-import { installSteps, projectToolchains, sharedBuildFolders, toolchainAccess, toolchainViews } from './toolchains.js';
+import {
+  installSteps,
+  projectToolchains,
+  sharedBuildFolders,
+  startHints,
+  toolchainAccess,
+  toolchainViews,
+} from './toolchains.js';
 
 const RUST: Toolchain = {
   name: 'rust',
@@ -91,6 +98,15 @@ describe('installSteps', () => {
         env: { UV_PYTHON_PREFERENCE: 'only-managed' },
       },
     ]);
+  });
+});
+
+describe('startHints', () => {
+  it('gives each toolchain’s hint in the order they were turned on, and nothing for one without', () => {
+    const php = { ...BARE, name: 'php', startHint: 'serve {{port}}' };
+    const go = { ...BARE, name: 'go', startHint: 'go run {{port}}' };
+    expect(startHints([php, BARE, go])).toEqual(['serve {{port}}', 'go run {{port}}']);
+    expect(startHints([BARE])).toEqual([]);
   });
 });
 

@@ -40,6 +40,11 @@ export interface Toolchain {
    * ignores it). Never any other socket, such as Docker's or the SSH agent's.
    */
   readonly unixSockets?: boolean;
+  /**
+   * How to start an app in this language: one line of text for the agent, which the board never runs. `{{port}}` in
+   * it stands for the task's port.
+   */
+  readonly startHint?: string;
 }
 
 /** A toolchain file, or why it cannot be used. */

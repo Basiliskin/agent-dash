@@ -90,7 +90,7 @@ A repo card made from a template that sets up its project, such as `setup`: its 
 _Avoid_: Onboarding card, bootstrap
 
 **Toolchain**:
-What a project's agents need to use one language's tools, such as Rust: the programs they may run, the download caches and build folder they may write, the websites they may reach, and the install the board runs before a task starts. Each is a file kept with the board; a project turns on the toolchains it uses. It only ever adds named folders: everything else in the user's home folder stays closed.
+What a project's agents need to use one language's tools, such as Rust: the programs they may run, the download caches and build folder they may write, the websites they may reach, and the install the board runs before a task starts. It may also hold a hint telling agents how to start the app. Each is a file kept with the board; a project turns on the toolchains it uses. It only ever adds named folders: everything else in the user's home folder stays closed.
 _Avoid_: Environment, dependencies, allowlist, trusted project
 
 **Project check**:

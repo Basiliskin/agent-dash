@@ -1,4 +1,5 @@
 import type { CardWork, TemplateView } from '@agent-board/events';
+import { appLines } from './app-prompt.js';
 import { attachmentLines, attachmentPaths, goalAttachments } from './attachments.js';
 import type { Card, CheckpointPassed, SendBackBrief, Task } from './card.js';
 import { checkpointThen } from './checkpoint.js';
@@ -22,6 +23,8 @@ export function buildTaskPrompt(input: {
   project?: PromptProject;
   /** The task's own port, when its tool servers include a browser held to it. */
   port?: number;
+  /** How to start the app, from the project's toolchains, with `{{port}}` for the port; unused without a port. */
+  startHints?: readonly string[];
   /** The card's attachment folder, where the files of the goal and of checkpoint notes are kept. */
   attachmentsFolder?: string;
   /** The templates a proposed card may take, for an agent that proposes cards; absent for every other agent. */
@@ -54,7 +57,7 @@ export function buildTaskPrompt(input: {
     ...chain,
     `You are the ${task.agent} for this card.`,
     ...WORKPLACE[card.work.kind],
-    ...(port === undefined ? [] : portLines(port)),
+    ...(port === undefined ? [] : appLines(port, input.startHints)),
     ...checkpointLines(card, task, changesFiles),
     '',
     ...QUESTION_INSTRUCTIONS,
@@ -142,21 +145,6 @@ const WORKPLACE: Record<CardWork['kind'], readonly string[]> = {
     'When the last task of the chain ends, REPORT.md must hold the complete answer, or the task fails.',
   ],
 };
-
-/** Where the task's app runs, the only place its browser may open. */
-function portLines(port: number): string[] {
-  const at = `http://localhost:${String(port)}`;
-  return [
-    `Your port is ${String(port)}. Your browser tools can open only ${at} and http://127.0.0.1:${String(port)}.`,
-    `To look at the app, start it from your working folder on port ${String(port)}, in the background with its output`,
-    `sent to a file outside that folder (for example \`PORT=${String(port)} npm run dev > "$TMPDIR/app.log" 2>&1 &\`),`,
-    'then wait until it answers.',
-    'Use a plain `&`, not `nohup`: the sandbox refuses it with "can\'t detach from console".',
-    'Leave it running: whenever your session ends, a question included, the board stops all you started, so the port',
-    'is free when the answers bring you back. Never ask the user to stop a process or free a port; to restart the app',
-    'another way when you cannot stop it, ask a question recommending "Go on", and start it anew when you resume.',
-  ];
-}
 
 /**
  * What a checkpoint means for this task: its own work stops the card for the user to try, or for repo work, where
