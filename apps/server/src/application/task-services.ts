@@ -31,14 +31,15 @@ export class TaskServices {
    * `.env` keys that point the task at them. Throws, naming the service and what to try, at the first one that does
    * not answer or whose commands fail; nothing is recorded for it or for those after it. One password serves them all,
    * and it never reaches the text thrown nor any event. A task the user stops meanwhile gets no more services; what was
-   * already made for it is still recorded, so a cleanup finds it.
+   * already made for it is still recorded, so a cleanup finds it, and this resolves to `undefined`: its keys would
+   * leave the `.env` pointing at whatever database the repo's own names, so the caller must not set it up.
    */
-  async prepare(card: Card, task: Task, services: readonly Service[]): Promise<Record<string, string>> {
+  async prepare(card: Card, task: Task, services: readonly Service[]): Promise<Record<string, string> | undefined> {
     const name = taskDatabaseName(task.id);
     const password = this.passwords.make();
     const env: Record<string, string> = {};
     for (const service of services) {
-      if (!this.running(card, task)) break;
+      if (!this.running(card, task)) return undefined;
       const { host, port } = service;
       const values = { task: name, password, host, port };
       await this.ready(service, values);

@@ -37,7 +37,9 @@ export class WorkPlaces {
    * Creates the task's worktree, or makes sure the card's folder is there; a rerun works on top of what is in it.
    * Resolves to notes on the worktree's setup for the agent to pass on. `installs` are the project's toolchains';
    * with `services`, a repo task first gets its own databases on them, and its worktree a `.env` pointing there and
-   * the database steps; one that fails rejects before any worktree is made. A general card has no `.env`, so none.
+   * the database steps; one that fails rejects before any worktree is made. A task stopped before every service was
+   * made gets no worktree at all: its `.env` would still name the repo's own database, which the steps would migrate
+   * and seed. A general card has no `.env`, so none.
    */
   async prepare(
     card: Card,
@@ -50,10 +52,12 @@ export class WorkPlaces {
       return [];
     }
     const base = baseBranch(card, task);
-    const databases =
-      services === undefined
-        ? {}
-        : { services: { env: await this.services.prepare(card, task, services.services), steps: services.steps } };
+    let databases = {};
+    if (services !== undefined) {
+      const env = await this.services.prepare(card, task, services.services);
+      if (env === undefined) return [];
+      databases = { services: { env, steps: services.steps } };
+    }
     return this.workspaces.prepare({
       repoPath: card.work.repoPath,
       worktreePath: task.worktreePath,

@@ -475,7 +475,7 @@ describe('a task whose project ticked services', () => {
     };
   }
 
-  it('records the database of a task stopped while it was made, and starts nothing', async () => {
+  it('records the database of a task stopped while it was made, and sets up and starts nothing', async () => {
     const app = fakeApp();
     const { card, task } = await ticked(app, ['mysql', 'redis']);
     app.services.files = [
@@ -488,6 +488,29 @@ describe('a task whose project ticked services', () => {
       { taskId: task.id, service: 'mysql', name: taskDatabaseName(task.id) },
     ]);
     expect(app.serviceServers.ran).toHaveLength(2);
+    expect(app.workspaces.prepared).toEqual([]);
+    expect(app.runner.started).toEqual([]);
+  });
+
+  it('sets up no worktree, so migrates no database, for a task stopped during a service before mysql', async () => {
+    const app = fakeApp();
+    const { card, task } = await ticked(app, []);
+    // Ticks run in name order, so a key-prefix service named before mysql.
+    app.services.files = [
+      { name: 'cache', service: { ...redis, name: 'cache' } },
+      { name: 'mysql', service: mysql },
+    ];
+    app.projects.setServices(card.projectId, ['cache', 'mysql'], ['cache', 'mysql']);
+    app.toolchains.files = [{ name: 'php', toolchain: php }];
+    app.projects.setToolchains(card.projectId, { toolchains: ['php'], buildPerTask: false }, ['php']);
+    const run = app.serviceServers.run.bind(app.serviceServers);
+    app.serviceServers.run = (command, env) => {
+      if (command[0] === 'redis-cli') app.cards.save(killTask(app.cards.load(card.id), app.cards.context()));
+      return run(command, env);
+    };
+    await app.launcher.launch(card, task);
+    expect(app.serviceServers.ran.map((r) => r.command[0])).toEqual(['redis-cli']);
+    expect(app.workspaces.prepared).toEqual([]);
     expect(app.runner.started).toEqual([]);
   });
 

@@ -85,7 +85,26 @@ describe(TaskServices.name, () => {
     const env = await services.prepare(card, task, [mysql, redis]);
     expect(created()).toMatchObject([{ taskId: task.id, service: 'mysql', name, from: 'failed', to: 'failed' }]);
     expect(app.serviceServers.ran.map((r) => r.command[0])).toEqual(['mysql', 'mysql']);
-    expect(env).toEqual({ DB_HOST: '127.0.0.1', DB_PORT: '3306', DB_DATABASE: name, DB_PASSWORD: 'pw-secret' });
+    expect(env).toBeUndefined();
+  });
+
+  it('makes nothing for a task stopped before its first service, and gives no keys', async () => {
+    const { app, card, task, services, created } = setup();
+    app.cards.save(killTask(app.cards.load(card.id), app.cards.context()));
+    expect(await services.prepare(card, task, [mysql])).toBeUndefined();
+    expect(app.serviceServers.asked).toEqual([]);
+    expect(app.serviceServers.ran).toEqual([]);
+    expect(created()).toEqual([]);
+  });
+
+  it('gives the keys of a task stopped during its last service, whose databases are all made', async () => {
+    const { app, card, task, services, name } = setup();
+    const run = app.serviceServers.run.bind(app.serviceServers);
+    app.serviceServers.run = (command, env) => {
+      app.cards.save(killTask(app.cards.load(card.id), app.cards.context()));
+      return run(command, env);
+    };
+    expect(await services.prepare(card, task, [redis])).toEqual({ REDIS_PREFIX: `${name}:` });
   });
 
   it('fails at a service that does not answer, recording nothing for it or those after it', async () => {
