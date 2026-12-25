@@ -21,13 +21,20 @@ export type ScheduleDecision =
 export function decideRun(name: string, cron: Cron, cards: readonly Card[], now: Date): ScheduleDecision {
   const own = cards.filter((card) => card.schedule?.name === name);
   const handled = own.flatMap((card) => [card.schedule?.dueAt, card.schedule?.skippedAt]).filter(isTime);
-  const latest = handled.map((at) => Date.parse(at)).reduce((a, b) => Math.max(a, b), Number.NEGATIVE_INFINITY);
-  const window = own.length === 0 ? FIRST_RUN_MS : CATCH_UP_MS;
-  const due = latestRun(cron, new Date(Math.max(latest, now.getTime() - window)), now);
-  if (!due) return { kind: 'none' };
-  const dueAt = due.toISOString();
+  const dueAt = dueRun(cron, own.length === 0 ? undefined : handled, now);
+  if (dueAt === undefined) return { kind: 'none' };
   const openCard = own.find((card) => card.column !== 'done' && card.away?.kind !== 'deleted');
   return openCard ? { kind: 'skip', dueAt, openCard } : { kind: 'run', dueAt };
+}
+
+/**
+ * The latest time the cron came that is not dealt with yet and is no older than a day; `handled` are the times dealt
+ * with, or nothing for a schedule or routine that never ran, which counts only a time in the last minutes.
+ */
+export function dueRun(cron: Cron, handled: readonly IsoTimestamp[] | undefined, now: Date): IsoTimestamp | undefined {
+  const since = now.getTime() - (handled === undefined ? FIRST_RUN_MS : CATCH_UP_MS);
+  const latest = (handled ?? []).map((at) => Date.parse(at)).reduce((a, b) => Math.max(a, b), since);
+  return latestRun(cron, new Date(latest), now)?.toISOString();
 }
 
 function isTime(value: IsoTimestamp | undefined): value is IsoTimestamp {

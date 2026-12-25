@@ -8,7 +8,7 @@ How to **use** the board (install, cards, reviews, Auto, limits, schedules, webh
 
 Set up as a user does ([Install and start](help/install.md), [Connect GitHub](help/github.md)). `npm ci` at the repo root also installs the git hooks.
 
-What `.agent-board/` holds, for debugging: `board.db`, per-task `settings/`, `ports/` and `tool-output/` (a checker's screenshots), each card's `attachments/<cardId>/` (read-only, never deleted), general-work folders in `work/`, webhook secrets in `webhook-secrets/`, and the agents' own `npm-cache/` and `agent-config/`.
+What `.agent-board/` holds, for debugging: `board.db`, per-task `settings/`, `ports/` and `tool-output/` (a checker's screenshots), each card's `attachments/<cardId>/` (read-only, never deleted), general-work folders in `work/`, a folder in `briefings/` for each briefing only while it is being made (anything a crash leaves there is deleted at the next start), webhook secrets in `webhook-secrets/`, and the agents' own `npm-cache/` and `agent-config/`.
 
 ## Run
 

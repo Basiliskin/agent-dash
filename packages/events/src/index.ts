@@ -527,3 +527,4 @@ export type * from './auto.js';
 export type * from './help.js';
 export type * from './stats.js';
 export type * from './backup.js';
+export type * from './routines.js';

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createCard, moveCardToReady, SERVER, type Card } from './card.js';
 import { parseCron } from './cron.js';
 import { backlogCard, context } from './fixtures.test.js';
-import { CATCH_UP_MS, decideRun, FIRST_RUN_MS, skipRun } from './schedule-runs.js';
+import { CATCH_UP_MS, decideRun, dueRun, FIRST_RUN_MS, skipRun } from './schedule-runs.js';
 
 // Local times, so the tests read the same in every time zone. November 16, 2026 is a Monday.
 const at = (day: number, hour: number, minute = 0): Date => new Date(2026, 10, day, hour, minute);
@@ -72,6 +72,14 @@ describe('decideRun', () => {
         at(16, 9, 30),
       ),
     ).toEqual({ kind: 'none' });
+  });
+});
+
+describe('dueRun', () => {
+  it('gives the latest time not dealt with yet', () => {
+    expect(dueRun(MONDAYS, [], at(16, 11))).toBe(at(16, 9).toISOString());
+    expect(dueRun(MONDAYS, [at(16, 9).toISOString()], at(16, 11))).toBeUndefined();
+    expect(dueRun(MONDAYS, undefined, at(16, 11))).toBeUndefined();
   });
 });
 

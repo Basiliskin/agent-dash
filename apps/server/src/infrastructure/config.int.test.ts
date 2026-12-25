@@ -64,9 +64,11 @@ describe('loadConfig', () => {
         AGENT_BOARD_TOOLCHAINS_DIR: '/toolchains',
         AGENT_BOARD_SERVICES_DIR: '/services',
         AGENT_BOARD_HELP_DIR: '/help',
+        AGENT_BOARD_ROUTINES_DIR: '/routines',
       }),
     ).toEqual({
       port: 4000,
+      routinesDir: '/routines',
       remoteHost: 'mac.tail.ts.net',
       passwordHash: HASH,
       remoteAccessNote: 'Remote access is on for mac.tail.ts.net: requests for it need the password.',

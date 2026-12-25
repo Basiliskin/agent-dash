@@ -12,7 +12,7 @@
 //                         background task it started would
 //   FAKE_CLAUDE_RECORD    a file to write {args, cwd, env, settings} into, so tests can check what the runner passed
 //                         (env: the GIT_, npm cache, XDG config, temp folder, FAKE_SECRET_ and password hash variables)
-//                         (settings: the contents of the --settings file)
+//                         (settings: the contents of the --settings file; mcp: a briefing's --mcp-config file)
 //   FAKE_CLAUDE_COMMIT    "1" makes an empty commit in the working folder, as an agent that did work would
 //   FAKE_CLAUDE_REPORT    text to write to REPORT.md in the working folder, as a general-work agent would
 //   FAKE_CLAUDE_LISTEN    a port to leave an app listening on after the session ends, as an agent that started one would
@@ -25,6 +25,7 @@
 //   FAKE_CLAUDE_ANALYSIS_FIXTURE  what a failure analysis (one whose --settings file ends in failure-analysis.json)
 //                              prints, default "analysis-checker.json". "{{LINE}}" in it becomes the id of the first
 //                              session line in the prompt, so its evidence names a line the failed session has.
+//   FAKE_CLAUDE_BRIEFING_FIXTURE  what a briefing's session (one with --max-budget-usd) prints, default "briefing.jsonl"
 import { execFileSync, spawn } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -33,6 +34,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 const args = process.argv.slice(2);
 const idFlag = args.includes('--resume') ? '--resume' : '--session-id';
 const sessionId = args[args.indexOf(idFlag) + 1] ?? 'no-session-id';
+const briefing = args.includes('--max-budget-usd');
 const record = process.env.FAKE_CLAUDE_RECORD;
 if (record) {
   const env = Object.fromEntries(
@@ -43,8 +45,12 @@ if (record) {
     ),
   );
   const settingsFile = args.includes('--settings') ? args[args.indexOf('--settings') + 1] : undefined;
+  const mcpFile = briefing ? readFileSync(args[args.indexOf('--mcp-config') + 1], 'utf8') : undefined;
   const settings = settingsFile?.endsWith('.json') ? JSON.parse(readFileSync(settingsFile, 'utf8')) : undefined;
-  writeFileSync(record, JSON.stringify({ args, cwd: process.cwd(), env, settings }));
+  writeFileSync(
+    record,
+    JSON.stringify({ args, cwd: process.cwd(), env, settings, mcp: mcpFile && JSON.parse(mcpFile) }),
+  );
 }
 
 if (args.some((arg) => arg.endsWith('failure-analysis.json'))) {
@@ -61,7 +67,7 @@ if (args.includes('--no-session-persistence') && args.some((arg) => arg.includes
   process.exit(0);
 }
 
-if (args.includes('--no-session-persistence')) {
+if (args.includes('--no-session-persistence') && !briefing) {
   const draft = join(import.meta.dirname, 'fixtures', process.env.FAKE_CLAUDE_DRAFT_FIXTURE ?? 'lesson-draft.json');
   process.stdout.write(readFileSync(draft, 'utf8'));
   process.exit(0);
@@ -84,7 +90,10 @@ if (process.env.FAKE_CLAUDE_REPORT !== undefined) writeFileSync('REPORT.md', pro
 if (process.env.FAKE_CLAUDE_COMMIT === '1') execFileSync('git', ['commit', '-q', '--allow-empty', '-m', 'Fake work']);
 
 const resumed = idFlag === '--resume' ? process.env.FAKE_CLAUDE_RESUME_FIXTURE : undefined;
-const fixture = join(import.meta.dirname, 'fixtures', resumed ?? process.env.FAKE_CLAUDE_FIXTURE ?? 'success.jsonl');
+const usual = briefing
+  ? (process.env.FAKE_CLAUDE_BRIEFING_FIXTURE ?? 'briefing.jsonl')
+  : (process.env.FAKE_CLAUDE_FIXTURE ?? 'success.jsonl');
+const fixture = join(import.meta.dirname, 'fixtures', resumed ?? usual);
 const delay = Number(process.env.FAKE_CLAUDE_DELAY_MS ?? 0);
 for (const line of readFileSync(fixture, 'utf8').split('\n').filter(Boolean)) {
   if (process.env.FAKE_CLAUDE_HANG === '1' && line.includes('"type":"result"')) await sleep(60_000);

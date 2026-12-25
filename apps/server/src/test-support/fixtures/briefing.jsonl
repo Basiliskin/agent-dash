@@ -1,0 +1,4 @@
+{"type":"system","subtype":"init","session_id":"s","mcp_servers":[{"name":"github","status":"connected"},{"name":"atlassian","status":"connected"}],"tools":["mcp__github__gh"]}
+not json
+7
+{"type":"result","subtype":"success","is_error":false,"result":"Here it is.\n<briefing>{\"summary\": \"One review is waiting for you\", \"needsYou\": [{\"key\": \"https://github.com/owner/repo/pull/7/files\", \"title\": \"Add search\", \"link\": \"x\", \"note\": \"Your review was asked for\"}], \"fyi\": [{\"key\": \"SHOP-12\", \"title\": \"Cart total\", \"link\": \"https://acme.atlassian.net/browse/SHOP-12\"}], \"allClear\": [], \"actions\": [{\"text\": \"Review Add search\", \"key\": \"https://github.com/owner/repo/pull/7\", \"steps\": [\"Open it\", \"Press Review\"]}], \"failedSources\": []}</briefing>","total_cost_usd":0.21}
