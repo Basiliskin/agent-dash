@@ -51,7 +51,7 @@ A first card that changes no code, such as "List the npm scripts and what each d
 | plan-product | planner → product reviewer → builder → reviewer | A feature where what its users need matters most: the plan is checked for them before anything is built |
 | prototype | prototyper (checkpoint) → builder → reviewer | Work whose shape is not clear yet |
 | prototype-check | prototyper (checkpoint) → builder → reviewer → checker | A page whose shape is not clear yet |
-| setup | guardrails auditor → builder → reviewer | A repo new to the board: it writes what the repo is missing and proposes the project's toolchains and review steps. Tick the project's toolchain first. See [Projects](projects.md) |
+| setup | guardrails auditor → builder → reviewer | A repo new to the board: it writes what the repo is missing and proposes the project's toolchains, services and review steps. Tick the project's toolchain and services first. See [Projects](projects.md) |
 | spec-tickets | griller → spec-writer → ticket-writer | A feature too big for one card: it ends by making one card per ticket. See [Spec to cards](spec-to-cards.md) |
 
 You can save your own from the New card dialog or write one by hand; see [Agents and templates](agents.md).

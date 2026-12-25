@@ -109,10 +109,10 @@ describe('describeCard', () => {
       'Waits on you: Review notes: Why it stopped\nReview notes:\n1. A weak name',
     );
     const setUp = review('chain_finished', {
-      settings: { toolchains: [], reviewSteps: ['reviewer'], strictness: 'strict' },
+      settings: { toolchains: [], services: ['mysql'], reviewSteps: ['reviewer'], strictness: 'strict' },
     });
     expect(describeCard(detail({ column: 'needs_review', review: setUp }))).toContain(
-      'Approving sets the project’s settings:\n- Toolchains: none\n- Review steps: reviewer\n- Strictness: strict',
+      'Approving sets the project’s settings:\n- Toolchains: none\n- Services: mysql\n- Review steps: reviewer\n- Strictness: strict',
     );
     const unchanged = review('chain_finished', { settings: { toolchains: ['rust'], reviewSteps: [] } });
     expect(describeCard(detail({ column: 'needs_review', review: unchanged }))).toContain(
@@ -123,6 +123,12 @@ describe('describeCard', () => {
 
 describe('actions', () => {
   const room = { costUsd: 1, costLimitUsd: 5 };
+
+  it('leaves finishing a card that made no changes to the board', () => {
+    const finish = 'finish it without changes, on the board only';
+    expect(actions(room, review('chain_finished', { noChanges: true }))).toEqual(['send_back', finish]);
+    expect(actions({ costUsd: 6, costLimitUsd: 5 }, review('review_notes', { noChanges: true }))[0]).toBe(finish);
+  });
 
   it('offers the tools that answer each kind of stop', () => {
     expect(actions(room, review('plan_edit'))).toEqual(['approve (applies the plan edits)', 'send_back (drops them)']);

@@ -274,6 +274,11 @@ export function parseNoteBody(body: unknown): string | undefined {
   return optionalText(asObject(body), 'note').note;
 }
 
+/** Checks the body of `POST /cards/:id/approve`: whether the user finishes a card that made no changes. */
+export function parseWithoutChanges(body: unknown): boolean {
+  return optionalFlag(asObject(body), 'withoutChanges').withoutChanges === true;
+}
+
 /** Checks the body of `POST /cards/:id/answers`: one non-empty answer for each question, in order. */
 export function parseAnswersBody(body: unknown): string[] {
   const answers = asObject(body)['answers'];

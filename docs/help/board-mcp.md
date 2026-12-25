@@ -26,7 +26,7 @@ For the Claude desktop app, add the same command under `mcpServers` in its setti
 | `add_project` | Adds a project from a repo folder on this Mac, as **+ New project** does |
 | `create_card` | Makes a card with a template, one agent or a chain of tasks, in a project named by name, and moves it to Ready if you ask. A project whose Backlog setting ticks **Cards you add** moves it there anyway ([Projects](projects.md)) |
 | `move_to_ready` | Starts a Backlog card when a slot is free |
-| `approve`, `send_back`, `answer_questions`, `ask_to_fix`, `stop_at_checkpoint` | The answers the card's own buttons give in Needs review |
+| `approve`, `send_back`, `answer_questions`, `ask_to_fix`, `stop_at_checkpoint` | The answers the card's own buttons give in Needs review. A card that made no changes can only be finished on the board |
 
 A card is named by its id or the start of it, as `list_cards` shows it. Each action is the same server command the board's buttons send, so it records the same events and the board refuses the same things, such as sending back a card over its cost limit. Claude sees the refusal and the reason.
 

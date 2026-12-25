@@ -132,6 +132,11 @@ export class CardBackground {
   async toolchainNames(): Promise<string[]> {
     return (await this.files.toolchains.list()).map((file) => file.name);
   }
+
+  /** The name of every service file there is now. */
+  async serviceNames(): Promise<string[]> {
+    return (await this.files.services.list()).map((file) => file.name);
+  }
 }
 
 /**
@@ -178,10 +183,14 @@ export class TaskBriefs {
     return { profile, ...picked, port: await this.ports.portFor(task.id), ...extra };
   }
 
-  /** What a setup card's last task may propose: every toolchain, and every agent that can be a review step. */
+  /** What a setup card's last task may propose: every toolchain and service, and every agent that can be a review step. */
   private async settingsChoices(): Promise<SettingsChoices> {
-    const [agents, toolchains] = await Promise.all([this.catalogs.agents.list(), this.background.toolchainNames()]);
-    return settingsChoices(agents, toolchains);
+    const [agents, toolchains, services] = await Promise.all([
+      this.catalogs.agents.list(),
+      this.background.toolchainNames(),
+      this.background.serviceNames(),
+    ]);
+    return settingsChoices(agents, toolchains, services);
   }
 
   prompt(card: Card, task: Task, kit: SessionKit): string {

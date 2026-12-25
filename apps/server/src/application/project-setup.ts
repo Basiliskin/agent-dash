@@ -5,7 +5,7 @@ import { applySettings, settingsChoices, settingsToApply, type SettingsChoices }
 import { CardAccess } from './card-access.js';
 import { AgentCatalog } from './ports.js';
 import { Projects } from './projects.js';
-import { ToolchainCatalog } from './toolchain-ports.js';
+import { ProjectCatalogs } from './task-launcher.js';
 
 /** A setup card's proposed project settings: checked before its approval publishes anything, saved after it. */
 @Injectable()
@@ -14,7 +14,7 @@ export class ProjectSetup {
     private readonly projects: Projects,
     private readonly cards: CardAccess,
     private readonly agents: AgentCatalog,
-    private readonly toolchains: ToolchainCatalog,
+    private readonly files: ProjectCatalogs,
   ) {}
 
   /** The project changes approving the card makes, not yet saved: none for a card that proposes no settings. */
@@ -29,12 +29,14 @@ export class ProjectSetup {
     for (const change of changes) this.projects.record(change);
   }
 
-  /** What a setup card may set now: every toolchain file, and every agent that can be a review step. */
+  /** What a setup card may set now: every toolchain and service file, and every agent that can be a review step. */
   async choices(): Promise<SettingsChoices> {
-    const [agents, files] = await Promise.all([this.agents.list(), this.toolchains.list()]);
-    return settingsChoices(
-      agents,
-      files.map((file) => file.name),
-    );
+    const [agents, toolchains, services] = await Promise.all([
+      this.agents.list(),
+      this.files.toolchains.list(),
+      this.files.services.list(),
+    ]);
+    const names = (files: readonly { name: string }[]): string[] => files.map((file) => file.name);
+    return settingsChoices(agents, names(toolchains), names(services));
   }
 }

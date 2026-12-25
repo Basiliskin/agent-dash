@@ -115,6 +115,24 @@ describe(ApproveCardHandler.name, () => {
     expect(app.store.get(waiting)?.column).toBe('running');
   });
 
+  it('refuses a card whose agents committed nothing, until the user finishes it without changes', async () => {
+    const app = fakeApp();
+    app.workspaces.branchCommits = [];
+    const card = cardInReview(app);
+    await expect(approve(app).execute(new ApproveCardCommand(card.id))).rejects.toThrow('made no changes');
+    expect(app.store.get(card.id)?.column).toBe('needs_review');
+    expect(app.workspaces.removed).toEqual([]);
+    const view = await approve(app).execute(new ApproveCardCommand(card.id, undefined, [], true));
+    expect(view.column).toBe('done');
+  });
+
+  it('approves a card whose commits git cannot read', async () => {
+    const app = fakeApp();
+    app.workspaces.failCommits = true;
+    const card = cardInReview(app);
+    expect((await approve(app).execute(new ApproveCardCommand(card.id))).column).toBe('done');
+  });
+
   it('publishes the branch as a draft pull request, moves the card to Done and removes the worktree', async () => {
     const app = fakeApp();
     const card = cardInReview(app);

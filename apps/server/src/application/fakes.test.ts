@@ -242,7 +242,7 @@ export class FakeWorkspaces extends Workspaces {
     return Promise.resolve(this.merged);
   }
   /** What `commits` answers, and the bases it was asked about. */
-  branchCommits: string[] = [];
+  branchCommits: string[] = ['abc1 Work'];
   readonly commitBases: (string | undefined)[] = [];
   failCommits = false;
   commits(input: { base?: string }): Promise<string[]> {
@@ -946,7 +946,7 @@ export function fakeApp(): FakeApp {
   const chains = new ChainPicker(agents, templates, projects);
   const newCards = new NewCards(cards, chains, folders, projects);
   const tickets = new TicketCards(cards, chains, attachments, scheduler);
-  const setup = new ProjectSetup(projects, cards, agents, toolchains);
+  const setup = new ProjectSetup(projects, cards, agents, new ProjectCatalogs(toolchains, services));
   const scheduleRunner = new ScheduleRunner(schedules, newCards, cards, scheduler);
   const issues = new FakeIssues();
   const jira = new FakeJira();

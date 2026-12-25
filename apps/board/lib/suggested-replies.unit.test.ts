@@ -126,6 +126,26 @@ describe('suggestedReplies', () => {
     expect(list[0]).toMatchObject({ call: { kind: 'approve' }, toast: 'Approved past the notes' });
   });
 
+  it('finishes a card that made no changes only as the last choice, whatever approvals the agent suggested', () => {
+    const list = replies({
+      reason: 'review_notes',
+      summary: 's',
+      rejectsTo: 'builder',
+      noChanges: true,
+      replies: [
+        { action: 'approve', text: 'Hold until card 05 is merged' },
+        { action: 'send_back', text: 'Card 05 is merged now' },
+      ],
+    });
+    expect(short(list)).toEqual([
+      'agent Send back: Card 05 is merged now',
+      'board Send back: Fix the review notes, then hand off again',
+      'board Finish without changes: Nothing needs to change: move it to Done',
+    ]);
+    expect(list.map((r) => r.recommended)).toEqual([true, false, false]);
+    expect(list[2]?.call).toEqual({ kind: 'finish_without_changes' });
+  });
+
   it('answers one question with its recommended answer, another the agent gave, or leaves it to the agent', () => {
     const review: CardReviewView = {
       reason: 'questions',

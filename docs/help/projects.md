@@ -17,9 +17,9 @@ When you make a card, you pick its project.
 
 To bring a repo new to the board up to its standard, make a repo card in its project with the **setup** template. The guardrails auditor lists the repo's rules that nothing checks; the builder writes what is missing, such as CLAUDE.md, a CI file with security and dependency scanners, and a short design guide for an app with screens; the reviewer checks it.
 
-Tick the project's toolchain first if you know which it needs, such as `rust` for a Rust app: without it the setup card's agents cannot run the repo's own builds and tests, so the checks they write go untried.
+Tick the project's toolchain and [services](#services) first if you know which it needs, such as `rust` for a Rust app, or `php-composer` with `mysql` and `redis` for a Laravel app: without them the setup card's agents cannot run the repo's own builds and tests, so the checks they write go untried.
 
-The last task also proposes the project's toolchains, review steps and strictness. The card shows them in Needs review under **Approving sets the project's settings**. Approving opens the pull request and then sets them, as if you had saved them on this page; sending the card back drops them. Auto never approves such a card for you.
+The last task also proposes the project's toolchains, services, review steps and strictness. It picks the services from the repo, such as `DB_CONNECTION` in `.env.example`, `config/database.php` and the `REDIS_` keys, out of the files in `services/`. The card shows them in Needs review under **Approving sets the project's settings**. Approving opens the pull request and then sets them, as if you had saved them on this page; sending the card back drops them. Auto never approves such a card for you.
 
 ## Show one project
 

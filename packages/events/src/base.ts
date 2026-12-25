@@ -78,11 +78,13 @@ export interface HandoffNote {
 }
 
 /**
- * A project's settings as a setup card's last task proposes them: the toolchains to turn on, the review steps every new
- * card gets, and their strictness when it should change.
+ * A project's settings as a setup card's last task proposes them: the toolchains to turn on, the services to tick, the
+ * review steps every new card gets, and their strictness when it should change.
  */
 export interface ProjectSettingsProposal {
   toolchains: string[];
+  /** Absent when the proposal has no services line, as before services: approving leaves the project's as they are. */
+  services?: string[];
   reviewSteps: string[];
   strictness?: Strictness;
 }

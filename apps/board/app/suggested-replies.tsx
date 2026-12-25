@@ -24,6 +24,8 @@ function send(cardId: string, call: ReplyCall): Promise<unknown> {
       return serverApi.answer(cardId, call.answers);
     case 'approve':
       return serverApi.approve(cardId, call.note);
+    case 'finish_without_changes':
+      return serverApi.finishWithoutChanges(cardId);
     case 'stop':
       return serverApi.stopAtCheckpoint(cardId, call.note);
     case 'send_back':

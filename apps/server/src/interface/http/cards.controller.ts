@@ -57,6 +57,7 @@ import {
   parseCreateCardBody,
   parseEditCardBody,
   parseNoteBody,
+  parseWithoutChanges,
   parseRejectCardBody,
   requiredQuery,
 } from './request-bodies.js';
@@ -161,12 +162,15 @@ export class CardsController {
 
   /**
    * Pushes the card's branch and opens a draft pull request, when its repo is on GitHub. At a checkpoint, the body's
-   * note says what the user decided, with any files in its `attachments`, and the chain goes on.
+   * note says what the user decided, with any files in its `attachments`, and the chain goes on. A repo card whose
+   * agents committed nothing is refused with 409, unless the body says `withoutChanges`: then it is Done as it is.
    */
   @Post(':id/approve')
   @HttpCode(200)
   approve(@Param('id') id: string, @Body() body: unknown): Promise<CardSummaryView> {
-    return this.commands.execute(new ApproveCardCommand(id, parseNoteBody(body), parseAttachments(body)));
+    return this.commands.execute(
+      new ApproveCardCommand(id, parseNoteBody(body), parseAttachments(body), parseWithoutChanges(body)),
+    );
   }
 
   /** Moves a Done card from the Board to the Archive page. */

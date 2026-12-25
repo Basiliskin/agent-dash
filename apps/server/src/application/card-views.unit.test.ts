@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { BoardEvent } from '@agent-board/events';
 import type { Card } from '../domain/card.js';
 import { checkpointCard } from '../domain/fixtures.test.js';
-import { reviewOf, toDetailView, toSummaryView, toTileView } from './card-views.js';
+import { firstLine, reviewOf, toDetailView, toSummaryView, toTileView } from './card-views.js';
 
 const pending = { id: 't1', agent: 'builder', title: 'T', status: 'pending' } as const;
 const done = {
@@ -284,6 +284,13 @@ describe('reviewOf', () => {
   it('is nothing outside Needs review, or without a review request', () => {
     expect(reviewOf({ ...card, column: 'done' }, requested({ kind: 'task_failed', taskId: 't2' }))).toBeUndefined();
     expect(reviewOf(card, [])).toBeUndefined();
+  });
+});
+
+describe('firstLine', () => {
+  it('is the first line with text in it, or empty', () => {
+    expect(firstLine('\n  one \ntwo')).toBe('one');
+    expect(firstLine(' \n')).toBe('');
   });
 });
 
