@@ -58,6 +58,7 @@ const ENDS: Record<string, Run['state']> = {
 const QUIET = new Set([
   'task.tool_servers_picked',
   'task.service_created',
+  'task.service_dropped',
   'task.held',
   'task.resumed',
   'task.resume_requested',

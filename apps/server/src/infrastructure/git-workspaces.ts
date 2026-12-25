@@ -206,6 +206,10 @@ export class GitWorkspaces extends Workspaces {
     await run('git', ['-C', spec.repoPath, 'worktree', 'remove', '--force', spec.worktreePath]);
   }
 
+  mayExist({ repoPath, path }: { repoPath: string; path: string }): boolean {
+    return existsSync(path) || !existsSync(repoPath);
+  }
+
   async commits(input: { repoPath: string; worktreePath: string; base?: string }): Promise<string[]> {
     const base = input.base ?? (await lastKnownStart(input.repoPath));
     // The base may be a branch name read from the repo, such as "--output=…": never let git read it as an option.

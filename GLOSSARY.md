@@ -94,7 +94,7 @@ What a project's agents need to use one language's tools, such as Rust: the prog
 _Avoid_: Environment, dependencies, allowlist, trusted project
 
 **Service**:
-A database server the user runs, such as MySQL or Redis, that a project's tasks need. Each is a file in `services/`, one per engine, naming where the server answers, how to create and drop a task's own database there, and the `.env` keys it sets; a project ticks the services it uses. The board never starts or stops the server, and agents never reach Docker.
+A database server the user runs, such as MySQL or Redis, that a project's tasks need. Each is a file in `services/`, one per engine, naming where the server answers, how to create, drop and list tasks' own databases there, and the `.env` keys it sets; a project ticks the services it uses. The board never starts or stops the server, and agents never reach Docker.
 _Avoid_: Container, database toolchain, dependency
 
 **Project check**:

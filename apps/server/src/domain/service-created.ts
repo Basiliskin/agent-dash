@@ -1,3 +1,4 @@
+import type { TaskServiceCreated } from '@agent-board/events';
 import { DomainError, SERVER, type Card, type Change, type EventContext } from './card.js';
 
 /** What the server made on one service for a task: the service, the task's name there, and where it is. */
@@ -14,27 +15,30 @@ export interface CreatedService {
  * task the user stopped while its database was made still has that database. It never holds the password.
  */
 export function serviceCreated(card: Card, taskId: string, created: CreatedService, ctx: EventContext): Change {
+  return { card, events: [{ ...serviceFields(card, taskId, created, ctx), type: 'task.service_created' }] };
+}
+
+/** What every event about a task's service holds: the task, its status as it is, and where the service keeps it. */
+export function serviceFields(
+  card: Card,
+  taskId: string,
+  { service, name, host, port }: CreatedService,
+  ctx: EventContext,
+): Omit<TaskServiceCreated, 'type'> {
   const task = card.tasks.find((t) => t.id === taskId);
   if (task === undefined) throw new DomainError(`Card ${card.id} has no task ${taskId}`);
-  const { service, name, host, port } = created;
   return {
-    card,
-    events: [
-      {
-        id: ctx.nextId(),
-        type: 'task.service_created',
-        at: ctx.at,
-        cardId: card.id,
-        actor: SERVER,
-        taskId,
-        agent: task.agent,
-        from: task.status,
-        to: task.status,
-        service,
-        name,
-        host,
-        port,
-      },
-    ],
+    id: ctx.nextId(),
+    at: ctx.at,
+    cardId: card.id,
+    actor: SERVER,
+    taskId,
+    agent: task.agent,
+    from: task.status,
+    to: task.status,
+    service,
+    name,
+    host,
+    port,
   };
 }

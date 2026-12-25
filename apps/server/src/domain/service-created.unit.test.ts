@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Card } from './card.js';
-import { serviceCreated } from './service-created.js';
+import { serviceCreated, serviceFields } from './service-created.js';
 
 const ctx = { at: '2026-12-25T10:00:00.000Z', nextId: () => 'e1' };
 const card: Card = {
@@ -44,5 +44,13 @@ describe('serviceCreated', () => {
 
   it('refuses a task the card does not have', () => {
     expect(() => serviceCreated(card, 'gone', mysql, ctx)).toThrow('Card c1 has no task gone');
+  });
+});
+
+describe('serviceFields', () => {
+  it('names the task with its status as it is, and where the service keeps it, but not the event’s type', () => {
+    const fields = serviceFields(card, 't2', mysql, ctx);
+    expect(fields).toMatchObject({ taskId: 't2', agent: 'reviewer', from: 'pending', to: 'pending', ...mysql });
+    expect(fields).not.toHaveProperty('type');
   });
 });

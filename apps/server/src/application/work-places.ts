@@ -110,7 +110,8 @@ export class WorkPlaces {
   /**
    * Removes the worktree of every task that ran. The work stays in the branches, so a worktree that cannot be
    * removed is only clutter, not an error. A general card's folder always stays. Then, in the background, deletes the
-   * project's builds those worktrees left in a toolchain's shared build folder, named from them before they go.
+   * project's builds those worktrees left in a toolchain's shared build folder, named from them before they go. What
+   * the tasks kept on services goes last: a crash in between leaves databases with no worktree, which the start sweeps.
    */
   async removeWorktrees(card: Card): Promise<void> {
     if (card.work.kind !== 'repo') return;
@@ -121,6 +122,7 @@ export class WorkPlaces {
     await this.builds.aroundRemoval(card, async () => {
       await Promise.all(removals.map((spec) => this.workspaces.remove(spec).catch(() => undefined)));
     });
+    await this.services.dropFor(card);
   }
 
   /** While a shared build folder of the card's project is cleaned, resolves once it is done; nothing otherwise. */

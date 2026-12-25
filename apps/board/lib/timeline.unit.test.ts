@@ -131,6 +131,17 @@ describe('cardTimeline', () => {
     expect(runsOf(cardTimeline(trace, []), 'x')[0]).toMatchObject({ agent: '', turns: 0, durationMs: 0, costUsd: 0 });
   });
 
+  it('shows a failed drop of a task’s database, and leaves one that worked to the full trace', () => {
+    const trace = [
+      e(1, 'task.started', 'Started', builder),
+      e(2, 'task.finished', 'Finished: Built it', builder),
+      e(3, 'task.service_dropped', 'Service redis: dropped task_b', builder),
+      e(3, 'task.service_drop_failed', 'Service mysql: could not drop task_b', builder),
+    ];
+    const notes = cardTimeline(trace, []).items.flatMap((i) => (i.kind === 'note' ? [i.entry.text] : []));
+    expect(notes).toEqual(['Service mysql: could not drop task_b']);
+  });
+
   it('drops a result before any run, and keeps a quiet task event out of the story', () => {
     const trace = [result(1, builder, 1), e(2, 'task.held', 'Waits for a slot', builder)];
     expect(cardTimeline(trace, []).items).toEqual([]);

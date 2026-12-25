@@ -19,6 +19,16 @@
     "--user=root",
     "--execute=DROP DATABASE IF EXISTS `{{task}}`; DROP USER IF EXISTS '{{task}}'@'%'"
   ],
+  "list": [
+    "/opt/homebrew/opt/mysql-client@8.4/bin/mysql",
+    "--host={{host}}",
+    "--port={{port}}",
+    "--protocol=TCP",
+    "--user=root",
+    "--batch",
+    "--skip-column-names",
+    "--execute=SHOW DATABASES LIKE 'task\\_%'; SELECT User FROM mysql.user WHERE User LIKE 'task\\_%'"
+  ],
   "env": {
     "DB_CONNECTION": "mysql",
     "DB_HOST": "{{host}}",

@@ -10,9 +10,9 @@ const KNOWN = ['{{task}}', '{{password}}', '{{host}}', '{{port}}'];
 /**
  * Reads services from `services/<name>.json`. Never writes them. A file holds a `description`; the `host` and `port`
  * the server answers on; `admin`, `{ "variable", "as" }`, the board's variable holding the admin login and the one the
- * commands get it in; `create` and `drop`, each a program and its arguments, run with no shell; and in `env` the
- * `.env` keys it sets. `create`, `drop` and `env` may hold `{{task}}`, `{{password}}`, `{{host}}` and `{{port}}`. A
- * file that cannot be read, or whose admin variable is not set, is listed with the reason. The server itself is
+ * commands get it in; `create`, `drop` and `list`, each a program and its arguments, run with no shell; and in `env`
+ * the `.env` keys it sets. `create`, `drop` and `env` may hold `{{task}}`, `{{host}}` and `{{port}}`, and all but `drop`
+ * `{{password}}`; `list`, which prints the name of every task's database, only `{{host}}` and `{{port}}`. A file that cannot be read, or whose admin variable is not set, is listed with the reason. The server itself is
  * never called.
  */
 export class FileServiceCatalog extends ServiceCatalog {
@@ -29,7 +29,7 @@ export class FileServiceCatalog extends ServiceCatalog {
   }
 
   private service(name: string, fields: Record<string, unknown>): Service {
-    const { create, admin } = fields;
+    const { create, list, admin } = fields;
     return {
       name,
       ...descriptionOf(fields),
@@ -37,6 +37,7 @@ export class FileServiceCatalog extends ServiceCatalog {
       port: portOf(fields['port']),
       ...(create === undefined ? {} : { create: commandOf('create', create) }),
       drop: dropOf(fields['drop']),
+      ...(list === undefined ? {} : { list: listOf(list) }),
       env: envOf(fields['env']),
       ...(admin === undefined ? {} : { admin: this.admin(admin) }),
     };
@@ -76,11 +77,16 @@ function portOf(value: unknown): number {
   return value;
 }
 
-/** A program and its arguments, which must name the task: without `{{task}}` it would touch every task's data. */
-function commandOf(field: string, value: unknown): string[] {
+function programOf(field: string, value: unknown): string[] {
   if (!isTextList(value) || value.length === 0 || value[0] === '') {
     throw new Error(`"${field}" must be a list of text: the program and its arguments`);
   }
+  return value;
+}
+
+/** A program and its arguments, which must name the task: without `{{task}}` it would touch every task's data. */
+function commandOf(field: string, given: unknown): string[] {
+  const value = programOf(field, given);
   if (!value.some((text) => text.includes('{{task}}'))) throw new Error(`"${field}" must name {{task}}`);
   checkPlaceholders(field, value);
   return value;
@@ -90,6 +96,13 @@ function commandOf(field: string, value: unknown): string[] {
 function dropOf(value: unknown): string[] {
   const command = commandOf('drop', value);
   if (command.some((text) => text.includes('{{password}}'))) throw new Error('"drop" cannot use {{password}}');
+  return command;
+}
+
+/** The `list` command, which asks about every task, so it knows neither one's name nor its password. */
+function listOf(value: unknown): string[] {
+  const command = programOf('list', value);
+  checkPlaceholders('list', command, ['{{host}}', '{{port}}']);
   return command;
 }
 
@@ -103,7 +116,7 @@ function envOf(value: unknown): Record<string, string> {
   return Object.fromEntries(texts);
 }
 
-function checkPlaceholders(field: string, texts: readonly string[]): void {
-  const unknown = texts.flatMap((text) => text.match(PLACEHOLDER) ?? []).find((found) => !KNOWN.includes(found));
-  if (unknown !== undefined) throw new Error(`"${field}" has ${unknown}: it can use only ${KNOWN.join(', ')}`);
+function checkPlaceholders(field: string, texts: readonly string[], known: readonly string[] = KNOWN): void {
+  const unknown = texts.flatMap((text) => text.match(PLACEHOLDER) ?? []).find((found) => !known.includes(found));
+  if (unknown !== undefined) throw new Error(`"${field}" has ${unknown}: it can use only ${known.join(', ')}`);
 }

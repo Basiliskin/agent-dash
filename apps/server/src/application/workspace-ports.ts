@@ -43,6 +43,11 @@ export abstract class Workspaces {
   abstract prepare(spec: WorktreeSpec): Promise<string[]>;
   /** Removes the worktree. The branch stays. */
   abstract remove(spec: WorktreeSpec): Promise<void>;
+  /**
+   * Whether the worktree at `path` is there, or may be: also when the repo itself cannot be found, as on a disk that is
+   * not mounted.
+   */
+  abstract mayExist(input: { repoPath: string; path: string }): boolean;
   /** Whether `ref` is merged into the worktree's committed HEAD. */
   abstract hasMerged(worktreePath: string, ref: string): Promise<boolean>;
   /**
