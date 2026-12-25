@@ -213,12 +213,14 @@ function installsOf(kit: SessionKit): InstallStep[] {
 }
 
 /**
- * The services the session's project ticked, with its toolchains' database steps; nothing when it ticked none, so the
- * steps never run against whatever database the repo's own `.env` names.
+ * The services the session's project ticked, with its toolchains' database steps only when one of them makes the task
+ * its own database (it has a `create`). A key prefix alone, like Redis's, leaves the repo's own `.env` naming the
+ * user's database, and the steps would migrate and seed that.
  */
 function servicesOf(kit: SessionKit): ServiceStart | undefined {
   if (kit.services === undefined) return undefined;
-  return { services: kit.services, steps: databaseSteps(kit.toolchains?.list ?? []) };
+  const ownDatabase = kit.services.some((s) => s.create !== undefined);
+  return { services: kit.services, steps: ownDatabase ? databaseSteps(kit.toolchains?.list ?? []) : [] };
 }
 
 /** What went wrong setting up the worktree, for the agent to tell the user. */

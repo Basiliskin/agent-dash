@@ -366,6 +366,14 @@ describe('a task whose project ticked services', () => {
     drop: ['redis-cli', '{{task}}'],
     env: { REDIS_PREFIX: '{{task}}:' },
   };
+  const mysql = {
+    name: 'mysql',
+    host: '127.0.0.1',
+    port: 3306,
+    drop: ['mysql', 'drop', '{{task}}'],
+    create: ['mysql', 'create', '{{task}}'],
+    env: { DB_DATABASE: '{{task}}' },
+  };
   const migrate = { when: 'artisan', command: 'php', args: ['artisan', 'migrate'] };
   const php: Toolchain = { name: 'php', read: [], write: [], websites: [], env: { A: '1' }, migrate };
 
@@ -409,7 +417,7 @@ describe('a task whose project ticked services', () => {
     });
   });
 
-  it('makes the task’s own databases before its worktree, which gets their keys and the database steps', async () => {
+  it('gives a task its own key prefix before its worktree, but no database steps when no service makes it a database', async () => {
     const app = fakeApp();
     const { card, task } = await ticked(app, ['redis']);
     app.toolchains.files = [{ name: 'php', toolchain: php }];
@@ -417,19 +425,40 @@ describe('a task whose project ticked services', () => {
     await app.launcher.launch(card, task);
     const name = taskDatabaseName(task.id);
     expect(app.serviceServers.ran).toEqual([{ command: ['redis-cli', name], env: {} }]);
-    expect(app.workspaces.prepared[0]?.services).toEqual({
-      env: { REDIS_PREFIX: `${name}:` },
-      steps: [{ ...migrate, toolchain: 'php', env: { A: '1' } }],
-    });
+    expect(app.workspaces.prepared[0]?.services).toEqual({ env: { REDIS_PREFIX: `${name}:` }, steps: [] });
     expect(app.store.history(card.id).filter((e) => e.type === 'task.service_created')).toMatchObject([
       { taskId: task.id, service: 'redis', name, host: '127.0.0.1', port: 6380 },
     ]);
     expect(app.runner.started).toHaveLength(1);
   });
 
+  it('makes the task’s own database before its worktree, which gets its keys and the database steps', async () => {
+    const app = fakeApp();
+    const { card, task } = await ticked(app, ['mysql', 'redis']);
+    app.services.files = [
+      { name: 'mysql', service: mysql },
+      { name: 'redis', service: redis },
+    ];
+    app.toolchains.files = [{ name: 'php', toolchain: php }];
+    app.projects.setToolchains(card.projectId, { toolchains: ['php'], buildPerTask: false }, ['php']);
+    await app.launcher.launch(card, task);
+    const name = taskDatabaseName(task.id);
+    expect(app.serviceServers.ran.map((r) => r.command)).toEqual([
+      ['mysql', 'drop', name],
+      ['mysql', 'create', name],
+      ['redis-cli', name],
+    ]);
+    expect(app.workspaces.prepared[0]?.services).toEqual({
+      env: { DB_DATABASE: name, REDIS_PREFIX: `${name}:` },
+      steps: [{ ...migrate, toolchain: 'php', env: { A: '1' } }],
+    });
+    expect(app.runner.started).toHaveLength(1);
+  });
+
   it('gives no database steps when the project has no toolchains', async () => {
     const app = fakeApp();
-    const { card, task } = await ticked(app, ['redis']);
+    const { card, task } = await ticked(app, ['mysql']);
+    app.services.files = [{ name: 'mysql', service: mysql }];
     await app.launcher.launch(card, task);
     expect(app.workspaces.prepared[0]?.services?.steps).toEqual([]);
   });
