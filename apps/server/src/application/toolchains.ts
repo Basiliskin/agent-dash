@@ -48,6 +48,11 @@ export function installSteps(toolchains: readonly Toolchain[]): InstallStep[] {
   return toolchains.flatMap((t) => (t.install ? [{ ...t.install, toolchain: t.name, env: t.env }] : []));
 }
 
+/** How to start the project's app, from each toolchain that says, in the order they were turned on. */
+export function startHints(toolchains: readonly Toolchain[]): string[] {
+  return toolchains.flatMap((t) => (t.startHint === undefined ? [] : [t.startHint]));
+}
+
 /** The shared build folders a project's tasks write, by toolchain; none when each task builds in its own folder. */
 export function sharedBuildFolders(
   toolchains: readonly Toolchain[],

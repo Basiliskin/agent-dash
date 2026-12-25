@@ -162,17 +162,18 @@ describe(TaskLauncher.name, () => {
   });
 });
 
-describe('a task whose agent has tool servers', () => {
-  const browser: ToolServer = {
-    name: 'browser',
-    kind: 'local',
-    perProject: false,
-    command: '/bin/browser',
-    args: ['--allowed-origins', 'http://localhost:{{port}}'],
-    env: {},
-    tools: ['browser_navigate'],
-  };
+/** A tool server told the task's port, so a task that has it gets one. */
+const browser: ToolServer = {
+  name: 'browser',
+  kind: 'local',
+  perProject: false,
+  command: '/bin/browser',
+  args: ['--allowed-origins', 'http://localhost:{{port}}'],
+  env: {},
+  tools: ['browser_navigate'],
+};
 
+describe('a task whose agent has tool servers', () => {
   it('gets its servers and its own port, which its prompt names, on start and on resume', async () => {
     const app = fakeApp();
     app.agents.servers.set('builder', ['browser']);
@@ -328,6 +329,20 @@ describe('a task whose project turned toolchains on', () => {
       kind: 'session_error',
       message: "Could not start the task: Error: The project's toolchain rust cannot be used: it is not JSON",
     });
+  });
+
+  it('tells a task with a port how its toolchains start the app, and one without nothing', async () => {
+    const app = fakeApp();
+    const card = await projectCard(app, false);
+    app.toolchains.files = [{ name: 'rust', toolchain: { ...rust, startHint: 'Run `cargo run -- {{port}}`.' } }];
+    const task = workedTask(card.tasks[0] ?? nextTask(card));
+    await app.launcher.launch(card, task);
+    expect(app.runner.started[0]?.spec.prompt).not.toContain('cargo run');
+
+    app.agents.servers.set('builder', ['browser']);
+    app.toolServers.files = [{ name: 'browser', server: browser }];
+    await app.launcher.launch(card, task);
+    expect(app.runner.started[1]?.spec.prompt).toContain('- Run `cargo run -- 4517`.');
   });
 
   it('opens nothing and installs nothing for a project with no toolchains', async () => {

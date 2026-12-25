@@ -3,5 +3,6 @@
   "write": ["~/.cache/composer"],
   "websites": ["repo.packagist.org", "packagist.org", "api.github.com", "codeload.github.com"],
   "env": { "COMPOSER_CACHE_DIR": "~/.cache/composer" },
-  "install": { "lock": "composer.lock", "command": ["composer", "install", "--no-interaction"] }
+  "install": { "lock": "composer.lock", "command": ["composer", "install", "--no-interaction"] },
+  "startHint": "For a Laravel app: run `npm run build` first when it has a front end, then start `php artisan serve --port={{port}}`, with `php artisan queue:work` beside it when the app uses queues. Do not start the Vite dev server or the scheduler."
 }

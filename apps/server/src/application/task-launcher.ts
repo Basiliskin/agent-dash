@@ -16,7 +16,7 @@ import {
   type Template,
 } from './ports.js';
 import { ToolchainCatalog, type InstallStep, type Toolchain } from './toolchain-ports.js';
-import { installSteps, projectToolchains, toolchainAccess } from './toolchains.js';
+import { installSteps, projectToolchains, startHints, toolchainAccess } from './toolchains.js';
 import { ServiceCatalog, type Service } from './service-ports.js';
 import { projectServices } from './services.js';
 import { ToolServerCatalog, usesPort, type ToolServer } from './tool-server-ports.js';
@@ -195,6 +195,7 @@ export class TaskBriefs {
       changesFiles: changesFiles(kit.profile),
       reviews: kit.profile.reviews === true,
       ...port,
+      ...(kit.toolchains === undefined ? {} : { startHints: startHints(kit.toolchains.list) }),
       ...templates,
       ...findings,
       ...(kit.setup === undefined ? {} : { settingsChoices: kit.setup }),
