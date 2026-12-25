@@ -43,8 +43,8 @@ interface Line {
 /**
  * Makes a briefing in one read-only `claude` session. It gets none of Claude Code's own tools, so no shell and no
  * files: only the board's `gh` tool (`gh-read-server.ts`) and the Jira tools it is handed, and its briefing is its
- * answer. It runs in an empty folder, with none of the user's settings, and is not saved. The files made for it, one
- * of which holds the Jira token, are deleted afterwards, and any a crash left behind at the next start.
+ * answer. It runs in an empty folder, with no settings of the user's or a checkout's, and is not saved. The files
+ * made for it, one of which holds the Jira token, are deleted afterwards, and any a crash left behind at the next start.
  */
 export class ClaudeBriefingAgent extends BriefingAgent implements OnModuleInit, OnApplicationShutdown {
   private readonly running = new Set<ChildProcess>();
@@ -159,7 +159,12 @@ export function briefingSettings(servers: readonly ToolServer[]): object {
   };
 }
 
-/** The session's flags. `--tools ""` takes away every built-in tool; `dontAsk` denies any tool not allowed by name. */
+/**
+ * The session's flags. `--tools ""` takes away every built-in tool; `dontAsk` denies any tool not allowed by name.
+ * `--setting-sources ""` loads no settings file but the board's own from `--settings`. Not `local`: the session's
+ * folder is by default inside the board's checkout, whose `.claude/settings.local.json` could allow Jira's write tools
+ * and run its hooks.
+ */
 export function briefingArgs(
   input: Pick<BriefingAgentInput, 'prompt' | 'model' | 'costLimitUsd'>,
   files: { settings: string; mcp: string },
@@ -168,7 +173,7 @@ export function briefingArgs(
   return [
     ...['-p', input.prompt, '--output-format', 'stream-json', '--verbose'],
     ...['--model', input.model, '--max-turns', String(maxTurns), '--max-budget-usd', String(input.costLimitUsd)],
-    ...['--tools', '', '--permission-mode', 'dontAsk', '--settings', files.settings, '--setting-sources', 'local'],
+    ...['--tools', '', '--permission-mode', 'dontAsk', '--settings', files.settings, '--setting-sources', ''],
     ...['--strict-mcp-config', '--mcp-config', files.mcp, '--no-session-persistence'],
   ];
 }

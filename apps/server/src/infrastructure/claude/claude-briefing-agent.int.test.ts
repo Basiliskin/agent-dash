@@ -54,6 +54,8 @@ describe(ClaudeBriefingAgent.name, () => {
     const files = { settings: join(dir, 'b1/settings.json'), mcp: join(dir, 'b1/mcp.json') };
     expect(seen.args).toEqual(briefingArgs(input, files, 60));
     expect(seen.args[seen.args.indexOf('--tools') + 1]).toBe('');
+    // Any other value loads settings files whose permissions and hooks would add to the board's.
+    expect(seen.args[seen.args.indexOf('--setting-sources') + 1]).toBe('');
     expect(seen.args[seen.args.indexOf('--max-budget-usd') + 1]).toBe('1');
     expect(seen.settings).toEqual(briefingSettings([{ ...jira, name: 'github', tools: ['gh'] }, jira]));
     expect(seen.settings).toMatchObject({
