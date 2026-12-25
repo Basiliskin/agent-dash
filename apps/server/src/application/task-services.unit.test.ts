@@ -39,7 +39,7 @@ function setup() {
   const app = fakeApp();
   const card = running(app);
   const task = card.tasks[0] ?? nextTask(card);
-  const services = new TaskServices(app.serviceServers, new FakePasswords(), app.cards);
+  const services = new TaskServices(app.serviceServers, new FakePasswords(), app.cards, app.serviceCleanup);
   const created = () => app.store.history(card.id).filter((e) => e.type === 'task.service_created');
   return { app, card, task, services, name: taskDatabaseName(task.id), created };
 }

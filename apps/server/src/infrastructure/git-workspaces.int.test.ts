@@ -86,6 +86,14 @@ describe(GitWorkspaces.name, () => {
     expect(worktreesDirFor('/a/repo')).toBe('/a/repo-worktrees');
   });
 
+  it('says a worktree may exist when it is there, or when its repo cannot be found', () => {
+    const { workspaces, spec } = planned(makeTestRepo());
+    const { repoPath, worktreePath: path } = spec;
+    expect(workspaces.mayExist({ repoPath, path: repoPath })).toBe(true);
+    expect(workspaces.mayExist({ repoPath, path })).toBe(false);
+    expect(workspaces.mayExist({ repoPath: '/not/mounted', path })).toBe(true);
+  });
+
   it('creates the planned worktree on its branch, and removes it while keeping the branch', async () => {
     const repo = makeTestRepo();
     const { workspaces, spec } = planned(repo);

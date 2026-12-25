@@ -12,8 +12,11 @@ const GOOD = {
   admin: { variable: 'DB_ADMIN', as: 'PGPASSWORD' },
   create: ['make', '{{host}}', '{{port}}', '{{task}}', '{{password}}'],
   drop: ['drop', '{{task}}'],
+  list: ['list', '{{host}}', '{{port}}'],
   env: { DB_DATABASE: '{{task}}' },
 };
+
+const shipped = resolve(import.meta.dirname, '../../../../services');
 
 function folder(files: Record<string, string>): string {
   const dir = mkdtempSync(join(tmpdir(), 'services-'));
@@ -63,6 +66,9 @@ describe(FileServiceCatalog.name, () => {
     [{ create: 'make {{task}}' }, '"create" must be a list of text'],
     [{ create: ['make'] }, '"create" must name {{task}}'],
     [{ create: ['make', '{{task}}', '{{user}}'] }, '"create" has {{user}}: it can use only {{task}}'],
+    [{ list: 'show' }, '"list" must be a list of text'],
+    [{ list: ['show', '{{task}}'] }, '"list" has {{task}}: it can use only {{host}}, {{port}}'],
+    [{ list: ['show', '{{password}}'] }, '"list" has {{password}}'],
     [{ env: undefined }, '"env" must be an object'],
     [{ env: {} }, '"env" must name at least one .env key'],
     [{ env: { 'NOT A NAME': 'x' } }, '"env" must map each variable name to its text'],
@@ -81,7 +87,6 @@ describe(FileServiceCatalog.name, () => {
   });
 
   it('ships MySQL, which needs its admin password set, and Redis on a port of its own', async () => {
-    const shipped = resolve(import.meta.dirname, '../../../../services');
     const names = [
       'DB_CONNECTION',
       'DB_HOST',
@@ -106,5 +111,17 @@ describe(FileServiceCatalog.name, () => {
       { name: 'mysql', problem: expect.stringContaining('AGENT_BOARD_MYSQL_ADMIN_PASSWORD') as string },
       { name: 'redis', service: {} },
     ]);
+  });
+
+  it('ships commands that list only tasks’ names, and a Redis drop whose failure shows', async () => {
+    const files = await new FileServiceCatalog(shipped, { AGENT_BOARD_MYSQL_ADMIN_PASSWORD: 'pw' }).list();
+    const [mysql, redis] = files.flatMap((file) => ('service' in file ? [file.service] : []));
+    // MySQL reads \_ in a LIKE as a plain underscore; a bare _ would match any character.
+    expect(mysql?.list?.at(-1)).toBe(
+      String.raw`--execute=SHOW DATABASES LIKE 'task\_%'; SELECT User FROM mysql.user WHERE User LIKE 'task\_%'`,
+    );
+    expect(redis?.list?.slice(-3)).toEqual(['--scan', '--pattern', 'task_*']);
+    // Without -e, redis-cli exits with 0 when Redis refuses the command, and a failed drop would pass for a done one.
+    expect(redis?.drop).toContain('-e');
   });
 });

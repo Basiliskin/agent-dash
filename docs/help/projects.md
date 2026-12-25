@@ -68,12 +68,12 @@ A change applies from each task's next session.
 
 ## Services
 
-Some projects need a database server, such as MySQL or Redis. Tick each one in the project's **Services** section and save. Each service is a file in `services/`, one per engine, that names where the server answers, the commands that create and drop a task's own database there, and the `.env` keys it sets. The board ships `mysql` (MySQL 8.4) and `redis` (Redis 7).
+Some projects need a database server, such as MySQL or Redis. Tick each one in the project's **Services** section and save. Each service is a file in `services/`, one per engine, that names where the server answers, the commands that create, drop and list tasks' own databases there, and the `.env` keys it sets. The board ships `mysql` (MySQL 8.4) and `redis` (Redis 7).
 
 Before each task of a repo card starts, the board gives it its own database on each ticked service:
 
 - MySQL gets a database `task_` and 16 characters of the task's id, with a user of the same name, a random password, and rights on that database only. Redis gets the same name as a key prefix.
-- Each run drops what the task kept there and makes it afresh, so a task that runs again starts with an empty database, as it starts with a fresh worktree. The card's trace shows each one.
+- Each run drops what the task kept there and makes it afresh, so a task that runs again starts with an empty database, as it starts with a fresh worktree. The card's trace shows each one. They are dropped when the task's worktree is removed ([Cleaning up](cleaning-up.md#a-tasks-databases)).
 - The task's `.env` is the repo's copy with the service's keys, such as `DB_DATABASE` and `DB_PASSWORD`, rewritten to point at its own database. Keys that would win over those, `DB_URL`, `DATABASE_URL`, `DB_SOCKET` and `REDIS_URL`, are left empty. A repo with no `.env` starts from its `.env.example`, and `php-composer` then runs `php artisan key:generate --force`.
 - When the repo has an `artisan` file, `php-composer` then runs `php artisan migrate --seed --force`. The two get 10 minutes together. When one fails or runs out of time, the task still starts and its agent is told why.
 - `key:generate` and migrate run only when a ticked service makes the task its own database, as MySQL does. With only Redis ticked, the task's `.env` still names the repo's own database, so the board leaves it alone rather than migrate and seed it.

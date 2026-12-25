@@ -61,8 +61,16 @@ describe(CommandServiceServers.name, () => {
     expect(await servers.run([client, "IDENTIFIED BY 'pw-secret'"], {})).toEqual({
       ok: false,
       output: 'ERROR 1045: Access denied\n\nout\n',
+      exitCode: 1,
     });
-    expect(await servers.run([program('exit 2')], {})).toEqual({ ok: false, output: '' });
+    expect(await servers.run([program('exit 2')], {})).toEqual({ ok: false, output: '', exitCode: 2 });
+    expect(await servers.run([program('kill -9 $$')], {})).toEqual({ ok: false, output: '' });
+  });
+
+  it('gives the lines a command prints, and nothing when it fails', async () => {
+    const list = program('echo "$ADMIN"\necho\necho two');
+    expect(await servers.lines([list], { ADMIN: 'one' })).toEqual(['one', 'two']);
+    expect(await servers.lines([program('echo one\nexit 1')], {})).toBeUndefined();
   });
 
   it('says a program that is not there is missing', async () => {

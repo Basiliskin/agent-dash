@@ -15,6 +15,9 @@ describe('Workspaces', () => {
       remove(): Promise<void> {
         return Promise.resolve();
       }
+      mayExist(): boolean {
+        return false;
+      }
       hasMerged(): Promise<boolean> {
         return Promise.resolve(true);
       }
