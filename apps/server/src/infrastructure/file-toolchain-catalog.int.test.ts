@@ -86,6 +86,44 @@ describe(FileToolchainCatalog.name, () => {
     }
   });
 
+  it('reads the database steps, with or without a step for a new .env', async () => {
+    const migrate = {
+      when: 'artisan',
+      newEnv: ['php', 'artisan', 'key:generate'],
+      command: ['php', 'artisan', 'migrate'],
+    };
+    const [both] = await new FileToolchainCatalog(folder({ 't.json': file({ migrate }) }), HOME).list();
+    expect(both).toMatchObject({
+      toolchain: {
+        migrate: {
+          when: 'artisan',
+          newEnv: { command: 'php', args: ['artisan', 'key:generate'] },
+          command: 'php',
+          args: ['artisan', 'migrate'],
+        },
+      },
+    });
+    const only = { when: 'manage.py', command: ['python', 'manage.py', 'migrate'] };
+    const [one] = await new FileToolchainCatalog(folder({ 't.json': file({ migrate: only }) }), HOME).list();
+    expect(one).toMatchObject({
+      toolchain: { migrate: { when: 'manage.py', command: 'python', args: ['manage.py', 'migrate'] } },
+    });
+  });
+
+  it('refuses database steps it cannot run', async () => {
+    const command = ['php', 'artisan', 'migrate'];
+    expect(await problemOf({ migrate: 'php artisan migrate' })).toBe('"migrate" must be an object');
+    for (const when of [undefined, '', 'app/artisan', 3]) {
+      expect(await problemOf({ migrate: { when, command } })).toContain('"migrate" needs "when"');
+    }
+    for (const bad of [undefined, [], [''], 'php']) {
+      expect(await problemOf({ migrate: { when: 'artisan', command: bad } })).toContain('"migrate" needs "command"');
+    }
+    expect(await problemOf({ migrate: { when: 'artisan', command, newEnv: [] } })).toContain(
+      '"migrate" has "newEnv", which must be',
+    );
+  });
+
   it('opens Unix sockets only for a file that sets "unixSockets" to true', async () => {
     const socketsOf = async (fields: object) => {
       const [listed] = await new FileToolchainCatalog(folder({ 't.json': file(fields) }), HOME).list();
@@ -124,6 +162,12 @@ describe(FileToolchainCatalog.name, () => {
         write: ['/Users/me/.cache/composer'],
         env: { COMPOSER_CACHE_DIR: '/Users/me/.cache/composer' },
         install: { lock: 'composer.lock', command: 'composer', args: ['install', '--no-interaction'] },
+        migrate: {
+          when: 'artisan',
+          newEnv: { command: 'php', args: ['artisan', 'key:generate', '--force'] },
+          command: 'php',
+          args: ['artisan', 'migrate', '--seed', '--force'],
+        },
         startHint: expect.stringContaining('php artisan serve --port={{port}}') as string,
       },
     });

@@ -7,7 +7,8 @@ import { WorkPlaces } from './work-places.js';
 function places() {
   const workspaces = new FakeWorkspaces();
   const folders = new FakeWorkFolders();
-  return { workspaces, folders, places: new WorkPlaces(workspaces, folders, fakeApp().builds) };
+  const app = fakeApp();
+  return { workspaces, folders, places: new WorkPlaces(workspaces, folders, app.builds, app.taskServices) };
 }
 
 const tasks = [

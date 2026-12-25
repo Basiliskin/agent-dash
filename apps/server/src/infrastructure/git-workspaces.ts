@@ -1,11 +1,12 @@
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { copyFile, mkdir } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { promisify } from 'node:util';
 import type { TaskId } from '@agent-board/events';
 import { Workspaces, type WorktreeSpec } from '../application/ports.js';
-import type { InstallStep } from '../application/toolchain-ports.js';
+import type { DatabaseStep, InstallStep } from '../application/toolchain-ports.js';
+import { withEnvKeys } from '../domain/env-file.js';
 import { freshStart, git, lastKnownStart } from './git-base.js';
 import { withoutSecrets, type SecretVariables } from './secret-variables.js';
 import { withoutPasswordHash } from '../domain/remote-access.js';
@@ -36,7 +37,8 @@ const INSTALLS: readonly { lock: string; tool: string; args: (npmCache: string) 
  * first task from the default branch fresh from origin (the repo's HEAD without one). The branch tracks nothing.
  * The repo's git-ignored `.env*` files are copied in, and Node projects get their dependencies installed with the
  * package manager their lock file names, npm from the shared npm cache, before the agent starts. Then each install
- * of the project's toolchains runs whose lock file is there, such as `cargo fetch` for `Cargo.lock`.
+ * of the project's toolchains runs whose lock file is there, such as `cargo fetch` for `Cargo.lock`. A task with its
+ * own databases gets a `.env` pointing at them, and then the toolchains' database steps, such as `php artisan migrate`.
  */
 export class GitWorkspaces extends Workspaces {
   constructor(
@@ -68,10 +70,68 @@ export class GitWorkspaces extends Workspaces {
     ]);
     const conflicted = spec.merge === undefined ? [] : await startMerge(spec.worktreePath, spec.merge);
     await copyEnvFiles(spec.repoPath, spec.worktreePath);
+    const env = spec.services === undefined ? undefined : await writeServiceEnv(spec.worktreePath, spec.services.env);
     const notes = await this.install(spec.worktreePath, conflicted);
     for (const step of spec.installs ?? [])
       notes.push(...(await this.toolchainInstall(spec.worktreePath, step, conflicted)));
+    if (spec.services !== undefined && env !== undefined)
+      notes.push(...(await this.databaseSteps(spec.worktreePath, spec.services.steps, env, conflicted)));
     return notes;
+  }
+
+  /** The database steps of a task with its own databases, after a warning when git does not ignore its `.env`. */
+  private async databaseSteps(
+    worktreePath: string,
+    steps: readonly DatabaseStep[],
+    env: { fresh: boolean; ignored: boolean },
+    conflicted: readonly string[],
+  ): Promise<string[]> {
+    const notes = env.ignored ? [] : [UNIGNORED_ENV];
+    for (const step of steps) notes.push(...(await this.databaseStep(worktreePath, step, env.fresh, conflicted)));
+    return notes;
+  }
+
+  /**
+   * Runs a toolchain's database steps when its file is in the worktree: its step for a new `.env` first, when the
+   * `.env` was made from `.env.example`, then its migrate. Like an install, it never fails the task: the agent is told
+   * what went wrong, and the first step that fails stops the rest.
+   */
+  private async databaseStep(
+    worktreePath: string,
+    step: DatabaseStep,
+    freshEnv: boolean,
+    conflicted: readonly string[],
+  ): Promise<string[]> {
+    if (!existsSync(join(worktreePath, step.when)) || conflicted.includes(step.when)) return [];
+    const commands = [...(freshEnv && step.newEnv ? [step.newEnv] : []), step];
+    for (const { command, args } of commands) {
+      const ran = await this.runStep(worktreePath, command, args, step.env);
+      if (ran === 'missing') {
+        return [
+          `${step.when} found but ${command} is not installed; the ${step.toolchain} toolchain's database steps did not run.`,
+        ];
+      }
+      if (ran !== 'ran') {
+        const shown = [command, ...args].join(' ');
+        return [`\`${shown}\` failed, so the task's database may be empty: ${ran.failed}`];
+      }
+    }
+    return [];
+  }
+
+  /** Runs one step in the worktree with the install environment: whether it ran, was missing, or failed and why. */
+  private async runStep(
+    worktreePath: string,
+    command: string,
+    args: readonly string[],
+    env: Readonly<Record<string, string>>,
+  ): Promise<'ran' | 'missing' | { failed: string }> {
+    try {
+      await run(command, [...args], { cwd: worktreePath, env: withoutPasswordHash({ ...(await this.env()), ...env }) });
+      return 'ran';
+    } catch (error) {
+      return (error as NodeJS.ErrnoException).code === 'ENOENT' ? 'missing' : { failed: lastLines(error) };
+    }
   }
 
   /**
@@ -84,21 +144,15 @@ export class GitWorkspaces extends Workspaces {
     conflicted: readonly string[],
   ): Promise<string[]> {
     if (!existsSync(join(worktreePath, step.lock)) || conflicted.includes(step.lock)) return [];
-    const shown = [step.command, ...step.args].join(' ');
-    try {
-      await run(step.command, [...step.args], {
-        cwd: worktreePath,
-        env: withoutPasswordHash({ ...(await this.env()), ...step.env }),
-      });
-      return [];
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-        return [
-          `${step.lock} found but ${step.command} is not installed; the ${step.toolchain} toolchain's install did not run.`,
-        ];
-      }
-      return [`\`${shown}\` failed, so ${step.lock}'s dependencies may be missing: ${lastLines(error)}`];
+    const ran = await this.runStep(worktreePath, step.command, step.args, step.env);
+    if (ran === 'ran') return [];
+    if (ran === 'missing') {
+      return [
+        `${step.lock} found but ${step.command} is not installed; the ${step.toolchain} toolchain's install did not run.`,
+      ];
     }
+    const shown = [step.command, ...step.args].join(' ');
+    return [`\`${shown}\` failed, so ${step.lock}'s dependencies may be missing: ${ran.failed}`];
   }
 
   /**
@@ -167,6 +221,31 @@ async function copyEnvFiles(repoPath: string, worktreePath: string): Promise<voi
     await mkdir(dirname(to), { recursive: true });
     await copyFile(join(repoPath, path), to);
   }
+}
+
+/** What the agent is told when the task's `.env`, which holds its database password, could be committed. */
+const UNIGNORED_ENV =
+  "The worktree's .env holds this task's database password and git does not ignore it: never commit it.";
+
+/**
+ * Points the worktree's `.env` at the task's own databases: the copied one with the services' keys set, or, when the
+ * repo has none, one made from `.env.example`, or from nothing. Tells whether it was made, and whether git ignores it.
+ */
+async function writeServiceEnv(
+  worktreePath: string,
+  keys: Readonly<Record<string, string>>,
+): Promise<{ fresh: boolean; ignored: boolean }> {
+  const env = join(worktreePath, '.env');
+  const example = join(worktreePath, '.env.example');
+  const fresh = !existsSync(env);
+  const from = fresh ? example : env;
+  const text = existsSync(from) ? await readFile(from, 'utf8') : '';
+  await writeFile(env, withEnvKeys(text, keys), { mode: 0o600 });
+  const ignored = await run('git', ['-C', worktreePath, 'check-ignore', '-q', '.env']).then(
+    () => true,
+    () => false,
+  );
+  return { fresh, ignored };
 }
 
 /**

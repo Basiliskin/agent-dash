@@ -54,7 +54,8 @@ import {
   type ToolchainBuildFolder,
   type ToolchainFile,
 } from './toolchain-ports.js';
-import { ServiceCatalog, type ServiceFile } from './service-ports.js';
+import { Passwords, ServiceCatalog, ServiceServers, type ServiceFile, type ServiceRun } from './service-ports.js';
+import { TaskServices } from './task-services.js';
 import { ToolServerCatalog, type ToolServerFile } from './tool-server-ports.js';
 import { NOTHING_SAVED, type LimitsChange, type SavedLimits } from '../domain/limits.js';
 import {
@@ -452,6 +453,32 @@ export class FakeServices extends ServiceCatalog {
 }
 
 /**
+ * Service servers in memory: every host and port answers but those in `silent`, and each command gets the result
+ * `results` gives its program, `{ ok: true }` when it gives none. Every check and command is remembered.
+ */
+export class FakeServiceServers extends ServiceServers {
+  readonly asked: { host: string; port: number; timeoutMs: number }[] = [];
+  readonly ran: { command: readonly string[]; env: Readonly<Record<string, string>> }[] = [];
+  silent = new Set<string>();
+  results = new Map<string, ServiceRun>();
+  answers(host: string, port: number, timeoutMs: number): Promise<boolean> {
+    this.asked.push({ host, port, timeoutMs });
+    return Promise.resolve(!this.silent.has(`${host}:${String(port)}`));
+  }
+  run(command: readonly string[], env: Readonly<Record<string, string>>): Promise<ServiceRun> {
+    this.ran.push({ command, env });
+    return Promise.resolve(this.results.get(command.join(' ')) ?? { ok: true });
+  }
+}
+
+/** Passwords that are always `pw-secret`. */
+export class FakePasswords extends Passwords {
+  make(): string {
+    return 'pw-secret';
+  }
+}
+
+/**
  * Shared build folders in memory. Every checkout's own names are `names`, unless it is in `unreadable`; each clean
  * deletes `result`, or rejects with `fail`, and is remembered. While `hold` is set, a clean waits for `release()`.
  */
@@ -844,6 +871,8 @@ export interface FakeApp {
   readonly toolServers: FakeToolServers;
   readonly toolchains: FakeToolchains;
   readonly services: FakeServices;
+  readonly serviceServers: FakeServiceServers;
+  readonly taskServices: TaskServices;
   readonly buildFolders: FakeBuildFolders;
   readonly builds: BuildFolderCleanup;
   readonly ports: FakeTaskPorts;
@@ -871,7 +900,9 @@ export function fakeApp(): FakeApp {
   const services = new FakeServices();
   const buildFolders = new FakeBuildFolders();
   const builds = new BuildFolderCleanup(cards, projectStore, toolchains, buildFolders);
-  const places = new WorkPlaces(workspaces, folders, builds);
+  const serviceServers = new FakeServiceServers();
+  const taskServices = new TaskServices(serviceServers, new FakePasswords(), cards);
+  const places = new WorkPlaces(workspaces, folders, builds, taskServices);
   const cost = new CardCost({ cardCostUsd: () => 5 }, log);
   const policy = new ChainPolicy(new Catalogs(agents, templates), places, cards, cost);
   const checkRunner = new FakeCheckRunner();
@@ -924,6 +955,8 @@ export function fakeApp(): FakeApp {
       toolServers,
       toolchains,
       services,
+      serviceServers,
+      taskServices,
       buildFolders,
       builds,
       ports,

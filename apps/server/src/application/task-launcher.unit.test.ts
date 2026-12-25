@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createCard, moveCardToReady, nextTask, startCard, type Card } from '../domain/card.js';
 import { workedTask } from '../domain/review.js';
+import { taskDatabaseName } from '../domain/task-services.js';
 import { fakeApp, type FakeApp } from './fakes.test.js';
 import type { Toolchain } from './toolchain-ports.js';
 import type { ToolServer } from './tool-server-ports.js';
@@ -351,13 +352,22 @@ describe('a task whose project turned toolchains on', () => {
     const card = { ...runningCard(app), projectId: project.id };
     await app.launcher.launch(card, workedTask(card.tasks[0] ?? nextTask(card)));
     expect(app.workspaces.prepared[0]).not.toHaveProperty('installs');
+    expect(app.workspaces.prepared[0]).not.toHaveProperty('services');
     expect(app.runner.started[0]?.spec).not.toHaveProperty('toolchain');
   });
 });
 
 describe('a task whose project ticked services', () => {
   const PROBLEM = "The project's service mysql cannot be used: its admin login needs X set";
-  const redis = { name: 'redis', host: '127.0.0.1', port: 6380, drop: ['redis-cli', '{{task}}'], env: {} };
+  const redis = {
+    name: 'redis',
+    host: '127.0.0.1',
+    port: 6380,
+    drop: ['redis-cli', '{{task}}'],
+    env: { REDIS_PREFIX: '{{task}}:' },
+  };
+  const migrate = { when: 'artisan', command: 'php', args: ['artisan', 'migrate'] };
+  const php: Toolchain = { name: 'php', read: [], write: [], websites: [], env: { A: '1' }, migrate };
 
   async function ticked(app: FakeApp, services: string[]) {
     app.services.files = [
@@ -397,6 +407,65 @@ describe('a task whose project ticked services', () => {
     expect(resumed.store.get(paused.card.id)?.tasks[0]?.failure).toMatchObject({
       message: expect.stringContaining(PROBLEM) as string,
     });
+  });
+
+  it('makes the task’s own databases before its worktree, which gets their keys and the database steps', async () => {
+    const app = fakeApp();
+    const { card, task } = await ticked(app, ['redis']);
+    app.toolchains.files = [{ name: 'php', toolchain: php }];
+    app.projects.setToolchains(card.projectId, { toolchains: ['php'], buildPerTask: false }, ['php']);
+    await app.launcher.launch(card, task);
+    const name = taskDatabaseName(task.id);
+    expect(app.serviceServers.ran).toEqual([{ command: ['redis-cli', name], env: {} }]);
+    expect(app.workspaces.prepared[0]?.services).toEqual({
+      env: { REDIS_PREFIX: `${name}:` },
+      steps: [{ ...migrate, toolchain: 'php', env: { A: '1' } }],
+    });
+    expect(app.store.history(card.id).filter((e) => e.type === 'task.service_created')).toMatchObject([
+      { taskId: task.id, service: 'redis', name, host: '127.0.0.1', port: 6380 },
+    ]);
+    expect(app.runner.started).toHaveLength(1);
+  });
+
+  it('gives no database steps when the project has no toolchains', async () => {
+    const app = fakeApp();
+    const { card, task } = await ticked(app, ['redis']);
+    await app.launcher.launch(card, task);
+    expect(app.workspaces.prepared[0]?.services?.steps).toEqual([]);
+  });
+
+  it('fails the task, with no worktree, when a ticked service does not answer', async () => {
+    const app = fakeApp();
+    const { card, task } = await ticked(app, ['redis']);
+    app.serviceServers.silent.add('127.0.0.1:6380');
+    await app.launcher.launch(card, task);
+    expect(app.workspaces.prepared).toEqual([]);
+    expect(app.runner.started).toEqual([]);
+    expect(app.store.get(card.id)?.tasks[0]?.failure).toEqual({
+      kind: 'session_error',
+      message: expect.stringMatching(
+        /^Could not start the task: Error: The service redis \(services\/redis.json\) does not answer on 127.0.0.1:6380\./,
+      ) as string,
+    });
+  });
+
+  it('makes no databases for a general card, which has no worktree', async () => {
+    const app = fakeApp();
+    const project = await app.projects.create({ name: 'shop', description: '', folder: '/repo' });
+    app.services.files = [{ name: 'redis', service: redis }];
+    app.projects.setServices(project.id, ['redis'], ['redis']);
+    const created = app.cards.save(
+      createCard(
+        { title: 'T', goal: 'G', work: { kind: 'general' }, tasks: [{ agent: 'builder', title: 'Build' }] },
+        app.cards.context(),
+      ),
+    );
+    const ready = app.cards.save(moveCardToReady(created, app.cards.context()));
+    const plan = app.launcher.plan(ready, nextTask(ready));
+    const card = { ...app.cards.save(startCard(ready, plan, app.cards.context())), projectId: project.id };
+    await app.launcher.launch(card, workedTask(card.tasks[0] ?? nextTask(card)));
+    expect(app.serviceServers.ran).toEqual([]);
+    expect(app.runner.started).toHaveLength(1);
   });
 
   it('starts with a service that can be used, and with a broken one the project did not tick', async () => {

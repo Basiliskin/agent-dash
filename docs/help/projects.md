@@ -70,7 +70,14 @@ A change applies from each task's next session.
 
 Some projects need a database server, such as MySQL or Redis. Tick each one in the project's **Services** section and save. Each service is a file in `services/`, one per engine, that names where the server answers, the commands that create and drop a task's own database there, and the `.env` keys it sets. The board ships `mysql` (MySQL 8.4) and `redis` (Redis 7).
 
-For now, ticking a service only makes the board check its file before a task starts: it does not create a database or change a task's `.env` yet.
+Before each task of a repo card starts, the board gives it its own database on each ticked service:
+
+- MySQL gets a database `task_` and 16 characters of the task's id, with a user of the same name, a random password, and rights on that database only. Redis gets the same name as a key prefix.
+- Each run drops what the task kept there and makes it afresh, so a task that runs again starts with an empty database, as it starts with a fresh worktree. The card's trace shows each one.
+- The task's `.env` is the repo's copy with the service's keys, such as `DB_DATABASE` and `DB_PASSWORD`, rewritten to point at its own database. A repo with no `.env` starts from its `.env.example`, and `php-composer` then runs `php artisan key:generate --force`.
+- When the repo has an `artisan` file, `php-composer` then runs `php artisan migrate --seed --force`. When it fails, the task still starts and its agent is told why.
+
+A service that does not answer on its host and port, or whose database cannot be made, fails the task with "Could not start the task" and the service's name ([A task failed](task-failed.md)). A card that works in a folder rather than a repo gets no databases.
 
 You run the servers; the board never starts or stops them, and agents never reach Docker. To set up the two the board ships:
 

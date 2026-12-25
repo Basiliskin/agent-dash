@@ -21,3 +21,5 @@ A card from To merge whose **Update from main** hits conflicts does not wait. If
 A card in **Backlog** never starts by itself. Open it and click **Move to Ready**. There are two exceptions: a card made from a ticket list that waits for other cards, which the board moves to Ready once they are merged ([Spec to cards](spec-to-cards.md)); and a new card of a kind its project's Backlog setting ticks, which never waits in Backlog at all ([Projects](projects.md)).
 
 A card that started but failed while its task was being set up shows "Could not start the task" on the card. See [A task failed](task-failed.md).
+
+When its project ticks a service, the message names the service, such as `The service mysql (services/mysql.json) does not answer on 127.0.0.1:3306`. Start the servers ([Projects](projects.md#services)), then send the task back.

@@ -8,7 +8,7 @@ import { freshSessionReason, lastHandoffNote, unstartedFresh } from '../domain/s
 import { CardAccess } from './card-access.js';
 import { AgentCatalog, SessionLog, TemplateCatalog, type AgentProfile } from './ports.js';
 import type { InstallStep } from './toolchain-ports.js';
-import { WorkPlaces } from './work-places.js';
+import { WorkPlaces, type ServiceStart } from './work-places.js';
 
 /** A fresh session a send-back starts, with the task's last handoff note and an earlier comment it never got. */
 export interface FreshStart extends FreshSession {
@@ -107,9 +107,17 @@ export class ChainPolicy {
     return this.places.plan(card, task, this.cards.newId());
   }
 
-  /** Creates the task's worktree, or makes sure a general card's folder is there; resolves to notes on its setup. */
-  prepare(card: Card, task: WorkedTask, installs: readonly InstallStep[] = []): Promise<string[]> {
-    return this.places.prepare(card, task, installs);
+  /**
+   * Creates the task's worktree, or makes sure a general card's folder is there; resolves to notes on its setup.
+   * `services` are those the project ticked, on which a repo task gets its own databases first.
+   */
+  prepare(
+    card: Card,
+    task: WorkedTask,
+    installs: readonly InstallStep[] = [],
+    services?: ServiceStart,
+  ): Promise<string[]> {
+    return this.places.prepare(card, task, installs, services);
   }
 
   /**

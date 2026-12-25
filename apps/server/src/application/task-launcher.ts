@@ -16,11 +16,12 @@ import {
   type Template,
 } from './ports.js';
 import { ToolchainCatalog, type InstallStep, type Toolchain } from './toolchain-ports.js';
-import { installSteps, projectToolchains, startHints, toolchainAccess } from './toolchains.js';
+import { databaseSteps, installSteps, projectToolchains, startHints, toolchainAccess } from './toolchains.js';
 import { ServiceCatalog, type Service } from './service-ports.js';
 import { projectServices } from './services.js';
 import { ToolServerCatalog, usesPort, type ToolServer } from './tool-server-ports.js';
 import { TaskSession } from './task-session.js';
+import type { ServiceStart } from './work-places.js';
 import { agentServers } from './tool-servers.js';
 
 /**
@@ -47,6 +48,8 @@ export interface SessionKit {
   readonly toolchains?: ProjectToolchains;
   /** For the last task of a card that sets up its project: what it may propose for the project's settings. */
   readonly setup?: SettingsChoices;
+  /** The services the card's project ticked, read from their files, when it ticked any. */
+  readonly services?: readonly Service[];
 }
 
 /** A project's toolchains, read from their files, and whether each task builds in its own folder. */
@@ -165,10 +168,10 @@ export class TaskBriefs {
     const chains = this.background.toolchains(card);
     const toolchains = chains === undefined ? {} : { toolchains: await chains };
     // Asked for only after the toolchains: started beside them, its rejection would go unhandled when both are broken.
-    const services = this.background.services(card);
-    if (services !== undefined) await services;
+    const ticked = this.background.services(card);
+    const services = ticked === undefined ? {} : { services: await ticked };
     const setup = proposesSettings(card, task) ? { setup: await this.settingsChoices() } : {};
-    const extra = { ...templates, ...findings, ...toolchains, ...setup };
+    const extra = { ...templates, ...findings, ...toolchains, ...services, ...setup };
     if (profile.mcp.length === 0) return { profile, servers: [], skipped: [], ...extra };
     const picked = agentServers(profile, await this.toolServers.list(), this.background.toolServers(card));
     if (!picked.servers.some(usesPort)) return { profile, ...picked, ...extra };
@@ -207,6 +210,15 @@ export class TaskBriefs {
 /** The installs the session's toolchains run before it starts. */
 function installsOf(kit: SessionKit): InstallStep[] {
   return kit.toolchains === undefined ? [] : installSteps(kit.toolchains.list);
+}
+
+/**
+ * The services the session's project ticked, with its toolchains' database steps; nothing when it ticked none, so the
+ * steps never run against whatever database the repo's own `.env` names.
+ */
+function servicesOf(kit: SessionKit): ServiceStart | undefined {
+  if (kit.services === undefined) return undefined;
+  return { services: kit.services, steps: databaseSteps(kit.toolchains?.list ?? []) };
 }
 
 /** What went wrong setting up the worktree, for the agent to tell the user. */
@@ -248,7 +260,8 @@ export class TaskLauncher {
   /**
    * Creates the worktree and starts the session. A setup failure fails the task, so the card never hangs.
    * The kit is read before setup, so a missing tool server fails the task at once, and again after it, so limits
-   * saved while the worktree was set up apply: the runner had no session to retime then. `note` follows the prompt.
+   * saved while the worktree was set up apply: the runner had no session to retime then. Before the worktree, the
+   * task gets its own databases on the project's services; one that fails fails the task. `note` follows the prompt.
    * It first waits while the project's shared build folders are cleaned.
    */
   async launch(card: Card, task: WorkedTask, note?: string): Promise<void> {
@@ -256,7 +269,7 @@ export class TaskLauncher {
       // Only while the project's shared build folder is cleaned: no other start waits a tick for it.
       await this.cleaned(card);
       const first = await this.briefs.kit(card, task);
-      const setup = await this.policy.prepare(card, task, installsOf(first));
+      const setup = await this.policy.prepare(card, task, installsOf(first), servicesOf(first));
       if (!this.session.isRunning(card.id, task.id)) return;
       const kit = await this.briefs.kit(card, task);
       const prompt = [

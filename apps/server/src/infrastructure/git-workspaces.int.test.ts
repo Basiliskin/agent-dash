@@ -304,3 +304,91 @@ function commitFile(dir: string, name: string): void {
   execFileSync('git', ['add', name], { cwd: dir });
   execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-m', name], { cwd: dir });
 }
+
+describe('GitWorkspaces for a task with its own databases', () => {
+  /** A `php` that logs each run's arguments and DB_DATABASE, and fails `migrate` when `FAIL_MIGRATE` is in `.env`. */
+  function fakePhp(): string {
+    const bin = mkdtempSync(join(tmpdir(), 'bin-'));
+    writeFileSync(
+      join(bin, 'php'),
+      [
+        '#!/bin/sh',
+        'echo "$@ $STEP_FLAG" >> ran-php',
+        'if [ "$2" = migrate ] && /usr/bin/grep -q FAIL_MIGRATE .env; then echo "SQLSTATE: Access denied" >&2; exit 1; fi',
+      ].join('\n'),
+    );
+    chmodSync(join(bin, 'php'), 0o755);
+    return bin;
+  }
+  const migrate = {
+    toolchain: 'php-composer',
+    when: 'artisan',
+    newEnv: { command: 'php', args: ['artisan', 'key:generate'] },
+    command: 'php',
+    args: ['artisan', 'migrate'],
+    env: { STEP_FLAG: 'on' },
+  };
+  const keys = { DB_HOST: '127.0.0.1', DB_DATABASE: 'task_ab', DB_PASSWORD: 'pw' };
+
+  async function prepared(files: Record<string, string>, repoEnv?: string, bin = fakePhp()) {
+    const workspaces = new GitWorkspaces(cache, bin);
+    const repo = makeTestRepo({ '.gitignore': '.env\n', ...files });
+    if (repoEnv !== undefined) writeFileSync(join(repo, '.env'), repoEnv);
+    const spec = { repoPath: repo, ...workspaces.plan({ repoPath: repo, taskId: 't1' }) };
+    const notes = await workspaces.prepare({ ...spec, services: { env: keys, steps: [migrate] } });
+    const read = (name: string) => readFileSync(join(spec.worktreePath, name), 'utf8');
+    return { notes, read, worktree: spec.worktreePath };
+  }
+
+  it('rewrites the copied .env’s keys, keeps its others, and migrates without a new key', async () => {
+    const { notes, read } = await prepared({ artisan: '' }, 'APP_KEY=base64:x\nDB_HOST=localhost\n');
+    expect(notes).toEqual([]);
+    expect(read('.env')).toBe('APP_KEY=base64:x\nDB_HOST=127.0.0.1\nDB_DATABASE=task_ab\nDB_PASSWORD=pw\n');
+    expect(read('ran-php')).toBe('artisan migrate on\n');
+  });
+
+  it('makes .env from .env.example when the repo has none, and generates its key first', async () => {
+    const { notes, read } = await prepared({ artisan: '', '.env.example': 'APP_KEY=\n# DB_HOST=127.0.0.1\n' });
+    expect(notes).toEqual([]);
+    expect(read('.env')).toBe('APP_KEY=\nDB_HOST=127.0.0.1\nDB_DATABASE=task_ab\nDB_PASSWORD=pw\n');
+    expect(read('ran-php')).toBe('artisan key:generate on\nartisan migrate on\n');
+  });
+
+  it('makes .env from the keys alone with neither, and runs no step without the toolchain’s file', async () => {
+    const { notes, read, worktree } = await prepared({ 'a.txt': '' });
+    expect(notes).toEqual([]);
+    expect(read('.env')).toBe('DB_HOST=127.0.0.1\nDB_DATABASE=task_ab\nDB_PASSWORD=pw\n');
+    expect(existsSync(join(worktree, 'ran-php'))).toBe(false);
+  });
+
+  it('tells the agent a migrate that failed, or a php that is not installed', async () => {
+    const failed = await prepared({ artisan: '' }, 'FAIL_MIGRATE=1\n');
+    expect(failed.notes).toEqual([
+      "`php artisan migrate` failed, so the task's database may be empty: SQLSTATE: Access denied",
+    ]);
+    const missing = await prepared({ artisan: '' }, 'A=1\n', mkdtempSync(join(tmpdir(), 'bin-')));
+    expect(missing.notes).toEqual([
+      "artisan found but php is not installed; the php-composer toolchain's database steps did not run.",
+    ]);
+  });
+
+  it('warns the agent when git does not ignore the .env that holds the password', async () => {
+    const workspaces = new GitWorkspaces(cache, fakePhp());
+    const repo = makeTestRepo({ 'a.txt': '' });
+    const spec = { repoPath: repo, ...workspaces.plan({ repoPath: repo, taskId: 't1' }) };
+    const notes = await workspaces.prepare({ ...spec, services: { env: keys, steps: [] } });
+    expect(notes).toEqual([
+      "The worktree's .env holds this task's database password and git does not ignore it: never commit it.",
+    ]);
+  });
+
+  it('leaves the copied .env alone, and runs no step, for a task with no databases', async () => {
+    const workspaces = new GitWorkspaces(cache, fakePhp());
+    const repo = makeTestRepo({ '.gitignore': '.env\n', artisan: '' });
+    writeFileSync(join(repo, '.env'), 'DB_HOST=localhost\n');
+    const spec = { repoPath: repo, ...workspaces.plan({ repoPath: repo, taskId: 't1' }) };
+    await workspaces.prepare(spec);
+    expect(readFileSync(join(spec.worktreePath, '.env'), 'utf8')).toBe('DB_HOST=localhost\n');
+    expect(existsSync(join(spec.worktreePath, 'ran-php'))).toBe(false);
+  });
+});

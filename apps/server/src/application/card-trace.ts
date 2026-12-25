@@ -90,6 +90,7 @@ function describeAnyEvent(card: Card, event: BoardEvent): string {
 const OWN_LINES = {
   'card.questions_answered': answered,
   'task.tool_servers_picked': toolServersPicked,
+  'task.service_created': serviceCreated,
   'card.discarded': () => 'Discarded: moved to Done, nothing published; the tasks not started were cancelled',
 } as const;
 
@@ -323,7 +324,9 @@ const PLAIN_TASK = {
   'task.cancelled': 'Cancelled by an approved plan edit',
 } as const;
 
-function describeTaskEvent(event: Exclude<TaskEvent, CheckpointEvent | { type: 'task.tool_servers_picked' }>): string {
+function describeTaskEvent(
+  event: Exclude<TaskEvent, CheckpointEvent | { type: 'task.tool_servers_picked' | 'task.service_created' }>,
+): string {
   if (event.type === 'task.started')
     return event.branch === undefined ? 'Started in the card’s folder' : `Started on ${event.branch}`;
   if (event.type === 'task.finished') return `Finished: ${firstLine(event.handoffNote.done)}`;
@@ -347,6 +350,11 @@ function toolServersPicked(event: Extract<TaskEvent, { type: 'task.tool_servers_
   const got = event.got.length === 0 ? 'none' : event.got.join(', ');
   const skipped = event.skipped.map((s) => `; skipped ${s.name}: ${s.reason}`).join('');
   return `Tool servers: ${got}${skipped}`;
+}
+
+/** What the server made afresh for the task on a service: "Service mysql: task_ab12… on 127.0.0.1:3306, made afresh". */
+function serviceCreated(event: Extract<TaskEvent, { type: 'task.service_created' }>): string {
+  return `Service ${event.service}: ${event.name} on ${event.host}:${String(event.port)}, made afresh for this run`;
 }
 
 /** The first line of a handoff note's part, without its list marker; the whole part is on the task. */

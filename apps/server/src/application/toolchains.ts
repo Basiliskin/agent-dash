@@ -1,5 +1,6 @@
 import type { ToolchainView } from '@agent-board/events';
 import type {
+  DatabaseStep,
   InstallStep,
   Toolchain,
   ToolchainAccess,
@@ -46,6 +47,11 @@ export function toolchainAccess(
 /** The installs to run before a task starts, one for each toolchain that has one, in the order they were turned on. */
 export function installSteps(toolchains: readonly Toolchain[]): InstallStep[] {
   return toolchains.flatMap((t) => (t.install ? [{ ...t.install, toolchain: t.name, env: t.env }] : []));
+}
+
+/** The database steps to run before a task that got a service starts, one for each toolchain that has them. */
+export function databaseSteps(toolchains: readonly Toolchain[]): DatabaseStep[] {
+  return toolchains.flatMap((t) => (t.migrate ? [{ ...t.migrate, toolchain: t.name, env: t.env }] : []));
 }
 
 /** How to start the project's app, from each toolchain that says, in the order they were turned on. */

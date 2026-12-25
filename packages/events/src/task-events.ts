@@ -195,6 +195,20 @@ export interface TaskCheckRan extends TaskTransition<'task.check_ran', 'running'
   output: string;
 }
 
+/**
+ * running → running. Before the task's worktree is set up, the server dropped what the task kept on one of its
+ * project's services and made it afresh: for MySQL its own database and user, for Redis its key prefix. Never the
+ * password.
+ */
+export interface TaskServiceCreated extends TaskTransition<'task.service_created', 'running', 'running', ServerActor> {
+  /** The service's file name, such as `mysql`. */
+  service: string;
+  /** The task's database, user and key prefix: `task_` and 16 hex digits of its id. */
+  name: string;
+  host: string;
+  port: number;
+}
+
 export type TaskEvent =
   | TaskStarted
   | TaskFinished
@@ -213,4 +227,5 @@ export type TaskEvent =
   | TaskToolServersPicked
   | TaskCheckStarted
   | TaskCheckRan
+  | TaskServiceCreated
   | TaskCancelled;

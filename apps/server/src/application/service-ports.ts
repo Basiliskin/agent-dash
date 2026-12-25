@@ -26,3 +26,20 @@ export abstract class ServiceCatalog {
   /** Every service file, by name. */
   abstract list(): Promise<ServiceFile[]>;
 }
+
+/** How one of a service's commands ended: its output when it failed, never its arguments, which hold the password. */
+export type ServiceRun = { ok: true } | { ok: false; output: string } | { missing: true };
+
+/** The servers the services run on, as the server reaches them before a task starts. */
+export abstract class ServiceServers {
+  /** Whether something answers on the host and port within the time. */
+  abstract answers(host: string, port: number, timeoutMs: number): Promise<boolean>;
+  /** Runs a service's command, with no shell, with the variables in `env` beside the server's own. */
+  abstract run(command: readonly string[], env: Readonly<Record<string, string>>): Promise<ServiceRun>;
+}
+
+/** Makes each task's own database password. */
+export abstract class Passwords {
+  /** A new random password, safe to put inside quotes in SQL. */
+  abstract make(): string;
+}

@@ -432,6 +432,21 @@ const EVENTS: [BoardEvent, string][] = [
     {
       ...task('b', 'builder'),
       at: '15',
+      type: 'task.service_created',
+      actor: server,
+      from: 'running',
+      to: 'running',
+      service: 'mysql',
+      name: 'task_0123456789abcdef',
+      host: '127.0.0.1',
+      port: 3306,
+    },
+    'Service mysql: task_0123456789abcdef on 127.0.0.1:3306, made afresh for this run',
+  ],
+  [
+    {
+      ...task('b', 'builder'),
+      at: '15',
       type: 'task.resumed',
       actor: server,
       from: 'paused',
