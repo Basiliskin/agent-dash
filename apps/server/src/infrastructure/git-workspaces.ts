@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { copyFile, mkdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { copyFile, lstat, mkdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, sep } from 'node:path';
 import { promisify } from 'node:util';
 import type { TaskId } from '@agent-board/events';
@@ -224,7 +224,9 @@ export class GitWorkspaces extends Workspaces {
 
 /**
  * Copies the repo's git-ignored `.env*` files, from any folder but `node_modules`, to the same place in the worktree,
- * so the work runs as it does in the repo. Being ignored, they can never be committed from it.
+ * so the work runs as it does in the repo. Being ignored, they can never be committed from it. A file whose folder in
+ * the worktree is, or is under, a link the branch has that leads out of the worktree is not copied: copying it would
+ * replace a file outside.
  */
 async function copyEnvFiles(repoPath: string, worktreePath: string): Promise<void> {
   const { stdout } = await run(
@@ -236,8 +238,11 @@ async function copyEnvFiles(repoPath: string, worktreePath: string): Promise<voi
     .split('\0')
     .filter((path) => basename(path).startsWith('.env') && !path.endsWith('/'))
     .filter((path) => !path.split('/').includes('node_modules'));
+  const root = await realpath(worktreePath);
   for (const path of envFiles) {
     const to = join(worktreePath, path);
+    // Its nearest folder there already: mkdir would make the rest through a link in it, wherever that leads.
+    if (!(await isWithin(root, await nearestThere(dirname(to))))) continue;
     await mkdir(dirname(to), { recursive: true });
     // Not through a link the branch has there: it could lead out of the worktree.
     await rm(to, { force: true });
@@ -273,9 +278,28 @@ async function writeServiceEnv(
 
 /** The text of a file of the worktree; nothing when it is missing, or is a link that leads out of the worktree. */
 async function textWithin(worktreePath: string, name: string): Promise<string | undefined> {
-  const path = await realpath(join(worktreePath, name)).catch(() => undefined);
-  if (path?.startsWith((await realpath(worktreePath)) + sep) !== true) return undefined;
+  const path = join(worktreePath, name);
+  if (!existsSync(path) || !(await isWithin(await realpath(worktreePath), path))) return undefined;
   return readFile(path, 'utf8');
+}
+
+/** Whether `path`, links followed, is the folder `root` (itself without links) or inside it; a broken link is not. */
+async function isWithin(root: string, path: string): Promise<boolean> {
+  const real = await realpath(path).catch(() => undefined);
+  return real === root || real?.startsWith(root + sep) === true;
+}
+
+/** `path`, or its nearest parent that is there, a link or not. */
+async function nearestThere(path: string): Promise<string> {
+  let there = path;
+  while (
+    !(await lstat(there).then(
+      () => true,
+      () => false,
+    ))
+  )
+    there = dirname(there);
+  return there;
 }
 
 /**

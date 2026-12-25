@@ -433,6 +433,30 @@ describe('GitWorkspaces for a task with its own databases', () => {
     expect(lstatSync(env).mode & 0o777).toBe(0o600);
   });
 
+  it('never copies a nested .env through a folder link that leads out of the worktree', async () => {
+    const outside = mkdtempSync(join(tmpdir(), 'outside-'));
+    writeFileSync(join(outside, '.env'), 'USER_FILE=keep\n');
+    const repo = makeTestRepo({ 'web/a.txt': '', 'app/a.txt': '' });
+    const git = (...args: string[]) => execFileSync('git', args, { cwd: repo, stdio: 'ignore' });
+    git('checkout', '-q', '-b', 'agent');
+    git('rm', '-rq', 'web');
+    symlinkSync(outside, join(repo, 'web'));
+    git('add', 'web');
+    git('-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-qm', 'link');
+    git('checkout', '-q', 'main');
+    writeFileSync(join(repo, '.git/info/exclude'), '.env\n');
+    mkdirSync(join(repo, 'web/sub'));
+    writeFileSync(join(repo, 'web/.env'), 'REPO_SECRET=1\n');
+    writeFileSync(join(repo, 'web/sub/.env'), 'REPO_SECRET=2\n');
+    writeFileSync(join(repo, 'app/.env'), 'APP=1\n');
+    const workspaces = new GitWorkspaces(cache, '/usr/bin:/bin', () => Promise.resolve(new Set()));
+    const spec = { repoPath: repo, ...workspaces.plan({ repoPath: repo, taskId: 't1' }), base: 'agent' };
+    await workspaces.prepare(spec);
+    expect(readFileSync(join(outside, '.env'), 'utf8')).toBe('USER_FILE=keep\n');
+    expect(readdirSync(outside)).toEqual(['.env']);
+    expect(readFileSync(join(spec.worktreePath, 'app/.env'), 'utf8')).toBe('APP=1\n');
+  });
+
   it('warns the agent when git does not ignore the .env that holds the password', async () => {
     const workspaces = new GitWorkspaces(cache, fakePhp());
     const repo = makeTestRepo({ 'a.txt': '' });
