@@ -29,6 +29,7 @@ import type {
   ProjectView,
   PullRequestView,
   ScheduleView,
+  ServiceView,
   WebhookView,
   TemplateView,
   ToolchainView,
@@ -143,6 +144,10 @@ interface ServerApi {
   toolchains(): Promise<ToolchainView[]>;
   /** Turns the project's toolchains on, and picks whether each task builds in its own folder. */
   setProjectToolchains(id: string, toolchains: readonly string[], buildPerTask: boolean): Promise<ProjectView>;
+  /** Every file in `services/`, for the Projects page's picker. */
+  services(): Promise<ServiceView[]>;
+  /** Ticks the project's services on; the others are off for its cards. */
+  setProjectServices(id: string, services: readonly string[]): Promise<ProjectView>;
   /** Sets the review steps every new repo card of the project gets, and how strict they are. */
   setProjectReview(id: string, review: ProjectReview): Promise<ProjectView>;
   /** Picks the project's colour, `#rrggbb`, or with `undefined` goes back to the one worked out from its id. */
@@ -282,6 +287,9 @@ export const serverApi: ServerApi = {
   toolchains: () => call('/toolchains'),
   setProjectToolchains: (id, toolchains, buildPerTask) =>
     call(`/projects/${id}/toolchains`, { method: 'PUT', body: JSON.stringify({ toolchains, buildPerTask }) }),
+  services: () => call('/services'),
+  setProjectServices: (id, services) =>
+    call(`/projects/${id}/services`, { method: 'PUT', body: JSON.stringify({ services }) }),
   setProjectReview: (id, review) => call(`/projects/${id}/review`, { method: 'PUT', body: JSON.stringify(review) }),
   setProjectReadyAtOnce: (id, readyAtOnce) =>
     call(`/projects/${id}/ready-at-once`, { method: 'PUT', body: JSON.stringify({ readyAtOnce }) }),

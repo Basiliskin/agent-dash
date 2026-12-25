@@ -25,7 +25,7 @@ export function toolchainProviders(config: symbol): Provider[] {
     { provide: BuildFolders, useFactory: () => new CargoBuildFolders() },
     {
       provide: CheckRunner,
-      useFactory: (c: ServerConfig) => new ShellCheckRunner(secretVariables(c.toolsDir, c.webhooksDir)),
+      useFactory: (c: ServerConfig) => new ShellCheckRunner(secretVariables(c)),
       inject: [config],
     },
     ProjectChecks,

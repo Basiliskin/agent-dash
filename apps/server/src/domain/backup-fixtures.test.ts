@@ -1,8 +1,8 @@
 // A backup and two boards, the one it came from and a fresh one, shared by the backup tests. Not a test suite itself.
 import type { BackupFile, BackupProject } from '@agent-board/events';
-import type { BoardSettings } from './backup.js';
+import type { BoardSettings, FullProject } from './backup.js';
 
-export const RENTBOOK: BackupProject = {
+export const RENTBOOK: FullProject = {
   name: 'rentbook',
   description: 'Rentals',
   folder: '/Users/me/code/rentbook',
@@ -11,13 +11,19 @@ export const RENTBOOK: BackupProject = {
   toolServers: ['playwright'],
   toolchains: ['rust'],
   buildPerTask: false,
+  services: ['mysql'],
   review: {
     steps: [{ agent: 'reviewer' }, { agent: 'security-reviewer', strictness: 'strict' }],
     strictness: 'normal',
   },
 };
 
-export const SCRATCH: BackupProject = {
+/** The same project as a board older than services backed it up. */
+export const RENTBOOK_BEFORE_SERVICES = Object.fromEntries(
+  Object.entries(RENTBOOK).filter(([key]) => key !== 'services'),
+) as unknown as BackupProject;
+
+export const SCRATCH: FullProject = {
   name: 'scratch',
   description: '',
   folder: '/Users/me/code/scratch',
@@ -25,6 +31,7 @@ export const SCRATCH: BackupProject = {
   toolServers: [],
   toolchains: [],
   buildPerTask: false,
+  services: [],
   review: { steps: [], strictness: 'normal' },
 };
 

@@ -9,7 +9,7 @@ import type {
   TriggerFields,
 } from '@agent-board/events';
 import type { BackupSecrets } from './backup-file.js';
-import { sameJson, type BoardProject, type BoardSettings } from './backup.js';
+import { sameJson, withServices, type BoardProject, type BoardSettings } from './backup.js';
 
 /** The backup's secrets and this board's, when the backup's were unlocked. */
 export interface SecretsToCompare {
@@ -98,7 +98,7 @@ function projectItem(project: BackupProject, here: BoardSettings, folders: Folde
     name: project.name,
     backup: projectText(project),
   } as const;
-  if (mine) return item({ ...base, here: projectText(mine) }, compared(project), compared(mine));
+  if (mine) return item({ ...base, here: projectText(mine) }, compared(withServices(project, mine)), compared(mine));
   const found = folders.get(project.folder) ?? { status: 'missing' as const, path: '' };
   return item({ ...base, folder: { ...found, was: project.folder } }, project, undefined);
 }
@@ -143,7 +143,9 @@ function projectText(project: BackupProject): string {
   const steps = review.steps.length === 0 ? 'no review steps' : `${review.steps.map((s) => s.agent).join(', ')} review`;
   const tracker = !issues.on ? 'issues off' : issues.jira ? `Jira ${issues.jira.key}` : 'GitHub issues';
   const tools = project.toolchains.length === 0 ? 'no toolchain' : project.toolchains.join(', ');
-  return [tools, steps, review.strictness, tracker].join(' · ');
+  // An older backup says nothing of services, so neither does its line.
+  const services = project.services === undefined ? [] : [project.services.join(', ') || 'no services'];
+  return [tools, ...services, steps, review.strictness, tracker].join(' · ');
 }
 
 function chainText(fields: TriggerFields): string {

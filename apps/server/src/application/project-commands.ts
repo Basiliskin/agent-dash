@@ -6,6 +6,7 @@ import type {
   ProjectIssueSettings,
   ProjectReview,
   ProjectView,
+  ServiceView,
   ToolchainView,
   ToolServerView,
 } from '@agent-board/events';
@@ -15,6 +16,8 @@ import { ToolchainCatalog } from './toolchain-ports.js';
 import { toolchainViews } from './toolchains.js';
 import { ToolServerCatalog } from './tool-server-ports.js';
 import { Projects } from './projects.js';
+import { ServiceCatalog } from './service-ports.js';
+import { serviceViews } from './services.js';
 import { TaskScheduler } from './task-scheduler.js';
 import { toolServerViews } from './tool-servers.js';
 import { projectCheck } from '../domain/project-check.js';
@@ -61,6 +64,14 @@ export class SetProjectToolchainsCommand {
   constructor(
     readonly projectId: ProjectId,
     readonly input: { readonly toolchains: readonly string[]; readonly buildPerTask: boolean },
+  ) {}
+}
+
+/** The user ticks a project's services on; the rest are off for its cards. */
+export class SetProjectServicesCommand {
+  constructor(
+    readonly projectId: ProjectId,
+    readonly services: readonly string[],
   ) {}
 }
 
@@ -114,6 +125,10 @@ export class GetToolServersQuery {}
 /** Every file in `toolchains/`, for the Projects page's picker. */
 // eslint-disable-next-line @typescript-eslint/no-extraneous-class -- a query without parameters is still its own type for the bus
 export class GetToolchainsQuery {}
+
+/** Every file in `services/`, for the Projects page's picker. */
+// eslint-disable-next-line @typescript-eslint/no-extraneous-class -- a query without parameters is still its own type for the bus
+export class GetServicesQuery {}
 
 /** Every project with its card counts. */
 // eslint-disable-next-line @typescript-eslint/no-extraneous-class -- a query without parameters is still its own type for the bus
@@ -189,6 +204,20 @@ export class SetProjectToolchainsHandler implements ICommandHandler<SetProjectTo
   }
 }
 
+@CommandHandler(SetProjectServicesCommand)
+export class SetProjectServicesHandler implements ICommandHandler<SetProjectServicesCommand, ProjectView> {
+  constructor(
+    private readonly projects: Projects,
+    private readonly services: ServiceCatalog,
+  ) {}
+
+  /** Refuses a name that is not a file in `services/` now, before anything is recorded. */
+  async execute(command: SetProjectServicesCommand): Promise<ProjectView> {
+    const known = (await this.services.list()).map((file) => file.name);
+    return this.projects.view(this.projects.setServices(command.projectId, command.services, known));
+  }
+}
+
 @CommandHandler(SetProjectReviewCommand)
 export class SetProjectReviewHandler implements ICommandHandler<SetProjectReviewCommand, ProjectView> {
   constructor(
@@ -261,6 +290,15 @@ export class GetToolchainsHandler implements IQueryHandler<GetToolchainsQuery, T
 
   async execute(): Promise<ToolchainView[]> {
     return toolchainViews(await this.toolchains.list());
+  }
+}
+
+@QueryHandler(GetServicesQuery)
+export class GetServicesHandler implements IQueryHandler<GetServicesQuery, ServiceView[]> {
+  constructor(private readonly services: ServiceCatalog) {}
+
+  async execute(): Promise<ServiceView[]> {
+    return serviceViews(await this.services.list());
   }
 }
 

@@ -37,6 +37,8 @@ describe('readBackupFile', () => {
     expect(() => readBackupFile(withPart('projects', {}))).toThrow('projects must be a list');
     expect(() => readBackupFile(project({ name: 1 }))).toThrow('projects[0].name must be text');
     expect(() => readBackupFile(project({ toolchains: [1] }))).toThrow('projects[0].toolchains[0] must be text');
+    expect(() => readBackupFile(project({ services: 'mysql' }))).toThrow('projects[0].services must be a list');
+    expect(readBackupFile(project({ services: undefined })).projects?.[0]).not.toHaveProperty('services');
     expect(() => readBackupFile(project({ review: { steps: [], strictness: 'hard' } }))).toThrow(
       'projects[0].review.strictness must be light, normal or strict',
     );

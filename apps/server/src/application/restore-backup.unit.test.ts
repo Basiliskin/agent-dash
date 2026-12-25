@@ -13,6 +13,7 @@ import {
   SetProjectColorCommand,
   SetProjectIssuesCommand,
   SetProjectReviewCommand,
+  SetProjectServicesCommand,
   SetProjectToolchainsCommand,
   SetProjectToolServersCommand,
 } from './project-commands.js';
@@ -72,6 +73,7 @@ describe('RestoreBackupHandler', () => {
       SetProjectIssuesCommand.name,
       SetProjectToolServersCommand.name,
       SetProjectToolchainsCommand.name,
+      SetProjectServicesCommand.name,
       SetProjectReviewCommand.name,
       SaveScheduleCommand.name,
       SaveWebhookCommand.name,

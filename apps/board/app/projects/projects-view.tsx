@@ -14,6 +14,7 @@ import { ProjectLimit } from './project-limit';
 import { ProjectPane } from './project-pane';
 import { ProjectToolServers } from './project-tool-servers';
 import { ProjectReview } from './project-review';
+import { ProjectServices } from './project-services';
 import { ProjectToolchains } from './project-toolchains';
 import './projects.css';
 
@@ -53,7 +54,7 @@ export function ProjectsView(): ReactElement {
 }
 
 /**
- * The picked project's colour, working-card limit, tool servers, toolchains, Backlog setting, review steps and, while
+ * The picked project's colour, working-card limit, tool servers, toolchains, services, check, Backlog setting, review steps and, while
  * it is active, task branches; each saves on its own.
  */
 function ProjectSections({ project, onSaved }: { readonly project: ProjectView; readonly onSaved: () => void }) {
@@ -71,6 +72,7 @@ function ProjectSections({ project, onSaved }: { readonly project: ProjectView; 
       <ProjectLimit key={`limit-${project.id}`} project={project} onSaved={onSaved} />
       <ProjectToolServers key={`tools-${project.id}`} project={project} onSaved={onSaved} />
       <ProjectToolchains key={`toolchains-${project.id}`} project={project} onSaved={onSaved} />
+      <ProjectServices key={`services-${project.id}`} project={project} onSaved={onSaved} />
       <ProjectCheck key={`check-${project.id}`} project={project} onSaved={onSaved} />
       <ProjectBacklog key={`backlog-${project.id}`} project={project} onSaved={onSaved} />
       <ProjectReview key={`review-${project.id}`} project={project} onSaved={onSaved} />

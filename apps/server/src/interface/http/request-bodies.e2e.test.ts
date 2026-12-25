@@ -15,7 +15,7 @@ import {
   parseProjectBody,
   parseProjectCheckBody,
   parseProjectIssuesBody,
-  parseProjectToolServersBody,
+  parseNamesBody,
   parseProjectReviewBody,
   parseProjectToolchainsBody,
   parseProjectColorBody,
@@ -253,12 +253,12 @@ describe('parseProjectReadyAtOnceBody', () => {
   });
 });
 
-describe('parseProjectToolServersBody', () => {
-  it('takes the list of ticked server names, refusing anything else', () => {
-    expect(parseProjectToolServersBody({ toolServers: ['db'] })).toEqual(['db']);
-    expect(parseProjectToolServersBody({ toolServers: [] })).toEqual([]);
-    expect(() => parseProjectToolServersBody({ toolServers: [1] })).toThrow('toolServers must be a list');
-    expect(() => parseProjectToolServersBody({})).toThrow('toolServers must be a list');
+describe('parseNamesBody', () => {
+  it('takes the list of ticked names under its key, refusing anything else', () => {
+    expect(parseNamesBody({ toolServers: ['db'] }, 'toolServers')).toEqual(['db']);
+    expect(parseNamesBody({ services: [] }, 'services')).toEqual([]);
+    expect(() => parseNamesBody({ services: [1] }, 'services')).toThrow('services must be a list of names');
+    expect(() => parseNamesBody({}, 'toolServers')).toThrow('toolServers must be a list of names');
   });
 });
 

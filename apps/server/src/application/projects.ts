@@ -22,6 +22,7 @@ import {
   setProjectReadyAtOnce,
   setProjectToolServers,
   setProjectReview,
+  setProjectServices,
   setProjectToolchains,
   type Project,
   type ProjectChange,
@@ -113,6 +114,7 @@ export class Projects implements OnModuleInit {
     const lists = {
       toolServers: [...project.toolServers],
       toolchains: [...project.toolchains],
+      services: [...project.services],
       readyAtOnce: [...project.readyAtOnce],
     };
     return { ...project, ...lists, cards: own.length, openCards };
@@ -160,6 +162,13 @@ export class Projects implements OnModuleInit {
     known: readonly string[],
   ): Project {
     const change = setProjectToolchains(this.get(id), input, known, this.cards.context());
+    this.store.save(change);
+    return change.project;
+  }
+
+  /** Ticks the project's services on; `known` names those in `services/` now. */
+  setServices(id: ProjectId, ticked: readonly string[], known: readonly string[]): Project {
+    const change = setProjectServices(this.get(id), ticked, known, this.cards.context());
     this.store.save(change);
     return change.project;
   }

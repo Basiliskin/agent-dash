@@ -17,8 +17,8 @@ export function BackupSection(): ReactElement {
     <section className="settings-backup">
       <h2>Backup and restore</h2>
       <p className="hint">
-        A backup is a file of this board’s settings, to restore on another Mac. Agents, templates, tool servers and
-        toolchains live in the board’s repo and move with it; cards stay here.
+        A backup is a file of this board’s settings, to restore on another Mac. Agents, templates, tool servers,
+        toolchains and services live in the board’s repo and move with it; cards stay here.
       </p>
       <MakeBackup />
       <RestoreBackup />

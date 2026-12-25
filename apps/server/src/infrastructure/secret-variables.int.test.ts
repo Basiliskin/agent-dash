@@ -11,7 +11,7 @@ const folder = (files: Record<string, string>): string => {
 };
 
 describe('secretVariables', () => {
-  it('names the variables tool server and webhook files read secrets from, skipping files it cannot read', async () => {
+  it('names the variables tool server, webhook and service files read secrets from, skipping files it cannot read', async () => {
     const tools = folder({
       'atlassian.json': JSON.stringify({ url: 'u', basicAuth: { user: 'JIRA_EMAIL', token: 'JIRA_API_TOKEN' } }),
       'local.json': JSON.stringify({ command: 'x', env: { KEY: 'LOCAL_KEY' }, headers: 'not an object' }),
@@ -21,9 +21,22 @@ describe('secretVariables', () => {
       'notes.txt': JSON.stringify({ env: { A: 'NOT_READ' } }),
     });
     const hooks = folder({ 'build.json': JSON.stringify({ secretEnv: 'BUILD_SECRET' }), 'own.json': '{}' });
-    const names = await secretVariables(tools, hooks)();
-    expect([...names].sort()).toEqual(['BUILD_SECRET', 'JIRA_API_TOKEN', 'JIRA_EMAIL', 'LOCAL_KEY', 'REMOTE_TOKEN']);
-    expect(await secretVariables(join(tools, 'gone'), join(hooks, 'gone'))()).toEqual(new Set());
+    const services = folder({
+      'mysql.json': JSON.stringify({ port: 'broken elsewhere', admin: { variable: 'MYSQL_ADMIN', as: 'MYSQL_PWD' } }),
+      'redis.json': '{}',
+      'odd.json': JSON.stringify({ admin: 'text' }),
+    });
+    const names = await secretVariables({ toolsDir: tools, webhooksDir: hooks, servicesDir: services })();
+    expect([...names].sort()).toEqual([
+      'BUILD_SECRET',
+      'JIRA_API_TOKEN',
+      'JIRA_EMAIL',
+      'LOCAL_KEY',
+      'MYSQL_ADMIN',
+      'REMOTE_TOKEN',
+    ]);
+    const gone = join(tools, 'gone');
+    expect(await secretVariables({ toolsDir: gone, webhooksDir: gone, servicesDir: gone })()).toEqual(new Set());
   });
 });
 

@@ -72,6 +72,11 @@ export interface ProjectToolchainsSet extends ProjectEventBase<'project.toolchai
   buildPerTask: boolean;
 }
 
+/** The user ticked the project's services on the Projects page (`services/<name>.json`), such as MySQL. */
+export interface ProjectServicesSet extends ProjectEventBase<'project.services_set'> {
+  services: string[];
+}
+
 /**
  * The user picked the project's colour on the Projects page, `#rrggbb`, or `null` to go back to the colour the board
  * works out from the project's id. The colour marks the project's cards and its place in the sidebar.
@@ -188,6 +193,7 @@ export type ProjectEvent =
   | ProjectIssuesSet
   | ProjectToolServersSet
   | ProjectToolchainsSet
+  | ProjectServicesSet
   | ProjectReviewSet
   | ProjectColorSet
   | ProjectReadyAtOnceSet
@@ -208,6 +214,8 @@ export interface ProjectView extends ProjectFields {
   toolchains: string[];
   /** Each task builds in its own folder instead of the toolchain's shared one. */
   buildPerTask: boolean;
+  /** The services ticked, by name; a name whose file is gone stays until the next save. */
+  services: string[];
   /** The review steps and strictness its new repo cards take. */
   review: ProjectReview;
   /** The kinds of new card the project moves to Ready as soon as they are made; empty while it leaves them in Backlog. */
@@ -239,6 +247,15 @@ export interface ToolServerView {
 export interface ToolchainView {
   name: string;
   /** What the toolchain is for, from its file. */
+  description?: string;
+  /** Why the file cannot be used. */
+  problem?: string;
+}
+
+/** One file in `services/`, as the Projects page's picker lists it. Never its admin login. */
+export interface ServiceView {
+  name: string;
+  /** What the service is, from its file. */
   description?: string;
   /** Why the file cannot be used. */
   problem?: string;

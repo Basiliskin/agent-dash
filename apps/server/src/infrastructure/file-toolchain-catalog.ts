@@ -1,4 +1,3 @@
-import { readFile } from 'node:fs/promises';
 import { isAbsolute, join, normalize } from 'node:path';
 import {
   ToolchainCatalog,
@@ -7,10 +6,9 @@ import {
   type ToolchainFile,
   type ToolchainInstall,
 } from '../application/toolchain-ports.js';
-import { jsonFileNames } from './json-files.js';
+import { asFields, descriptionOf, envTexts, isTextList, readJsonFiles, VARIABLE } from './json-files.js';
 
 const HOST = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
-const VARIABLE = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
 /**
  * Reads toolchains from `toolchains/<name>.json`. Never writes them. A file holds a `description`; the folders and
@@ -31,27 +29,15 @@ export class FileToolchainCatalog extends ToolchainCatalog {
     super();
   }
 
-  async list(): Promise<ToolchainFile[]> {
-    return Promise.all((await jsonFileNames(this.toolchainsDir)).map((name) => this.read(name)));
-  }
-
-  private async read(name: string): Promise<ToolchainFile> {
-    try {
-      const json = JSON.parse(await readFile(join(this.toolchainsDir, `${name}.json`), 'utf8')) as unknown;
-      if (typeof json !== 'object' || json === null || Array.isArray(json)) throw new Error('it must be an object');
-      return { name, toolchain: this.toolchain(name, json as Record<string, unknown>) };
-    } catch (error) {
-      const problem = error instanceof SyntaxError ? `it is not JSON: ${error.message}` : (error as Error).message;
-      return { name, problem };
-    }
+  list(): Promise<ToolchainFile[]> {
+    return readJsonFiles(this.toolchainsDir, (name, fields) => ({ toolchain: this.toolchain(name, fields) }));
   }
 
   private toolchain(name: string, fields: Record<string, unknown>): Toolchain {
-    const { description, read = [], write = [], env = {}, install, buildFolder, unixSockets } = fields;
-    if (description !== undefined && typeof description !== 'string') throw new Error('"description" must be text');
+    const { read = [], write = [], env = {}, install, buildFolder, unixSockets } = fields;
     return {
       name,
-      ...(description === undefined ? {} : { description }),
+      ...descriptionOf(fields),
       read: this.folders('read', read),
       write: this.folders('write', write),
       websites: hosts(fields['websites'] ?? []),
@@ -126,21 +112,5 @@ function startHintOf(value: unknown): { startHint?: string } {
 }
 
 function variables(value: unknown, home: string): Record<string, string> {
-  const fields = asFields(value, 'env');
-  const entries = Object.entries(fields);
-  if (entries.some(([key, v]) => !VARIABLE.test(key) || typeof v !== 'string')) {
-    throw new Error('"env" must map each variable name to its text');
-  }
-  const texts = entries as [string, string][];
-  return Object.fromEntries(texts.map(([key, v]) => [key, v.startsWith('~/') ? join(home, v.slice(2)) : v]));
-}
-
-function asFields(value: unknown, field: string): Record<string, unknown> {
-  if (typeof value !== 'object' || value === null || Array.isArray(value))
-    throw new Error(`"${field}" must be an object`);
-  return value as Record<string, unknown>;
-}
-
-function isTextList(value: unknown): value is string[] {
-  return Array.isArray(value) && value.every((v) => typeof v === 'string');
+  return Object.fromEntries(envTexts(value).map(([key, v]) => [key, v.startsWith('~/') ? join(home, v.slice(2)) : v]));
 }

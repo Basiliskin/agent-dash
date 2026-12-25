@@ -18,7 +18,10 @@ import type { SavedLimits } from './limits.js';
 export const MIN_PASSPHRASE = 10;
 
 /** A project on this board: what a backup holds of it, and its id. */
-export type BoardProject = BackupProject & { readonly id: ProjectId };
+export type BoardProject = FullProject & { readonly id: ProjectId };
+
+/** A project with every part a restore may change, even those an older backup lacks. */
+export type FullProject = BackupProject & Required<Pick<BackupProject, 'services'>>;
 
 /** What a backup is made from and compared with: this board's settings. */
 export interface BoardSettings {
@@ -62,7 +65,15 @@ export function backupFile(
 }
 
 /** The parts of a project a restore may change on this board's project, from what it is to what the backup holds. */
-export type ProjectPart = 'fields' | 'color' | 'issues' | 'toolServers' | 'toolchains' | 'review';
+export type ProjectPart = 'fields' | 'color' | 'issues' | 'toolServers' | 'toolchains' | 'services' | 'review';
+
+/**
+ * The backup's project with this board's services when the backup, made before services, has none, so it leaves the
+ * ticks here alone.
+ */
+export function withServices(backup: BackupProject, mine: FullProject): FullProject {
+  return { ...backup, services: backup.services ?? mine.services };
+}
 
 /** Which parts differ, so a restore records only the changes it makes. */
 export function projectParts(mine: BackupProject, backup: BackupProject): ProjectPart[] {
@@ -72,6 +83,7 @@ export function projectParts(mine: BackupProject, backup: BackupProject): Projec
     ['issues', mine.issues, backup.issues],
     ['toolServers', mine.toolServers, backup.toolServers],
     ['toolchains', [mine.toolchains, mine.buildPerTask], [backup.toolchains, backup.buildPerTask]],
+    ['services', mine.services, backup.services],
     ['review', mine.review, backup.review],
   ];
   return parts.filter(([, a, b]) => !sameJson(a, b)).map(([part]) => part);

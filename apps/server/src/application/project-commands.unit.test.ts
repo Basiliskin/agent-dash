@@ -24,10 +24,14 @@ import {
   SetProjectToolServersHandler,
   GetToolServersHandler,
   GetToolServersQuery,
+  GetServicesHandler,
+  GetServicesQuery,
   GetToolchainsHandler,
   GetToolchainsQuery,
   SetProjectReviewCommand,
   SetProjectReviewHandler,
+  SetProjectServicesCommand,
+  SetProjectServicesHandler,
   SetProjectToolchainsCommand,
   SetProjectToolchainsHandler,
 } from './project-commands.js';
@@ -46,6 +50,7 @@ describe('project commands', () => {
       toolServers: [],
       toolchains: [],
       buildPerTask: false,
+      services: [],
       review: { steps: [], strictness: 'normal' },
       readyAtOnce: [],
       cards: 0,
@@ -114,6 +119,20 @@ describe('project commands', () => {
       handler.execute(new SetProjectToolchainsCommand(made.id, { toolchains: ['go'], buildPerTask: true })),
     ).rejects.toThrow('There is no toolchain file toolchains/go.json');
     expect(app.projects.get(made.id)).toMatchObject({ toolchains: ['rust'], buildPerTask: true });
+  });
+
+  it('lists the service files and ticks a project’s services, refusing a name with no file', async () => {
+    const app = fakeApp();
+    const made = await app.projects.create(SHOP);
+    app.services.files = [{ name: 'mysql', problem: 'its admin login needs X set' }];
+    expect(new GetServicesQuery()).toBeInstanceOf(GetServicesQuery);
+    expect(await new GetServicesHandler(app.services).execute()).toEqual(app.services.files);
+    const handler = new SetProjectServicesHandler(app.projects, app.services);
+    expect((await handler.execute(new SetProjectServicesCommand(made.id, ['mysql']))).services).toEqual(['mysql']);
+    await expect(handler.execute(new SetProjectServicesCommand(made.id, ['redis']))).rejects.toThrow(
+      'There is no service file services/redis.json',
+    );
+    expect(app.projects.get(made.id).services).toEqual(['mysql']);
   });
 
   it('sets a project’s review steps, refusing an agent whose folder does not say it reviews', async () => {

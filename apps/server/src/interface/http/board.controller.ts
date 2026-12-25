@@ -6,13 +6,14 @@ import type {
   FleetView,
   IssueSyncView,
   ScheduleView,
+  ServiceView,
   TemplateView,
   ToolchainView,
   ToolServerView,
 } from '@agent-board/events';
 import { GetAgentsQuery, GetCapacityQuery, GetFleetQuery, GetTemplatesQuery } from '../../application/board-queries.js';
 import { GetIssueSyncQuery } from '../../application/issue-queries.js';
-import { GetToolchainsQuery, GetToolServersQuery } from '../../application/project-commands.js';
+import { GetServicesQuery, GetToolchainsQuery, GetToolServersQuery } from '../../application/project-commands.js';
 import { GetSchedulesQuery } from '../../application/schedule-queries.js';
 
 /** What the board shows besides cards: the agents and templates a card can get, and how many cards may run. */
@@ -35,6 +36,12 @@ export class BoardController {
   @Get('toolchains')
   toolchains(): Promise<ToolchainView[]> {
     return this.queries.execute(new GetToolchainsQuery());
+  }
+
+  /** Every file in `services/`, and why it cannot be used; never its admin login. */
+  @Get('services')
+  services(): Promise<ServiceView[]> {
+    return this.queries.execute(new GetServicesQuery());
   }
 
   @Get('templates')

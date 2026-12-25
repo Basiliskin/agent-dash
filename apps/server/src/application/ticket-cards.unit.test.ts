@@ -7,7 +7,7 @@ import { Catalogs } from './chain-policy.js';
 import { GetBoardHandler, GetCardHandler, GetCardQuery } from './card-queries.js';
 import { fakeApp, settle, type FakeApp } from './fakes.test.js';
 import { ApproveCardCommand, ApproveCardHandler, WorkKeeping } from './review-card.js';
-import { CardBackground, TaskBriefs } from './task-launcher.js';
+import { CardBackground, ProjectCatalogs, TaskBriefs } from './task-launcher.js';
 import { SPEC_FILE, TicketCards } from './ticket-cards.js';
 
 const HANDOFF = '## Done\nThe spec\n## Found\nB\n## Left\nC\n## Risks\nD';
@@ -185,7 +185,12 @@ describe(TaskBriefs.name, () => {
     app.agents.makesCards.add('investigator');
     const briefs = new TaskBriefs(
       new Catalogs(app.agents, app.templates),
-      new CardBackground(app.projectStore, app.attachmentFiles, app.store, app.toolchains),
+      new CardBackground(
+        app.projectStore,
+        app.attachmentFiles,
+        app.store,
+        new ProjectCatalogs(app.toolchains, app.services),
+      ),
       app.toolServers,
       app.ports,
     );
@@ -204,7 +209,12 @@ describe(TaskBriefs.name, () => {
     app.agents.findings.add('investigator');
     const briefs = new TaskBriefs(
       new Catalogs(app.agents, app.templates),
-      new CardBackground(app.projectStore, app.attachmentFiles, app.store, app.toolchains),
+      new CardBackground(
+        app.projectStore,
+        app.attachmentFiles,
+        app.store,
+        new ProjectCatalogs(app.toolchains, app.services),
+      ),
       app.toolServers,
       app.ports,
     );
@@ -245,7 +255,12 @@ describe(TaskBriefs.name, () => {
     app.projects.setReadyAtOnce(project.id, ['finding']);
     const briefs = new TaskBriefs(
       new Catalogs(app.agents, app.templates),
-      new CardBackground(app.projectStore, app.attachmentFiles, app.store, app.toolchains),
+      new CardBackground(
+        app.projectStore,
+        app.attachmentFiles,
+        app.store,
+        new ProjectCatalogs(app.toolchains, app.services),
+      ),
       app.toolServers,
       app.ports,
     );

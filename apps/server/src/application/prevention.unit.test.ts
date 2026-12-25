@@ -221,6 +221,7 @@ describe(Prevention.name, () => {
       toolServers: [],
       toolchains: [],
       buildPerTask: false,
+      services: [],
       readyAtOnce: [],
       review: { steps: [], strictness: 'normal' },
     };

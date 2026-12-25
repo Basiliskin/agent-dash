@@ -1,29 +1,30 @@
-# MySQL and Redis for the board's tasks, reachable from this Mac only. You start and stop them, never the board.
-# 1. Add a line MYSQL_ADMIN_PASSWORD='<a password you choose>' to the board's env file, ~/.config/agent-board/env.
-#    Keep the single quotes: without them Compose changes a password that has a $ in it, and the board does not.
+# The database servers that services/mysql.json and services/redis.json name, reachable from this Mac only.
+# You start and stop them; the board never does.
+# 1. Add a line AGENT_BOARD_MYSQL_ADMIN_PASSWORD=<a password you choose> to the board's env file,
+#    ~/.config/agent-board/env, using letters and digits only, then restart the board.
 #    MySQL takes it only on its first start, while its volume is empty.
-# 2. Run: docker compose --env-file ~/.config/agent-board/env -f services/compose.yml up -d
+# 2. From the board's folder, run: docker compose --env-file ~/.config/agent-board/env -f services/compose.yml up -d
 name: agent-board
 
 services:
   mysql:
     image: mysql:8.4
     restart: unless-stopped
-    environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ADMIN_PASSWORD:?add it to the env file, see the top of services/compose.yml}
     ports:
       - '127.0.0.1:3306:3306'
+    environment:
+      MYSQL_ROOT_PASSWORD: ${AGENT_BOARD_MYSQL_ADMIN_PASSWORD:?add it to the env file, see the top of services/compose.yml}
     volumes:
       - mysql-data:/var/lib/mysql
 
   redis:
     image: redis:7
     restart: unless-stopped
+    # Nothing is saved to disk: a task's keys are never needed after a restart.
+    command: ['redis-server', '--save', '', '--appendonly', 'no']
+    # 6380, so tasks never reach another Redis on the usual 6379.
     ports:
-      - '127.0.0.1:6379:6379'
-    volumes:
-      - redis-data:/data
+      - '127.0.0.1:6380:6379'
 
 volumes:
   mysql-data:
-  redis-data:

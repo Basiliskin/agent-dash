@@ -8,8 +8,9 @@ import {
   MIN_PASSPHRASE,
   projectParts,
   sameJson,
+  withServices,
 } from './backup.js';
-import { FILE, OLD_BOARD, RENTBOOK, SCRATCH, SEALED } from './backup-fixtures.test.js';
+import { FILE, OLD_BOARD, RENTBOOK, RENTBOOK_BEFORE_SERVICES, SCRATCH, SEALED } from './backup-fixtures.test.js';
 
 const ALL = { settings: true, projects: true, schedules: true, webhooks: true, secrets: true };
 const NONE = { settings: false, projects: false, schedules: false, webhooks: false, secrets: false };
@@ -70,14 +71,32 @@ describe('projectParts', () => {
       review: RENTBOOK.review,
       buildPerTask: true,
     };
-    expect(projectParts(fresh, RENTBOOK)).toEqual(['color', 'toolServers', 'toolchains']);
+    expect(projectParts(fresh, RENTBOOK)).toEqual(['color', 'toolServers', 'toolchains', 'services']);
     const all = {
       ...fresh,
       description: 'x',
       issues: { on: false, chain: 'build' },
       review: { steps: [], strictness: 'light' as const },
     };
-    expect(projectParts(all, RENTBOOK)).toEqual(['fields', 'color', 'issues', 'toolServers', 'toolchains', 'review']);
+    expect(projectParts(all, RENTBOOK)).toEqual([
+      'fields',
+      'color',
+      'issues',
+      'toolServers',
+      'toolchains',
+      'services',
+      'review',
+    ]);
+  });
+});
+
+describe('withServices', () => {
+  it('keeps the backup’s services, or this board’s when the backup is older than services', () => {
+    expect(withServices(SCRATCH, RENTBOOK).services).toEqual([]);
+    expect(withServices(RENTBOOK_BEFORE_SERVICES, { ...RENTBOOK, services: ['redis'] })).toEqual({
+      ...RENTBOOK,
+      services: ['redis'],
+    });
   });
 });
 

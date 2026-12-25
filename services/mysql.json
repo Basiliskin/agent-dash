@@ -1,0 +1,30 @@
+{
+  "description": "MySQL 8.4: a database and a user of its own for each task",
+  "host": "127.0.0.1",
+  "port": 3306,
+  "admin": { "variable": "AGENT_BOARD_MYSQL_ADMIN_PASSWORD", "as": "MYSQL_PWD" },
+  "create": [
+    "/opt/homebrew/opt/mysql-client@8.4/bin/mysql",
+    "--host={{host}}",
+    "--port={{port}}",
+    "--protocol=TCP",
+    "--user=root",
+    "--execute=CREATE DATABASE `{{task}}`; CREATE USER '{{task}}'@'%' IDENTIFIED BY '{{password}}'; GRANT ALL ON `{{task}}`.* TO '{{task}}'@'%'"
+  ],
+  "drop": [
+    "/opt/homebrew/opt/mysql-client@8.4/bin/mysql",
+    "--host={{host}}",
+    "--port={{port}}",
+    "--protocol=TCP",
+    "--user=root",
+    "--execute=DROP DATABASE IF EXISTS `{{task}}`; DROP USER IF EXISTS '{{task}}'@'%'"
+  ],
+  "env": {
+    "DB_CONNECTION": "mysql",
+    "DB_HOST": "{{host}}",
+    "DB_PORT": "{{port}}",
+    "DB_DATABASE": "{{task}}",
+    "DB_USERNAME": "{{task}}",
+    "DB_PASSWORD": "{{password}}"
+  }
+}

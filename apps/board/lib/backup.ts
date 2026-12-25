@@ -17,7 +17,11 @@ export interface BackupPart {
 /** The parts of a backup, in the order the page lists them. */
 export const BACKUP_PARTS: readonly BackupPart[] = [
   { key: 'settings', label: 'Auto and limits', hint: 'the Auto switch, the default limits and each agent’s' },
-  { key: 'projects', label: 'Projects', hint: 'colour, toolchains, tool servers, review steps and issue tracker' },
+  {
+    key: 'projects',
+    label: 'Projects',
+    hint: 'colour, toolchains, services, tool servers, review steps and issue tracker',
+  },
   { key: 'schedules', label: 'Schedules', hint: 'the files in schedules/' },
   { key: 'webhooks', label: 'Webhooks', hint: 'the files in webhooks/' },
   {
