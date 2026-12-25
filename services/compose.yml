@@ -1,7 +1,10 @@
-# The database servers that services/mysql.json and services/redis.json name. You start them; the board never does.
-# Both answer on this Mac only. Start them from the board's folder:
-#   docker compose --env-file ~/.config/agent-board/env -f services/compose.yml up -d
-name: agent-board-services
+# The database servers that services/mysql.json and services/redis.json name, reachable from this Mac only.
+# You start and stop them; the board never does.
+# 1. Add a line AGENT_BOARD_MYSQL_ADMIN_PASSWORD=<a password you choose> to the board's env file,
+#    ~/.config/agent-board/env, using letters and digits only, then restart the board.
+#    MySQL takes it only on its first start, while its volume is empty.
+# 2. From the board's folder, run: docker compose --env-file ~/.config/agent-board/env -f services/compose.yml up -d
+name: agent-board
 
 services:
   mysql:
@@ -10,7 +13,7 @@ services:
     ports:
       - '127.0.0.1:3306:3306'
     environment:
-      MYSQL_ROOT_PASSWORD: ${AGENT_BOARD_MYSQL_ADMIN_PASSWORD:?set it in the board's env file}
+      MYSQL_ROOT_PASSWORD: ${AGENT_BOARD_MYSQL_ADMIN_PASSWORD:?add it to the env file, see the top of services/compose.yml}
     volumes:
       - mysql-data:/var/lib/mysql
 
