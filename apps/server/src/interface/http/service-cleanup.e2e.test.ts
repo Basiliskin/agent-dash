@@ -70,14 +70,14 @@ describe('the cleanup of a task’s databases', () => {
     };
     const approved = await run();
     expect(readdirSync(databases)).toHaveLength(1);
-    await call('POST', `/cards/${approved}/approve`);
+    await call('POST', `/cards/${approved}/approve`, { withoutChanges: true });
     expect(readdirSync(databases)).toEqual([]);
     expect(await lines(approved)).toContain('Service files: dropped task_');
 
     const failing = await run();
     writeFileSync(join(databases, 'shop'), '');
     renameSync(databases, away);
-    expect(await call('POST', `/cards/${failing}/approve`)).toMatchObject({ column: 'done' });
+    expect(await call('POST', `/cards/${failing}/approve`, { withoutChanges: true })).toMatchObject({ column: 'done' });
     expect(await lines(failing)).toMatch(/Service files: could not drop task_\w+ on 127\.0\.0\.1:\d+: exit code \d+, /);
     renameSync(away, databases);
     expect(readdirSync(databases)).toHaveLength(2);
