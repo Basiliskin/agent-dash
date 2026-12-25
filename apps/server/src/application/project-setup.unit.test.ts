@@ -7,7 +7,7 @@ import { ProjectSetup } from './project-setup.js';
 import { ApproveCardCommand, ApproveCardHandler, WorkKeeping } from './review-card.js';
 
 const SETUP_NOTE =
-  '## Done\nA\n## Found\nB\n## Left\nC\n## Risks\nD\n## Project settings\n- Toolchains: rust\n- Review steps: reviewer\n- Strictness: strict';
+  '## Done\nA\n## Found\nB\n## Left\nC\n## Risks\nD\n## Project settings\n- Toolchains: rust\n- Services: mysql\n- Review steps: reviewer\n- Strictness: strict';
 
 const RULES = {
   isAgent: () => true,
@@ -29,11 +29,12 @@ async function setupCardInReview(app: FakeApp, resultText = SETUP_NOTE): Promise
   return cards.save(finishTask(running, { kind: 'succeeded', resultText }, cards.context(), RULES));
 }
 
-/** The app with a rust toolchain and the reviewer as a review agent. */
+/** The app with a rust toolchain, a mysql service and the reviewer as a review agent. */
 function setupApp(): FakeApp {
   const app = fakeApp();
   app.agents.reviews.add('reviewer');
   app.toolchains.files = [{ name: 'rust', problem: 'not read here' }];
+  app.services.files = [{ name: 'mysql', problem: 'not read here' }];
   return app;
 }
 
@@ -42,10 +43,15 @@ describe(ProjectSetup.name, () => {
     const app = setupApp();
     const card = await setupCardInReview(app);
     const changes = await app.setup.changes(card);
-    expect(changes.map((c) => c.event.type)).toEqual(['project.toolchains_set', 'project.review_set']);
+    expect(changes.map((c) => c.event.type)).toEqual([
+      'project.toolchains_set',
+      'project.services_set',
+      'project.review_set',
+    ]);
     app.setup.save(changes);
     expect(app.projectStore.get(card.projectId ?? '')).toMatchObject({
       toolchains: ['rust'],
+      services: ['mysql'],
       review: { steps: [{ agent: 'reviewer' }], strictness: 'strict' },
     });
   });
@@ -55,8 +61,12 @@ describe(ProjectSetup.name, () => {
     expect(await app.setup.changes(await setupCardInReview(app, SETUP_NOTE.split('\n## Project')[0]))).toEqual([]);
   });
 
-  it('offers every toolchain and every agent that reviews', async () => {
-    expect(await setupApp().setup.choices()).toEqual({ toolchains: ['rust'], reviewers: ['reviewer'] });
+  it('offers every toolchain and service, and every agent that reviews', async () => {
+    expect(await setupApp().setup.choices()).toEqual({
+      toolchains: ['rust'],
+      services: ['mysql'],
+      reviewers: ['reviewer'],
+    });
   });
 });
 
@@ -80,11 +90,12 @@ describe('approving a setup card', () => {
     };
     expect((await approve(app, card)).column).toBe('done');
     expect(app.store.events.at(-1)?.type).toBe('card.approved');
-    expect(app.projectStore.events.map((e) => e.type).slice(-2)).toEqual([
+    expect(app.projectStore.events.map((e) => e.type).slice(-3)).toEqual([
       'project.toolchains_set',
+      'project.services_set',
       'project.review_set',
     ]);
-    expect(columns).toEqual(['done', 'done']);
+    expect(columns).toEqual(['done', 'done', 'done']);
   });
 
   it('refuses settings the board does not have before publishing anything', async () => {
@@ -94,5 +105,13 @@ describe('approving a setup card', () => {
     await expect(approve(app, card)).rejects.toThrow('There is no toolchain file toolchains/rust.json');
     expect(app.publisher.published).toEqual([]);
     expect(app.store.get(card.id)?.column).toBe('needs_review');
+  });
+
+  it('refuses a service the board does not have before publishing anything', async () => {
+    const app = setupApp();
+    app.services.files = [];
+    const card = await setupCardInReview(app);
+    await expect(approve(app, card)).rejects.toThrow('There is no service file services/mysql.json');
+    expect(app.publisher.published).toEqual([]);
   });
 });

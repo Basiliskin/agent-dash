@@ -902,7 +902,7 @@ export function fakeApp(): FakeApp {
   const chains = new ChainPicker(agents, templates, projects);
   const newCards = new NewCards(cards, chains, folders, projects);
   const tickets = new TicketCards(cards, chains, attachments, scheduler);
-  const setup = new ProjectSetup(projects, cards, agents, toolchains);
+  const setup = new ProjectSetup(projects, cards, agents, new ProjectCatalogs(toolchains, services));
   const scheduleRunner = new ScheduleRunner(schedules, newCards, cards, scheduler);
   const issues = new FakeIssues();
   const jira = new FakeJira();

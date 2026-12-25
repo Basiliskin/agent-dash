@@ -91,6 +91,7 @@ function settingsLines(settings: ProjectSettingsProposal): string[] {
   return [
     'Approving sets the project’s settings:',
     `- Toolchains: ${list(settings.toolchains)}`,
+    ...(settings.services === undefined ? [] : [`- Services: ${list(settings.services)}`]),
     `- Review steps: ${list(settings.reviewSteps)}`,
     `- Strictness: ${settings.strictness ?? 'unchanged'}`,
   ];
