@@ -57,7 +57,8 @@ export function briefingOf(
   const problems = [...broken, ...told.filter((p) => p.source === undefined || !known.has(p.source))];
   const unread = new Set([...sourcesOf(broken), ...[...sourcesOf(told)].filter((source) => !read.has(source))]);
   const status = statusOf(sources, unread, problems);
-  return { ...base(routine.name, start, sources, madeAt), ...content, problems, status, ...cost };
+  const summary = status === 'failed' ? wentWrong(problems) : content.summary;
+  return { ...base(routine.name, start, sources, madeAt), ...content, summary, problems, status, ...cost };
 }
 
 /** The briefing of a run the server found cut off: it stopped while the briefing was being made. */
@@ -106,6 +107,20 @@ function statusOf(
 ): Briefing['status'] {
   if (sources.connected.every((source) => unread.has(source))) return 'failed';
   return problems.length > 0 ? 'partial' : 'complete';
+}
+
+/**
+ * The summary of a briefing whose agent answered but read nothing, in a line: each source's first problem. The agent's
+ * own summary may say all is well.
+ */
+function wentWrong(problems: readonly BriefingProblem[]): string {
+  const first = new Map<BriefingSource, string>();
+  for (const { source, what } of problems) {
+    if (source === undefined || first.has(source)) continue;
+    const name = SOURCE_NAMES[source];
+    first.set(source, what.includes(name) ? what : `${name} could not be read: ${what}`);
+  }
+  return [...first.values()].join(' ').replaceAll(/\s+/g, ' ');
 }
 
 function noSource(sources: SourceCheck): BriefingProblem {

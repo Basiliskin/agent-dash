@@ -3,7 +3,7 @@ import { rmSync } from 'node:fs';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
-import type { OnApplicationShutdown } from '@nestjs/common';
+import type { OnApplicationShutdown, OnModuleInit } from '@nestjs/common';
 import type { BriefingProblem } from '@agent-board/events';
 import { BriefingAgent, type BriefingAgentInput } from '../../application/routines/ports.js';
 import type { ToolServer } from '../../application/tool-server-ports.js';
@@ -44,9 +44,9 @@ interface Line {
  * Makes a briefing in one read-only `claude` session. It gets none of Claude Code's own tools, so no shell and no
  * files: only the board's `gh` tool (`gh-read-server.ts`) and the Jira tools it is handed, and its briefing is its
  * answer. It runs in an empty folder, with none of the user's settings, and is not saved. The files made for it, one
- * of which holds the Jira token, are deleted afterwards.
+ * of which holds the Jira token, are deleted afterwards, and any a crash left behind at the next start.
  */
-export class ClaudeBriefingAgent extends BriefingAgent implements OnApplicationShutdown {
+export class ClaudeBriefingAgent extends BriefingAgent implements OnModuleInit, OnApplicationShutdown {
   private readonly running = new Set<ChildProcess>();
   private stopping = false;
 
@@ -54,32 +54,54 @@ export class ClaudeBriefingAgent extends BriefingAgent implements OnApplicationS
     super();
   }
 
+  /** Before any briefing begins: those start once every module is ready. */
+  onModuleInit(): void {
+    this.deleteFiles();
+  }
+
   async run(input: BriefingAgentInput): Promise<BriefingSession> {
-    const servers = [
-      ...(input.github ? [ghReadServer(this.options.ghBin)] : []),
-      ...(input.jira === undefined ? [] : [input.jira]),
-    ];
     const folder = join(this.options.dir, input.briefingId);
-    const cwd = join(folder, 'work');
-    const files = { settings: join(folder, 'settings.json'), mcp: join(folder, 'mcp.json') };
-    await mkdir(cwd, { recursive: true, mode: 0o700 });
     try {
-      await writeFile(files.settings, JSON.stringify(briefingSettings(servers)));
-      await writeFile(files.mcp, mcpConfig(servers, { outputDir: cwd }), { mode: 0o600 });
-      const env = withoutPasswordHash(withoutSecrets(process.env, await this.options.secrets()));
-      const args = briefingArgs(input, files, this.options.maxTurns);
-      // Tool search would hide the tools behind a built-in tool the session does not get.
-      return await this.session(args, cwd, { ...env, ENABLE_TOOL_SEARCH: 'false' }, servers);
+      const session = await this.runIn(folder, input);
+      if (session !== undefined) return session;
+    } catch (error) {
+      // A shutdown deletes the folder while its files are being written, so a write may fail.
+      if (!this.stopping) throw error;
     } finally {
+      // Also after a shutdown, whose own delete may have come before the last file was written.
       await rm(folder, { recursive: true, force: true });
     }
+    // A server shutting down leaves the briefing to its next start, which records it as cut off.
+    return new Promise(() => undefined);
   }
 
   onApplicationShutdown(): void {
     this.stopping = true;
     for (const child of this.running) stopGroup(child.pid, 'SIGTERM');
-    // Their runs never settle, so their files, with the Jira token, are deleted here.
+    // The process may end before the runs delete their own files, one of which holds the Jira token.
+    this.deleteFiles();
+  }
+
+  private deleteFiles(): void {
     rmSync(this.options.dir, { recursive: true, force: true });
+  }
+
+  /** Runs the session with its files in `folder`; gives nothing when the server is shutting down. */
+  private async runIn(folder: string, input: BriefingAgentInput): Promise<BriefingSession | undefined> {
+    if (this.stopping) return undefined;
+    const servers = [
+      ...(input.github ? [ghReadServer(this.options.ghBin)] : []),
+      ...(input.jira === undefined ? [] : [input.jira]),
+    ];
+    const cwd = join(folder, 'work');
+    const files = { settings: join(folder, 'settings.json'), mcp: join(folder, 'mcp.json') };
+    await mkdir(cwd, { recursive: true, mode: 0o700 });
+    await writeFile(files.settings, JSON.stringify(briefingSettings(servers)));
+    await writeFile(files.mcp, mcpConfig(servers, { outputDir: cwd }), { mode: 0o600 });
+    const env = withoutPasswordHash(withoutSecrets(process.env, await this.options.secrets()));
+    const args = briefingArgs(input, files, this.options.maxTurns);
+    // Tool search would hide the tools behind a built-in tool the session does not get.
+    return this.session(args, cwd, { ...env, ENABLE_TOOL_SEARCH: 'false' }, servers);
   }
 
   private session(
@@ -87,9 +109,12 @@ export class ClaudeBriefingAgent extends BriefingAgent implements OnApplicationS
     cwd: string,
     env: NodeJS.ProcessEnv,
     servers: readonly ToolServer[],
-  ): Promise<BriefingSession> {
+  ): Promise<BriefingSession | undefined> {
     return new Promise((resolve) => {
-      if (this.stopping) return;
+      if (this.stopping) {
+        resolve(undefined);
+        return;
+      }
       const child = spawn(this.options.claudeBin, args, {
         cwd,
         env,
@@ -102,8 +127,7 @@ export class ClaudeBriefingAgent extends BriefingAgent implements OnApplicationS
         if (!this.running.delete(child)) return;
         clearTimeout(timer);
         endGroup(child.pid);
-        // A server shutting down leaves the briefing to its next start, which records it as cut off.
-        if (!this.stopping) resolve(session);
+        resolve(this.stopping ? undefined : session);
       };
       const timer = setTimeout(() => {
         settle({ kind: 'failed', reason: 'time_limit', message: 'it ran out of time' });

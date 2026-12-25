@@ -80,6 +80,33 @@ describe('briefingOf', () => {
     expect(briefingOf(routine, start, { sources: both, session }, 'T2').status).toBe('failed');
   });
 
+  it('says what went wrong as the summary of a Failed briefing, whatever the agent said', () => {
+    const summaryOf = (sources: SourceCheck, session: BriefingSession) => {
+      const { status, summary } = briefingOf(routine, start, { sources, session }, 'T2');
+      return { status, summary };
+    };
+    const summary = 'All clear, nothing waiting';
+    // The agent reports it: only each source's first error, on one line.
+    const failedSources = [
+      { source: 'github', what: 'HTTP 401\nbad credentials' },
+      { source: 'github', what: 'HTTP 403' },
+      { source: 'Slack', what: 'no such tool' },
+    ];
+    expect(summaryOf(justGitHub, answered({ summary, failedSources }))).toEqual({
+      status: 'failed',
+      summary: 'GitHub could not be read: HTTP 401 bad credentials',
+    });
+    // The source's tools never connected.
+    expect(summaryOf(justGitHub, answered({ summary }, [github]))).toEqual({
+      status: 'failed',
+      summary: 'GitHub is down',
+    });
+    // One source broken before the session, the other in it.
+    expect(summaryOf({ ...justGitHub, failed: [jira] }, answered({ summary }, [github])).summary).toBe(
+      'Jira is down GitHub is down',
+    );
+  });
+
   it('is Failed, with steps, when no source could be read at all', () => {
     const none = { connected: [], notConnected: [github, jira], failed: [] };
     expect(briefingOf(routine, start, { sources: none }, 'T2')).toMatchObject({

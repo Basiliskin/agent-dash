@@ -1,9 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { existsSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs';
+import { NestFactory } from '@nestjs/core';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ToolServer } from '../../application/tool-server-ports.js';
-import { briefingArgs, briefingSettings, ClaudeBriefingAgent } from './claude-briefing-agent.js';
+import {
+  briefingArgs,
+  briefingSettings,
+  ClaudeBriefingAgent,
+  type ClaudeBriefingAgentOptions,
+} from './claude-briefing-agent.js';
 
 const FAKE = join(import.meta.dirname, '../../test-support/fake-claude.mjs');
 const jira: ToolServer = {
@@ -13,7 +19,7 @@ const jira: ToolServer = {
 const onlyGitHub = { briefingId: 'b1', prompt: 'Brief me', model: 'sonnet', costLimitUsd: 1, github: true };
 const input = { ...onlyGitHub, jira };
 
-function agentWith(options: { claudeBin?: string; timeoutMs?: number } = {}) {
+function agentWith(options: Partial<ClaudeBriefingAgentOptions> = {}) {
   const dir = join(mkdtempSync(join(tmpdir(), 'briefing-')), 'briefings');
   const secrets = () => Promise.resolve(new Set(['FAKE_SECRET_TOKEN']));
   const rest = { ghBin: 'my-gh', dir, maxTurns: 60, timeoutMs: 10_000, secrets };
@@ -106,5 +112,52 @@ describe(ClaudeBriefingAgent.name, () => {
     run();
     await new Promise((resolve) => setTimeout(resolve, 200));
     expect(settled).toBe(false);
+  });
+
+  it('leaves no file of a run that was still writing them at shutdown', async () => {
+    // Stopped at once, and at the last step before the session starts, when the token is already written.
+    const { agent, dir } = agentWith();
+    void agent.run(input);
+    agent.onApplicationShutdown();
+    const stopped = { settled: false, wrote: false };
+    const late = agentWith({
+      secrets: () => {
+        stopped.wrote = existsSync(join(late.dir, 'b1/mcp.json'));
+        late.agent.onApplicationShutdown();
+        // As a write that was under way when the shutdown deleted the folder.
+        mkdirSync(join(late.dir, 'b1'), { recursive: true });
+        writeFileSync(join(late.dir, 'b1/mcp.json'), 'TOKEN');
+        return Promise.resolve(new Set<string>());
+      },
+    });
+    void late.agent.run(input).finally(() => (stopped.settled = true));
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    expect(existsSync(join(dir, 'b1'))).toBe(false);
+    expect(existsSync(join(late.dir, 'b1'))).toBe(false);
+    expect(stopped).toEqual({ settled: false, wrote: true });
+  });
+
+  it('still reports files it cannot write while the server runs', async () => {
+    const { agent, dir } = agentWith();
+    writeFileSync(dir, 'a file where the folder goes');
+    await expect(agent.run(input)).rejects.toThrow();
+  });
+
+  it('deletes at start what a crash left behind, before any briefing begins', async () => {
+    const { agent, dir } = agentWith();
+    mkdirSync(join(dir, 'crashed'), { recursive: true });
+    writeFileSync(join(dir, 'crashed/mcp.json'), 'TOKEN');
+    const providers = [{ provide: ClaudeBriefingAgent, useFactory: () => agent }];
+    let leftAtBootstrap: boolean | undefined;
+    const timer = { onApplicationBootstrap: () => (leftAtBootstrap = existsSync(join(dir, 'crashed'))) };
+    const module = {
+      module: class {
+        readonly name = 'test';
+      },
+      providers: [{ provide: 'timer', useFactory: () => timer }, ...providers],
+    };
+    const app = await NestFactory.createApplicationContext(module, { logger: false });
+    expect(leftAtBootstrap).toBe(false);
+    await app.close();
   });
 });
