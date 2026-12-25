@@ -9,6 +9,7 @@ import type {
   BacklogCardKind,
   BranchesDeletedView,
   BranchUpdateView,
+  Briefing,
   CapacityView,
   CardDetailView,
   CardSummaryView,
@@ -28,6 +29,7 @@ import type {
   ProjectBranchesView,
   ProjectView,
   PullRequestView,
+  RoutineView,
   ScheduleView,
   ServiceView,
   WebhookView,
@@ -125,6 +127,14 @@ interface ServerApi {
   schedules(): Promise<ScheduleView[]>;
   issues(): Promise<IssueSyncView[]>;
   webhooks(): Promise<WebhookView[]>;
+  /** Every routine with its briefings, newest first. */
+  routines(): Promise<RoutineView[]>;
+  /** Run now: starts making a briefing, and answers at once. */
+  runRoutine(name: string): Promise<RoutineView[]>;
+  /** Opens a briefing: marks it Read and answers with all of it. */
+  openBriefing(id: string): Promise<Briefing>;
+  /** Marks every briefing Read. */
+  readAllBriefings(): Promise<RoutineView[]>;
   lessons(): Promise<LessonView[]>;
   lessonAction(id: string, action: 'accept' | 'discard' | 'redraft'): Promise<LessonView>;
   projects(): Promise<ProjectView[]>;
@@ -265,6 +275,10 @@ export const serverApi: ServerApi = {
   schedules: () => call('/schedules'),
   issues: () => call('/issues'),
   webhooks: () => call('/webhooks'),
+  routines: () => call('/routines'),
+  runRoutine: (name) => call(`/routines/${encodeURIComponent(name)}/run`, { method: 'POST' }),
+  openBriefing: (id) => call(`/briefings/${encodeURIComponent(id)}/read`, { method: 'POST' }),
+  readAllBriefings: () => call('/briefings/read', { method: 'POST' }),
   lessons: () => call('/lessons'),
   lessonAction: (id, action) => call(`/lessons/${id}/${action}`, { method: 'POST' }),
   projects: () => call('/projects'),

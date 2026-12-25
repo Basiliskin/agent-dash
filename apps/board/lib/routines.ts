@@ -1,0 +1,94 @@
+import type {
+  Briefing,
+  BriefingAction,
+  BriefingItem,
+  BriefingProblem,
+  BriefingStatus,
+  BriefingSummaryView,
+  RoutineView,
+} from '@agent-board/events';
+import { money } from './board';
+import { cronWords } from './cron-words';
+import { formatRunTime } from './schedules';
+
+/** Whether the routine's newest briefing is Unread and has a Needs you item or is Failed; older ones never count. */
+function wantsReading({ briefings }: RoutineView): boolean {
+  const newest = briefings[0];
+  if (newest === undefined || newest.readAt !== undefined) return false;
+  return newest.needsYou > 0 || newest.status === 'failed';
+}
+
+/** The sidebar's badge on Routines: how many, and what they are in words; none when nothing wants reading. */
+export function routinesBadge(routines: readonly RoutineView[]): { count: number; title: string } | undefined {
+  const count = routines.filter(wantsReading).length;
+  if (count === 0) return undefined;
+  return { count, title: count === 1 ? '1 briefing to read' : `${String(count)} briefings to read` };
+}
+
+/** Whether Mark all read has anything to mark. */
+export function hasUnread(routines: readonly RoutineView[]): boolean {
+  return routines.some((r) => r.briefings.some((b) => b.readAt === undefined));
+}
+
+/** When a routine makes a briefing: its schedule in words, and its next time; nothing for a file that cannot be used. */
+export function routineTimes({ settings, nextRun }: RoutineView): { when: string; next?: string } | undefined {
+  if (settings === undefined) return undefined;
+  const when = cronWords(settings.cron) ?? settings.cron;
+  return { when, ...(nextRun === undefined ? {} : { next: formatRunTime(nextRun) }) };
+}
+
+/** How many briefings a routine lists before Show all. */
+const LISTED = 7;
+
+/** The briefings a routine lists, newest first, and how many more Show all brings. */
+export function listedBriefings(
+  briefings: readonly BriefingSummaryView[],
+  all: boolean,
+): { shown: readonly BriefingSummaryView[]; more: number } {
+  const shown = all ? briefings : briefings.slice(0, LISTED);
+  return { shown, more: briefings.length - shown.length };
+}
+
+interface Chip {
+  readonly label: string;
+  readonly tone: 'bad' | 'warn' | 'plan';
+}
+
+const STATUS_CHIPS: Readonly<Record<BriefingStatus, readonly Chip[]>> = {
+  complete: [],
+  partial: [{ label: 'Partial', tone: 'warn' }],
+  failed: [{ label: 'Failed', tone: 'bad' }],
+};
+
+/** What stands out about a briefing: Failed or Partial, then how many items need the user. */
+export function briefingChips(status: BriefingStatus, needsYou: number): readonly Chip[] {
+  const chips = STATUS_CHIPS[status];
+  return needsYou === 0 ? chips : [...chips, { label: `Needs you: ${String(needsYou)}`, tone: 'plan' }];
+}
+
+/** When a briefing was made, whether by Run now, and what it cost when its session said. */
+export function briefingFacts({ madeAt, dueAt, costUsd }: Pick<Briefing, 'madeAt' | 'dueAt' | 'costUsd'>): string {
+  const how = dueAt === undefined ? ['Run now'] : [];
+  return [formatRunTime(madeAt), ...how, ...(costUsd === undefined ? [] : [money(costUsd)])].join(' · ');
+}
+
+/** The groups that hold something, Needs you first. */
+export function itemGroups(briefing: Briefing): { title: string; items: readonly BriefingItem[] }[] {
+  return [
+    { title: 'Needs you', items: briefing.needsYou },
+    { title: 'FYI', items: briefing.fyi },
+    { title: 'All clear', items: briefing.allClear },
+  ].filter((group) => group.items.length > 0);
+}
+
+/** The item a suggested action is about, when the briefing lists it. */
+export function actionItem(briefing: Briefing, action: BriefingAction): BriefingItem | undefined {
+  return [...briefing.needsYou, ...briefing.fyi, ...briefing.allClear].find((item) => item.key === action.key);
+}
+
+/** What went wrong, each with its fix steps; `what` is left out where the summary on top already says it. */
+export function wentWrong({ problems, summary }: Briefing): { what?: string; steps: readonly string[] }[] {
+  return problems
+    .map(({ what, steps }: BriefingProblem) => (what === summary ? { steps } : { what, steps }))
+    .filter((problem) => 'what' in problem || problem.steps.length > 0);
+}
