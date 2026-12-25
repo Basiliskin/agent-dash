@@ -150,6 +150,11 @@ export class ChainPolicy {
     return this.places.commits(card, task);
   }
 
+  /** Whether approving the card would publish an empty branch, since its agents committed nothing. */
+  madeNoChanges(card: Card): Promise<boolean> {
+    return this.places.madeNoChanges(card);
+  }
+
   /**
    * Removes the worktree of every task that ran; their branches, and a general card's folder, stay. Then, in the
    * background, deletes the project's builds those worktrees left in a shared build folder.

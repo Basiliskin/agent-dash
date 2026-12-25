@@ -244,6 +244,23 @@ describe(GetCardHandler.name, () => {
     expect(view).toMatchObject({ review: { reason: 'chain_finished', rejectsTo: 'builder' }, costUsd: 0.4 });
   });
 
+  it('says on the tile and the page that a card’s agents committed nothing', async () => {
+    const { cards, store, log, policy, folders, reads, watch, workspaces } = appWithCard();
+    const card = finishedChain();
+    const at = { id: 'e', at: 'T', cardId: card.id, actor: { kind: 'server' } } as const;
+    const reason = { kind: 'chain_finished', lastTaskId: 't' } as const;
+    store.save({
+      card,
+      events: [{ ...at, type: 'card.review_requested', from: 'running', to: 'needs_review', reason }],
+    });
+    workspaces.branchCommits = [];
+    const expected = { noChanges: true, summary: expect.stringContaining('builder committed nothing') as unknown };
+    const view = await new GetCardHandler(cards, log, policy, folders).execute(new GetCardQuery(card.id));
+    expect(view.review).toMatchObject(expected);
+    const board = await new GetBoardHandler(reads, watch, log, policy).execute();
+    expect(board.find((t) => t.id === card.id)?.review).toMatchObject(expected);
+  });
+
   it('does not find a card deleted for good, nor its trace', async () => {
     const { cards, store, log, policy, folders, card } = appWithCard();
     store.save({ card: { ...card, away: { kind: 'deleted', at: 'T' } }, events: [] });

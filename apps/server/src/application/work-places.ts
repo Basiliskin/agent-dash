@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { Card, Task, Workspace } from '../domain/card.js';
 import { baseBranch } from '../domain/chain.js';
+import { taskThatMustChange } from '../domain/no-changes.js';
 import { branchOf, type WorkedTask } from '../domain/review.js';
 import { BuildFolderCleanup } from './build-folder-cleanup.js';
 import { WorkFolders, Workspaces } from './ports.js';
@@ -81,6 +82,19 @@ export class WorkPlaces {
       worktreePath: task.worktreePath,
       ...(base === undefined ? {} : { base }),
     });
+  }
+
+  /**
+   * Whether approving the card would publish an empty branch: its agents committed nothing beyond the default branch.
+   * False when git cannot tell, as when the worktree is gone, so such a card can still be approved.
+   */
+  async madeNoChanges(card: Card): Promise<boolean> {
+    const task = taskThatMustChange(card);
+    if (task === undefined || card.work.kind !== 'repo') return false;
+    return this.workspaces.commits({ repoPath: card.work.repoPath, worktreePath: task.worktreePath }).then(
+      (commits) => commits.length === 0,
+      () => false,
+    );
   }
 
   /**

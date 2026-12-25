@@ -182,6 +182,14 @@ describe('a card’s look', () => {
     expect(cardTone(tile('x', 'backlog'))).toBeUndefined();
   });
 
+  it('says a card made no changes, but blocking findings first', () => {
+    const empty = tile('x', 'needs_review', { review: { ...review('chain_finished'), noChanges: true } });
+    expect(cardBadges(empty)).toEqual([{ text: 'No changes made', tone: 'warn' }]);
+    expect(cardTone(empty)).toBe('warn');
+    expect(cardAction(empty)).toEqual({ kind: 'none' });
+    expect(reviewLabel({ ...review('blocking_findings'), noChanges: true })).toBe('Blocking findings');
+  });
+
   it('shows why it waits, its flag, the queue, where it came from and its kind of work', () => {
     const full = tile('x', 'ready', {
       queuePlace: 2,

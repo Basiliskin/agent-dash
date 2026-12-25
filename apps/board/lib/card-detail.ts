@@ -93,7 +93,7 @@ export function lessonLabel(card: CardDetailView): string | undefined {
 }
 
 /** Approving applies a proposal, or publishes: a repo card's branch becomes a draft pull request. */
-function approveLabels(card: Pick<CardDetailView, 'proposal' | 'work' | 'pullRequestUrl'>): {
+function approveLabels(card: Pick<CardDetailView, 'proposal' | 'work' | 'pullRequestUrl' | 'review'>): {
   approveLabel: string;
   approvingLabel: string;
   approvedToast: string;
@@ -103,6 +103,13 @@ function approveLabels(card: Pick<CardDetailView, 'proposal' | 'work' | 'pullReq
       approveLabel: 'Approve plan edits',
       approvingLabel: 'Applying plan edits…',
       approvedToast: 'Plan edits applied',
+    };
+  }
+  if (card.review?.noChanges) {
+    return {
+      approveLabel: 'Finish without changes',
+      approvingLabel: 'Finishing…',
+      approvedToast: 'Finished without changes',
     };
   }
   // Reopened to resolve conflicts: approving pushes to the pull request it opened before.

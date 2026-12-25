@@ -144,11 +144,14 @@ function listed(heading: string, items: readonly string[]): string[] {
  * refuses anything that runs the agent again, so only approving is left.
  */
 export function actions(card: Pick<CardDetailView, 'costUsd' | 'costLimitUsd'>, review: CardReviewView): string[] {
-  const all = ACTIONS[review.reason](review);
+  const all = review.noChanges ? NO_CHANGES : ACTIONS[review.reason](review);
   if (card.costUsd < card.costLimitUsd) return all;
-  const left = all.filter((a) => a.startsWith('approve') || a.startsWith('stop_at_checkpoint'));
+  const left = all.filter((a) => /^(approve|stop_at_checkpoint|finish)/.test(a));
   return [...left, 'nothing that runs the agent again: the card is over its cost limit, raise it on the board'];
 }
+
+/** A card whose agents committed nothing: the server refuses a plain approve, and only the board can finish it. */
+const NO_CHANGES = ['send_back', 'finish it without changes, on the board only'];
 
 const ACTIONS: Record<CardReviewView['reason'], (review: CardReviewView) => string[]> = {
   chain_finished: () => ['approve', 'send_back'],

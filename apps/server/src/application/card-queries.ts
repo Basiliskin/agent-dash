@@ -9,6 +9,7 @@ import { CardAccess } from './card-access.js';
 import { ChainPolicy } from './chain-policy.js';
 import { cardTrace } from './card-trace.js';
 import { reviewOf, toDetailView, toTileView } from './card-views.js';
+import { withNoChanges } from './no-changes-view.js';
 import { preventionOf } from './prevention-views.js';
 import { ticketsOf, waitsOn } from './ticket-views.js';
 import { CardStore, SessionLog, WorkFolders } from './ports.js';
@@ -50,32 +51,41 @@ export class GetBoardHandler implements IQueryHandler<GetBoardQuery, CardTileVie
     const queue = readyQueue(cards).map((c) => c.id);
     const byId = new Map(all.map((c) => [c.id, c]));
     const held = waitingForProject(cards, this.limits.projects);
-    return cards.map((card) =>
-      this.tile(
-        card,
-        canChangeFiles,
-        { place: queue.indexOf(card.id) + 1, held: held.has(card.id) },
-        waitsOn(card, byId),
+    return Promise.all(
+      cards.map(async (card) =>
+        this.tile(
+          card,
+          canChangeFiles,
+          {
+            place: queue.indexOf(card.id) + 1,
+            held: held.has(card.id),
+            noChanges: await this.chain.madeNoChanges(card),
+          },
+          waitsOn(card, byId),
+        ),
       ),
     );
   }
 
   protected async tiles(cards: readonly Card[]): Promise<CardTileView[]> {
     const canChangeFiles = await this.chain.canChangeFiles();
-    return cards.map((card) => this.tile(card, canChangeFiles, { place: 0, held: false }, []));
+    return cards.map((card) => this.tile(card, canChangeFiles, { place: 0, held: false, noChanges: false }, []));
   }
 
-  /** `queue` is the card's place in the Ready queue, 0 when it is not there, and whether its project's limit holds it. */
+  /**
+   * `state` is the card's place in the Ready queue, 0 when it is not there, whether its project's limit holds it, and
+   * whether its agents committed nothing.
+   */
   private tile(
     card: Card,
     canChangeFiles: (agent: string) => boolean,
-    queue: { readonly place: number; readonly held: boolean },
+    state: { readonly place: number; readonly held: boolean; readonly noChanges: boolean },
     waits: readonly string[],
   ): CardTileView {
-    const queuePlace = queue.place;
-    return toTileView(card, {
+    const queuePlace = state.place;
+    const tile = toTileView(card, {
       ...(queuePlace > 0 ? { queuePlace } : {}),
-      ...(queue.held ? { projectFull: true } : {}),
+      ...(state.held ? { projectFull: true } : {}),
       ...(waits.length > 0 ? { waitsOn: [...waits] } : {}),
       history: this.store.history(card.id),
       costUsd: cardSpendUsd(this.log.resultsForCard(card.id)),
@@ -84,6 +94,7 @@ export class GetBoardHandler implements IQueryHandler<GetBoardQuery, CardTileVie
       canChangeFiles,
       glance: this.watch.glance(card),
     });
+    return state.noChanges && tile.review ? { ...tile, review: withNoChanges(card, tile.review) } : tile;
   }
 }
 
@@ -119,7 +130,8 @@ export class GetCardHandler implements IQueryHandler<GetCardQuery, CardDetailVie
     const canChangeFiles = await this.chain.canChangeFiles();
     const card = this.cards.shown(query.cardId);
     const to = rejectsTo(card, canChangeFiles);
-    const review = reviewOf(card, this.cards.history(card.id), to, canChangeFiles);
+    const waits = reviewOf(card, this.cards.history(card.id), to, canChangeFiles);
+    const review = waits && (await this.chain.madeNoChanges(card)) ? withNoChanges(card, waits) : waits;
     const detail = toDetailView(card, this.log.listForCard(card.id), {
       costUsd: cardSpendUsd(this.log.resultsForCard(card.id)),
       costLimitUsd: this.chain.costLimitUsd(card),

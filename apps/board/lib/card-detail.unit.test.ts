@@ -145,6 +145,15 @@ describe('reviewActions', () => {
     });
   });
 
+  it('finishes a card that made no changes, rather than opening a pull request', () => {
+    const review = { reason: 'chain_finished', summary: 's', noChanges: true } as const;
+    expect(reviewActions({ ...inReview('done'), review })).toMatchObject({
+      canApprove: true,
+      approveLabel: 'Finish without changes',
+      approvedToast: 'Finished without changes',
+    });
+  });
+
   it('says the work goes to the pull request the card opened before, once reopened for conflicts', () => {
     expect(reviewActions({ ...inReview('done'), pullRequestUrl: 'https://github.com/o/r/pull/1' })).toMatchObject({
       approveLabel: 'Approve & update PR',

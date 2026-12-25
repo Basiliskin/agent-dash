@@ -241,7 +241,7 @@ export class FakeWorkspaces extends Workspaces {
     return Promise.resolve(this.merged);
   }
   /** What `commits` answers, and the bases it was asked about. */
-  branchCommits: string[] = [];
+  branchCommits: string[] = ['abc1 Work'];
   readonly commitBases: (string | undefined)[] = [];
   failCommits = false;
   commits(input: { base?: string }): Promise<string[]> {

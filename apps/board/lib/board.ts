@@ -150,9 +150,14 @@ const REVIEW_LABELS: Record<CardReviewView['reason'], string> = {
   review_notes: 'Review notes',
 };
 
+/** Whether the card's label says its agents committed nothing; blocking findings still come first. */
+function showsNoChanges(review: CardReviewView): boolean {
+  return review.noChanges === true && review.reason !== 'blocking_findings';
+}
+
 /** The coloured label on a card that waits for review. */
 export function reviewLabel(review: CardReviewView): string {
-  return REVIEW_LABELS[review.reason];
+  return showsNoChanges(review) ? 'No changes made' : REVIEW_LABELS[review.reason];
 }
 
 export type Tone = 'ok' | 'bad' | 'plan' | 'warn' | 'info' | 'quiet';
@@ -173,9 +178,13 @@ const REVIEW_TONES: Record<CardReviewView['reason'], Tone> = {
   review_notes: 'warn',
 };
 
+function reviewTone(review: CardReviewView): Tone {
+  return showsNoChanges(review) ? 'warn' : REVIEW_TONES[review.reason];
+}
+
 /** The card's tone: what colours its top edge. Only cards that want attention have one. */
 export function cardTone(card: Pick<CardTileView, 'review' | 'flag'>): Tone | undefined {
-  if (card.review) return REVIEW_TONES[card.review.reason];
+  if (card.review) return reviewTone(card.review);
   return card.flag === undefined ? undefined : 'warn';
 }
 
@@ -186,7 +195,7 @@ export function canMerge(card: Pick<CardTileView, 'column' | 'pullRequestUrl' | 
 
 /** Why the card waits for review, or that the user discarded it. */
 function outcomeBadges(card: CardTileView): Badge[] {
-  if (card.review) return [{ text: reviewLabel(card.review), tone: REVIEW_TONES[card.review.reason] }];
+  if (card.review) return [{ text: reviewLabel(card.review), tone: reviewTone(card.review) }];
   return wasDiscarded(card) ? [{ text: 'Discarded', tone: 'quiet' }] : [];
 }
 
@@ -260,15 +269,21 @@ export type CardAction =
     }
   | { kind: 'none' };
 
+/** The stop a quick action can answer: none at a checkpoint or on a card that made no changes. */
+function quickReason(review: CardReviewView | undefined): CardReviewView['reason'] | undefined {
+  return review?.checkpoint !== undefined || review?.noChanges ? undefined : review?.reason;
+}
+
 /**
  * A card's quick action: Move to Ready in Backlog, Approve when the work can be approved, Kill when it looks stuck,
  * Merge PR once it is Done with a pull request still open.
- * Sending a card back needs a comment, and a checkpoint needs a note, so those live in the card's panel.
+ * Sending a card back needs a comment, a checkpoint needs a note, and a card that made no changes needs a look first,
+ * so those live in the card's panel.
  */
 export function cardAction(card: CardTileView): CardAction {
   if (card.column === 'backlog')
     return { kind: 'ready', label: 'Move to Ready', busyLabel: 'Moving…', toast: 'Moved to Ready' };
-  const reason = card.review?.checkpoint ? 'checkpoint' : card.review?.reason;
+  const reason = quickReason(card.review);
   if (reason === 'chain_finished')
     return { kind: 'approve', label: 'Approve', busyLabel: 'Approving…', toast: 'Approved' };
   if (reason === 'plan_edit')

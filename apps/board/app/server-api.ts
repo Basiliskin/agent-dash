@@ -86,6 +86,8 @@ interface ServerApi {
   moveToReady(id: string): Promise<CardSummaryView>;
   /** A note is needed at a checkpoint, where it says what the user decided; files can go with it there. */
   approve(id: string, note?: string, attachments?: readonly AttachmentBody[]): Promise<CardSummaryView>;
+  /** Finishes a repo card whose agents committed nothing, which a plain approve refuses. */
+  finishWithoutChanges(id: string): Promise<CardSummaryView>;
   stopAtCheckpoint(id: string, note: string, attachments?: readonly AttachmentBody[]): Promise<CardSummaryView>;
   pause(id: string): Promise<CardSummaryView>;
   resume(id: string): Promise<CardSummaryView>;
@@ -244,6 +246,8 @@ export const serverApi: ServerApi = {
       method: 'POST',
       ...(note === undefined ? {} : { body: JSON.stringify({ note, attachments }) }),
     }),
+  finishWithoutChanges: (id) =>
+    call(`/cards/${id}/approve`, { method: 'POST', body: JSON.stringify({ withoutChanges: true }) }),
   stopAtCheckpoint: (id, note, attachments = []) =>
     call(`/cards/${id}/stop`, { method: 'POST', body: JSON.stringify({ note, attachments }) }),
   pause: (id) => call(`/cards/${id}/pause`, { method: 'POST' }),

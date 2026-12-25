@@ -265,7 +265,7 @@ function failedSummary(task: Task | undefined): string {
 }
 
 /** The first line with text in it. */
-function firstLine(text: string): string {
+export function firstLine(text: string): string {
   return (
     text
       .split('\n')

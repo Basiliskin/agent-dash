@@ -6,6 +6,8 @@ export type ReplyCall =
   | { readonly kind: 'answer'; readonly answers: readonly string[] }
   /** At a checkpoint the note passes it; elsewhere approving takes no words. */
   | { readonly kind: 'approve'; readonly note?: string }
+  /** The card's agents committed nothing, and the user finishes it as it is. */
+  | { readonly kind: 'finish_without_changes' }
   | { readonly kind: 'stop'; readonly note: string }
   | { readonly kind: 'send_back'; readonly comment: string };
 
@@ -66,6 +68,16 @@ const BOARD_REPLIES: Record<Exclude<CardReviewView['reason'], 'questions'>, read
   ],
 };
 
+/** Takes the place of every approval on a card that made no changes, after the send-backs, so it is a last choice. */
+const FINISH_WITHOUT_CHANGES: Reply = {
+  text: 'Nothing needs to change: move it to Done',
+  tag: 'Finish without changes',
+  from: 'board',
+  recommended: false,
+  call: { kind: 'finish_without_changes' },
+  toast: 'Finished without changes',
+};
+
 /**
  * The whole replies a card waiting on the user can be sent with one click: the agent's first, then the board's
  * for this kind of stop, without repeats. Replies the server would refuse are left out: sending back or answering
@@ -83,7 +95,10 @@ export function suggestedReplies(card: ReplyCard): Reply[] {
           ...BOARD_REPLIES[review.reason].map((r) => noteReply(card, review, r, 'board')),
         ];
   const { over } = costRoom(card);
-  const allowed = replies.filter(
+  const fitting = review.noChanges
+    ? [...replies.filter((r) => r.call.kind !== 'approve'), FINISH_WITHOUT_CHANGES]
+    : replies;
+  const allowed = fitting.filter(
     (r) => r.tag !== '' && !(over && (r.call.kind === 'send_back' || r.call.kind === 'answer')),
   );
   // Two replies that send the same thing are one: an approval without words, say, however it is worded.

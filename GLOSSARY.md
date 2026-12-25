@@ -249,6 +249,10 @@ _Avoid_: New task, restart (a restart starts the card again), rerun (that is a r
 The user's approve-or-reject decision on a finished card, or on a plan edit.
 _Avoid_: Approval, sign-off, check (and do not confuse with the work of the reviewer agent)
 
+**Finish without changes**:
+The user moving a repo card whose agents committed nothing to Done, with no pull request. A plain approve of such a card is refused, so nobody takes a card that only waited for finished work.
+_Avoid_: Empty approve, skip
+
 **Update from main**:
 Bringing a Done card's open pull request up to date with the branch it merges into. A clean merge is pushed; conflicts reopen the card with a task that resolves them.
 _Avoid_: Rebase, sync, refresh

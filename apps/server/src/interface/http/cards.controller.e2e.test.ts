@@ -224,10 +224,12 @@ describe(CardsController.name, () => {
     expect((await send('GET', `/cards/${card.id}/pull-request`)).status).toBe(502);
   });
 
-  it('approves a card whose branch has no commits straight to Done, with no pull request', async () => {
+  it('refuses to approve a card whose branch has no commits, then finishes it without changes', async () => {
     // The origin from the test above is still there.
     const card = await cardInReview();
-    expect((await send('POST', `/cards/${card.id}/approve`)).status).toBe(200);
+    expect((await getCard(card.id)).review?.noChanges).toBe(true);
+    expect((await send('POST', `/cards/${card.id}/approve`)).status).toBe(409);
+    expect((await send('POST', `/cards/${card.id}/approve`, { withoutChanges: true })).status).toBe(200);
     const detail = await getCard(card.id);
     expect(detail.column).toBe('done');
     expect(detail).not.toHaveProperty('pullRequestUrl');
@@ -383,7 +385,7 @@ describe('archiving and deleting Done cards', () => {
   it('archives a Done card off the Board, restores it, and deletes it for good', async () => {
     const card = await cardInReview();
     expect((await send('POST', `/cards/${card.id}/archive`)).status).toBe(409);
-    expect((await send('POST', `/cards/${card.id}/approve`)).status).toBe(200);
+    expect((await send('POST', `/cards/${card.id}/approve`, { withoutChanges: true })).status).toBe(200);
     const onBoard = async () => ((await (await send('GET', '/cards')).json()) as CardTileView[]).map((c) => c.id);
     const archived = async () => (await (await send('GET', '/cards/archived')).json()) as CardTileView[];
 

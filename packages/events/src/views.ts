@@ -129,6 +129,8 @@ export interface CardReviewView {
   notes?: ReviewNotesView;
   /** The project settings a setup card's last task proposed: approving applies them to the card's project. */
   settings?: ProjectSettingsProposal;
+  /** The repo card's agents committed nothing, so approving it opens no pull request: it finishes without changes. */
+  noChanges?: true;
 }
 
 /** The notes a review step at Strict stopped the card with. */
