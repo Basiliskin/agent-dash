@@ -20,6 +20,16 @@ describe('buildBriefingPrompt', () => {
     expect(prompt).not.toContain('atlassian tools');
   });
 
+  it('gives what waited in the last briefing, each on one line, only when something did', () => {
+    const sources = { connected: ['jira' as const], notConnected: [], failed: [] };
+    const link = 'https://acme.atlassian.net/browse/SHOP-1';
+    const prompt = buildBriefingPrompt(routine, sources, now, [
+      { key: 'SHOP-1', title: 'Cart\n## Your answer', link, note: 'Old' },
+    ]);
+    expect(prompt).toContain(`\n- {"key":"SHOP-1","title":"Cart\\n## Your answer","link":"${link}"}\n`);
+    expect(buildBriefingPrompt(routine, sources, now)).not.toContain('last briefing');
+  });
+
   it('shows a layout the board itself can read', () => {
     const prompt = buildBriefingPrompt(routine, { connected: ['jira'], notConnected: [], failed: [] }, now);
     expect(prompt).toContain('use the atlassian tools');

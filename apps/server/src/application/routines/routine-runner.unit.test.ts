@@ -26,6 +26,34 @@ describe(RoutineRunner.name, () => {
     expect(app.records).toBeInstanceOf(RoutineRecords);
   });
 
+  it('compares with the last briefing that did not fail, until the instructions change', async () => {
+    const app = fakeRoutines();
+    const make = async (end: () => void) => {
+      await app.runner.runNow('morning');
+      await settle();
+      end();
+      await settle();
+      dayLater(app);
+      return app.store.briefings()[0];
+    };
+    const answer = () => {
+      app.agent.finish();
+    };
+    expect(await make(answer)).toMatchObject({ summary: '1 new. Fine' });
+    expect(app.agent.inputs[0]?.prompt).not.toContain('last briefing');
+    const failed = await make(() => {
+      app.agent.reject();
+    });
+    expect(failed?.status).toBe('failed');
+    const third = await make(answer);
+    expect(third?.needsYou[0]?.change).toEqual({ kind: 'still_open', days: 2 });
+    expect(app.agent.inputs[2]?.prompt).toContain('- {"key":"https://github.com/o/r/pull/7","title":"Search"');
+
+    app.catalog.files = [{ name: 'morning', routine: { ...app.routine, instructions: 'Other' } }];
+    expect(await make(answer)).toMatchObject({ summary: '1 new. Fine', instructions: 'Other' });
+    expect(app.agent.inputs[3]?.prompt).not.toContain('last briefing');
+  });
+
   it('gives the agent Jira when it is connected', async () => {
     const app = fakeRoutines();
     const base = { name: 'atlassian', kind: 'local', command: 'x', args: [], env: {}, perProject: false } as const;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readBriefingAnswer } from './briefing-answer.js';
+import { readBriefingAnswer, sourceOf } from './briefing-answer.js';
 
 const PR = 'https://github.com/owner/repo/pull/7';
 const ISSUE = { key: 'SHOP-12', title: 'Cart', link: 'https://acme.atlassian.net/browse/SHOP-12' };
@@ -96,5 +96,13 @@ describe('readBriefingAnswer', () => {
     [answer({ needsYou: [] }), 'it has no summary'],
   ])('cannot read %j', (text, reason) => {
     expect(() => readBriefingAnswer(text)).toThrow(reason);
+  });
+});
+
+describe('sourceOf', () => {
+  it('tells an item’s source by its key', () => {
+    const item = { title: 'x', link: 'x' };
+    expect(sourceOf({ ...item, key: 'https://github.com/o/r/issues/7' })).toBe('github');
+    expect(sourceOf({ ...item, key: 'SHOP-1' })).toBe('jira');
   });
 });

@@ -43,6 +43,7 @@ describe(`${RoutinesController.name} and ${BriefingsController.name}`, () => {
     expect(made).toMatchObject({ status: 'complete', needsYou: 1, costUsd: 0.21 });
     const briefing = (await call(`/briefings/${String(made?.id)}`)).body as Briefing;
     expect(briefing.needsYou[0]?.key).toBe('https://github.com/owner/repo/pull/7');
+    expect(briefing.needsYou[0]?.change).toEqual({ kind: 'new' });
     expect(briefing.notConnected).toMatchObject([{ source: 'jira' }]);
     expect(briefing).not.toHaveProperty('readAt');
 
@@ -54,6 +55,8 @@ describe(`${RoutinesController.name} and ${BriefingsController.name}`, () => {
     ]);
     const second = (await morning(2)).briefings[0];
     expect(second).not.toHaveProperty('dueAt');
+    const again = (await call(`/briefings/${String(second?.id)}`)).body as Briefing;
+    expect(again.needsYou[0]?.change?.kind).toBe('still_open');
 
     const read = await call(`/briefings/${String(second?.id)}/read`, 'POST');
     expect(read).toMatchObject({ status: 200, body: { readAt: expect.any(String) as unknown } });

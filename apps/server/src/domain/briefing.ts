@@ -1,5 +1,6 @@
 import type { Briefing, BriefingProblem, BriefingSource, IsoTimestamp } from '@agent-board/events';
 import { readBriefingAnswer, type BriefingAnswer } from './briefing-answer.js';
+import { countChanges, trackItems } from './briefing-tracking.js';
 import type { BriefingStart } from './routine-runs.js';
 import type { Routine } from './routines.js';
 
@@ -33,11 +34,19 @@ type Names = Pick<Routine, 'name' | 'costLimitUsd'>;
 const NOTHING = { needsYou: [], fyi: [], allClear: [], actions: [] };
 const NO_CHECK: SourceCheck = { connected: [], notConnected: [], failed: [] };
 
-/** The briefing of a finished session, or of none when no source could be read. Its status follows from what is missing. */
+/**
+ * The briefing of a finished session, or of none when no source could be read. Its status follows from what is missing,
+ * and its items are tagged against the previous briefing.
+ */
 export function briefingOf(
   routine: Names,
   start: BriefingStart,
-  run: { readonly sources: SourceCheck; readonly session?: BriefingSession },
+  run: {
+    readonly sources: SourceCheck;
+    readonly session?: BriefingSession;
+    /** The routine's last successful briefing; absent when everything is New. */
+    readonly previous?: Briefing;
+  },
   madeAt: IsoTimestamp,
 ): Briefing {
   const { sources, session } = run;
@@ -57,8 +66,11 @@ export function briefingOf(
   const problems = [...broken, ...told.filter((p) => p.source === undefined || !known.has(p.source))];
   const unread = new Set([...sourcesOf(broken), ...[...sourcesOf(told)].filter((source) => !read.has(source))]);
   const status = statusOf(sources, unread, problems);
-  const summary = status === 'failed' ? wentWrong(problems) : content.summary;
-  return { ...base(routine.name, start, sources, madeAt), ...content, summary, problems, status, ...cost };
+  const made = { ...base(routine.name, start, sources, madeAt), ...content, problems, status, ...cost };
+  if (status === 'failed') return { ...made, summary: wentWrong(problems) };
+  const items = trackItems(content, run.previous, { fullyRead: fullyRead(sources, problems), madeAt });
+  const counts = countChanges(items);
+  return { ...made, ...items, summary: counts === '' ? content.summary : `${counts}. ${content.summary}` };
 }
 
 /** The briefing of a run the server found cut off: it stopped while the briefing was being made. */
@@ -97,6 +109,13 @@ function readAnswer(text: string): BriefingAnswer | { unreadable: BriefingProble
 
 function sourcesOf(problems: readonly BriefingProblem[]): Set<BriefingSource> {
   return new Set(problems.flatMap(({ source }) => source ?? []));
+}
+
+/** The sources read with nothing missing. A problem about no source may be about any of them. */
+function fullyRead(sources: SourceCheck, problems: readonly BriefingProblem[]): Set<BriefingSource> {
+  if (problems.some((p) => p.source === undefined)) return new Set();
+  const broken = sourcesOf(problems);
+  return new Set(sources.connected.filter((source) => !broken.has(source)));
 }
 
 /** Failed when no connected source could be read; Partial when anything is missing. */

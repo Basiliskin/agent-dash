@@ -99,7 +99,8 @@ function stableKey(given: string): string {
   return given;
 }
 
-function sourceOf({ key }: BriefingItem): BriefingSource {
+/** The source an item came from, which its key tells. */
+export function sourceOf({ key }: BriefingItem): BriefingSource {
   return GITHUB_ITEM.test(key) ? 'github' : 'jira';
 }
 

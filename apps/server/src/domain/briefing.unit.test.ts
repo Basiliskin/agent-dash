@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { Briefing } from '@agent-board/events';
 import { briefingOf, cutOffBriefing, SOURCE_NAMES, type BriefingSession, type SourceCheck } from './briefing.js';
 
 const routine = { name: 'morning', costLimitUsd: 1 };
@@ -42,6 +43,25 @@ describe('briefingOf', () => {
     expect(status('GitHub', both)).toBe('partial');
     expect(status('GitHub', justGitHub)).toBe('failed');
     expect(status('GitHub API', { ...justGitHub, notConnected: [jira] })).toBe('partial');
+  });
+
+  it('tags items against the previous briefing, and puts the counts before the summary', () => {
+    const pull = { key: 'https://github.com/o/r/pull/7', title: 'Review' };
+    const issue = { key: 'SHOP-1', title: 'Cart', link: 'https://acme.atlassian.net/browse/SHOP-1' };
+    const make = (sources: SourceCheck, session: BriefingSession, previous?: Briefing) =>
+      briefingOf(routine, start, { sources, session, ...(previous && { previous }) }, '2026-11-16T09:00:00.000Z');
+    const first = make(both, answered({ needsYou: [pull, issue] }));
+    expect(first.summary).toBe('2 new. Fine');
+    expect(make(both, answered({ needsYou: [pull] }), first)).toMatchObject({
+      summary: '1 resolved, 1 still waiting. Fine',
+      allClear: [{ key: 'SHOP-1', change: { kind: 'resolved' } }],
+    });
+    // Not resolved, as nobody looked: Jira broke, was disconnected, or something was left out.
+    const unread = (sources: SourceCheck, session: BriefingSession) => make(sources, session, first).summary;
+    const notChecked = '1 still waiting, 1 not checked. Fine';
+    expect(unread(both, answered({ needsYou: [pull] }, [jira]))).toBe(notChecked);
+    expect(unread({ ...justGitHub, notConnected: [jira] }, answered({ needsYou: [pull] }))).toBe(notChecked);
+    expect(unread(both, answered({ needsYou: [pull, { title: 'x' }] }))).toBe(notChecked);
   });
 
   it('is Partial when one source failed, told once, or something was left out', () => {
