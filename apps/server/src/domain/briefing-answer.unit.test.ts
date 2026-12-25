@@ -26,6 +26,7 @@ describe('readBriefingAnswer', () => {
         { text: 'Rest', steps: [] },
       ],
       problems: [],
+      read: new Set(['github', 'jira']),
     });
     const keyed = answer({ summary: 'S', actions: [{ text: 'Move it', key: 'SHOP-12' }] });
     expect(readBriefingAnswer(keyed).actions[0]?.key).toBe('SHOP-12');
@@ -72,6 +73,14 @@ describe('readBriefingAnswer', () => {
       { what: 'email: No', steps: [] },
       { what: 'A source with no name: It could not be read', steps: [] },
     ]);
+  });
+
+  it('counts a source as read when it gave an item, or only part of it failed', () => {
+    const failedSources = [{ source: 'github', partly: true }, { source: 'jira' }, { source: 'email', partly: true }];
+    expect(readBriefingAnswer(answer({ summary: 'S', failedSources })).read).toEqual(new Set(['github']));
+    expect(readBriefingAnswer(answer({ summary: 'S', failedSources, allClear: [ISSUE] })).read).toEqual(
+      new Set(['github', 'jira']),
+    );
   });
 
   it.each([

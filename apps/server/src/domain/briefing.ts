@@ -46,15 +46,18 @@ export function briefingOf(
   if (session.kind === 'failed') {
     return { ...failed(routine.name, start, { sources, problem: sessionProblem(routine, session) }, madeAt), ...cost };
   }
-  const answer = read(session.text);
+  const answer = readAnswer(session.text);
   if ('unreadable' in answer) {
     return { ...failed(routine.name, start, { sources, problem: answer.unreadable }, madeAt), ...cost };
   }
-  // A source never set up is told under `notConnected`, so the agent naming it too makes nothing Partial.
-  const told = answer.problems.filter((p) => !sources.notConnected.some(({ source }) => source === p.source));
-  const problems = oncePerSource([...sources.failed, ...session.failed, ...told]);
-  const status = statusOf(sources, problems);
-  return { ...base(routine.name, start, sources, madeAt), ...answer, problems, status, ...cost };
+  const { read, problems: told, ...content } = answer;
+  const broken = [...sources.failed, ...session.failed];
+  // The board already told these, a source never set up under `notConnected`: the agent naming one too adds nothing.
+  const known = sourcesOf([...sources.notConnected, ...broken]);
+  const problems = [...broken, ...told.filter((p) => p.source === undefined || !known.has(p.source))];
+  const unread = new Set([...sourcesOf(broken), ...[...sourcesOf(told)].filter((source) => !read.has(source))]);
+  const status = statusOf(sources, unread, problems);
+  return { ...base(routine.name, start, sources, madeAt), ...content, problems, status, ...cost };
 }
 
 /** The briefing of a run the server found cut off: it stopped while the briefing was being made. */
@@ -81,7 +84,7 @@ function failed(
   return { ...base(routine, start, sources, madeAt), ...NOTHING, status: 'failed', summary: problem.what, problems };
 }
 
-function read(text: string): BriefingAnswer | { unreadable: BriefingProblem } {
+function readAnswer(text: string): BriefingAnswer | { unreadable: BriefingProblem } {
   try {
     return readBriefingAnswer(text);
   } catch (error) {
@@ -91,16 +94,17 @@ function read(text: string): BriefingAnswer | { unreadable: BriefingProblem } {
   }
 }
 
-/** One problem for each source, the first told, which is the board's own; and every problem that is about none. */
-function oncePerSource(problems: readonly BriefingProblem[]): BriefingProblem[] {
-  return problems.filter(
-    (p, i) => p.source === undefined || problems.findIndex((other) => other.source === p.source) === i,
-  );
+function sourcesOf(problems: readonly BriefingProblem[]): Set<BriefingSource> {
+  return new Set(problems.flatMap(({ source }) => source ?? []));
 }
 
-/** Failed when every connected source failed, so nothing was read; Partial when anything is missing. */
-function statusOf(sources: SourceCheck, problems: readonly BriefingProblem[]): Briefing['status'] {
-  if (sources.connected.every((source) => problems.some((p) => p.source === source))) return 'failed';
+/** Failed when no connected source could be read; Partial when anything is missing. */
+function statusOf(
+  sources: SourceCheck,
+  unread: ReadonlySet<BriefingSource>,
+  problems: readonly BriefingProblem[],
+): Briefing['status'] {
+  if (sources.connected.every((source) => unread.has(source))) return 'failed';
   return problems.length > 0 ? 'partial' : 'complete';
 }
 

@@ -47,7 +47,10 @@ export class RoutineSources {
     if (login === 'connected') return login;
     const what =
       login.state === 'failed' ? `GitHub could not be read: ${login.why}` : `GitHub is not connected: ${login.why}`;
-    const steps = ['Install the GitHub CLI, gh, if it is missing.', 'Run gh auth login in a terminal.'];
+    const steps = [
+      'Install the GitHub CLI, gh, if it is missing.',
+      'Run gh auth login --hostname github.com in a terminal.',
+    ];
     return { state: login.state, problem: { source: 'github', what, steps } };
   }
 

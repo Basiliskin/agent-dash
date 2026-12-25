@@ -1,4 +1,4 @@
-import type { BriefingAction, BriefingItem, BriefingProblem } from '@agent-board/events';
+import type { BriefingAction, BriefingItem, BriefingProblem, BriefingSource } from '@agent-board/events';
 import { DomainError } from './domain-error.js';
 
 /** What the agent's answer holds, checked. */
@@ -10,6 +10,8 @@ export interface BriefingAnswer {
   readonly actions: BriefingAction[];
   /** The sources the agent says it could not read, then what had to be left out of its answer. */
   readonly problems: BriefingProblem[];
+  /** The sources that gave something: an item, or the agent's word that only part of them failed. */
+  readonly read: ReadonlySet<BriefingSource>;
 }
 
 type Fields = Record<string, unknown>;
@@ -42,14 +44,19 @@ export function readBriefingAnswer(text: string): BriefingAnswer {
         return [];
       }
     });
-  const failed = entries(answer['failedSources']).map(failedSource);
+  const failedSources = entries(answer['failedSources']);
+  const failed = failedSources.map(failedSource);
   const groups = {
     needsYou: group('needsYou', item),
     fyi: group('fyi', item),
     allClear: group('allClear', item),
     actions: group('actions', action),
   };
-  return { summary: summary.replaceAll(/\s+/g, ' '), ...groups, problems: [...failed, ...problems] };
+  const read = new Set<BriefingSource>([
+    ...[...groups.needsYou, ...groups.fyi, ...groups.allClear].map(sourceOf),
+    ...failed.flatMap((p, i) => (p.source !== undefined && failedSources[i]?.['partly'] === true ? [p.source] : [])),
+  ]);
+  return { summary: summary.replaceAll(/\s+/g, ' '), ...groups, problems: [...failed, ...problems], read };
 }
 
 function parse(body: string): Fields {
@@ -84,6 +91,10 @@ function item(entry: Fields): BriefingItem {
   const link = words(entry['link']) ?? '';
   if (ISSUE_LINK.exec(link)?.[1] !== given) throw new Error('its link does not open that Jira issue');
   return { key: given, link, ...more };
+}
+
+function sourceOf({ key }: BriefingItem): BriefingSource {
+  return GITHUB_ITEM.test(key) ? 'github' : 'jira';
 }
 
 function action(entry: Fields): BriefingAction {

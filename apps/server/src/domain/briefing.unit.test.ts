@@ -58,6 +58,23 @@ describe('briefingOf', () => {
     expect(partial.problems).toHaveLength(2);
   });
 
+  it('is Partial, with every error told, when the rest of the only source was read', () => {
+    const failedSources = [
+      { source: 'github', what: 'repo o/x not found' },
+      { source: 'github', what: 'repo o/y forbidden' },
+    ];
+    const needsYou = [{ key: 'https://github.com/o/r/pull/7', title: 'Review' }];
+    const briefing = (fields: object) =>
+      briefingOf(routine, start, { sources: justGitHub, session: answered(fields) }, 'T2');
+    const partial = briefing({ needsYou, failedSources });
+    expect(partial.status).toBe('partial');
+    expect(partial.problems.map((p) => p.what)).toEqual(['repo o/x not found', 'repo o/y forbidden']);
+    expect(partial).not.toHaveProperty('read');
+    // The repos that could be read held nothing to tell.
+    expect(briefing({ failedSources: failedSources.map((f) => ({ ...f, partly: true })) }).status).toBe('partial');
+    expect(briefing({ failedSources }).status).toBe('failed');
+  });
+
   it('is Failed when every connected source failed', () => {
     const session = answered({}, [github, jira]);
     expect(briefingOf(routine, start, { sources: both, session }, 'T2').status).toBe('failed');

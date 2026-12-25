@@ -22,7 +22,7 @@ const LAYOUT = `{
   "fyi": [{ "key": "https://github.com/owner/repo/pull/7", "title": "...", "link": "https://github.com/owner/repo/pull/7" }],
   "allClear": [],
   "actions": [{ "text": "What to do", "key": "SHOP-12", "steps": ["First step", "Second step"] }],
-  "failedSources": [{ "source": "jira", "what": "What went wrong, in plain words", "steps": ["How the user fixes it"] }]
+  "failedSources": [{ "source": "jira", "what": "What went wrong, in plain words", "partly": false, "steps": ["How the user fixes it"] }]
 }`;
 
 /** What a routine's agent is told: its limits, the sources it can read, the user's instructions and the layout. */
@@ -57,7 +57,7 @@ ${LAYOUT}
 - key: a Jira issue's key, or the full URL of a pull request or GitHub issue. Never anything else.
 - link: a Jira issue's page, https://<site>/browse/<KEY>, or the same URL as the key.
 - actions: what the user could do. Give "steps" only when it takes more than one; leave out "key" when it is about no single item.
-- failedSources: each source ("github" or "jira") that gave errors, so its part is missing. Leave out sources that worked.
+- failedSources: each thing you could not read, such as one repo or project, with its source ("github" or "jira"). Set "partly" to true when you could read the rest of that source, even if it held nothing to tell. Leave out what worked.
 - An empty group is an empty list. Write plain, short words.`;
 }
 

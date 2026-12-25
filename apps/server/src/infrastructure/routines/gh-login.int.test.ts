@@ -6,9 +6,9 @@ import { GhLogin } from './gh-login.js';
 
 const FAKE = join(import.meta.dirname, '../../test-support/fake-gh.mjs');
 
-function answer(value: unknown): void {
+function answer(value: unknown, more: object = {}): void {
   const file = join(mkdtempSync(join(tmpdir(), 'gh-')), 'answers.json');
-  writeFileSync(file, JSON.stringify({ 'auth status': value }));
+  writeFileSync(file, JSON.stringify({ 'auth status --hostname github.com': value, ...more }));
   vi.stubEnv('FAKE_GH_ANSWERS', file);
 }
 
@@ -17,17 +17,31 @@ afterEach(() => {
 });
 
 describe(GhLogin.name, () => {
-  it('is connected when gh is signed in, even with another login broken', async () => {
+  it('is connected when gh is signed in, even with another account broken', async () => {
     answer('✓ Logged in');
     expect(await new GhLogin(FAKE).check()).toBe('connected');
-    answer({ fail: 'github.com\n  ✓ Logged in to github.com account me\nold.example\n  X Failed to log in' });
+    answer({
+      fail: 'github.com\n  ✓ Logged in to github.com account me\n  X Failed to log in to github.com account old',
+    });
     expect(await new GhLogin(FAKE).check()).toBe('connected');
   });
 
   it('is not connected without gh or without a login', async () => {
     expect(await new GhLogin('/no/such/gh').check()).toMatchObject({ state: 'not_connected' });
     answer({ fail: 'You are not logged into any GitHub hosts. To log in, run: gh auth login' });
-    expect(await new GhLogin(FAKE).check()).toEqual({ state: 'not_connected', why: 'gh is not signed in.' });
+    expect(await new GhLogin(FAKE).check()).toEqual({
+      state: 'not_connected',
+      why: 'gh is not signed in to github.com.',
+    });
+  });
+
+  it('is not connected when gh is signed in to another host only', async () => {
+    const enterprise = { 'auth status': 'ghe.corp.example\n  ✓ Logged in to ghe.corp.example account me (keyring)' };
+    answer({ fail: 'You are not logged into any accounts on github.com' }, enterprise);
+    expect(await new GhLogin(FAKE).check()).toEqual({
+      state: 'not_connected',
+      why: 'gh is not signed in to github.com.',
+    });
   });
 
   it('has failed when its login is broken', async () => {
