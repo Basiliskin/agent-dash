@@ -32,8 +32,8 @@ export function BriefingPane({ briefing }: { readonly briefing: Briefing }): Rea
         <section key={group.title} className={group.title === 'Needs you' ? 'briefing-needs-you' : undefined}>
           <h3>{group.title}</h3>
           <ul>
-            {group.items.map((item) => (
-              <li key={item.key}>
+            {group.items.map((item, i) => (
+              <li key={i}>
                 <ItemLink item={item} />
                 {item.note !== undefined && <span className="dim"> {item.note}</span>}
               </li>

@@ -56,12 +56,23 @@ export function RoutinesPage(): ReactElement {
               <Routine key={routine.name} routine={routine} opened={opened?.id} action={action} onOpen={open} />
             ))}
           </div>
-          <section className="routines-pane" aria-label="Briefing" aria-live="polite">
-            {opened ? <BriefingPane briefing={opened} /> : <p className="dim">Open a briefing to read it here.</p>}
-          </section>
+          <Opened briefing={opened} />
         </div>
       )}
     </main>
+  );
+}
+
+/** The open briefing. Its key starts each one afresh, so nothing of the last one stays on screen. */
+function Opened({ briefing }: { readonly briefing: Briefing | undefined }): ReactElement {
+  return (
+    <section className="routines-pane" aria-label="Briefing" aria-live="polite">
+      {briefing ? (
+        <BriefingPane key={briefing.id} briefing={briefing} />
+      ) : (
+        <p className="dim">Open a briefing to read it here.</p>
+      )}
+    </section>
   );
 }
 
