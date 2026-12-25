@@ -56,6 +56,7 @@ import { branchProviders } from './branches.module.js';
 import { SqliteProjectStore } from './infrastructure/sqlite/sqlite-project-store.js';
 import { ProjectsController } from './interface/http/projects.controller.js';
 import { GetSchedulesHandler } from './application/schedule-queries.js';
+import { RoutineRunner } from './application/routines/routine-runner.js';
 import { ScheduleRunner } from './application/schedule-runner.js';
 import { IssueSync } from './application/issue-sync.js';
 import { issueProviders } from './issues.module.js';
@@ -63,9 +64,11 @@ import { CallWebhookHandler, GetWebhooksHandler } from './application/webhook-ca
 import { FileTaskPorts } from './infrastructure/file-task-ports.js';
 import { FileToolServerCatalog } from './infrastructure/file-tool-server-catalog.js';
 import { WebhooksController } from './interface/http/webhooks.controller.js';
+import { BriefingsController, RoutinesController } from './interface/http/routines.controller.js';
 import { SchedulesController } from './interface/http/schedules.controller.js';
 import { AgentsController } from './interface/http/agents.controller.js';
 import { TemplatesController } from './interface/http/templates.controller.js';
+import { routineProviders } from './routines.module.js';
 import { triggerProviders } from './triggers.module.js';
 import { CardBackground, ProjectCatalogs, TaskBriefs, TaskLauncher } from './application/task-launcher.js';
 import { TaskRecovery } from './application/task-recovery.js';
@@ -117,6 +120,8 @@ const DATABASE = Symbol('DATABASE');
     LessonsController,
     WebhooksController,
     SchedulesController,
+    RoutinesController,
+    BriefingsController,
     ProjectsController,
     AgentsController,
     TemplatesController,
@@ -140,6 +145,7 @@ const DATABASE = Symbol('DATABASE');
     ...branchProviders(),
     { provide: SessionLog, useFactory: (db: DatabaseSync) => new SqliteSessionLog(db), inject: [DATABASE] },
     ...triggerProviders(CONFIG, BOARD_ENV, DATABASE),
+    ...routineProviders(CONFIG, DATABASE),
     { provide: Clock, useClass: SystemClock },
     { provide: IdGenerator, useClass: RandomIds },
     { provide: LiveFeed, useClass: InMemoryLiveFeed },
@@ -208,8 +214,9 @@ const DATABASE = Symbol('DATABASE');
     },
     {
       provide: SchedulerTimer,
-      useFactory: (s: TaskScheduler, r: ScheduleRunner, i: IssueSync) => new SchedulerTimer(s, r, i),
-      inject: [TaskScheduler, ScheduleRunner, IssueSync],
+      useFactory: (t: TaskScheduler, s: ScheduleRunner, r: RoutineRunner, i: IssueSync) =>
+        new SchedulerTimer(t, s, r, i),
+      inject: [TaskScheduler, ScheduleRunner, RoutineRunner, IssueSync],
     },
     ...issueProviders(CONFIG),
     {

@@ -50,6 +50,7 @@ export async function bootApp(
     // An empty folder, so no test picks up schedule files; a test that wants schedules passes its own.
     AGENT_BOARD_SCHEDULES_DIR: mkdtempSync(join(tmpdir(), 'board-schedules-')),
     AGENT_BOARD_WEBHOOKS_DIR: mkdtempSync(join(tmpdir(), 'board-webhooks-')),
+    AGENT_BOARD_ROUTINES_DIR: mkdtempSync(join(tmpdir(), 'board-routines-')),
     // An empty env file, so no test reads the one in this machine's home folder.
     AGENT_BOARD_ENV_FILE: emptyEnvFile(),
     CLAUDE_BIN: join(import.meta.dirname, '../../test-support/fake-claude.mjs'),

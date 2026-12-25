@@ -1,0 +1,33 @@
+import { describe, expect, it } from 'vitest';
+import { DEFAULT_ROUTINE_COST_USD, DEFAULT_ROUTINE_MODEL, readRoutine } from './routines.js';
+
+const FILE = { cron: '0 9 * * 1-5', title: ' Morning ', instructions: 'My reviews' };
+
+describe('readRoutine', () => {
+  it('reads a routine, with Sonnet and $1 unless it sets others', () => {
+    expect(readRoutine('morning', FILE)).toEqual({
+      name: 'morning',
+      title: 'Morning',
+      cron: '0 9 * * 1-5',
+      instructions: 'My reviews',
+      model: DEFAULT_ROUTINE_MODEL,
+      costLimitUsd: DEFAULT_ROUTINE_COST_USD,
+    });
+    expect([DEFAULT_ROUTINE_MODEL, DEFAULT_ROUTINE_COST_USD]).toEqual(['sonnet', 1]);
+    const own = { ...FILE, model: 'claude-opus-5-6', costLimitUsd: 2.5 };
+    expect(readRoutine('morning', own)).toMatchObject({ model: 'claude-opus-5-6', costLimitUsd: 2.5 });
+  });
+
+  it.each([
+    [{ ...FILE, title: '' }, 'it needs "title": text'],
+    [{ ...FILE, instructions: 7 }, 'it needs "instructions": text'],
+    [{ ...FILE, cron: 'daily' }, 'needs five fields'],
+    [{ ...FILE, model: '--dangerously-skip-permissions' }, '"model" must be'],
+    [{ ...FILE, model: 5 }, '"model" must be'],
+    [{ ...FILE, costLimitUsd: 0 }, '"costLimitUsd" must be'],
+    [{ ...FILE, costLimitUsd: '1' }, '"costLimitUsd" must be'],
+    [{ ...FILE, tools: ['Bash'] }, '"tools" is not a routine\'s field'],
+  ])('refuses %j', (fields, reason) => {
+    expect(() => readRoutine('morning', fields)).toThrow(reason);
+  });
+});

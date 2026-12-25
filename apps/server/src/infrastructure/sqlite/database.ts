@@ -36,7 +36,8 @@ CREATE TABLE IF NOT EXISTS projects (
   created_seq INTEGER NOT NULL
 );
 -- card_id is the event's stream: its card's id, for project.* events the project's id, for limits.saved events
--- 'limits' or 'limits:<agent>', for settings.* events 'settings'.
+-- 'limits' or 'limits:<agent>', for settings.* events 'settings', for routine.* and
+-- briefing.* events 'routine:<name>'.
 CREATE TABLE IF NOT EXISTS domain_events (
   seq INTEGER PRIMARY KEY AUTOINCREMENT,
   id TEXT NOT NULL UNIQUE,
@@ -84,6 +85,20 @@ CREATE TABLE IF NOT EXISTS limit_settings (
 CREATE TABLE IF NOT EXISTS board_settings (
   key TEXT PRIMARY KEY,
   body TEXT NOT NULL
+);
+-- Where each routine stands: the last time dealt with, and the briefing being made now, as JSON.
+CREATE TABLE IF NOT EXISTS routine_runs (
+  routine TEXT PRIMARY KEY,
+  handled_at TEXT NOT NULL,
+  making TEXT
+);
+-- Every briefing, whole, as JSON; read_at is empty while it is Unread.
+CREATE TABLE IF NOT EXISTS briefings (
+  made_seq INTEGER PRIMARY KEY AUTOINCREMENT,
+  id TEXT NOT NULL UNIQUE,
+  routine TEXT NOT NULL,
+  body TEXT NOT NULL,
+  read_at TEXT
 );
 CREATE INDEX IF NOT EXISTS domain_events_by_card ON domain_events(card_id, seq);
 CREATE INDEX IF NOT EXISTS session_lines_by_card ON session_lines(card_id, seq);

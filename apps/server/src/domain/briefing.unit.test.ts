@@ -1,0 +1,88 @@
+import { describe, expect, it } from 'vitest';
+import { briefingOf, cutOffBriefing, SOURCE_NAMES, type BriefingSession, type SourceCheck } from './briefing.js';
+
+const routine = { name: 'morning', costLimitUsd: 1 };
+const start = { briefingId: 'b1', title: 'Morning', startedAt: 'T1', dueAt: 'T0' };
+const github = { source: 'github' as const, what: 'GitHub is down', steps: [] };
+const jira = { source: 'jira' as const, what: 'Jira is down', steps: ['Fix it'] };
+const both: SourceCheck = { connected: ['github', 'jira'], notConnected: [], failed: [] };
+const justGitHub: SourceCheck = { ...both, connected: ['github'] };
+
+function answered(fields: object = {}, failed: Extract<BriefingSession, { kind: 'answered' }>['failed'] = []) {
+  const text = `<briefing>${JSON.stringify({ summary: 'Fine', ...fields })}</briefing>`;
+  return { kind: 'answered' as const, text, failed, costUsd: 0.2 };
+}
+
+describe('briefingOf', () => {
+  it('makes a complete briefing, saying which source is not connected', () => {
+    const sources = { ...justGitHub, notConnected: [jira] };
+    expect(briefingOf(routine, start, { sources, session: answered() }, 'T2')).toEqual({
+      ...{ id: 'b1', routine: 'morning', title: 'Morning', startedAt: 'T1', dueAt: 'T0', madeAt: 'T2' },
+      ...{ status: 'complete', summary: 'Fine', needsYou: [], fyi: [], allClear: [], actions: [] },
+      ...{ notConnected: [jira], problems: [], costUsd: 0.2 },
+    });
+    expect(SOURCE_NAMES.jira).toBe('Jira');
+  });
+
+  it('is Partial when one source failed, told once, or something was left out', () => {
+    const session = answered({ failedSources: [{ source: 'jira', what: 'No tools' }] }, [jira]);
+    expect(briefingOf(routine, start, { sources: both, session }, 'T2')).toMatchObject({
+      status: 'partial',
+      problems: [jira],
+    });
+    const sources = { ...justGitHub, failed: [jira] };
+    expect(briefingOf(routine, start, { sources, session: answered() }, 'T2').status).toBe('partial');
+    const bad = answered({ fyi: [{ title: 'x' }, { title: 'y' }] });
+    const partial = briefingOf(routine, start, { sources: both, session: bad }, 'T2');
+    expect(partial.status).toBe('partial');
+    expect(partial.problems).toHaveLength(2);
+  });
+
+  it('is Failed when every connected source failed', () => {
+    const session = answered({}, [github, jira]);
+    expect(briefingOf(routine, start, { sources: both, session }, 'T2').status).toBe('failed');
+  });
+
+  it('is Failed, with steps, when no source could be read at all', () => {
+    const none = { connected: [], notConnected: [github, jira], failed: [] };
+    expect(briefingOf(routine, start, { sources: none }, 'T2')).toMatchObject({
+      status: 'failed',
+      summary: 'No account is connected, so there was nothing to read.',
+      notConnected: [github, jira],
+    });
+    const broken = briefingOf(routine, start, { sources: { ...none, failed: [jira] } }, 'T2');
+    expect(broken.problems.map((p) => p.what)).toEqual(['No connected account could be read.', 'Jira is down']);
+    expect(broken).not.toHaveProperty('costUsd');
+  });
+
+  it('is Failed when the answer cannot be read, and still carries the cost', () => {
+    const session = { ...answered(), text: 'Sorry' };
+    expect(briefingOf(routine, start, { sources: both, session }, 'T2')).toMatchObject({
+      status: 'failed',
+      costUsd: 0.2,
+      summary: "The agent's answer did not follow the briefing layout: it has no <briefing> object.",
+    });
+  });
+
+  it.each([
+    ['cost_limit', 'It reached its cost limit of $1 before it finished.'],
+    ['turn_limit', 'It took too many turns, so it was stopped before it finished.'],
+    ['time_limit', 'It took too long, so it was stopped before it finished.'],
+    ['not_started', 'Claude Code could not be started: why'],
+    ['error', 'Claude Code stopped with an error: why'],
+  ] as const)('says in plain words why a session failed: %s', (reason, summary) => {
+    const session = { kind: 'failed', reason, message: 'why' } as const;
+    const briefing = briefingOf(routine, start, { sources: both, session }, 'T2');
+    expect(briefing).toMatchObject({ status: 'failed', summary });
+    expect(briefing.problems[0]?.steps.at(-1)).toBe('Press Run now to try again.');
+    expect(briefing).not.toHaveProperty('costUsd');
+  });
+});
+
+describe('cutOffBriefing', () => {
+  it('is Failed, and says to run it again', () => {
+    const briefing = cutOffBriefing('morning', start, 'T2');
+    expect(briefing).toMatchObject({ id: 'b1', routine: 'morning', status: 'failed', dueAt: 'T0' });
+    expect(briefing.problems[0]?.steps[0]).toContain('Run now');
+  });
+});
