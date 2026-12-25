@@ -8,6 +8,18 @@ export interface ToolchainInstall {
   readonly args: readonly string[];
 }
 
+/**
+ * How a toolchain fills a task's own database before the task starts, when the project ticked a service and the file
+ * `when` names is in the worktree. `newEnv` runs first when the task's `.env` was made from `.env.example`.
+ */
+export interface ToolchainMigrate {
+  /** A file at the top of the worktree whose presence starts the steps, such as `artisan`. */
+  readonly when: string;
+  readonly newEnv?: { readonly command: string; readonly args: readonly string[] };
+  readonly command: string;
+  readonly args: readonly string[];
+}
+
 /** Where a toolchain builds: one folder shared by every task, or, when the project asks, one inside each worktree. */
 export interface ToolchainBuildFolder {
   /** The variable the build tool reads its folder from, such as `CARGO_TARGET_DIR`. */
@@ -34,6 +46,7 @@ export interface Toolchain {
   /** Variables the session and the install get. */
   readonly env: Readonly<Record<string, string>>;
   readonly install?: ToolchainInstall;
+  readonly migrate?: ToolchainMigrate;
   readonly buildFolder?: ToolchainBuildFolder;
   /**
    * Lets the task's tools bind and connect Unix sockets, inside the task's own socket folder only (macOS; Linux
@@ -67,6 +80,12 @@ export interface ToolchainAccess {
 
 /** An install to run before a task starts, with the variables of the toolchain it comes from. */
 export interface InstallStep extends ToolchainInstall {
+  readonly toolchain: string;
+  readonly env: Readonly<Record<string, string>>;
+}
+
+/** The database steps to run before a task starts, with the variables of the toolchain they come from. */
+export interface DatabaseStep extends ToolchainMigrate {
   readonly toolchain: string;
   readonly env: Readonly<Record<string, string>>;
 }

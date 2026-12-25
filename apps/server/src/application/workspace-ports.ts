@@ -1,6 +1,6 @@
 // Where repo work happens: one git worktree per task.
 import type { TaskId } from '@agent-board/events';
-import type { InstallStep } from './toolchain-ports.js';
+import type { DatabaseStep, InstallStep } from './toolchain-ports.js';
 
 export interface WorktreeSpec {
   readonly repoPath: string;
@@ -18,6 +18,18 @@ export interface WorktreeSpec {
   readonly merge?: string;
   /** The installs of the project's toolchains, each run when its lock file is in the worktree. */
   readonly installs?: readonly InstallStep[];
+  /**
+   * Set only when the task got its own databases on the project's services: the `.env` keys that point at them, and
+   * the toolchains' database steps, run after the installs.
+   */
+  readonly services?: TaskServiceSetup;
+}
+
+/** A task's own databases, as its worktree's setup uses them. */
+export interface TaskServiceSetup {
+  /** The `.env` keys the services set, filled in for the task. */
+  readonly env: Readonly<Record<string, string>>;
+  readonly steps: readonly DatabaseStep[];
 }
 
 export abstract class Workspaces {

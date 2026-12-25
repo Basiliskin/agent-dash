@@ -55,7 +55,13 @@ const ENDS: Record<string, Run['state']> = {
   'task.killed': 'failed',
 };
 /** Task events that only say the session went on: left to the full trace. */
-const QUIET = new Set(['task.tool_servers_picked', 'task.held', 'task.resumed', 'task.resume_requested']);
+const QUIET = new Set([
+  'task.tool_servers_picked',
+  'task.service_created',
+  'task.held',
+  'task.resumed',
+  'task.resume_requested',
+]);
 
 interface State {
   readonly items: TimelineItem[];

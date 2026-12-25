@@ -4,7 +4,15 @@ import { baseBranch } from '../domain/chain.js';
 import { branchOf, type WorkedTask } from '../domain/review.js';
 import { BuildFolderCleanup } from './build-folder-cleanup.js';
 import { WorkFolders, Workspaces } from './ports.js';
-import type { InstallStep } from './toolchain-ports.js';
+import type { Service } from './service-ports.js';
+import { TaskServices } from './task-services.js';
+import type { DatabaseStep, InstallStep } from './toolchain-ports.js';
+
+/** The services a task's project ticked, and the database steps of its toolchains. */
+export interface ServiceStart {
+  readonly services: readonly Service[];
+  readonly steps: readonly DatabaseStep[];
+}
 
 /**
  * Where a card's tasks work. Repo work gives each task its own worktree, on a branch from the previous task's
@@ -16,6 +24,7 @@ export class WorkPlaces {
     private readonly workspaces: Workspaces,
     private readonly folders: WorkFolders,
     private readonly builds: BuildFolderCleanup,
+    private readonly services: TaskServices,
   ) {}
 
   /** Where the task will work, in the given session. Nothing is created until `prepare`. */
@@ -26,14 +35,29 @@ export class WorkPlaces {
 
   /**
    * Creates the task's worktree, or makes sure the card's folder is there; a rerun works on top of what is in it.
-   * Resolves to notes on the worktree's setup for the agent to pass on. `installs` are the project's toolchains'.
+   * Resolves to notes on the worktree's setup for the agent to pass on. `installs` are the project's toolchains';
+   * with `services`, a repo task first gets its own databases on them, and its worktree a `.env` pointing there and
+   * the database steps; one that fails rejects before any worktree is made. A task stopped before every service was
+   * made gets no worktree at all: its `.env` would still name the repo's own database, which the steps would migrate
+   * and seed. A general card has no `.env`, so none.
    */
-  async prepare(card: Card, task: WorkedTask, installs: readonly InstallStep[] = []): Promise<string[]> {
+  async prepare(
+    card: Card,
+    task: WorkedTask,
+    installs: readonly InstallStep[] = [],
+    services?: ServiceStart,
+  ): Promise<string[]> {
     if (card.work.kind === 'general') {
       await this.folders.create(card.id);
       return [];
     }
     const base = baseBranch(card, task);
+    let databases = {};
+    if (services !== undefined) {
+      const env = await this.services.prepare(card, task, services.services);
+      if (env === undefined) return [];
+      databases = { services: { env, steps: services.steps } };
+    }
     return this.workspaces.prepare({
       repoPath: card.work.repoPath,
       worktreePath: task.worktreePath,
@@ -41,6 +65,7 @@ export class WorkPlaces {
       ...(base === undefined ? {} : { base }),
       ...(task.updatesFrom === undefined ? {} : { merge: `origin/${task.updatesFrom}` }),
       ...(installs.length === 0 ? {} : { installs }),
+      ...databases,
     });
   }
 

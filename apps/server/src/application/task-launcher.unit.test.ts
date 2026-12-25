@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createCard, moveCardToReady, nextTask, startCard, type Card } from '../domain/card.js';
+import { killTask } from '../domain/control.js';
 import { workedTask } from '../domain/review.js';
+import { taskDatabaseName } from '../domain/task-services.js';
 import { fakeApp, type FakeApp } from './fakes.test.js';
 import type { Toolchain } from './toolchain-ports.js';
 import type { ToolServer } from './tool-server-ports.js';
@@ -351,13 +353,30 @@ describe('a task whose project turned toolchains on', () => {
     const card = { ...runningCard(app), projectId: project.id };
     await app.launcher.launch(card, workedTask(card.tasks[0] ?? nextTask(card)));
     expect(app.workspaces.prepared[0]).not.toHaveProperty('installs');
+    expect(app.workspaces.prepared[0]).not.toHaveProperty('services');
     expect(app.runner.started[0]?.spec).not.toHaveProperty('toolchain');
   });
 });
 
 describe('a task whose project ticked services', () => {
   const PROBLEM = "The project's service mysql cannot be used: its admin login needs X set";
-  const redis = { name: 'redis', host: '127.0.0.1', port: 6380, drop: ['redis-cli', '{{task}}'], env: {} };
+  const redis = {
+    name: 'redis',
+    host: '127.0.0.1',
+    port: 6380,
+    drop: ['redis-cli', '{{task}}'],
+    env: { REDIS_PREFIX: '{{task}}:' },
+  };
+  const mysql = {
+    name: 'mysql',
+    host: '127.0.0.1',
+    port: 3306,
+    drop: ['mysql', 'drop', '{{task}}'],
+    create: ['mysql', 'create', '{{task}}'],
+    env: { DB_DATABASE: '{{task}}' },
+  };
+  const migrate = { when: 'artisan', command: 'php', args: ['artisan', 'migrate'] };
+  const php: Toolchain = { name: 'php', read: [], write: [], websites: [], env: { A: '1' }, migrate };
 
   async function ticked(app: FakeApp, services: string[]) {
     app.services.files = [
@@ -397,6 +416,149 @@ describe('a task whose project ticked services', () => {
     expect(resumed.store.get(paused.card.id)?.tasks[0]?.failure).toMatchObject({
       message: expect.stringContaining(PROBLEM) as string,
     });
+  });
+
+  it('gives a task its own key prefix before its worktree, but no database steps when no service makes it a database', async () => {
+    const app = fakeApp();
+    const { card, task } = await ticked(app, ['redis']);
+    app.toolchains.files = [{ name: 'php', toolchain: php }];
+    app.projects.setToolchains(card.projectId, { toolchains: ['php'], buildPerTask: false }, ['php']);
+    await app.launcher.launch(card, task);
+    const name = taskDatabaseName(task.id);
+    expect(app.serviceServers.ran).toEqual([{ command: ['redis-cli', name], env: {} }]);
+    expect(app.workspaces.prepared[0]?.services).toEqual({ env: { REDIS_PREFIX: `${name}:` }, steps: [] });
+    expect(app.store.history(card.id).filter((e) => e.type === 'task.service_created')).toMatchObject([
+      { taskId: task.id, service: 'redis', name, host: '127.0.0.1', port: 6380 },
+    ]);
+    expect(app.runner.started).toHaveLength(1);
+  });
+
+  it('makes the task’s own database before its worktree, which gets its keys and the database steps', async () => {
+    const app = fakeApp();
+    const { card, task } = await ticked(app, ['mysql', 'redis']);
+    app.services.files = [
+      { name: 'mysql', service: mysql },
+      { name: 'redis', service: redis },
+    ];
+    app.toolchains.files = [{ name: 'php', toolchain: php }];
+    app.projects.setToolchains(card.projectId, { toolchains: ['php'], buildPerTask: false }, ['php']);
+    await app.launcher.launch(card, task);
+    const name = taskDatabaseName(task.id);
+    expect(app.serviceServers.ran.map((r) => r.command)).toEqual([
+      ['mysql', 'drop', name],
+      ['mysql', 'create', name],
+      ['redis-cli', name],
+    ]);
+    expect(app.workspaces.prepared[0]?.services).toEqual({
+      env: { DB_DATABASE: name, REDIS_PREFIX: `${name}:` },
+      steps: [{ ...migrate, toolchain: 'php', env: { A: '1' } }],
+    });
+    expect(app.runner.started).toHaveLength(1);
+  });
+
+  it('gives no database steps when the project has no toolchains', async () => {
+    const app = fakeApp();
+    const { card, task } = await ticked(app, ['mysql']);
+    app.services.files = [{ name: 'mysql', service: mysql }];
+    await app.launcher.launch(card, task);
+    expect(app.workspaces.prepared[0]?.services?.steps).toEqual([]);
+  });
+
+  /** Has the user stop the task while the service's create runs, which then gives `result`. */
+  function stopDuringCreate(app: FakeApp, card: Card, result: { ok: true } | { ok: false; output: string }) {
+    const run = app.serviceServers.run.bind(app.serviceServers);
+    app.serviceServers.run = async (command, env) => {
+      if (!command.includes('create')) return run(command, env);
+      app.cards.save(killTask(app.cards.load(card.id), app.cards.context()));
+      await run(command, env);
+      return result;
+    };
+  }
+
+  it('records the database of a task stopped while it was made, and sets up and starts nothing', async () => {
+    const app = fakeApp();
+    const { card, task } = await ticked(app, ['mysql', 'redis']);
+    app.services.files = [
+      { name: 'mysql', service: mysql },
+      { name: 'redis', service: redis },
+    ];
+    stopDuringCreate(app, card, { ok: true });
+    await app.launcher.launch(card, task);
+    expect(app.store.history(card.id).filter((e) => e.type === 'task.service_created')).toMatchObject([
+      { taskId: task.id, service: 'mysql', name: taskDatabaseName(task.id) },
+    ]);
+    expect(app.serviceServers.ran).toHaveLength(2);
+    expect(app.workspaces.prepared).toEqual([]);
+    expect(app.runner.started).toEqual([]);
+  });
+
+  it('sets up no worktree, so migrates no database, for a task stopped during a service before mysql', async () => {
+    const app = fakeApp();
+    const { card, task } = await ticked(app, []);
+    // Ticks run in name order, so a key-prefix service named before mysql.
+    app.services.files = [
+      { name: 'cache', service: { ...redis, name: 'cache' } },
+      { name: 'mysql', service: mysql },
+    ];
+    app.projects.setServices(card.projectId, ['cache', 'mysql'], ['cache', 'mysql']);
+    app.toolchains.files = [{ name: 'php', toolchain: php }];
+    app.projects.setToolchains(card.projectId, { toolchains: ['php'], buildPerTask: false }, ['php']);
+    const run = app.serviceServers.run.bind(app.serviceServers);
+    app.serviceServers.run = (command, env) => {
+      if (command[0] === 'redis-cli') app.cards.save(killTask(app.cards.load(card.id), app.cards.context()));
+      return run(command, env);
+    };
+    await app.launcher.launch(card, task);
+    expect(app.serviceServers.ran.map((r) => r.command[0])).toEqual(['redis-cli']);
+    expect(app.workspaces.prepared).toEqual([]);
+    expect(app.runner.started).toEqual([]);
+  });
+
+  it('settles without failing a task again that was stopped while a service failed', async () => {
+    const app = fakeApp();
+    const { card, task } = await ticked(app, ['mysql']);
+    app.services.files = [{ name: 'mysql', service: mysql }];
+    stopDuringCreate(app, card, { ok: false, output: 'Access denied' });
+    await expect(app.launcher.launch(card, task)).resolves.toBeUndefined();
+    expect(app.store.get(card.id)?.tasks[0]?.failure).not.toMatchObject({
+      message: expect.stringContaining('Could not start the task') as string,
+    });
+    expect(app.workspaces.prepared).toEqual([]);
+    expect(app.runner.started).toEqual([]);
+  });
+
+  it('fails the task, with no worktree, when a ticked service does not answer', async () => {
+    const app = fakeApp();
+    const { card, task } = await ticked(app, ['redis']);
+    app.serviceServers.silent.add('127.0.0.1:6380');
+    await app.launcher.launch(card, task);
+    expect(app.workspaces.prepared).toEqual([]);
+    expect(app.runner.started).toEqual([]);
+    expect(app.store.get(card.id)?.tasks[0]?.failure).toEqual({
+      kind: 'session_error',
+      message: expect.stringMatching(
+        /^Could not start the task: Error: The service redis \(services\/redis.json\) does not answer on 127.0.0.1:6380\./,
+      ) as string,
+    });
+  });
+
+  it('makes no databases for a general card, which has no worktree', async () => {
+    const app = fakeApp();
+    const project = await app.projects.create({ name: 'shop', description: '', folder: '/repo' });
+    app.services.files = [{ name: 'redis', service: redis }];
+    app.projects.setServices(project.id, ['redis'], ['redis']);
+    const created = app.cards.save(
+      createCard(
+        { title: 'T', goal: 'G', work: { kind: 'general' }, tasks: [{ agent: 'builder', title: 'Build' }] },
+        app.cards.context(),
+      ),
+    );
+    const ready = app.cards.save(moveCardToReady(created, app.cards.context()));
+    const plan = app.launcher.plan(ready, nextTask(ready));
+    const card = { ...app.cards.save(startCard(ready, plan, app.cards.context())), projectId: project.id };
+    await app.launcher.launch(card, workedTask(card.tasks[0] ?? nextTask(card)));
+    expect(app.serviceServers.ran).toEqual([]);
+    expect(app.runner.started).toHaveLength(1);
   });
 
   it('starts with a service that can be used, and with a broken one the project did not tick', async () => {

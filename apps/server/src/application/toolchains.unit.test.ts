@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Toolchain, ToolchainFile } from './toolchain-ports.js';
 import {
+  databaseSteps,
   installSteps,
   projectToolchains,
   sharedBuildFolders,
@@ -83,6 +84,16 @@ describe('sharedBuildFolders', () => {
   it('names each toolchain with a build folder, and none when every task builds in its own', () => {
     expect(sharedBuildFolders([RUST, BARE], false)).toEqual([{ toolchain: 'rust', buildFolder: RUST.buildFolder }]);
     expect(sharedBuildFolders([RUST, BARE], true)).toEqual([]);
+  });
+});
+
+describe('databaseSteps', () => {
+  it('gives each toolchain’s database steps with its variables, and none for one without', () => {
+    const migrate = { when: 'artisan', command: 'php', args: ['artisan', 'migrate'] };
+    const php: Toolchain = { ...BARE, name: 'php-composer', env: { COMPOSER_CACHE_DIR: '/c' }, migrate };
+    expect(databaseSteps([RUST, php])).toEqual([
+      { ...migrate, toolchain: 'php-composer', env: { COMPOSER_CACHE_DIR: '/c' } },
+    ]);
   });
 });
 

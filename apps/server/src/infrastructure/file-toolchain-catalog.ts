@@ -5,6 +5,7 @@ import {
   type ToolchainBuildFolder,
   type ToolchainFile,
   type ToolchainInstall,
+  type ToolchainMigrate,
 } from '../application/toolchain-ports.js';
 import { asFields, descriptionOf, envTexts, isTextList, readJsonFiles, VARIABLE } from './json-files.js';
 
@@ -14,7 +15,9 @@ const HOST = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/
  * Reads toolchains from `toolchains/<name>.json`. Never writes them. A file holds a `description`; the folders and
  * files agents may `read` and may `write`, each absolute or starting `~/`; the `websites` (host names) their commands
  * may reach; the variables in `env`, a value starting `~/` read as in the home folder; an `install`,
- * `{ "lock": "Cargo.lock", "command": ["cargo", "fetch"] }`, run before a task when the lock file is at the top of its worktree; and a `buildFolder`,
+ * `{ "lock": "Cargo.lock", "command": ["cargo", "fetch"] }`, run before a task when the lock file is at the top of its worktree; a
+ * `migrate`, `{ "when": "artisan", "newEnv": [...], "command": [...] }`, run after the installs for a task that got a
+ * service, `newEnv` first when its `.env` was made from `.env.example`; and a `buildFolder`,
  * `{ "variable", "shared", "perTask" }`; and `unixSockets`, `true` to let the tools use Unix sockets in the task's
  * own socket folder; and a `startHint`, one line telling agents how to start the app, with `{{port}}` for the task's
  * port. No folder may be the home folder itself or hold it: a toolchain names
@@ -34,7 +37,7 @@ export class FileToolchainCatalog extends ToolchainCatalog {
   }
 
   private toolchain(name: string, fields: Record<string, unknown>): Toolchain {
-    const { read = [], write = [], env = {}, install, buildFolder, unixSockets } = fields;
+    const { read = [], write = [], env = {}, install, migrate, buildFolder, unixSockets } = fields;
     return {
       name,
       ...descriptionOf(fields),
@@ -43,6 +46,7 @@ export class FileToolchainCatalog extends ToolchainCatalog {
       websites: hosts(fields['websites'] ?? []),
       env: variables(env, this.home),
       ...(install === undefined ? {} : { install: installOf(install) }),
+      ...(migrate === undefined ? {} : { migrate: migrateOf(migrate) }),
       ...(buildFolder === undefined ? {} : { buildFolder: this.buildFolder(buildFolder) }),
       ...socketsOf(unixSockets),
       ...startHintOf(fields['startHint']),
@@ -89,11 +93,34 @@ function installOf(value: unknown): ToolchainInstall {
   if (typeof lock !== 'string' || lock === '' || lock.includes('/')) {
     throw new Error('"install" needs "lock": the lock file at the top of the repo, such as "Cargo.lock"');
   }
-  if (!isTextList(command) || command.length === 0 || command[0] === '') {
-    throw new Error('"install" needs "command": the program and its arguments, such as ["cargo", "fetch"]');
+  return {
+    lock,
+    ...commandOf(command, '"install" needs "command": the program and its arguments, such as ["cargo", "fetch"]'),
+  };
+}
+
+function migrateOf(value: unknown): ToolchainMigrate {
+  const { when, newEnv, command } = asFields(value, 'migrate');
+  if (typeof when !== 'string' || when === '' || when.includes('/')) {
+    throw new Error('"migrate" needs "when": the file at the top of the repo that starts it, such as "artisan"');
   }
-  const [program = '', ...args] = command;
-  return { lock, command: program, args };
+  const migrate = commandOf(
+    command,
+    '"migrate" needs "command": the program and its arguments, such as ["php", "artisan", "migrate"]',
+  );
+  if (newEnv === undefined) return { when, ...migrate };
+  const fresh = commandOf(
+    newEnv,
+    '"migrate" has "newEnv", which must be the program and its arguments, such as ["php", "artisan", "key:generate"]',
+  );
+  return { when, newEnv: fresh, ...migrate };
+}
+
+/** A program and its arguments from a list of text, or the problem when it is not one. */
+function commandOf(value: unknown, problem: string): { command: string; args: string[] } {
+  if (!isTextList(value) || value.length === 0 || value[0] === '') throw new Error(problem);
+  const [program = '', ...args] = value;
+  return { command: program, args };
 }
 
 /** `unixSockets: true` when the file turns them on; nothing when it is false or missing. */

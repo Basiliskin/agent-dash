@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createCard, type Card, type Task } from '../domain/card.js';
+import { createCard, moveCardToReady, nextTask, startCard, type Card, type Task } from '../domain/card.js';
+import { killTask } from '../domain/control.js';
 import { workedTask } from '../domain/review.js';
 import { fakeApp, FakeWorkFolders, FakeWorkspaces } from './fakes.test.js';
 import { WorkPlaces } from './work-places.js';
@@ -7,7 +8,8 @@ import { WorkPlaces } from './work-places.js';
 function places() {
   const workspaces = new FakeWorkspaces();
   const folders = new FakeWorkFolders();
-  return { workspaces, folders, places: new WorkPlaces(workspaces, folders, fakeApp().builds) };
+  const app = fakeApp();
+  return { workspaces, folders, places: new WorkPlaces(workspaces, folders, app.builds, app.taskServices) };
 }
 
 const tasks = [
@@ -60,6 +62,24 @@ describe(WorkPlaces.name, () => {
     expect(workspaces.prepared).toEqual([]);
     expect(workspaces.removed).toEqual([]);
     expect(await p.commits(running, workedTask(first))).toBeUndefined();
+  });
+
+  it('sets up no worktree, so runs no database steps, for a task stopped before its first service', async () => {
+    const app = fakeApp();
+    const { cards, launcher } = app;
+    const created = cards.save(
+      createCard({ title: 'T', goal: 'G', work: { kind: 'repo', repoPath: '/repo' }, tasks }, cards.context()),
+    );
+    const ready = cards.save(moveCardToReady(created, cards.context()));
+    const card = cards.save(startCard(ready, launcher.plan(ready, nextTask(ready)), cards.context()));
+    const task = workedTask(nth(card, 0));
+    cards.save(killTask(cards.load(card.id), cards.context()));
+    const p = new WorkPlaces(app.workspaces, app.folders, app.builds, app.taskServices);
+    const mysql = { name: 'mysql', host: '127.0.0.1', port: 3306, drop: ['mysql'], create: ['mysql'], env: {} };
+    const migrate = { toolchain: 'php', when: 'artisan', command: 'php', args: ['artisan', 'migrate'], env: {} };
+    expect(await p.prepare(card, task, [], { services: [mysql], steps: [migrate] })).toEqual([]);
+    expect(app.workspaces.prepared).toEqual([]);
+    expect(app.serviceServers.ran).toEqual([]);
   });
 
   it('knows whether a general card’s folder holds its report', async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ServiceCatalog, type ServiceFile } from './service-ports.js';
+import { Passwords, ServiceCatalog, ServiceServers, type ServiceFile, type ServiceRun } from './service-ports.js';
 
 describe('ServiceCatalog', () => {
   it('is the port that lists every service file, usable or with its problem', async () => {
@@ -13,5 +13,27 @@ describe('ServiceCatalog', () => {
       }
     }
     expect((await new Listed().list()).map((f) => f.name)).toEqual(['redis', 'broken']);
+  });
+});
+
+describe('ServiceServers and Passwords', () => {
+  it('are the ports that reach a service’s server and make a task’s password', async () => {
+    class Answering extends ServiceServers {
+      answers(host: string, port: number): Promise<boolean> {
+        return Promise.resolve(host === '127.0.0.1' && port === 3306);
+      }
+      run(command: readonly string[]): Promise<ServiceRun> {
+        return Promise.resolve(command.length === 0 ? { missing: true } : { ok: true });
+      }
+    }
+    class Fixed extends Passwords {
+      make(): string {
+        return 'pw';
+      }
+    }
+    const servers: ServiceServers = new Answering();
+    expect(await servers.answers('127.0.0.1', 3306, 1)).toBe(true);
+    expect(await servers.run([], {})).toEqual({ missing: true });
+    expect(new Fixed().make()).toBe('pw');
   });
 });

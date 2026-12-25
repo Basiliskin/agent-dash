@@ -1,6 +1,6 @@
 /** Events that change a task's status. Types only. */
 
-import type { CardId, EventId, HandoffNote, Question, TaskFailureReason } from './base.js';
+import type { CardId, EventId, HandoffNote, Question, TaskFailureReason, TaskStatus } from './base.js';
 import type { AgentActor, ServerActor, TaskTransition, UserActor } from './envelope.js';
 
 // ---------------------------------------------------------------------------
@@ -195,6 +195,26 @@ export interface TaskCheckRan extends TaskTransition<'task.check_ran', 'running'
   output: string;
 }
 
+/**
+ * The task's status stays as it is: running, or stopped if the user stopped it while the service was being made.
+ * Before the task's worktree is set up, the server dropped what the task kept on one of its project's services and
+ * made it afresh: for MySQL its own database and user, for Redis its key prefix. Recorded even for a stopped task,
+ * since the database exists all the same. Never the password.
+ */
+export interface TaskServiceCreated extends TaskTransition<
+  'task.service_created',
+  TaskStatus,
+  TaskStatus,
+  ServerActor
+> {
+  /** The service's file name, such as `mysql`. */
+  service: string;
+  /** The task's database, user and key prefix: `task_` and 16 hex digits of its id. */
+  name: string;
+  host: string;
+  port: number;
+}
+
 export type TaskEvent =
   | TaskStarted
   | TaskFinished
@@ -213,4 +233,5 @@ export type TaskEvent =
   | TaskToolServersPicked
   | TaskCheckStarted
   | TaskCheckRan
+  | TaskServiceCreated
   | TaskCancelled;

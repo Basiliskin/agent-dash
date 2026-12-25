@@ -25,6 +25,9 @@
     "DB_PORT": "{{port}}",
     "DB_DATABASE": "{{task}}",
     "DB_USERNAME": "{{task}}",
-    "DB_PASSWORD": "{{password}}"
+    "DB_PASSWORD": "{{password}}",
+    "DB_URL": "",
+    "DATABASE_URL": "",
+    "DB_SOCKET": ""
   }
 }

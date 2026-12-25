@@ -27,6 +27,7 @@ const result = (minute: number, who: typeof builder | typeof reviewer, costUsd: 
 const TRACE: TraceEntryView[] = [
   e(1, 'card.created', 'Created with builder → reviewer'),
   e(2, 'task.started', 'Started on task/b', builder),
+  e(2, 'task.service_created', 'Service mysql: task_b on 127.0.0.1:3306, made afresh for this run', builder),
   e(2, 'task.tool_servers_picked', 'Tool servers: none', builder),
   e(5, 'task.asked', 'Asked you: Pin dev-dependencies?', builder),
   e(6, 'card.questions_answered', 'You answered: 1. Pin dev-dependencies? Yes', builder),

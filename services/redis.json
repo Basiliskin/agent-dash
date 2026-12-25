@@ -16,6 +16,7 @@
   "env": {
     "REDIS_HOST": "{{host}}",
     "REDIS_PORT": "{{port}}",
+    "REDIS_URL": "",
     "REDIS_PREFIX": "{{task}}:",
     "CACHE_PREFIX": "{{task}}:cache:"
   }
