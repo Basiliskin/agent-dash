@@ -97,6 +97,17 @@ describe(FileToolchainCatalog.name, () => {
     expect(await problemOf({ unixSockets: 'yes' })).toBe('"unixSockets" must be true or false');
   });
 
+  it('reads how to start the app as written, and refuses anything but one line with the port', async () => {
+    const startHint = 'Start `php artisan serve --port={{port}}`.';
+    const [listed] = await new FileToolchainCatalog(folder({ 't.json': file({ startHint }) }), HOME).list();
+    expect(listed).toMatchObject({ toolchain: { startHint } });
+    for (const bad of [3, null, '', 'a {{port}}\nb', 'a {{port}}\rb', 'php artisan serve']) {
+      expect(await problemOf({ startHint: bad })).toBe(
+        '"startHint" must be one line of text with {{port}}, the task\'s port',
+      );
+    }
+  });
+
   it('reads the board’s own toolchains without a problem', async () => {
     const files = await new FileToolchainCatalog(resolve(import.meta.dirname, '../../../../toolchains'), HOME).list();
     expect(files.map((f) => ('problem' in f ? f.problem : f.name))).toEqual([
@@ -113,7 +124,10 @@ describe(FileToolchainCatalog.name, () => {
         write: ['/Users/me/.cache/composer'],
         env: { COMPOSER_CACHE_DIR: '/Users/me/.cache/composer' },
         install: { lock: 'composer.lock', command: 'composer', args: ['install', '--no-interaction'] },
+        startHint: expect.stringContaining('php artisan serve --port={{port}}') as string,
       },
     });
+    const hinted = files.filter((f) => 'toolchain' in f && f.toolchain.startHint !== undefined);
+    expect(hinted.map((f) => f.name)).toEqual(['php-composer']);
   });
 });
