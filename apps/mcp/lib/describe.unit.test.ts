@@ -109,10 +109,10 @@ describe('describeCard', () => {
       'Waits on you: Review notes: Why it stopped\nReview notes:\n1. A weak name',
     );
     const setUp = review('chain_finished', {
-      settings: { toolchains: [], reviewSteps: ['reviewer'], strictness: 'strict' },
+      settings: { toolchains: [], services: ['mysql'], reviewSteps: ['reviewer'], strictness: 'strict' },
     });
     expect(describeCard(detail({ column: 'needs_review', review: setUp }))).toContain(
-      'Approving sets the project’s settings:\n- Toolchains: none\n- Review steps: reviewer\n- Strictness: strict',
+      'Approving sets the project’s settings:\n- Toolchains: none\n- Services: mysql\n- Review steps: reviewer\n- Strictness: strict',
     );
     const unchanged = review('chain_finished', { settings: { toolchains: ['rust'], reviewSteps: [] } });
     expect(describeCard(detail({ column: 'needs_review', review: unchanged }))).toContain(
