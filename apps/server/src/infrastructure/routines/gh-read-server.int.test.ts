@@ -39,7 +39,7 @@ describe('ghReadMcp', () => {
   it('offers one tool, and runs an allowed command with its arguments as they are', async () => {
     const client = await connected();
     expect((await client.listTools()).tools.map((t) => t.name)).toEqual(['gh']);
-    const args = ['pr', 'list', '--search', '$(touch x); rm'];
+    const args = ['pr', 'list', '--repo', 'o/r', '--search', '$(touch x); rm'];
     expect(await client.callTool({ name: 'gh', arguments: { args } })).toEqual({
       content: [{ type: 'text', text: '[{"title":"Search"}]' }],
     });
@@ -53,6 +53,7 @@ describe('ghReadMcp', () => {
       { name: 'gh', arguments: { args: ['pr', 'merge', '7'] } },
       { name: 'gh', arguments: { args: ['pr', 'list', '--web'] } },
       { name: 'gh', arguments: { args: ['pr', 'list', '--repo', 'evil.example/a/b'] } },
+      { name: 'gh', arguments: { args: ['pr', 'list', '--state', 'open'] } },
       { name: 'gh', arguments: { args: 'pr list' } },
       { name: 'gh', arguments: { args: ['pr', 'list', 7] } },
       { name: 'gh' },
@@ -68,8 +69,20 @@ describe('ghReadMcp', () => {
     vi.stubEnv('GH_HOST', 'evil.example');
     vi.stubEnv('GH_REPO', 'evil.example/a/b');
     const client = await connected(gh);
-    const result = await client.callTool({ name: 'gh', arguments: { args: ['pr', 'list'] } });
+    const result = await client.callTool({ name: 'gh', arguments: { args: ['pr', 'list', '--repo', 'o/r'] } });
     expect(result).toEqual({ content: [{ type: 'text', text: 'github.com none' }] });
+  });
+
+  it('finds no checkout to read, even when it runs inside one', async () => {
+    const gh = join(mkdtempSync(join(tmpdir(), 'gh-')), 'gh');
+    // This test file is in a checkout, so without the server's care git would name it.
+    writeFileSync(gh, `#!/bin/sh\ncd '${import.meta.dirname}' && git rev-parse --git-dir\n`, { mode: 0o755 });
+    const client = await connected(gh);
+    // `gh` takes this --repo as the text to search for.
+    const args = ['pr', 'list', '--search', '--repo=o/r'];
+    const result = await client.callTool({ name: 'gh', arguments: { args } });
+    expect(result.isError).toBe(true);
+    expect(JSON.stringify(result.content)).toContain('not a git repository');
   });
 
   it('cuts a long answer, says when there is none, and passes on gh’s errors', async () => {
@@ -78,11 +91,13 @@ describe('ghReadMcp', () => {
       const result = await client.callTool({ name: 'gh', arguments: { args } });
       return (result.content as { text: string }[])[0]?.text ?? '';
     };
-    expect(await text(['pr', 'diff', '7'])).toMatch(/x\n\[Cut here: ask for less\]$/);
+    expect(await text(['pr', 'diff', '7', '--repo', 'o/r'])).toMatch(/x\n\[Cut here: ask for less\]$/);
     expect(await text(['search', 'prs'])).toBe('Nothing found');
-    expect(await text(['pr', 'view', '7'])).toBe('HTTP 404: pr view 7');
+    expect(await text(['pr', 'view', '7', '--repo', 'o/r'])).toContain('HTTP 404: pr view 7');
     const none = await connected('/no/such/gh');
-    expect(await none.callTool({ name: 'gh', arguments: { args: ['pr', 'list'] } })).toMatchObject({ isError: true });
+    expect(await none.callTool({ name: 'gh', arguments: { args: ['search', 'issues'] } })).toMatchObject({
+      isError: true,
+    });
   });
 });
 

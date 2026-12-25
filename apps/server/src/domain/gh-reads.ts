@@ -42,6 +42,7 @@ const FIELDS = /^[A-Za-z]+(?:,[A-Za-z]+)*$/;
  * makes of the rest never matters. That refuses `--` and short flags too, as several of those can hide in one word.
  *
  * It may reach github.com only: a host named by planted text would be sent whatever the agent put in the address.
+ * It must name the repo it reads, as `gh` would otherwise take the one of the folder it runs in.
  */
 export function ghReadProblem(args: readonly string[]): string | undefined {
   const command = args.slice(0, 2).join(' ');
@@ -53,15 +54,28 @@ export function ghReadProblem(args: readonly string[]): string | undefined {
   if (refused !== undefined) {
     return `gh ${command} may not get ${refused} here; it takes only ${flags.map((flag) => `--${flag}`).join(', ')}`;
   }
-  return repoProblem(args) ?? (READS_ITEM.includes(command) ? itemProblem(args.slice(2)) : undefined);
+  return repoProblem(args) ?? (READS_ITEM.includes(command) ? itemProblem(args.slice(2)) : undefined) ?? noRepo(args);
 }
 
-function repoProblem(args: readonly string[]): string | undefined {
-  const repos = args.flatMap((arg, i) => {
+/** The searches need no repo, and an item's address names its own. */
+function noRepo(args: readonly string[]): string | undefined {
+  const command = args.slice(0, 2).join(' ');
+  if (command.startsWith('search ') || reposIn(args).length > 0) return undefined;
+  const missing = `gh ${command} must name its repo here; add --repo owner/name`;
+  if (!READS_ITEM.includes(command)) return missing;
+  if (args.some((arg) => arg.startsWith('https:'))) return undefined;
+  return `${missing}, or give the item's https://github.com address`;
+}
+
+function reposIn(args: readonly string[]): string[] {
+  return args.flatMap((arg, i) => {
     if (arg === '--repo') return [args[i + 1] ?? ''];
     return arg.startsWith('--repo=') ? [arg.slice('--repo='.length)] : [];
   });
-  const refused = repos.find((repo) => !REPO.test(repo));
+}
+
+function repoProblem(args: readonly string[]): string | undefined {
+  const refused = reposIn(args).find((repo) => !REPO.test(repo));
   if (refused === undefined) return undefined;
   return `--repo may not be "${refused}" here; it takes one repo on github.com, as owner/name`;
 }

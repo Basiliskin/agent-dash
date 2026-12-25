@@ -84,13 +84,19 @@ function item(entry: Fields): BriefingItem {
   const given = words(entry['key']) ?? '';
   const note = words(entry['note']);
   const more = { title, ...(note === undefined ? {} : { note }) };
-  // The address without what follows the number, such as `/files`, so the key stays the same from day to day.
-  const url = GITHUB_ITEM.exec(given)?.[0];
-  if (url !== undefined) return { key: url, link: url, ...more };
-  if (!ISSUE_KEY.test(given)) throw new Error('its key is not a Jira issue key, or a pull request or issue URL');
+  const key = stableKey(given);
+  if (GITHUB_ITEM.test(key)) return { key, link: key, ...more };
   const link = words(entry['link']) ?? '';
-  if (ISSUE_LINK.exec(link)?.[1] !== given) throw new Error('its link does not open that Jira issue');
-  return { key: given, link, ...more };
+  if (ISSUE_LINK.exec(link)?.[1] !== key) throw new Error('its link does not open that Jira issue');
+  return { key, link, ...more };
+}
+
+/** The key without what follows a GitHub address's number, such as `/files`, so it stays the same from day to day. */
+function stableKey(given: string): string {
+  const url = GITHUB_ITEM.exec(given)?.[0];
+  if (url !== undefined) return url;
+  if (!ISSUE_KEY.test(given)) throw new Error('its key is not a Jira issue key, or a pull request or issue URL');
+  return given;
 }
 
 function sourceOf({ key }: BriefingItem): BriefingSource {
@@ -101,8 +107,7 @@ function action(entry: Fields): BriefingAction {
   const text = words(entry['text']);
   if (text === undefined) throw new Error('it does not say what to do');
   const given = words(entry['key']);
-  const key = given === undefined ? undefined : (GITHUB_ITEM.exec(given)?.[0] ?? given);
-  return { text, ...(key === undefined ? {} : { key }), steps: steps(entry['steps']) };
+  return { text, ...(given === undefined ? {} : { key: stableKey(given) }), steps: steps(entry['steps']) };
 }
 
 /** A source the agent could not read. One the board does not know is still told, as a problem about no source. */

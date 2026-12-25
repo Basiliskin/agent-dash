@@ -3,6 +3,7 @@
 // `claude` starts it as a program, `node gh-read-server.js <gh>`, and talks to it over standard input and output.
 import { execFile } from 'node:child_process';
 import { realpathSync } from 'node:fs';
+import { devNull } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
@@ -20,7 +21,7 @@ const DESCRIPTION = `Runs the GitHub CLI to read. Allowed commands and flags:
 ${Object.entries(GH_READS)
   .map(([command, flags]) => `gh ${command}: ${flags.map((flag) => `--${flag}`).join(' ')}`)
   .join('\n')}
-It reaches github.com only. --repo takes one owner/name. Name a pull request or issue by its number or address.`;
+It reaches github.com only. --repo takes one owner/name, and every command needs it but the searches and those given an item's address. Name a pull request or issue by its number or address.`;
 
 /** The server's entry in a session's MCP config. */
 export function ghReadServer(ghBin: string): LocalToolServer {
@@ -76,7 +77,9 @@ async function call(ghBin: string, tool: string, args: unknown): Promise<{ text:
 function runGh(ghBin: string, args: string[]): Promise<{ text: string; failed: boolean }> {
   // The user's own GH_HOST or GH_REPO could otherwise point it at another host than github.com.
   const host = { GH_HOST: 'github.com', GH_REPO: undefined };
-  const env = { ...process.env, ...host, GH_PROMPT_DISABLED: '1', GH_PAGER: 'cat', NO_COLOR: '1' };
+  // No checkout either: this runs in a folder that may be inside the board's own, whose repo `gh` would read.
+  const noCheckout = { GIT_DIR: devNull };
+  const env = { ...process.env, ...host, ...noCheckout, GH_PROMPT_DISABLED: '1', GH_PAGER: 'cat', NO_COLOR: '1' };
   return new Promise((resolve) => {
     const options = { env, timeout: CALL_TIMEOUT_MS, maxBuffer: 50 * 1024 * 1024 };
     execFile(ghBin, args, options, (error, stdout, stderr) => {

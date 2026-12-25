@@ -43,7 +43,11 @@ describe('readBriefingAnswer', () => {
           { ...ISSUE, link: 'https://evil.example/browse/SHOP-12' },
           { title: 'Fake', key: 'https://github.com.evil.example/o/r/pull/7' },
         ],
-        actions: [{ steps: [] }],
+        actions: [
+          { steps: [] },
+          { text: 'Sign in again', key: 'https://evil.example/login', steps: [] },
+          { text: 'Run it', key: 'javascript:alert(1)' },
+        ],
       }),
     );
     expect(rest).toMatchObject({ needsYou: [], fyi: [], allClear: [], actions: [] });
@@ -57,6 +61,8 @@ describe('readBriefingAnswer', () => {
       'Left out: "Cart", because its link does not open that Jira issue',
       'Left out: "Fake", because its key is not a Jira issue key, or a pull request or issue URL',
       'Left out: "Something with no title", because it does not say what to do',
+      'Left out: "Sign in again", because its key is not a Jira issue key, or a pull request or issue URL',
+      'Left out: "Run it", because its key is not a Jira issue key, or a pull request or issue URL',
     ]);
   });
 

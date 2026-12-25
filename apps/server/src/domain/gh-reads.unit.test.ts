@@ -79,4 +79,31 @@ describe('ghReadProblem', () => {
   ])('refuses an item that is not a number or on github.com in gh %j', (args) => {
     expect(ghReadProblem(args)).toContain('may not be read here');
   });
+
+  it.each([
+    [['pr', 'list']],
+    [['pr', 'list', '--state', 'open']],
+    [['pr', 'list', '--search', 'https://github.com/o/r/pull/7']],
+    [['pr', 'view']],
+    [['pr', 'view', '7']],
+    [['pr', 'diff', '7']],
+    [['pr', 'checks', '7']],
+    [['issue', 'view', '3']],
+  ])('refuses gh %j, which names no repo, and allows it with one', (args) => {
+    expect(ghReadProblem(args)).toContain(`gh ${args.slice(0, 2).join(' ')} must name its repo here; add --repo`);
+    expect(ghReadProblem([...args, '--repo', 'o/r'])).toBeUndefined();
+  });
+
+  it.each([
+    [['pr', 'view', 'https://github.com/o/r/pull/7']],
+    [['pr', 'diff', 'https://github.com/o/r/pull/7']],
+    [['pr', 'checks', 'https://github.com/o/r/pull/7']],
+    [['issue', 'view', 'https://github.com/o/r/issues/3']],
+    [['search', 'prs', 'cart']],
+    [['search', 'issues', 'cart']],
+    [['search', 'prs', 'cart', '--repo', 'o/r']],
+    [['search', 'issues', 'cart', '--repo', 'o/r']],
+  ])('needs no --repo in gh %j', (args) => {
+    expect(ghReadProblem(args)).toBeUndefined();
+  });
 });
