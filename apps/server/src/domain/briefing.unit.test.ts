@@ -24,6 +24,26 @@ describe('briefingOf', () => {
     expect(SOURCE_NAMES.jira).toBe('Jira');
   });
 
+  it('stays Complete when the agent also names a source that is not connected', () => {
+    const sources = { ...justGitHub, notConnected: [jira] };
+    const session = answered({ failedSources: [{ source: 'Jira', what: 'not available', steps: [] }] });
+    expect(briefingOf(routine, start, { sources, session }, 'T2')).toMatchObject({
+      status: 'complete',
+      notConnected: [jira],
+      problems: [],
+    });
+  });
+
+  it('is not Complete when the agent names a failed source in its own way', () => {
+    const status = (source: string, sources: SourceCheck) => {
+      const session = answered({ failedSources: [{ source, what: '401 bad credentials' }] });
+      return briefingOf(routine, start, { sources, session }, 'T2').status;
+    };
+    expect(status('GitHub', both)).toBe('partial');
+    expect(status('GitHub', justGitHub)).toBe('failed');
+    expect(status('GitHub API', { ...justGitHub, notConnected: [jira] })).toBe('partial');
+  });
+
   it('is Partial when one source failed, told once, or something was left out', () => {
     const session = answered({ failedSources: [{ source: 'jira', what: 'No tools' }] }, [jira]);
     expect(briefingOf(routine, start, { sources: both, session }, 'T2')).toMatchObject({

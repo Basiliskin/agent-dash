@@ -42,7 +42,7 @@ export function readBriefingAnswer(text: string): BriefingAnswer {
         return [];
       }
     });
-  const failed = entries(answer['failedSources']).flatMap(failedSource);
+  const failed = entries(answer['failedSources']).map(failedSource);
   const groups = {
     needsYou: group('needsYou', item),
     fyi: group('fyi', item),
@@ -94,10 +94,13 @@ function action(entry: Fields): BriefingAction {
   return { text, ...(key === undefined ? {} : { key }), steps: steps(entry['steps']) };
 }
 
-function failedSource(entry: Fields): BriefingProblem[] {
-  const { source } = entry;
-  if (source !== 'github' && source !== 'jira') return [];
-  return [{ source, what: words(entry['what']) ?? 'It could not be read', steps: steps(entry['steps']) }];
+/** A source the agent could not read. One the board does not know is still told, as a problem about no source. */
+function failedSource(entry: Fields): BriefingProblem {
+  const name = words(entry['source']) ?? 'A source with no name';
+  const what = words(entry['what']) ?? 'It could not be read';
+  const source = name.toLowerCase();
+  const known = source === 'github' || source === 'jira';
+  return { ...(known ? { source, what } : { what: `${name}: ${what}` }), steps: steps(entry['steps']) };
 }
 
 function steps(value: unknown): string[] {

@@ -19,7 +19,8 @@ export const MAX_OUTPUT = 60_000;
 const DESCRIPTION = `Runs the GitHub CLI to read. Allowed commands and flags:
 ${Object.entries(GH_READS)
   .map(([command, flags]) => `gh ${command}: ${flags.map((flag) => `--${flag}`).join(' ')}`)
-  .join('\n')}`;
+  .join('\n')}
+It reaches github.com only. --repo takes one owner/name. Name a pull request or issue by its number or address.`;
 
 /** The server's entry in a session's MCP config. */
 export function ghReadServer(ghBin: string): LocalToolServer {
@@ -73,7 +74,9 @@ async function call(ghBin: string, tool: string, args: unknown): Promise<{ text:
 }
 
 function runGh(ghBin: string, args: string[]): Promise<{ text: string; failed: boolean }> {
-  const env = { ...process.env, GH_PROMPT_DISABLED: '1', GH_PAGER: 'cat', NO_COLOR: '1' };
+  // The user's own GH_HOST or GH_REPO could otherwise point it at another host than github.com.
+  const host = { GH_HOST: 'github.com', GH_REPO: undefined };
+  const env = { ...process.env, ...host, GH_PROMPT_DISABLED: '1', GH_PAGER: 'cat', NO_COLOR: '1' };
   return new Promise((resolve) => {
     const options = { env, timeout: CALL_TIMEOUT_MS, maxBuffer: 50 * 1024 * 1024 };
     execFile(ghBin, args, options, (error, stdout, stderr) => {

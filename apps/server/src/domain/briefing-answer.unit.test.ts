@@ -59,15 +59,18 @@ describe('readBriefingAnswer', () => {
     ]);
   });
 
-  it('reads the sources the agent could not read, and ignores unknown ones', () => {
+  it('reads the sources the agent could not read, whatever the case of their names, and keeps unknown ones', () => {
     const failedSources = [
       { source: 'jira', what: 'It timed out', steps: ['Try later'] },
-      { source: 'github' },
+      { source: ' GitHub ' },
       { source: 'email', what: 'No' },
+      'jira',
     ];
     expect(readBriefingAnswer(answer({ summary: 'S', failedSources })).problems).toEqual([
       { source: 'jira', what: 'It timed out', steps: ['Try later'] },
       { source: 'github', what: 'It could not be read', steps: [] },
+      { what: 'email: No', steps: [] },
+      { what: 'A source with no name: It could not be read', steps: [] },
     ]);
   });
 

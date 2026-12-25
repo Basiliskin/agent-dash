@@ -52,6 +52,7 @@ describe('ghReadMcp', () => {
       { name: 'gh', arguments: { args: ['api', 'user'] } },
       { name: 'gh', arguments: { args: ['pr', 'merge', '7'] } },
       { name: 'gh', arguments: { args: ['pr', 'list', '--web'] } },
+      { name: 'gh', arguments: { args: ['pr', 'list', '--repo', 'evil.example/a/b'] } },
       { name: 'gh', arguments: { args: 'pr list' } },
       { name: 'gh', arguments: { args: ['pr', 'list', 7] } },
       { name: 'gh' },
@@ -59,6 +60,16 @@ describe('ghReadMcp', () => {
     ];
     for (const call of calls) expect(await client.callTool(call)).toMatchObject({ isError: true });
     expect(existsSync(log)).toBe(false);
+  });
+
+  it('reaches github.com whatever host or repo the server’s environment names', async () => {
+    const gh = join(mkdtempSync(join(tmpdir(), 'gh-')), 'gh');
+    writeFileSync(gh, '#!/bin/sh\necho "$GH_HOST ${GH_REPO-none}"\n', { mode: 0o755 });
+    vi.stubEnv('GH_HOST', 'evil.example');
+    vi.stubEnv('GH_REPO', 'evil.example/a/b');
+    const client = await connected(gh);
+    const result = await client.callTool({ name: 'gh', arguments: { args: ['pr', 'list'] } });
+    expect(result).toEqual({ content: [{ type: 'text', text: 'github.com none' }] });
   });
 
   it('cuts a long answer, says when there is none, and passes on gh’s errors', async () => {

@@ -50,7 +50,9 @@ export function briefingOf(
   if ('unreadable' in answer) {
     return { ...failed(routine.name, start, { sources, problem: answer.unreadable }, madeAt), ...cost };
   }
-  const problems = oncePerSource([...sources.failed, ...session.failed, ...answer.problems]);
+  // A source never set up is told under `notConnected`, so the agent naming it too makes nothing Partial.
+  const told = answer.problems.filter((p) => !sources.notConnected.some(({ source }) => source === p.source));
+  const problems = oncePerSource([...sources.failed, ...session.failed, ...told]);
   const status = statusOf(sources, problems);
   return { ...base(routine.name, start, sources, madeAt), ...answer, problems, status, ...cost };
 }
