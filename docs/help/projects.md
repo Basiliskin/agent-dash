@@ -74,8 +74,8 @@ Before each task of a repo card starts, the board gives it its own database on e
 
 - MySQL gets a database `task_` and 16 characters of the task's id, with a user of the same name, a random password, and rights on that database only. Redis gets the same name as a key prefix.
 - Each run drops what the task kept there and makes it afresh, so a task that runs again starts with an empty database, as it starts with a fresh worktree. The card's trace shows each one.
-- The task's `.env` is the repo's copy with the service's keys, such as `DB_DATABASE` and `DB_PASSWORD`, rewritten to point at its own database. A repo with no `.env` starts from its `.env.example`, and `php-composer` then runs `php artisan key:generate --force`.
-- When the repo has an `artisan` file, `php-composer` then runs `php artisan migrate --seed --force`. When it fails, the task still starts and its agent is told why.
+- The task's `.env` is the repo's copy with the service's keys, such as `DB_DATABASE` and `DB_PASSWORD`, rewritten to point at its own database. Keys that would win over those, `DB_URL`, `DATABASE_URL`, `DB_SOCKET` and `REDIS_URL`, are left empty. A repo with no `.env` starts from its `.env.example`, and `php-composer` then runs `php artisan key:generate --force`.
+- When the repo has an `artisan` file, `php-composer` then runs `php artisan migrate --seed --force`. The two get 10 minutes together. When one fails or runs out of time, the task still starts and its agent is told why.
 - `key:generate` and migrate run only when a ticked service makes the task its own database, as MySQL does. With only Redis ticked, the task's `.env` still names the repo's own database, so the board leaves it alone rather than migrate and seed it.
 
 A service that does not answer on its host and port, or whose database cannot be made, fails the task with "Could not start the task" and the service's name ([A task failed](task-failed.md)). A card that works in a folder rather than a repo gets no databases.

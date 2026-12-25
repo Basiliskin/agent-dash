@@ -3,8 +3,17 @@ import { withEnvKeys } from './env-file.js';
 
 describe('withEnvKeys', () => {
   it('sets a key on the line that sets it, keeping the other lines and the final newline', () => {
-    const text = 'APP_NAME=Shop\nDB_HOST=localhost\nDB_HOST=again\n';
-    expect(withEnvKeys(text, { DB_HOST: '127.0.0.1' })).toBe('APP_NAME=Shop\nDB_HOST=127.0.0.1\nDB_HOST=again\n');
+    const text = 'APP_NAME=Shop\nDB_HOST=localhost\nLAST=1\n';
+    expect(withEnvKeys(text, { DB_HOST: '127.0.0.1' })).toBe('APP_NAME=Shop\nDB_HOST=127.0.0.1\nLAST=1\n');
+  });
+
+  it('removes later lines that set the key again, which would win over the first', () => {
+    const text = 'DB_HOST=a\nDB_PORT=1\nexport DB_HOST=b\n# DB_HOST=c\nDB_HOST=d';
+    expect(withEnvKeys(text, { DB_HOST: 'own' })).toBe('DB_HOST=own\nDB_PORT=1\n# DB_HOST=c');
+  });
+
+  it('blanks a key set to nothing', () => {
+    expect(withEnvKeys('DB_URL=mysql://me@db/shop\n', { DB_URL: '' })).toBe('DB_URL=\n');
   });
 
   it('reads an export line as setting its key', () => {

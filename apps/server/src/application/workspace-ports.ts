@@ -26,7 +26,7 @@ export interface WorktreeSpec {
 }
 
 /** A task's own databases, as its worktree's setup uses them. */
-interface TaskServiceSetup {
+export interface TaskServiceSetup {
   /** The `.env` keys the services set, filled in for the task. */
   readonly env: Readonly<Record<string, string>>;
   readonly steps: readonly DatabaseStep[];

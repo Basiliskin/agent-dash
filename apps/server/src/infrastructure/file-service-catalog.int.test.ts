@@ -82,10 +82,22 @@ describe(FileServiceCatalog.name, () => {
 
   it('ships MySQL, which needs its admin password set, and Redis on a port of its own', async () => {
     const shipped = resolve(import.meta.dirname, '../../../../services');
-    const names = ['DB_CONNECTION', 'DB_HOST', 'DB_PORT', 'DB_DATABASE', 'DB_USERNAME', 'DB_PASSWORD'];
+    const names = [
+      'DB_CONNECTION',
+      'DB_HOST',
+      'DB_PORT',
+      'DB_DATABASE',
+      'DB_USERNAME',
+      'DB_PASSWORD',
+      'DB_URL',
+      'DATABASE_URL',
+      'DB_SOCKET',
+    ];
     const [mysql, redis] = await new FileServiceCatalog(shipped, { AGENT_BOARD_MYSQL_ADMIN_PASSWORD: 'pw' }).list();
     expect(mysql).toMatchObject({ name: 'mysql', service: { port: 3306, admin: { as: 'MYSQL_PWD', value: 'pw' } } });
     expect(mysql && 'service' in mysql && Object.keys(mysql.service.env)).toEqual(names);
+    expect(mysql).toMatchObject({ service: { env: { DB_URL: '', DATABASE_URL: '', DB_SOCKET: '' } } });
+    expect(redis).toMatchObject({ service: { env: { REDIS_URL: '' } } });
     expect(redis).toMatchObject({
       name: 'redis',
       service: { port: 6380, env: { REDIS_PREFIX: '{{task}}:', CACHE_PREFIX: '{{task}}:cache:' } },
