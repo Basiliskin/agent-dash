@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createCard, moveCardToReady, nextTask, startCard, type Card } from '../domain/card.js';
+import { killTask } from '../domain/control.js';
 import { workedTask } from '../domain/review.js';
 import { taskDatabaseName } from '../domain/task-services.js';
 import { fakeApp, type FakeApp } from './fakes.test.js';
@@ -461,6 +462,46 @@ describe('a task whose project ticked services', () => {
     app.services.files = [{ name: 'mysql', service: mysql }];
     await app.launcher.launch(card, task);
     expect(app.workspaces.prepared[0]?.services?.steps).toEqual([]);
+  });
+
+  /** Has the user stop the task while the service's create runs, which then gives `result`. */
+  function stopDuringCreate(app: FakeApp, card: Card, result: { ok: true } | { ok: false; output: string }) {
+    const run = app.serviceServers.run.bind(app.serviceServers);
+    app.serviceServers.run = async (command, env) => {
+      if (!command.includes('create')) return run(command, env);
+      app.cards.save(killTask(app.cards.load(card.id), app.cards.context()));
+      await run(command, env);
+      return result;
+    };
+  }
+
+  it('records the database of a task stopped while it was made, and starts nothing', async () => {
+    const app = fakeApp();
+    const { card, task } = await ticked(app, ['mysql', 'redis']);
+    app.services.files = [
+      { name: 'mysql', service: mysql },
+      { name: 'redis', service: redis },
+    ];
+    stopDuringCreate(app, card, { ok: true });
+    await app.launcher.launch(card, task);
+    expect(app.store.history(card.id).filter((e) => e.type === 'task.service_created')).toMatchObject([
+      { taskId: task.id, service: 'mysql', name: taskDatabaseName(task.id) },
+    ]);
+    expect(app.serviceServers.ran).toHaveLength(2);
+    expect(app.runner.started).toEqual([]);
+  });
+
+  it('settles without failing a task again that was stopped while a service failed', async () => {
+    const app = fakeApp();
+    const { card, task } = await ticked(app, ['mysql']);
+    app.services.files = [{ name: 'mysql', service: mysql }];
+    stopDuringCreate(app, card, { ok: false, output: 'Access denied' });
+    await expect(app.launcher.launch(card, task)).resolves.toBeUndefined();
+    expect(app.store.get(card.id)?.tasks[0]?.failure).not.toMatchObject({
+      message: expect.stringContaining('Could not start the task') as string,
+    });
+    expect(app.workspaces.prepared).toEqual([]);
+    expect(app.runner.started).toEqual([]);
   });
 
   it('fails the task, with no worktree, when a ticked service does not answer', async () => {

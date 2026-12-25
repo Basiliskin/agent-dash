@@ -30,13 +30,15 @@ export class TaskServices {
    * Readies each service in the order the project ticked them, recording each one as it is made, and resolves to the
    * `.env` keys that point the task at them. Throws, naming the service and what to try, at the first one that does
    * not answer or whose commands fail; nothing is recorded for it or for those after it. One password serves them all,
-   * and it never reaches the text thrown nor any event.
+   * and it never reaches the text thrown nor any event. A task the user stops meanwhile gets no more services; what was
+   * already made for it is still recorded, so a cleanup finds it.
    */
   async prepare(card: Card, task: Task, services: readonly Service[]): Promise<Record<string, string>> {
     const name = taskDatabaseName(task.id);
     const password = this.passwords.make();
     const env: Record<string, string> = {};
     for (const service of services) {
+      if (!this.running(card, task)) break;
       const { host, port } = service;
       const values = { task: name, password, host, port };
       await this.ready(service, values);
@@ -45,6 +47,10 @@ export class TaskServices {
       for (const [key, value] of Object.entries(service.env)) env[key] = fillServiceTemplate(value, values);
     }
     return env;
+  }
+
+  private running(card: Card, task: Task): boolean {
+    return this.cards.load(card.id).tasks.some((t) => t.id === task.id && t.status === 'running');
   }
 
   /** Checks the service answers, then runs its drop and its create, with the admin login in its variable. */

@@ -9,12 +9,13 @@ export interface CreatedService {
 }
 
 /**
- * Records that the server dropped and made afresh what the running task keeps on one service. The card does not
- * change; the event is the record a later cleanup finds the task's database by. It never holds the password.
+ * Records that the server dropped and made afresh what the task keeps on one service. The card does not change; the
+ * event is the record a later cleanup finds the task's database by, so it is recorded whatever the task's status: a
+ * task the user stopped while its database was made still has that database. It never holds the password.
  */
 export function serviceCreated(card: Card, taskId: string, created: CreatedService, ctx: EventContext): Change {
   const task = card.tasks.find((t) => t.id === taskId);
-  if (task?.status !== 'running') throw new DomainError(`Task ${taskId} is not running`);
+  if (task === undefined) throw new DomainError(`Card ${card.id} has no task ${taskId}`);
   const { service, name, host, port } = created;
   return {
     card,
@@ -27,8 +28,8 @@ export function serviceCreated(card: Card, taskId: string, created: CreatedServi
         actor: SERVER,
         taskId,
         agent: task.agent,
-        from: 'running',
-        to: 'running',
+        from: task.status,
+        to: task.status,
         service,
         name,
         host,

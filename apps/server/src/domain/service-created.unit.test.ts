@@ -37,8 +37,12 @@ describe('serviceCreated', () => {
     });
   });
 
-  it('refuses a task that is not running', () => {
-    expect(() => serviceCreated(card, 't2', mysql, ctx)).toThrow('Task t2 is not running');
-    expect(() => serviceCreated(card, 'gone', mysql, ctx)).toThrow('Task gone is not running');
+  it('records it for a task no longer running, keeping its status, since the database exists all the same', () => {
+    const [event] = serviceCreated(card, 't2', mysql, ctx).events;
+    expect(event).toMatchObject({ taskId: 't2', agent: 'reviewer', from: 'pending', to: 'pending', ...mysql });
+  });
+
+  it('refuses a task the card does not have', () => {
+    expect(() => serviceCreated(card, 'gone', mysql, ctx)).toThrow('Card c1 has no task gone');
   });
 });

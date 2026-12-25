@@ -263,7 +263,8 @@ export class TaskLauncher {
    * Creates the worktree and starts the session. A setup failure fails the task, so the card never hangs.
    * The kit is read before setup, so a missing tool server fails the task at once, and again after it, so limits
    * saved while the worktree was set up apply: the runner had no session to retime then. Before the worktree, the
-   * task gets its own databases on the project's services; one that fails fails the task. `note` follows the prompt.
+   * task gets its own databases on the project's services; one that fails fails the task, unless the user stopped it
+   * meanwhile. `note` follows the prompt.
    * It first waits while the project's shared build folders are cleaned.
    */
   async launch(card: Card, task: WorkedTask, note?: string): Promise<void> {
@@ -281,6 +282,8 @@ export class TaskLauncher {
       ].join('\n\n');
       this.start(card, task, kit, { prompt, resume: false });
     } catch (error) {
+      // A task the user stopped during setup has already ended: there is nothing left to fail.
+      if (!this.session.isRunning(card.id, task.id)) return;
       await this.session.fail(card.id, `Could not start the task: ${String(error)}`);
     }
   }

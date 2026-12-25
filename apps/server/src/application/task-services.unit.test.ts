@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createCard, moveCardToReady, nextTask, startCard, type Card } from '../domain/card.js';
+import { killTask } from '../domain/control.js';
 import { taskDatabaseName } from '../domain/task-services.js';
 import { fakeApp, FakePasswords, type FakeApp } from './fakes.test.js';
 import type { Service } from './service-ports.js';
@@ -72,6 +73,19 @@ describe(TaskServices.name, () => {
     ]);
     expect(JSON.stringify(created())).not.toContain('pw-secret');
     expect(JSON.stringify(created())).not.toContain('admin-secret');
+  });
+
+  it('records what it made for a task stopped during its create, and makes nothing more for it', async () => {
+    const { app, card, task, services, name, created } = setup();
+    const run = app.serviceServers.run.bind(app.serviceServers);
+    app.serviceServers.run = (command, env) => {
+      if (command.join(' ').includes('CREATE')) app.cards.save(killTask(app.cards.load(card.id), app.cards.context()));
+      return run(command, env);
+    };
+    const env = await services.prepare(card, task, [mysql, redis]);
+    expect(created()).toMatchObject([{ taskId: task.id, service: 'mysql', name, from: 'failed', to: 'failed' }]);
+    expect(app.serviceServers.ran.map((r) => r.command[0])).toEqual(['mysql', 'mysql']);
+    expect(env).toEqual({ DB_HOST: '127.0.0.1', DB_PORT: '3306', DB_DATABASE: name, DB_PASSWORD: 'pw-secret' });
   });
 
   it('fails at a service that does not answer, recording nothing for it or those after it', async () => {
