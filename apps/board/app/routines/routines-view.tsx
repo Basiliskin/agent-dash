@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ReactElement } from 'react';
+import { useEffect, useState, type ReactElement } from 'react';
 import type { Briefing, BriefingSummaryView, RoutineView } from '@agent-board/events';
 import { briefingFacts, hasUnread, listedBriefings, routineTimes } from '../../lib/routines';
 import { formatRunTime } from '../../lib/schedules';
@@ -25,7 +25,6 @@ export function RoutinesPage(): ReactElement {
   const open = (id: string) => {
     action.act(async () => {
       setOpened(await serverApi.openBriefing(id));
-      scrollToOnPhone('.routines-pane');
     });
   };
   return (
@@ -63,8 +62,15 @@ export function RoutinesPage(): ReactElement {
   );
 }
 
-/** The open briefing. Its key starts each one afresh, so nothing of the last one stays on screen. */
+/**
+ * The open briefing. Its key starts each one afresh, so nothing of the last one stays on screen. A phone scrolls to it
+ * once it is drawn: before that the pane is too short to reach the top. Each opening fetches the briefing anew, so
+ * opening the same one again scrolls again.
+ */
 function Opened({ briefing }: { readonly briefing: Briefing | undefined }): ReactElement {
+  useEffect(() => {
+    if (briefing) scrollToOnPhone('.routines-pane');
+  }, [briefing]);
   return (
     <section className="routines-pane" aria-label="Briefing" aria-live="polite">
       {briefing ? (
