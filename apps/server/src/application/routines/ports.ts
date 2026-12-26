@@ -13,7 +13,9 @@ export type RoutineFile =
 export abstract class RoutineCatalog {
   /** Every routine file, by name. */
   abstract list(): Promise<RoutineFile[]>;
-  /** Writes the routine's file, new or over the one there. */
+  /** Writes a new routine's file; answers false, writing nothing, when its name is taken. */
+  abstract create(routine: Routine): Promise<boolean>;
+  /** Writes the routine's file over the one there. */
   abstract save(routine: Routine): Promise<void>;
   abstract remove(name: string): Promise<void>;
 }

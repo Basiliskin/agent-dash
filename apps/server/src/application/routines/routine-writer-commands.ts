@@ -62,10 +62,11 @@ export class SaveRoutineHandler implements ICommandHandler<SaveRoutineCommand, v
 
   async execute({ name, fields, created }: SaveRoutineCommand): Promise<void> {
     const file = (await this.catalog.list()).find((f) => f.name === name);
-    if (created && file !== undefined) throw new DomainError(`There is already a routine named ${name}`);
     if (!created && file === undefined) throw new RoutineNotFoundError(name);
     const routine = checkRoutine(name, fields);
-    await this.catalog.save(routine);
+    if (!created) await this.catalog.save(routine);
+    // The write itself finds a taken name, so of two made at once with one name, only the first is.
+    else if (!(await this.catalog.create(routine))) throw new DomainError(`There is already a routine named ${name}`);
     const was = file !== undefined && 'routine' in file ? file.routine.cron : undefined;
     const { store } = this.records;
     store.save(routineSaved({ routine, was, created }, this.records.runOf(name), this.records.context()));

@@ -75,4 +75,34 @@ describe('New routine', () => {
     expect((await call('POST', '/routines', { ...fields, name: '../a' })).status).toBe(409);
     expect((await call('POST', '/routines/trials', { ...fields, name: 'a', cron: 'daily' })).status).toBe(409);
   });
+
+  it('refuses a cost limit JSON cannot hold, leaving a working routine as it was', async () => {
+    const good = { title: 'Good', cron: '0 9 * * *', instructions: 'Reviews' };
+    expect((await call('POST', '/routines', { ...good, name: 'good' })).status).toBe(201);
+    const body = '{"title":"T","cron":"0 9 * * *","instructions":"I","costLimitUsd":1e999}';
+    const response = await fetch(`${booted.url}/routines/good`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body,
+    });
+    expect(response.status).toBe(409);
+    expect((await call('GET', '/routines')).body).toMatchObject([{ name: 'good', settings: { title: 'Good' } }]);
+    expect((await call('DELETE', '/routines/good')).status).toBe(200);
+  });
+
+  it('makes one of several routines created at once with the same name, and refuses the others', async () => {
+    const fields = { name: 'twin', cron: '0 9 * * *', instructions: 'Reviews' };
+    const made = await Promise.all(['T1', 'T2', 'T3'].map((title) => call('POST', '/routines', { ...fields, title })));
+    expect(made.map((m) => m.status).sort()).toEqual([201, 409, 409]);
+    await call('DELETE', '/routines/twin');
+  });
+
+  it('refuses a name too long for a file, for a trial as for a save', async () => {
+    const draft = { name: 'a'.repeat(251), title: 'A', cron: '0 9 * * *', instructions: 'Reviews' };
+    for (const path of ['/routines/trials', '/routines']) {
+      const refused = await call('POST', path, draft);
+      expect(refused.status).toBe(409);
+      expect(JSON.stringify(refused.body)).toContain('at most 250 characters');
+    }
+  });
 });

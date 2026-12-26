@@ -56,6 +56,15 @@ describe('saving and deleting a routine', () => {
     expect(app.store.events).toEqual([]);
   });
 
+  it('makes only one of several new routines saved at once with the same name', async () => {
+    const { app, save } = start();
+    const titles = ['T1', 'T2', 'T3'];
+    const saves = await Promise.allSettled(titles.map((title) => save('twin', { ...FIELDS, title }, true)));
+    expect(saves.map((s) => s.status)).toEqual(['fulfilled', 'rejected', 'rejected']);
+    expect(app.catalog.files.at(-1)).toMatchObject({ name: 'twin', routine: { title: 'T1' } });
+    expect(app.store.events).toMatchObject([{ type: 'routine.saved', title: 'T1' }]);
+  });
+
   it('counts a changed time from now, so one already past today is not made up, and leaves the rest alone', async () => {
     const { app, save } = start();
     app.store.state.set('morning', { routine: 'morning', handledAt: DAY_AGO });

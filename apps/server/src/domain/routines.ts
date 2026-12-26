@@ -22,6 +22,9 @@ const FIELDS = ['cron', 'title', 'instructions', 'model', 'costLimitUsd'];
 /** A model's name or alias, such as "sonnet"; never something `claude` could read as a flag. */
 const MODEL = /^[a-z0-9][\w.[\]-]*$/i;
 
+/** The longest name whose `<name>.json` a file system takes: 255 bytes, less the ending. */
+const MAX_NAME_LENGTH = 250;
+
 /**
  * A routine from its file's fields; throws with the reason it cannot be used. A field it does not know is refused, so
  * a misspelled cost limit is not ignored, and nobody thinks a routine can be given tools.
@@ -35,7 +38,7 @@ export function readRoutine(name: string, fields: Readonly<Record<string, unknow
   if (typeof model !== 'string' || !MODEL.test(model)) {
     throw new Error('"model" must be a Claude model, such as "sonnet"');
   }
-  if (typeof costLimitUsd !== 'number' || costLimitUsd <= 0) {
+  if (typeof costLimitUsd !== 'number' || !Number.isFinite(costLimitUsd) || costLimitUsd <= 0) {
     throw new Error('"costLimitUsd" must be a number of US dollars above 0');
   }
   return { name, title: line(fields, 'title'), cron, instructions: line(fields, 'instructions'), model, costLimitUsd };
@@ -43,6 +46,9 @@ export function readRoutine(name: string, fields: Readonly<Record<string, unknow
 
 /** A routine the user drafted, checked as its file will be when it is read. */
 export function checkRoutine(name: string, fields: Readonly<Record<string, unknown>>): Routine {
+  if (name.length > MAX_NAME_LENGTH) {
+    throw new DomainError(`A name can have at most ${String(MAX_NAME_LENGTH)} characters`);
+  }
   try {
     return readRoutine(triggerName(name), fields);
   } catch (error) {

@@ -32,6 +32,7 @@ describe('readRoutine', () => {
     [{ ...FILE, model: '--dangerously-skip-permissions' }, '"model" must be'],
     [{ ...FILE, model: 5 }, '"model" must be'],
     [{ ...FILE, costLimitUsd: 0 }, '"costLimitUsd" must be'],
+    [{ ...FILE, costLimitUsd: Infinity }, '"costLimitUsd" must be'],
     [{ ...FILE, costLimitUsd: '1' }, '"costLimitUsd" must be'],
     [{ ...FILE, tools: ['Bash'] }, '"tools" is not a routine\'s field'],
   ])('refuses %j', (fields, reason) => {
@@ -46,5 +47,10 @@ describe('checkRoutine', () => {
     expect(readRoutine('morning', { ...routineSettings(routine) })).toEqual(routine);
     expect(() => checkRoutine('morning', { ...FILE, tools: [] })).toThrow(DomainError);
     expect(() => checkRoutine('../morning', FILE)).toThrow('A name needs lowercase letters');
+  });
+
+  it('refuses a name too long for its file', () => {
+    expect(checkRoutine('a'.repeat(250), FILE).name).toHaveLength(250);
+    expect(() => checkRoutine('a'.repeat(251), FILE)).toThrow('A name can have at most 250 characters');
   });
 });

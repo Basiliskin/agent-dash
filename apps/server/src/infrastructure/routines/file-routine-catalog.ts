@@ -18,9 +18,20 @@ export class FileRoutineCatalog extends RoutineCatalog {
     return readJsonFiles(this.routinesDir, (name, fields) => ({ routine: readRoutine(name, fields) }));
   }
 
-  async save(routine: Routine): Promise<void> {
+  /** `wx` refuses a file already there, even one written since the files were last listed. */
+  async create(routine: Routine): Promise<boolean> {
     await mkdir(this.routinesDir, { recursive: true });
-    await writeFile(this.file(routine.name), `${JSON.stringify(routineSettings(routine), null, 2)}\n`);
+    try {
+      await writeFile(this.file(routine.name), fileText(routine), { flag: 'wx' });
+      return true;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'EEXIST') return false;
+      throw error;
+    }
+  }
+
+  async save(routine: Routine): Promise<void> {
+    await writeFile(this.file(routine.name), fileText(routine));
   }
 
   async remove(name: string): Promise<void> {
@@ -30,4 +41,8 @@ export class FileRoutineCatalog extends RoutineCatalog {
   private file(name: string): string {
     return join(this.routinesDir, `${triggerName(name)}.json`);
   }
+}
+
+function fileText(routine: Routine): string {
+  return `${JSON.stringify(routineSettings(routine), null, 2)}\n`;
 }

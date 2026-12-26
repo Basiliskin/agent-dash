@@ -23,6 +23,11 @@ class FakeRoutineCatalog extends RoutineCatalog {
   list(): Promise<RoutineFile[]> {
     return Promise.resolve(this.files);
   }
+  async create(routine: Routine): Promise<boolean> {
+    if (this.files.some((f) => f.name === routine.name)) return false;
+    await this.save(routine);
+    return true;
+  }
   save(routine: Routine): Promise<void> {
     this.files = [...this.files.filter((f) => f.name !== routine.name), { name: routine.name, routine }];
     return Promise.resolve();

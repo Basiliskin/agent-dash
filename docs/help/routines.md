@@ -22,7 +22,7 @@ You can open a briefing meanwhile and come back with **Back to new routine**. Th
 
 ## The file
 
-Each routine is a file `routines/<name>.json` in the board's repo, so commit it like any other file. The name is lowercase letters, digits and dashes. You can also write the file by hand, such as `routines/morning.json`:
+Each routine is a file `routines/<name>.json` in the board's repo, so commit it like any other file. The name is lowercase letters, digits and dashes, at most 250 characters. You can also write the file by hand, such as `routines/morning.json`:
 
 ```json
 {
