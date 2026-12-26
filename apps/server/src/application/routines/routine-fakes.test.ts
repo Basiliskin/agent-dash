@@ -13,13 +13,23 @@ import {
   type GitHubLoginState,
   type RoutineFile,
 } from './ports.js';
-import { RoutineRecords, RoutineRunner } from './routine-runner.js';
+import { BriefingMaker } from './briefing-maker.js';
+import { RoutineRecords } from './routine-records.js';
+import { RoutineRunner } from './routine-runner.js';
 import { RoutineSources } from './routine-sources.js';
 
 class FakeRoutineCatalog extends RoutineCatalog {
   files: RoutineFile[] = [];
   list(): Promise<RoutineFile[]> {
     return Promise.resolve(this.files);
+  }
+  save(routine: Routine): Promise<void> {
+    this.files = [...this.files.filter((f) => f.name !== routine.name), { name: routine.name, routine }];
+    return Promise.resolve();
+  }
+  remove(name: string): Promise<void> {
+    this.files = this.files.filter((f) => f.name !== name);
+    return Promise.resolve();
   }
 }
 
@@ -90,6 +100,8 @@ export interface FakeRoutines {
   readonly agent: FakeBriefingAgent;
   readonly clock: FixedClock;
   readonly records: RoutineRecords;
+  readonly sources: RoutineSources;
+  readonly maker: BriefingMaker;
   readonly runner: RoutineRunner;
   /** A runner over the same store, as the server has after a restart. */
   readonly newRunner: () => RoutineRunner;
@@ -105,11 +117,13 @@ export function fakeRoutines(): FakeRoutines {
   const clock = new FixedClock();
   const records = new RoutineRecords(store, clock, new SequentialIds());
   const sources = new RoutineSources(login, servers);
-  const newRunner = () => new RoutineRunner(catalog, records, sources, agent);
+  const maker = new BriefingMaker(records, sources, agent);
+  const newRunner = () => new RoutineRunner(catalog, records, maker);
   const now = new Date(clock.at);
   /** A routine due at the fake clock's minute, every day, in whatever time zone the tests run in. */
   const cron = `${String(now.getMinutes())} ${String(now.getHours())} * * *`;
   const routine = { name: 'morning', title: 'Morning', cron, instructions: 'Reviews', model: 'haiku', costLimitUsd: 2 };
   catalog.files = [{ name: 'morning', routine }];
-  return { catalog, store, login, servers, agent, clock, records, runner: newRunner(), newRunner, routine };
+  const fakes = { catalog, store, login, servers, agent, clock, records, sources, maker };
+  return { ...fakes, runner: newRunner(), newRunner, routine };
 }

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_ROUTINE_COST_USD, DEFAULT_ROUTINE_MODEL, readRoutine } from './routines.js';
+import { DomainError } from './domain-error.js';
+import {
+  checkRoutine,
+  DEFAULT_ROUTINE_COST_USD,
+  DEFAULT_ROUTINE_MODEL,
+  readRoutine,
+  routineSettings,
+} from './routines.js';
 
 const FILE = { cron: '0 9 * * 1-5', title: ' Morning ', instructions: 'My reviews' };
 
@@ -29,5 +36,15 @@ describe('readRoutine', () => {
     [{ ...FILE, tools: ['Bash'] }, '"tools" is not a routine\'s field'],
   ])('refuses %j', (fields, reason) => {
     expect(() => readRoutine('morning', fields)).toThrow(reason);
+  });
+});
+
+describe('checkRoutine', () => {
+  it('takes what the file’s reader takes, and refuses the rest, or a name no file could have, as a rule broken', () => {
+    const routine = checkRoutine('morning', FILE);
+    expect(routine).toEqual(readRoutine('morning', FILE));
+    expect(readRoutine('morning', { ...routineSettings(routine) })).toEqual(routine);
+    expect(() => checkRoutine('morning', { ...FILE, tools: [] })).toThrow(DomainError);
+    expect(() => checkRoutine('../morning', FILE)).toThrow('A name needs lowercase letters');
   });
 });

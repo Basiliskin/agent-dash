@@ -184,6 +184,7 @@ describe(FileAgentCatalog.name, () => {
       'product-reviewer',
       'prototyper',
       'reviewer',
+      'routine-writer',
       'security-reviewer',
       'spec-writer',
       'ticket-writer',

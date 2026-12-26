@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { FileRoutineCatalog } from './file-routine-catalog.js';
@@ -18,5 +18,19 @@ describe(FileRoutineCatalog.name, () => {
       { name: 'c', problem: 'it needs "cron": text' },
     ]);
     expect(await new FileRoutineCatalog(join(dir, 'none')).list()).toEqual([]);
+  });
+
+  it('writes a file its own reader takes, as a person would, and deletes it', async () => {
+    const dir = join(mkdtempSync(join(tmpdir(), 'routines-')), 'new');
+    const catalog = new FileRoutineCatalog(dir);
+    const settings = { title: 'A', cron: '0 9 * * *', instructions: 'Reviews', model: 'haiku', costLimitUsd: 2 };
+    const routine = { name: 'a', ...settings };
+    await catalog.save(routine);
+    expect(readFileSync(join(dir, 'a.json'), 'utf8')).toBe(`${JSON.stringify(settings, null, 2)}\n`);
+    expect(await catalog.list()).toEqual([{ name: 'a', routine }]);
+    await catalog.remove('a');
+    expect(existsSync(join(dir, 'a.json'))).toBe(false);
+    await expect(catalog.save({ ...routine, name: '../a' })).rejects.toThrow('A name needs');
+    await expect(catalog.remove('../a')).rejects.toThrow('A name needs');
   });
 });

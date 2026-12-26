@@ -19,11 +19,12 @@ export function BriefingChips(props: { readonly status: BriefingStatus; readonly
  * A briefing to read at a glance: the summary on top, what went wrong with a Failed or Partial one, the items with
  * Needs you first, then what the user could do. Its text comes from an agent, so all of it shows as plain text.
  */
-export function BriefingPane({ briefing }: { readonly briefing: Briefing }): ReactElement {
+export function BriefingPane(props: { readonly briefing: Briefing; readonly trial?: boolean }): ReactElement {
+  const { briefing, trial = false } = props;
   return (
     <article>
       <small className="dim">
-        {briefing.title} · {briefingFacts(briefing)}{' '}
+        {briefing.title} · {briefingFacts(briefing, trial ? 'Trial' : undefined)}{' '}
         <BriefingChips status={briefing.status} needsYou={briefing.needsYou.length} />
       </small>
       <h2 className="briefing-summary">{briefing.summary}</h2>

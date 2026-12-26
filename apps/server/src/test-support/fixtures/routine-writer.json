@@ -1,0 +1,8 @@
+{
+  "type": "result",
+  "subtype": "success",
+  "is_error": false,
+  "result": "<reply>{\"say\": \"I will check at 9 on weekdays.\", \"draft\": {\"name\": \"reviews\", \"title\": \"Reviews\", \"cron\": \"0 9 * * 1-5\", \"instructions\": \"In owner/repo, list open pull requests waiting on my review.\"}}</reply>",
+  "total_cost_usd": 0.012,
+  "num_turns": 1
+}

@@ -1,10 +1,10 @@
 import { QueryHandler, type IQueryHandler } from '@nestjs/cqrs';
 import type { Briefing, BriefingId, BriefingSummaryView, RoutineView } from '@agent-board/events';
 import { nextRun, parseCron } from '../../domain/cron.js';
-import type { Routine } from '../../domain/routines.js';
+import { routineSettings, type Routine } from '../../domain/routines.js';
 import { BriefingNotFoundError } from './briefing-commands.js';
 import { RoutineCatalog, type RoutineFile } from './ports.js';
-import { RoutineRecords } from './routine-runner.js';
+import { RoutineRecords } from './routine-records.js';
 
 // eslint-disable-next-line @typescript-eslint/no-extraneous-class -- a query without parameters is still its own type for the bus
 export class GetRoutinesQuery {}
@@ -27,10 +27,11 @@ export class GetRoutinesHandler implements IQueryHandler<GetRoutinesQuery, Routi
     const names = new Set([...files.map((f) => f.name), ...briefings.map((b) => b.routine)]);
     return [...names].sort().map((name) => {
       const file = files.find((f) => f.name === name) ?? { name, problem: `There is no routines/${name}.json now` };
-      return this.view(
+      const view = this.view(
         file,
         briefings.filter((b) => b.routine === name),
       );
+      return files.includes(file) ? view : { ...view, gone: true };
     });
   }
 
@@ -44,16 +45,9 @@ export class GetRoutinesHandler implements IQueryHandler<GetRoutinesQuery, Routi
     };
   }
 
-  private settings({
-    title,
-    cron,
-    instructions,
-    model,
-    costLimitUsd,
-  }: Routine): Pick<RoutineView, 'settings' | 'nextRun'> {
-    const next = nextRun(parseCron(cron), new Date(this.records.context().at));
-    const settings = { title, cron, instructions, model, costLimitUsd };
-    return { settings, ...(next === undefined ? {} : { nextRun: next.toISOString() }) };
+  private settings(routine: Routine): Pick<RoutineView, 'settings' | 'nextRun'> {
+    const next = nextRun(parseCron(routine.cron), new Date(this.records.context().at));
+    return { settings: routineSettings(routine), ...(next === undefined ? {} : { nextRun: next.toISOString() }) };
   }
 }
 

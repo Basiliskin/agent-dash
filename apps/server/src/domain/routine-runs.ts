@@ -2,7 +2,7 @@ import type { Briefing, BriefingId, IsoTimestamp, RoutineEvent } from '@agent-bo
 import { SERVER, USER, type EventContext } from './card.js';
 import { parseCron } from './cron.js';
 import { DomainError } from './domain-error.js';
-import type { Routine } from './routines.js';
+import { routineSettings, type Routine } from './routines.js';
 import { dueRun } from './schedule-runs.js';
 
 /** The briefing being made now. */
@@ -78,6 +78,33 @@ export function briefingMade(run: RoutineRun, briefing: Briefing, ctx: EventCont
     briefings: [briefing],
     events: [{ id: ctx.nextId(), type: 'briefing.made', at: ctx.at, routine, actor: SERVER, briefing }],
   };
+}
+
+/** Records a trial briefing, made from a draft: the event alone, as no routine has it. */
+export function trialMade(briefing: Briefing, ctx: EventContext): RoutineChange {
+  const { routine } = briefing;
+  return { events: [{ id: ctx.nextId(), type: 'routine.trial_made', at: ctx.at, routine, actor: SERVER, briefing }] };
+}
+
+/**
+ * Records that the user saved the routine's file; `was` is the cron time it had, if there was a file. A new cron time
+ * counts from now: a time it would have had earlier today is not one it missed.
+ */
+export function routineSaved(
+  { routine, was, created }: { readonly routine: Routine; readonly was: string | undefined; readonly created: boolean },
+  run: RoutineRun | undefined,
+  ctx: EventContext,
+): RoutineChange {
+  const base = { id: ctx.nextId(), type: 'routine.saved', at: ctx.at, routine: routine.name, actor: USER } as const;
+  return {
+    ...(run === undefined || was === routine.cron ? {} : { run: { ...run, handledAt: ctx.at } }),
+    events: [{ ...base, ...routineSettings(routine), created }],
+  };
+}
+
+/** Records that the user deleted the routine's file. */
+export function routineDeleted(routine: string, ctx: EventContext): RoutineChange {
+  return { events: [{ id: ctx.nextId(), type: 'routine.deleted', at: ctx.at, routine, actor: USER }] };
 }
 
 /** Marks the briefings Read, those that are Unread. */

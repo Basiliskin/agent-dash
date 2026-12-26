@@ -12,6 +12,7 @@ import {
 import { ProjectNotFoundError } from '../../application/projects.js';
 import { BriefingNotFoundError } from '../../application/routines/briefing-commands.js';
 import { RoutineNotFoundError } from '../../application/routines/routine-runner.js';
+import { TrialNotFoundError } from '../../application/routines/routine-trials.js';
 import { TaskFileNotFoundError } from '../../application/task-files.js';
 import { TriggerNotFoundError } from '../../application/trigger-commands.js';
 import { DomainError } from '../../domain/card.js';
@@ -21,7 +22,7 @@ interface JsonResponse {
 }
 
 /**
- * A missing card, attachment, lesson, project, folder file, task file, schedule, webhook, routine or briefing is 404; an agent that does not exist is 400; a push git refused, or
+ * A missing card, attachment, lesson, project, folder file, task file, schedule, webhook, routine, briefing or trial is 404; an agent that does not exist is 400; a push git refused, or
  * git or gh failing on GitHub's side, is 502; a move the rules forbid, or a merge GitHub refused, is 409.
  */
 @Catch(
@@ -33,6 +34,7 @@ interface JsonResponse {
   TaskFileNotFoundError,
   TriggerNotFoundError,
   RoutineNotFoundError,
+  TrialNotFoundError,
   BriefingNotFoundError,
   UnknownAgentError,
   UnknownTemplateError,
@@ -58,6 +60,7 @@ function statusOf(error: Error): HttpStatus {
     TaskFileNotFoundError,
     TriggerNotFoundError,
     RoutineNotFoundError,
+    TrialNotFoundError,
     BriefingNotFoundError,
   ].some((type) => error instanceof type);
   if (missing) return HttpStatus.NOT_FOUND;

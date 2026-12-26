@@ -205,16 +205,19 @@ export function useRun(): {
   return { error, busy, run };
 }
 
-function TextField(props: {
+/** One labelled field, a line or a box of text. */
+export function TextField(props: {
   readonly label: string;
   readonly value: string;
   readonly onChange: (value: string) => void;
   readonly hint?: string | undefined;
   readonly long?: boolean;
+  /** May be left empty. */
+  readonly optional?: boolean;
 }): ReactElement {
   const input = {
     value: props.value,
-    required: true,
+    required: !props.optional,
     onChange: (e: { target: { value: string } }) => {
       props.onChange(e.target.value);
     },

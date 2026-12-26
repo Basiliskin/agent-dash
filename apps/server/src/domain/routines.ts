@@ -1,4 +1,7 @@
+import type { RoutineSettings } from '@agent-board/events';
 import { parseCron } from './cron.js';
+import { DomainError } from './domain-error.js';
+import { triggerName } from './triggers.js';
 
 /** A routine: when it fires, what its agent is told, and what a briefing may cost. */
 export interface Routine {
@@ -36,6 +39,20 @@ export function readRoutine(name: string, fields: Readonly<Record<string, unknow
     throw new Error('"costLimitUsd" must be a number of US dollars above 0');
   }
   return { name, title: line(fields, 'title'), cron, instructions: line(fields, 'instructions'), model, costLimitUsd };
+}
+
+/** A routine the user drafted, checked as its file will be when it is read. */
+export function checkRoutine(name: string, fields: Readonly<Record<string, unknown>>): Routine {
+  try {
+    return readRoutine(triggerName(name), fields);
+  } catch (error) {
+    throw new DomainError((error as Error).message);
+  }
+}
+
+/** What the routine's file sets: all of it but its name. */
+export function routineSettings({ title, cron, instructions, model, costLimitUsd }: Routine): RoutineSettings {
+  return { title, cron, instructions, model, costLimitUsd };
 }
 
 function line(fields: Readonly<Record<string, unknown>>, key: string): string {
