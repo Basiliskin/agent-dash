@@ -5,6 +5,7 @@ const HELP_GROUPS: readonly HelpGroup[] = ['Get started', 'Set up', 'Use', 'Auto
 
 const HELP_PAGES: readonly HelpPageId[] = [
   'board',
+  'routines',
   'archive',
   'projects',
   'fleet',

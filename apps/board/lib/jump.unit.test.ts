@@ -131,6 +131,7 @@ describe('jumpItems', () => {
   it('lists every page, and the quick actions of the tiles but Kill, after New card', () => {
     expect(items.filter((i) => i.kind === 'page').map((i) => i.label)).toEqual([
       'Board',
+      'Routines',
       'Archive',
       'Projects',
       'Fleet',
@@ -176,6 +177,7 @@ describe('jumpGroups', () => {
         'Go to',
         [
           'page:board',
+          'page:routines',
           'page:archive',
           'page:projects',
           'page:fleet',

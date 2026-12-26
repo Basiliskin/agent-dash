@@ -1,8 +1,8 @@
-import type { CapacityView } from '@agent-board/events';
+import type { CapacityView, HelpPageId } from '@agent-board/events';
 
 /** A page in the sidebar: where it lives, its name, and the icon shown when the sidebar is slim. */
 export interface NavPage {
-  readonly id: 'board' | 'archive' | 'projects' | 'fleet' | 'stats' | 'agents' | 'schedules' | 'settings' | 'help';
+  readonly id: HelpPageId | 'help';
   readonly href: string;
   readonly label: string;
   readonly icon: string;
@@ -10,6 +10,7 @@ export interface NavPage {
 
 export const NAV_PAGES: readonly NavPage[] = [
   { id: 'board', href: '/', label: 'Board', icon: '▦' },
+  { id: 'routines', href: '/routines', label: 'Routines', icon: '☼' },
   { id: 'archive', href: '/archive', label: 'Archive', icon: '▭' },
   { id: 'projects', href: '/projects', label: 'Projects', icon: '▤' },
   { id: 'fleet', href: '/fleet', label: 'Fleet', icon: '⚙' },

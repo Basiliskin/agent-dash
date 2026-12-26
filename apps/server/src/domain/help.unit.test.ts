@@ -44,7 +44,7 @@ describe('parseArticle', () => {
     expect(() => parseArticle('a', '---\ntitle: A\ngroup: Use\n---\n')).toThrow('"order" is a whole number');
     expect(() => parseArticle('a', '---\ntitle: A\ngroup: Use\norder: -1\n---\n')).toThrow('"order" is a whole');
     expect(() => parseArticle('a', '---\ntitle: A\ngroup: Use\norder: 1\npages: board, help\n---\n')).toThrow(
-      'docs/help/a.md: "help" is not a page; pick from board, archive',
+      'docs/help/a.md: "help" is not a page; pick from board, routines, archive',
     );
   });
 });
