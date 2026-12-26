@@ -8,7 +8,7 @@ import { bootApp, type BootedApp } from './boot-app.test.js';
 let booted: BootedApp;
 
 beforeAll(async () => {
-  booted = await bootApp({ FAKE_CLAUDE_DELAY_MS: '0' }, { auto: true });
+  booted = await bootApp({ FAKE_CLAUDE_DELAY_MS: '0', FAKE_CLAUDE_COMMIT: '1' }, { auto: true });
 });
 
 afterAll(async () => {

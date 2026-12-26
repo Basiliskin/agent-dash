@@ -19,6 +19,7 @@ import { approvedLine, proposedCardsLine, ticketMadeBy } from './ticket-views.js
 import { movedToReady, waitsLine } from './backlog-trace.js';
 import { describeFailure, describeReviewReason } from './failure-text.js';
 import { describeSessionGoingOn, goesOn } from './session-trace.js';
+import { serviceLine, type ServiceEvent } from './service-trace.js';
 
 export { describeFailure } from './failure-text.js';
 
@@ -90,7 +91,9 @@ function describeAnyEvent(card: Card, event: BoardEvent): string {
 const OWN_LINES = {
   'card.questions_answered': answered,
   'task.tool_servers_picked': toolServersPicked,
-  'task.service_created': serviceCreated,
+  'task.service_created': serviceLine,
+  'task.service_dropped': serviceLine,
+  'task.service_drop_failed': serviceLine,
   'card.discarded': () => 'Discarded: moved to Done, nothing published; the tasks not started were cancelled',
 } as const;
 
@@ -325,7 +328,7 @@ const PLAIN_TASK = {
 } as const;
 
 function describeTaskEvent(
-  event: Exclude<TaskEvent, CheckpointEvent | { type: 'task.tool_servers_picked' | 'task.service_created' }>,
+  event: Exclude<TaskEvent, CheckpointEvent | ServiceEvent | { type: 'task.tool_servers_picked' }>,
 ): string {
   if (event.type === 'task.started')
     return event.branch === undefined ? 'Started in the card’s folder' : `Started on ${event.branch}`;
@@ -350,11 +353,6 @@ function toolServersPicked(event: Extract<TaskEvent, { type: 'task.tool_servers_
   const got = event.got.length === 0 ? 'none' : event.got.join(', ');
   const skipped = event.skipped.map((s) => `; skipped ${s.name}: ${s.reason}`).join('');
   return `Tool servers: ${got}${skipped}`;
-}
-
-/** What the server made afresh for the task on a service: "Service mysql: task_ab12… on 127.0.0.1:3306, made afresh". */
-function serviceCreated(event: Extract<TaskEvent, { type: 'task.service_created' }>): string {
-  return `Service ${event.service}: ${event.name} on ${event.host}:${String(event.port)}, made afresh for this run`;
 }
 
 /** The first line of a handoff note's part, without its list marker; the whole part is on the task. */

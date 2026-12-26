@@ -25,6 +25,9 @@ describe('ServiceServers and Passwords', () => {
       run(command: readonly string[]): Promise<ServiceRun> {
         return Promise.resolve(command.length === 0 ? { missing: true } : { ok: true });
       }
+      lines(command: readonly string[]): Promise<readonly string[] | undefined> {
+        return Promise.resolve(command.length === 0 ? undefined : ['task_a']);
+      }
     }
     class Fixed extends Passwords {
       make(): string {
@@ -34,6 +37,7 @@ describe('ServiceServers and Passwords', () => {
     const servers: ServiceServers = new Answering();
     expect(await servers.answers('127.0.0.1', 3306, 1)).toBe(true);
     expect(await servers.run([], {})).toEqual({ missing: true });
+    expect(await servers.lines(['list'], {})).toEqual(['task_a']);
     expect(new Fixed().make()).toBe('pw');
   });
 });

@@ -141,6 +141,16 @@ describe(GitHubPublisher.name, () => {
     expect(execFileSync('git', ['branch', '--list', 'task/t1'], { cwd: remote, encoding: 'utf8' })).toBe('');
   });
 
+  it('publishes nothing for an empty branch when the local main is behind origin', async () => {
+    const { repo, remote } = diverged('b.txt');
+    const git = (...args: string[]) => execFileSync('git', args, { cwd: repo, stdio: 'ignore' });
+    git('fetch', '-q', 'origin');
+    git('branch', '-q', 'task/empty', 'origin/main');
+    const published = await new GitHubPublisher(FAKE_GH).publish({ ...input(repo), branch: 'task/empty' });
+    expect(published).toEqual({});
+    expect(execFileSync('git', ['branch', '--list', 'task/empty'], { cwd: remote, encoding: 'utf8' })).toBe('');
+  });
+
   it('publishes nothing when the branch no longer exists, as when its work already reached main', async () => {
     const repo = repoWithBranch();
     const remote = addGitHubLikeOrigin(repo);

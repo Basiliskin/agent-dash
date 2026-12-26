@@ -15,7 +15,9 @@ The pull request's description is the card's goal followed by each finished task
 
 If the card already has a pull request, for example after you sent it back, **Approve & update PR** pushes the new work to the same one.
 
-For a repo whose `origin` is not on GitHub, or a branch with no commits, approving pushes nothing and opens no pull request: the card moves to Done and its branch stays on your machine.
+A card whose agents committed nothing says **No changes made**, with what its agent left to do, such as wait for another card. There is nothing to publish, so the button says **Finish without changes**: it moves the card to Done with no pull request. If the work is still to do, send the card back instead. Auto never finishes such a card for you.
+
+For a repo whose `origin` is not on GitHub, approving pushes nothing and opens no pull request: the card moves to Done and its branch stays on your machine.
 
 ## Merge PR
 

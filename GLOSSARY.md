@@ -94,7 +94,7 @@ What a project's agents need to use one language's tools, such as Rust: the prog
 _Avoid_: Environment, dependencies, allowlist, trusted project
 
 **Service**:
-A database server the user runs, such as MySQL or Redis, that a project's tasks need. Each is a file in `services/`, one per engine, naming where the server answers, how to create and drop a task's own database there, and the `.env` keys it sets; a project ticks the services it uses. The board never starts or stops the server, and agents never reach Docker.
+A database server the user runs, such as MySQL or Redis, that a project's tasks need. Each is a file in `services/`, one per engine, naming where the server answers, how to create, drop and list tasks' own databases there, and the `.env` keys it sets; a project ticks the services it uses. The board never starts or stops the server, and agents never reach Docker.
 _Avoid_: Container, database toolchain, dependency
 
 **Project check**:
@@ -248,6 +248,10 @@ _Avoid_: New task, restart (a restart starts the card again), rerun (that is a r
 **Review**:
 The user's approve-or-reject decision on a finished card, or on a plan edit.
 _Avoid_: Approval, sign-off, check (and do not confuse with the work of the reviewer agent)
+
+**Finish without changes**:
+The user moving a repo card whose agents committed nothing to Done, with no pull request. A plain approve of such a card is refused, so nobody takes a card that only waited for finished work.
+_Avoid_: Empty approve, skip
 
 **Update from main**:
 Bringing a Done card's open pull request up to date with the branch it merges into. A clean merge is pushed; conflicts reopen the card with a task that resolves them.

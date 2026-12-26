@@ -10,6 +10,8 @@ const run = promisify(execFile);
 
 /** How long one of a service's commands may run. */
 const COMMAND_MS = 60_000;
+/** The most a command may print, in bytes: a `list` prints every key tasks left on Redis. */
+const MAX_OUTPUT = 64 * 1024 * 1024;
 
 /**
  * Reaches the services' servers from the Mac: a TCP connect to see one answers, and its commands run with no shell.
@@ -44,17 +46,30 @@ export class CommandServiceServers extends ServiceServers {
   }
 
   async run(command: readonly string[], env: Readonly<Record<string, string>>): Promise<ServiceRun> {
-    const [program = '', ...args] = command;
-    const base = withoutPasswordHash(withoutSecrets(process.env, await this.secrets()));
     try {
-      await run(program, args, { env: { ...base, ...env }, timeout: COMMAND_MS });
+      await this.output(command, env);
       return { ok: true };
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { missing: true };
       // Never the error's message: it holds the whole command line, and so the task's password.
-      const { stderr, stdout } = error as { stderr?: string; stdout?: string };
-      return { ok: false, output: [stderr, stdout].filter((t) => typeof t === 'string' && t !== '').join('\n') };
+      const { stderr, stdout, code } = error as { stderr?: string; stdout?: string; code?: unknown };
+      const output = [stderr, stdout].filter((t) => typeof t === 'string' && t !== '').join('\n');
+      return { ok: false, output, ...(typeof code === 'number' ? { exitCode: code } : {}) };
     }
+  }
+
+  lines(command: readonly string[], env: Readonly<Record<string, string>>): Promise<string[] | undefined> {
+    return this.output(command, env).then(
+      (text) => text.split('\n').filter((line) => line !== ''),
+      () => undefined,
+    );
+  }
+
+  private async output(command: readonly string[], env: Readonly<Record<string, string>>): Promise<string> {
+    const [program = '', ...args] = command;
+    const base = withoutPasswordHash(withoutSecrets(process.env, await this.secrets()));
+    const options = { env: { ...base, ...env }, timeout: COMMAND_MS, maxBuffer: MAX_OUTPUT };
+    return (await run(program, args, options)).stdout;
   }
 }
 

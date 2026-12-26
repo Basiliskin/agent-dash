@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { Card, Task, Workspace } from '../domain/card.js';
 import { baseBranch } from '../domain/chain.js';
+import { taskThatMustChange } from '../domain/no-changes.js';
 import { branchOf, type WorkedTask } from '../domain/review.js';
 import { BuildFolderCleanup } from './build-folder-cleanup.js';
 import { WorkFolders, Workspaces } from './ports.js';
@@ -84,6 +85,19 @@ export class WorkPlaces {
   }
 
   /**
+   * Whether approving the card would publish an empty branch: its agents committed nothing beyond the default branch.
+   * False when git cannot tell, as when the worktree is gone, so such a card can still be approved.
+   */
+  async madeNoChanges(card: Card): Promise<boolean> {
+    const task = taskThatMustChange(card);
+    if (task === undefined || card.work.kind !== 'repo') return false;
+    return this.workspaces.commits({ repoPath: card.work.repoPath, worktreePath: task.worktreePath }).then(
+      (commits) => commits.length === 0,
+      () => false,
+    );
+  }
+
+  /**
    * For a card whose running task resolves its pull request's conflicts: whether that task committed the merge of
    * the base. Nothing for any other card, which has no merge to check.
    */
@@ -96,7 +110,8 @@ export class WorkPlaces {
   /**
    * Removes the worktree of every task that ran. The work stays in the branches, so a worktree that cannot be
    * removed is only clutter, not an error. A general card's folder always stays. Then, in the background, deletes the
-   * project's builds those worktrees left in a toolchain's shared build folder, named from them before they go.
+   * project's builds those worktrees left in a toolchain's shared build folder, named from them before they go. What
+   * the tasks kept on services goes last: a crash in between leaves databases with no worktree, which the start sweeps.
    */
   async removeWorktrees(card: Card): Promise<void> {
     if (card.work.kind !== 'repo') return;
@@ -107,6 +122,7 @@ export class WorkPlaces {
     await this.builds.aroundRemoval(card, async () => {
       await Promise.all(removals.map((spec) => this.workspaces.remove(spec).catch(() => undefined)));
     });
+    await this.services.dropFor(card);
   }
 
   /** While a shared build folder of the card's project is cleaned, resolves once it is done; nothing otherwise. */

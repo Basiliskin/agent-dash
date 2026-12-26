@@ -13,7 +13,7 @@ import {
   type PullRequestRef,
   type PullRequestStatus,
 } from '../application/ports.js';
-import { defaultBranch, git, lastLines } from './git-base.js';
+import { defaultBranch, git, lastKnownStart, lastLines } from './git-base.js';
 import { worktreesDirFor } from './git-workspaces.js';
 
 const run = promisify(execFile);
@@ -116,14 +116,15 @@ export class GitHubPublisher extends Publisher {
 }
 
 /**
- * Pushes the branch to `origin` when the repo is on GitHub and the branch has commits beyond the default branch:
- * the default branch's name, once pushed.
+ * Pushes the branch to `origin` when the repo is on GitHub and the branch has commits beyond the default branch as last
+ * fetched from origin, whatever the user's own copy of it holds: the default branch's name, once pushed.
  */
 async function pushed(input: { repoPath: string; branch: string }): Promise<string | undefined> {
   const origin = await git(input.repoPath, ['remote', 'get-url', 'origin']).catch(() => '');
   if (!/github\.com[:/]/.test(origin)) return undefined;
   const base = await defaultBranch(input.repoPath);
-  const ahead = await git(input.repoPath, ['rev-list', '--count', `${base}..refs/heads/${input.branch}`]).catch(
+  const start = await lastKnownStart(input.repoPath);
+  const ahead = await git(input.repoPath, ['rev-list', '--count', `${start}..refs/heads/${input.branch}`]).catch(
     () => '0',
   );
   if (ahead === '0') return undefined;

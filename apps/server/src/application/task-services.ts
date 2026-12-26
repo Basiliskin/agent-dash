@@ -9,6 +9,7 @@ import {
   type ServiceValues,
 } from '../domain/task-services.js';
 import { CardAccess } from './card-access.js';
+import { ServiceCleanup } from './service-cleanup.js';
 import { Passwords, ServiceServers, type Service } from './service-ports.js';
 
 /** How long a service has to answer on its port before the task fails. */
@@ -24,6 +25,7 @@ export class TaskServices {
     private readonly servers: ServiceServers,
     private readonly passwords: Passwords,
     private readonly cards: CardAccess,
+    private readonly cleanup: ServiceCleanup,
   ) {}
 
   /**
@@ -38,6 +40,7 @@ export class TaskServices {
     const name = taskDatabaseName(task.id);
     const password = this.passwords.make();
     const env: Record<string, string> = {};
+    await this.cleanup.claim(name);
     for (const service of services) {
       if (!this.running(card, task)) return undefined;
       const { host, port } = service;
@@ -48,6 +51,11 @@ export class TaskServices {
       for (const [key, value] of Object.entries(service.env)) env[key] = fillServiceTemplate(value, values);
     }
     return env;
+  }
+
+  /** Drops everything the card's tasks still keep on services, once their worktrees are gone. Never rejects. */
+  dropFor(card: Card): Promise<void> {
+    return this.cleanup.dropFor(card);
   }
 
   private running(card: Card, task: Task): boolean {

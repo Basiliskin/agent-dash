@@ -12,6 +12,7 @@ import {
   parseNewAgentBody,
   parseNewTemplateBody,
   parseNoteBody,
+  parseWithoutChanges,
   parseProjectBody,
   parseProjectCheckBody,
   parseProjectIssuesBody,
@@ -144,6 +145,14 @@ describe('parseProjectBody', () => {
     expect(() => parseProjectBody({ folder: '/s' })).toThrow('name is required');
     expect(() => parseProjectBody({ name: 'shop' })).toThrow('folder is required');
     expect(() => parseProjectBody({ name: 'shop', folder: '/s', description: 1 })).toThrow('description must be text');
+  });
+});
+
+describe('parseWithoutChanges', () => {
+  it('is true only when the body says so', () => {
+    expect(parseWithoutChanges({ withoutChanges: true })).toBe(true);
+    expect(parseWithoutChanges(undefined)).toBe(false);
+    expect(() => parseWithoutChanges({ withoutChanges: 'yes' })).toThrow('withoutChanges must be true or false');
   });
 });
 

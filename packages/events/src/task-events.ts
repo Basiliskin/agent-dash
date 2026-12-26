@@ -215,6 +215,39 @@ export interface TaskServiceCreated extends TaskTransition<
   port: number;
 }
 
+/**
+ * The task's status stays as it is. The task's worktree is gone, so the server deleted what the task kept on one of its
+ * project's services: after an approve, a stop at a checkpoint or a discard, or at start when a crash left it behind.
+ */
+export interface TaskServiceDropped extends TaskTransition<
+  'task.service_dropped',
+  TaskStatus,
+  TaskStatus,
+  ServerActor
+> {
+  service: string;
+  name: string;
+  host: string;
+  port: number;
+}
+
+/** As `task.service_dropped`, but the drop failed, so what the task kept there may still exist. */
+export interface TaskServiceDropFailed extends TaskTransition<
+  'task.service_drop_failed',
+  TaskStatus,
+  TaskStatus,
+  ServerActor
+> {
+  service: string;
+  name: string;
+  host: string;
+  port: number;
+  /** The drop command's exit code; absent when it never ran or was stopped. */
+  exitCode?: number;
+  /** The first line the command printed, with the admin login masked, or why it never ran. */
+  error: string;
+}
+
 export type TaskEvent =
   | TaskStarted
   | TaskFinished
@@ -234,4 +267,6 @@ export type TaskEvent =
   | TaskCheckStarted
   | TaskCheckRan
   | TaskServiceCreated
+  | TaskServiceDropped
+  | TaskServiceDropFailed
   | TaskCancelled;

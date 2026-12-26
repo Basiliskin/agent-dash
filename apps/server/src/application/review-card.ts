@@ -97,10 +97,13 @@ export class WorkKeeping {
   }
 }
 
+const NO_CHANGES =
+  'This card made no changes: its agents committed nothing. Send it back, or finish it without changes';
+
 /**
  * The user approves a card in Needs review. At a checkpoint, the note says what they decided and the chain goes
  * on. With plan edits that leave a task to run, the edits apply and the chain continues. Otherwise the work is
- * published and the card is done.
+ * published and the card is done; a repo card whose agents committed nothing is refused unless the user says so.
  */
 export class ApproveCardCommand {
   constructor(
@@ -109,6 +112,8 @@ export class ApproveCardCommand {
     readonly note?: string,
     /** Files the user added to the checkpoint note; every later task gets them. Only at a checkpoint. */
     readonly attachments: readonly NewAttachment[] = [],
+    /** The user knows the card's agents committed nothing and finishes it anyway; without it such a card is refused. */
+    readonly withoutChanges = false,
   ) {}
 }
 
@@ -130,7 +135,10 @@ export class ApproveCardHandler implements ICommandHandler<ApproveCardCommand, C
     if (atCheckpoint(card)) return this.pass(card, checkpointNote(command.note), command.attachments);
     if (command.attachments.length > 0) throw new DomainError('Files can go with an approval only at a checkpoint');
     const next = taskToContinueWith(card);
-    if (!next) return this.publish(card);
+    if (!next) {
+      if (!command.withoutChanges && (await this.chain.madeNoChanges(card))) throw new DomainError(NO_CHANGES);
+      return this.publish(card);
+    }
     const continuing = continueChain(card, this.scheduler.plan(card, next), this.cards.context());
     return toSummaryView(this.scheduler.restart(continuing, { kind: 'launch' }));
   }

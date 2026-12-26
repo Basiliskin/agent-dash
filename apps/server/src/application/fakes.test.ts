@@ -55,6 +55,7 @@ import {
   type ToolchainFile,
 } from './toolchain-ports.js';
 import { Passwords, ServiceCatalog, ServiceServers, type ServiceFile, type ServiceRun } from './service-ports.js';
+import { ServiceCleanup } from './service-cleanup.js';
 import { TaskServices } from './task-services.js';
 import { ToolServerCatalog, type ToolServerFile } from './tool-server-ports.js';
 import { NOTHING_SAVED, type LimitsChange, type SavedLimits } from '../domain/limits.js';
@@ -241,13 +242,18 @@ export class FakeWorkspaces extends Workspaces {
     return Promise.resolve(this.merged);
   }
   /** What `commits` answers, and the bases it was asked about. */
-  branchCommits: string[] = [];
+  branchCommits: string[] = ['abc1 Work'];
   readonly commitBases: (string | undefined)[] = [];
   failCommits = false;
   commits(input: { base?: string }): Promise<string[]> {
     if (this.failCommits) return Promise.reject(new Error('git log failed'));
     this.commitBases.push(input.base);
     return Promise.resolve([...this.branchCommits]);
+  }
+  /** The worktrees `mayExist` finds: every one, until a test names those that are left. */
+  left: ReadonlySet<string> | undefined;
+  mayExist({ path }: { path: string }): boolean {
+    return this.left?.has(path) ?? true;
   }
   remove(spec: WorktreeSpec): Promise<void> {
     if (this.failRemove) return Promise.reject(new Error('git worktree remove failed'));
@@ -468,6 +474,11 @@ export class FakeServiceServers extends ServiceServers {
   run(command: readonly string[], env: Readonly<Record<string, string>>): Promise<ServiceRun> {
     this.ran.push({ command, env });
     return Promise.resolve(this.results.get(command.join(' ')) ?? { ok: true });
+  }
+  /** What `lines` gives for each command, by its text; nothing for any other, as when it fails. */
+  printed = new Map<string, readonly string[]>();
+  lines(command: readonly string[]): Promise<readonly string[] | undefined> {
+    return Promise.resolve(this.printed.get(command.join(' ')));
   }
 }
 
@@ -872,6 +883,7 @@ export interface FakeApp {
   readonly toolchains: FakeToolchains;
   readonly services: FakeServices;
   readonly serviceServers: FakeServiceServers;
+  readonly serviceCleanup: ServiceCleanup;
   readonly taskServices: TaskServices;
   readonly buildFolders: FakeBuildFolders;
   readonly builds: BuildFolderCleanup;
@@ -901,7 +913,8 @@ export function fakeApp(): FakeApp {
   const buildFolders = new FakeBuildFolders();
   const builds = new BuildFolderCleanup(cards, projectStore, toolchains, buildFolders);
   const serviceServers = new FakeServiceServers();
-  const taskServices = new TaskServices(serviceServers, new FakePasswords(), cards);
+  const serviceCleanup = new ServiceCleanup(cards, services, serviceServers, workspaces);
+  const taskServices = new TaskServices(serviceServers, new FakePasswords(), cards, serviceCleanup);
   const places = new WorkPlaces(workspaces, folders, builds, taskServices);
   const cost = new CardCost({ cardCostUsd: () => 5 }, log);
   const policy = new ChainPolicy(new Catalogs(agents, templates), places, cards, cost);
@@ -956,6 +969,7 @@ export function fakeApp(): FakeApp {
       toolchains,
       services,
       serviceServers,
+      serviceCleanup,
       taskServices,
       buildFolders,
       builds,

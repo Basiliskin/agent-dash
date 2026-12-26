@@ -1,6 +1,7 @@
 import type { Provider } from '@nestjs/common';
 import { GetServicesHandler, SetProjectServicesHandler } from './application/project-commands.js';
 import { Passwords, ServiceCatalog, ServiceServers } from './application/service-ports.js';
+import { ServiceCleanup } from './application/service-cleanup.js';
 import { TaskServices } from './application/task-services.js';
 import { CommandServiceServers, RandomPasswords } from './infrastructure/command-service-servers.js';
 import type { ServerConfig } from './infrastructure/config.js';
@@ -25,6 +26,7 @@ export function serviceProviders(config: symbol, boardEnv: symbol): Provider[] {
       inject: [config],
     },
     { provide: Passwords, useClass: RandomPasswords },
+    ServiceCleanup,
     TaskServices,
     SetProjectServicesHandler,
     GetServicesHandler,
