@@ -3,7 +3,7 @@ import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { LessonDrafter, type DraftAnswer } from '../../application/sessions/ports.js';
-import { readAnswer } from './session-answer.js';
+import { failedSession, readAnswer } from './session-answer.js';
 import { withoutPasswordHash } from '../../domain/remote-access.js';
 
 export interface ClaudeLessonDrafterOptions {
@@ -34,6 +34,8 @@ export class ClaudeLessonDrafter extends LessonDrafter {
       env: withoutPasswordHash(process.env),
       timeout: this.options.timeoutMs,
       maxBuffer: 10 * 1024 * 1024,
+    }).catch((error: unknown) => {
+      throw failedSession(error, 'drafting', this.options.timeoutMs);
     });
     return readAnswer(stdout, 'drafting');
   }

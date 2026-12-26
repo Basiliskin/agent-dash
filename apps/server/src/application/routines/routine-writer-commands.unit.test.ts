@@ -146,6 +146,6 @@ describe('the routine writer’s turn', () => {
   it('says in words why it could not answer', async () => {
     const { writer, ask } = start();
     writer.answers = new Error('no login');
-    await expect(ask()).rejects.toThrow('The routine writer could not answer: Error: no login');
+    await expect(ask()).rejects.toThrow('The routine writer could not answer: no login');
   });
 });

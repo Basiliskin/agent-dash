@@ -108,7 +108,7 @@ export class RoutineWriterTurn {
     const { role, model } = await this.agents.profile(ROUTINE_WRITER);
     const prompt = buildRoutineWriterPrompt({ ...input, role });
     const { text, costUsd } = await this.writer.answer(prompt, model).catch((error: unknown) => {
-      throw new DomainError(`The routine writer could not answer: ${String(error)}`);
+      throw new DomainError(`The routine writer could not answer: ${(error as Error).message}`);
     });
     return { ...readRoutineWriterReply(text), costUsd };
   }
