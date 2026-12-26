@@ -1,0 +1,220 @@
+/* The Routines page: every routine with its briefings on the left, the opened briefing on the right. */
+.routines-page {
+  min-height: 100%;
+}
+
+.routines-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  padding: 12px 20px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+
+.routines-head h1 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.routines-head button {
+  margin-left: auto;
+}
+
+.routines-page > .error,
+.routines-none {
+  margin: 14px 20px;
+}
+
+.routines-split {
+  display: grid;
+  grid-template-columns: 380px minmax(0, 1fr);
+}
+
+.routines-list {
+  padding: 0 12px 60px;
+  border-right: 1px solid var(--line);
+}
+
+.routine {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.routine:last-child {
+  border-bottom: 0;
+}
+
+.routine-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.routine-top h2 {
+  margin: 0;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.routine-top button {
+  flex: none;
+}
+
+.routine p {
+  margin: 4px 0;
+  font-size: 13px;
+}
+
+.routine-making {
+  color: var(--info);
+}
+
+.routine-problem {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--bad-bg);
+  color: var(--bad);
+  overflow-wrap: anywhere;
+}
+
+.routine ul {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.routines-page .routine-briefing {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  margin-bottom: 4px;
+  text-align: left;
+  background: transparent;
+  border-color: transparent;
+}
+
+/* A row does not fade while a call runs: it would blink on every click. */
+.routines-page .routine-briefing:disabled {
+  opacity: 1;
+}
+
+.routines-page .routine-briefing:hover,
+.routines-page .routine-briefing.on {
+  background: var(--panel);
+}
+
+.routines-page .routine-briefing.on {
+  border-color: var(--line);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.routine-summary {
+  overflow-wrap: anywhere;
+}
+
+.routine-briefing.unread .routine-summary {
+  font-weight: 600;
+}
+
+.routine-summary i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+/* The opened briefing */
+.routines-pane {
+  padding: 18px 28px 80px;
+  overflow-wrap: anywhere;
+}
+
+.routines-pane > * {
+  max-width: 760px;
+}
+
+.briefing-summary {
+  margin: 6px 0 16px;
+  font-size: 20px;
+  line-height: 1.3;
+}
+
+.routines-pane h3 {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--dim);
+}
+
+.routines-pane section {
+  margin: 0 0 18px;
+}
+
+.routines-pane ul,
+.routines-pane ol {
+  margin: 4px 0 0;
+  padding-left: 20px;
+}
+
+.routines-pane li {
+  margin: 4px 0;
+}
+
+.briefing-needs-you,
+.briefing-wrong {
+  padding: 12px 14px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--plan);
+  border-radius: 8px;
+}
+
+.briefing-wrong.partial {
+  border-left-color: var(--warn);
+}
+
+.briefing-wrong.failed {
+  border-left-color: var(--bad);
+}
+
+.briefing-action,
+.briefing-problem {
+  margin: 0 0 10px;
+}
+
+/*
+ * A phone: the routines stand above the opened briefing, and opening one scrolls down to it, below the sidebar's bar.
+ * The width is PHONE_QUERY in lib/board.ts.
+ */
+@media (max-width: 640px) {
+  .routines-head {
+    padding: 10px 12px;
+  }
+
+  .routines-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .routines-list {
+    padding-bottom: 12px;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .routines-pane {
+    padding: 14px 12px 48px;
+    scroll-margin-top: 64px;
+  }
+
+  .routines-page button:not(.link) {
+    min-height: 40px;
+  }
+}

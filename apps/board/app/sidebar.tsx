@@ -3,11 +3,12 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState, type ReactElement } from 'react';
-import type { CapacityView, CardTileView, LessonView, ProjectView } from '@agent-board/events';
+import type { CapacityView, CardTileView, LessonView, ProjectView, RoutineView } from '@agent-board/events';
 import { capacityLine } from '../lib/capacity';
 import { lessonsToReview, waitsForUser } from '../lib/lessons';
 import { NAV_PAGES, activePage, capacityShort, type NavPage } from '../lib/nav';
 import { sidebarProjects } from '../lib/projects';
+import { routinesBadge } from '../lib/routines';
 import { HelpDrawer } from './help-drawer';
 import { useShell } from './shell-data';
 import { useAlerts } from './use-alerts';
@@ -23,8 +24,8 @@ function useMenu(pathname: string, project: string): [boolean, (open: boolean) =
 }
 
 /**
- * The projects to filter every page by, the pages, with a badge on Agents for the agent changes to review, help on the page,
- * how full the board is, and the notifications and sound switches. It shrinks to icons with «. On a phone it is a bar
+ * The projects to filter every page by, the pages, with badges on Routines for the briefings to read and on Agents for the
+ * agent changes to review, help on the page, how full the board is, and the notifications and sound switches. It shrinks to icons with «. On a phone it is a bar
  * across the top, and Menu opens the rest below it.
  */
 export function Sidebar(): ReactElement {
@@ -47,7 +48,12 @@ export function Sidebar(): ReactElement {
           onPick={shell.setProject}
         />
       )}
-      <PageLinks current={activePage(pathname)} slim={slim} lessons={shell.lessons ?? []} />
+      <PageLinks
+        current={activePage(pathname)}
+        slim={slim}
+        lessons={shell.lessons ?? []}
+        routines={shell.routines ?? []}
+      />
       <div className="sidebar-foot">
         <HelpDrawer slim={slim} />
         {shell.capacity && <Capacity capacity={shell.capacity} slim={slim} />}
@@ -144,11 +150,13 @@ interface LinksProps {
   readonly current: NavPage['id'];
   readonly slim: boolean;
   readonly lessons: readonly LessonView[];
+  readonly routines: readonly RoutineView[];
 }
 
-/** A link to each page, the current one marked, with the count of agent changes to review on Agents. */
-function PageLinks({ current, slim, lessons }: LinksProps): ReactElement {
+/** A link to each page, the current one marked, with the count of what waits there on Routines and Agents. */
+function PageLinks({ current, slim, lessons, routines }: LinksProps): ReactElement {
   const waiting = lessons.filter(waitsForUser).length;
+  const toRead = routinesBadge(routines);
   return (
     <nav className="sidebar-nav">
       {NAV_PAGES.map((page) => (
@@ -163,6 +171,11 @@ function PageLinks({ current, slim, lessons }: LinksProps): ReactElement {
             {page.icon}
           </span>
           {!slim && <span className="sidebar-label">{page.label}</span>}
+          {page.id === 'routines' && toRead && (
+            <span className="sidebar-badge" title={toRead.title}>
+              {toRead.count}
+            </span>
+          )}
           {page.id === 'agents' && waiting > 0 && (
             <span className="sidebar-badge" title={lessonsToReview(lessons)}>
               {waiting}

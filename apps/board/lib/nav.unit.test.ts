@@ -5,6 +5,7 @@ describe('NAV_PAGES', () => {
   it('lists every page once, the Board first', () => {
     expect(NAV_PAGES.map((p) => p.id)).toEqual([
       'board',
+      'routines',
       'archive',
       'projects',
       'fleet',
@@ -43,6 +44,6 @@ describe('capacityShort', () => {
 describe('filtersByProject', () => {
   it('narrows the Board, Archive, Fleet, Stats and Schedules, but not Projects or a card’s page', () => {
     expect(['/', '/archive', '/fleet', '/stats', '/schedules'].every(filtersByProject)).toBe(true);
-    expect(['/projects', '/agents', '/cards/c1', '/settings'].some(filtersByProject)).toBe(false);
+    expect(['/projects', '/agents', '/routines', '/cards/c1', '/settings'].some(filtersByProject)).toBe(false);
   });
 });
