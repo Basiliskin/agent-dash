@@ -88,7 +88,7 @@ export function trialMade(briefing: Briefing, ctx: EventContext): RoutineChange 
 
 /**
  * Records that the user saved the routine's file; `was` is the cron time it had, if there was a file. A new cron time
- * counts from now: a time it would have had earlier today is not one it missed.
+ * counts from now, also for a routine that never ran: a time it would have had earlier today is not one it missed.
  */
 export function routineSaved(
   { routine, was, created }: { readonly routine: Routine; readonly was: string | undefined; readonly created: boolean },
@@ -97,7 +97,7 @@ export function routineSaved(
 ): RoutineChange {
   const base = { id: ctx.nextId(), type: 'routine.saved', at: ctx.at, routine: routine.name, actor: USER } as const;
   return {
-    ...(run === undefined || was === routine.cron ? {} : { run: { ...run, handledAt: ctx.at } }),
+    ...(was === routine.cron ? {} : { run: { ...run, routine: routine.name, handledAt: ctx.at } }),
     events: [{ ...base, ...routineSettings(routine), created }],
   };
 }

@@ -66,6 +66,19 @@ describe('saving and deleting a routine', () => {
     expect(app.store.events).toMatchObject([{ created: false }, { created: false }]);
   });
 
+  it.each([
+    ['new', true],
+    ['changed', false],
+  ])('makes up no time just past for a %s routine that never ran', async (_, created) => {
+    const { app, save } = start();
+    if (created) app.catalog.files = [];
+    const past = new Date(Date.parse(app.clock.at) - 60_000);
+    const cron = `${String(past.getMinutes())} ${String(past.getHours())} * * *`;
+    await save('morning', { ...FIELDS, cron }, created);
+    await app.runner.run();
+    expect(app.store.events.map((e) => e.type)).toEqual(['routine.saved']);
+  });
+
   it('mends a file that could not be used', async () => {
     const { app, save } = start();
     app.catalog.files = [{ name: 'morning', problem: 'x' }];

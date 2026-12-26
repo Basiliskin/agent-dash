@@ -84,9 +84,13 @@ describe('routineSaved', () => {
     expect(change.events).toMatchObject([{ type: 'routine.saved', cron: '0 8 * * *', created: false, actor: USER }]);
   });
 
-  it('leaves a missed time to be made up when the cron time stays, and has none for a new routine', () => {
+  it('leaves a missed time to be made up when the cron time stays', () => {
     expect(routineSaved({ routine, was: routine.cron, created: false }, run, context())).not.toHaveProperty('run');
-    expect(routineSaved({ routine, was: undefined, created: true }, undefined, context())).not.toHaveProperty('run');
+  });
+
+  it('counts a routine that never ran from now too', () => {
+    const change = routineSaved({ routine, was: undefined, created: true }, undefined, context());
+    expect(change.run).toEqual({ routine: 'morning', handledAt: context().at });
   });
 });
 
