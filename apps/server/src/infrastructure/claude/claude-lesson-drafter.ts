@@ -5,6 +5,7 @@ import { promisify } from 'node:util';
 import { LessonDrafter, type DraftAnswer } from '../../application/sessions/ports.js';
 import { failedSession, readAnswer } from './session-answer.js';
 import { withoutPasswordHash } from '../../domain/remote-access.js';
+import { withoutSecrets, type SecretVariables } from '../secret-variables.js';
 
 export interface ClaudeLessonDrafterOptions {
   /** The `claude` executable; tests point this at the fake. */
@@ -15,6 +16,8 @@ export interface ClaudeLessonDrafterOptions {
   readonly timeoutMs: number;
   /** The empty folder under `dataDir` the session runs in; "lesson-drafts" when not given. */
   readonly folder?: string;
+  /** The server variables holding secrets, which the session never gets; none are held back when not given. */
+  readonly secrets?: SecretVariables;
 }
 
 /**
@@ -29,9 +32,10 @@ export class ClaudeLessonDrafter extends LessonDrafter {
   async draft(prompt: string): Promise<DraftAnswer> {
     const cwd = join(this.options.dataDir, this.options.folder ?? 'lesson-drafts');
     await mkdir(cwd, { recursive: true });
+    const secrets = (await this.options.secrets?.()) ?? new Set<string>();
     const { stdout } = await promisify(execFile)(this.options.claudeBin, draftArgs(prompt, this.options.model), {
       cwd,
-      env: withoutPasswordHash(process.env),
+      env: withoutPasswordHash(withoutSecrets(process.env, secrets)),
       timeout: this.options.timeoutMs,
       maxBuffer: 10 * 1024 * 1024,
     }).catch((error: unknown) => {

@@ -9,6 +9,9 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
+/** No variable holds a secret. */
+const secrets = () => Promise.resolve(new Set<string>());
+
 describe(ClaudeRoutineWriter.name, () => {
   it('takes one turn with no tools in a folder of its own, with the agent’s model or else its own', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'writer-'));
@@ -16,7 +19,7 @@ describe(ClaudeRoutineWriter.name, () => {
     vi.stubEnv('FAKE_CLAUDE_RECORD', record);
     vi.stubEnv('FAKE_CLAUDE_DRAFT_FIXTURE', 'routine-writer.json');
     const claudeBin = join(import.meta.dirname, '../../test-support/fake-claude.mjs');
-    const writer = new ClaudeRoutineWriter({ claudeBin, dataDir: dir, model: 'sonnet', timeoutMs: 10_000 });
+    const writer = new ClaudeRoutineWriter({ claudeBin, dataDir: dir, model: 'sonnet', timeoutMs: 10_000, secrets });
     const recorded = () => JSON.parse(readFileSync(record, 'utf8')) as { args: string[]; cwd: string };
 
     expect((await writer.answer('Next', undefined)).text).toContain('<reply>');
@@ -31,7 +34,7 @@ describe(ClaudeRoutineWriter.name, () => {
     const dir = mkdtempSync(join(tmpdir(), 'writer-'));
     const claudeBin = join(dir, 'claude');
     writeFileSync(claudeBin, `#!/bin/sh\n${body}\n`, { mode: 0o755 });
-    const writer = new ClaudeRoutineWriter({ claudeBin, dataDir: dir, model: 'sonnet', timeoutMs });
+    const writer = new ClaudeRoutineWriter({ claudeBin, dataDir: dir, model: 'sonnet', timeoutMs, secrets });
     return writer.answer('THE PROMPT').then(
       () => 'it answered',
       (error: unknown) => (error as Error).message,

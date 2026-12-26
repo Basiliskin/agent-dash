@@ -65,7 +65,12 @@ export function routineProviders(config: symbol, database: symbol): Provider[] {
     {
       provide: RoutineWriterSession,
       useFactory: (c: ServerConfig) =>
-        new ClaudeRoutineWriter({ claudeBin: c.claudeBin, dataDir: c.dataDir, ...WRITER }),
+        new ClaudeRoutineWriter({
+          claudeBin: c.claudeBin,
+          dataDir: c.dataDir,
+          secrets: secretVariables(c),
+          ...WRITER,
+        }),
       inject: [config],
     },
     RoutineRecords,
