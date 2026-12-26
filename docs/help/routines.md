@@ -65,6 +65,7 @@ An item is matched by its pull request, issue or Jira key, so a new title or wor
 - A routine's first briefing, and the first after you change its `instructions`, shows everything as New.
 - A Failed briefing changes nothing: the next one is compared with the last that did not fail.
 - When GitHub or Jira could not be fully read, a waiting item missing from the briefing goes under **Not checked**, not Resolved. It keeps its days for when it can be looked at again.
+- When GitHub or Jira could not be read at all, or is not connected, all its waiting items go under **Not checked**, whatever the agent says of them.
 
 ## It only reads
 

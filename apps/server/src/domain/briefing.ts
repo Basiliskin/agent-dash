@@ -1,6 +1,6 @@
-import type { Briefing, BriefingProblem, BriefingSource, IsoTimestamp } from '@agent-board/events';
-import { readBriefingAnswer, type BriefingAnswer } from './briefing-answer.js';
-import { countChanges, trackItems } from './briefing-tracking.js';
+import type { Briefing, BriefingItem, BriefingProblem, BriefingSource, IsoTimestamp } from '@agent-board/events';
+import { readBriefingAnswer, sourceOf, type BriefingAnswer } from './briefing-answer.js';
+import { countChanges, trackItems, type BriefingGroups } from './briefing-tracking.js';
 import type { BriefingStart } from './routine-runs.js';
 import type { Routine } from './routines.js';
 
@@ -59,8 +59,9 @@ export function briefingOf(
   if ('unreadable' in answer) {
     return { ...failed(routine.name, start, { sources, problem: answer.unreadable }, madeAt), ...cost };
   }
-  const { read, problems: told, ...content } = answer;
+  const { read, problems: told, ...given } = answer;
   const broken = [...sources.failed, ...session.failed];
+  const content = { ...given, ...itemsFrom(availableSources(sources, session.failed), given) };
   // The board already told these, a source never set up under `notConnected`: the agent naming one too adds nothing.
   const known = sourcesOf([...sources.notConnected, ...broken]);
   const problems = [...broken, ...told.filter((p) => p.source === undefined || !known.has(p.source))];
@@ -109,6 +110,24 @@ function readAnswer(text: string): BriefingAnswer | { unreadable: BriefingProble
 
 function sourcesOf(problems: readonly BriefingProblem[]): Set<BriefingSource> {
   return new Set(problems.flatMap(({ source }) => source ?? []));
+}
+
+/** The sources the agent could look at: connected, and not known to be broken before its session or in it. */
+export function availableSources(
+  { connected, failed }: SourceCheck,
+  failedInSession: readonly BriefingProblem[] = [],
+): Set<BriefingSource> {
+  const broken = sourcesOf([...failed, ...failedInSession]);
+  return new Set(connected.filter((source) => !broken.has(source)));
+}
+
+/** The agent's items without those of a source it could not look at: whatever it says of them is a guess. */
+function itemsFrom(
+  available: ReadonlySet<BriefingSource>,
+  { needsYou, fyi, allClear }: BriefingGroups,
+): BriefingGroups {
+  const known = (items: readonly BriefingItem[]) => items.filter((item) => available.has(sourceOf(item)));
+  return { needsYou: known(needsYou), fyi: known(fyi), allClear: known(allClear) };
 }
 
 /** The sources read with nothing missing. A problem about no source may be about any of them. */

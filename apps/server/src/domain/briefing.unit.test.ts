@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { Briefing } from '@agent-board/events';
-import { briefingOf, cutOffBriefing, SOURCE_NAMES, type BriefingSession, type SourceCheck } from './briefing.js';
+import {
+  availableSources,
+  briefingOf,
+  cutOffBriefing,
+  SOURCE_NAMES,
+  type BriefingSession,
+  type SourceCheck,
+} from './briefing.js';
 
 const routine = { name: 'morning', costLimitUsd: 1 };
 const start = { briefingId: 'b1', title: 'Morning', startedAt: 'T1', dueAt: 'T0' };
@@ -62,6 +69,43 @@ describe('briefingOf', () => {
     expect(unread(both, answered({ needsYou: [pull] }, [jira]))).toBe(notChecked);
     expect(unread({ ...justGitHub, notConnected: [jira] }, answered({ needsYou: [pull] }))).toBe(notChecked);
     expect(unread(both, answered({ needsYou: [pull, { title: 'x' }] }))).toBe(notChecked);
+  });
+
+  it.each<[string, SourceCheck, (typeof jira)[], string]>([
+    ['failed before the session', { ...justGitHub, failed: [jira] }, [], 'partial'],
+    ['failed in the session', both, [jira], 'partial'],
+    ['is not connected', { ...justGitHub, notConnected: [jira] }, [], 'complete'],
+  ])('ignores what the agent says of items whose source %s, and keeps their age', (_, sources, failed, status) => {
+    const pull = { key: 'https://github.com/o/r/pull/7', title: 'Review' };
+    const issue = { key: 'SHOP-1', title: 'Cart', link: 'https://acme.atlassian.net/browse/SHOP-1' };
+    const other = { ...issue, key: 'SHOP-2', link: 'https://acme.atlassian.net/browse/SHOP-2' };
+    const make = (day: number, from: SourceCheck, session: BriefingSession, previous?: Briefing) =>
+      briefingOf(
+        routine,
+        start,
+        { sources: from, session, ...(previous && { previous }) },
+        new Date(2026, 10, day, 9).toISOString(),
+      );
+    const first = make(16, both, answered({ needsYou: [issue] }));
+    for (const group of ['needsYou', 'fyi', 'allClear']) {
+      const guess = answered({ actions: [{ text: 'Look' }], [group]: [pull, issue, other] }, failed);
+      const second = make(17, sources, guess, first);
+      expect(second).toMatchObject({ status, summary: '1 new, 1 not checked. Fine', actions: [{ text: 'Look' }] });
+      expect([...second.needsYou, ...second.fyi, ...second.allClear].map((i) => i.key)).toEqual([pull.key]);
+      expect(second.notChecked).toEqual([{ ...issue, since: first.madeAt }]);
+      const third = make(18, both, answered({ needsYou: [issue] }), second);
+      expect(third.needsYou[0]?.change).toEqual({ kind: 'still_open', days: 2 });
+    }
+  });
+
+  it('keeps tagging the items the agent lists from a source it read in part', () => {
+    const issue = { key: 'SHOP-1', title: 'Cart', link: 'https://acme.atlassian.net/browse/SHOP-1' };
+    const at = '2026-11-16T09:00:00.000Z';
+    const previous = briefingOf(routine, start, { sources: both, session: answered({ needsYou: [issue] }) }, at);
+    const failedSources = [{ source: 'jira', what: 'Project X is hidden', partly: true }];
+    const session = answered({ allClear: [issue], failedSources });
+    const now = briefingOf(routine, start, { sources: both, session, previous }, at);
+    expect(now.allClear[0]?.change).toEqual({ kind: 'resolved' });
   });
 
   it('is Partial when one source failed, told once, or something was left out', () => {
@@ -160,6 +204,15 @@ describe('briefingOf', () => {
     expect(briefing).toMatchObject({ status: 'failed', summary });
     expect(briefing.problems[0]?.steps.at(-1)).toBe('Press Run now to try again.');
     expect(briefing).not.toHaveProperty('costUsd');
+  });
+});
+
+describe('availableSources', () => {
+  it('is the connected sources that did not fail, before the session or in it', () => {
+    expect([...availableSources(both)]).toEqual(['github', 'jira']);
+    expect([...availableSources({ ...justGitHub, notConnected: [jira] })]).toEqual(['github']);
+    expect([...availableSources({ ...both, failed: [jira] })]).toEqual(['github']);
+    expect([...availableSources(both, [github])]).toEqual(['jira']);
   });
 });
 
