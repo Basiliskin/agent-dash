@@ -1,5 +1,5 @@
 // What routines need from the outside world. Infrastructure implements them.
-import type { Briefing, BriefingId, BriefingProblem } from '@agent-board/events';
+import type { Briefing, BriefingId, BriefingMade, BriefingProblem, IsoTimestamp } from '@agent-board/events';
 import type { BriefingSession } from '../../domain/briefing.js';
 import type { RoutineChange, RoutineRun } from '../../domain/routine-runs.js';
 import type { Routine } from '../../domain/routines.js';
@@ -20,6 +20,8 @@ export abstract class RoutineStore {
   /** Every briefing, newest first. */
   abstract briefings(): Briefing[];
   abstract briefing(id: BriefingId): Briefing | undefined;
+  /** The routine's `briefing.made` events from `since` on, oldest first. */
+  abstract madeSince(routine: string, since: IsoTimestamp): BriefingMade[];
   /** Writes the new state and appends its events in one transaction. */
   abstract save(change: RoutineChange): void;
 }
