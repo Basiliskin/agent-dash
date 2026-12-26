@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react';
 import type { Briefing, BriefingItem, BriefingStatus } from '@agent-board/events';
-import { actionItem, briefingChips, briefingFacts, itemGroups, wentWrong } from '../../lib/routines';
+import { actionItem, briefingChips, briefingFacts, changeTag, itemGroups, wentWrong } from '../../lib/routines';
 
 /** Failed or Partial, and how many items need the user. */
 export function BriefingChips(props: { readonly status: BriefingStatus; readonly needsYou: number }): ReactElement {
@@ -34,6 +34,7 @@ export function BriefingPane({ briefing }: { readonly briefing: Briefing }): Rea
           <ul>
             {group.items.map((item, i) => (
               <li key={i}>
+                <ChangeTag item={item} />
                 <ItemLink item={item} />
                 {item.note !== undefined && <span className="dim"> {item.note}</span>}
               </li>
@@ -46,6 +47,12 @@ export function BriefingPane({ briefing }: { readonly briefing: Briefing }): Rea
       <NotConnected briefing={briefing} />
     </article>
   );
+}
+
+/** New, Still open or Resolved, before the item it is about. */
+function ChangeTag({ item }: { readonly item: BriefingItem }): ReactElement | null {
+  const tag = changeTag(item);
+  return tag === undefined ? null : <span className={`chip briefing-tag tone-${tag.tone}`}>{tag.label}</span>;
 }
 
 function ItemLink({ item }: { readonly item: BriefingItem }): ReactElement {

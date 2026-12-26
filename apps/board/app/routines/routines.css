@@ -168,6 +168,10 @@
   margin: 4px 0;
 }
 
+.briefing-tag {
+  margin-right: 6px;
+}
+
 .briefing-needs-you,
 .briefing-wrong {
   padding: 12px 14px;

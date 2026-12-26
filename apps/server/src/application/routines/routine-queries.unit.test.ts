@@ -21,7 +21,7 @@ describe('routine queries', () => {
       { name: 'bad', problem: 'it is not JSON' },
       { name: 'never', routine: { ...app.routine, name: 'never', cron: '0 9 31 2 *' } },
     );
-    const summary = { id: 'id-1', status: 'complete', summary: 'Fine', needsYou: 1, costUsd: 0.2 };
+    const summary = { id: 'id-1', status: 'complete', summary: '1 new. Fine', needsYou: 1, costUsd: 0.2 };
     const times = { dueAt: app.clock.at, madeAt: app.clock.at };
     const nextRun = new Date(Date.parse(app.clock.at) + 86_400_000).toISOString();
     expect(await handler.execute()).toEqual([

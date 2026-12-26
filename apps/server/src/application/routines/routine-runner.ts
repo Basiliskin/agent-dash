@@ -3,6 +3,7 @@ import type { BriefingId, IsoTimestamp } from '@agent-board/events';
 import type { EventContext } from '../../domain/card.js';
 import { DomainError } from '../../domain/domain-error.js';
 import { buildBriefingPrompt } from '../../domain/briefing-prompt.js';
+import { lastSuccessful, waitingItems } from '../../domain/briefing-tracking.js';
 import { briefingOf, cutOffBriefing, type BriefingSession } from '../../domain/briefing.js';
 import {
   briefingMade,
@@ -106,9 +107,11 @@ export class RoutineRunner {
 
   private async make(routine: Routine, start: BriefingStart): Promise<void> {
     const { sources, jira } = await this.sources.check();
+    const previous = lastSuccessful(this.records.store.briefings(), routine);
+    const waiting = previous === undefined ? [] : waitingItems(previous);
     const input = {
       briefingId: start.briefingId,
-      prompt: buildBriefingPrompt(routine, sources, new Date(start.startedAt)),
+      prompt: buildBriefingPrompt(routine, sources, new Date(start.startedAt), waiting),
       model: routine.model,
       costLimitUsd: routine.costLimitUsd,
       github: sources.connected.includes('github'),
@@ -116,7 +119,12 @@ export class RoutineRunner {
     };
     const session = sources.connected.length === 0 ? {} : { session: await this.session(input) };
     const ctx = this.records.context();
-    const briefing = briefingOf(routine, start, { sources, ...session }, ctx.at);
+    const briefing = briefingOf(
+      routine,
+      start,
+      { sources, ...session, ...(previous === undefined ? {} : { previous }) },
+      ctx.at,
+    );
     // Read again: a time may have been skipped while the briefing was made.
     const run = this.records.runOf(routine.name);
     if (run !== undefined) this.records.store.save(briefingMade(run, briefing, ctx));

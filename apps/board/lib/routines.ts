@@ -51,7 +51,7 @@ export function listedBriefings(
 
 interface Chip {
   readonly label: string;
-  readonly tone: 'bad' | 'warn' | 'plan';
+  readonly tone: 'bad' | 'warn' | 'plan' | 'info' | 'ok' | 'quiet';
 }
 
 const STATUS_CHIPS: Readonly<Record<BriefingStatus, readonly Chip[]>> = {
@@ -72,18 +72,40 @@ export function briefingFacts({ madeAt, dueAt, costUsd }: Pick<Briefing, 'madeAt
   return [formatRunTime(madeAt), ...how, ...(costUsd === undefined ? [] : [money(costUsd)])].join(' · ');
 }
 
+/** What happened to an item since the last successful briefing; nothing for one with no tag. */
+export function changeTag({ change }: BriefingItem): Chip | undefined {
+  switch (change?.kind) {
+    case 'new':
+      return { label: 'New', tone: 'info' };
+    case 'still_open':
+      return { label: `Still open (${daysOpen(change.days)})`, tone: 'quiet' };
+    case 'resolved':
+      return { label: 'Resolved', tone: 'ok' };
+    case undefined:
+      return undefined;
+  }
+}
+
+function daysOpen(days: number): string {
+  if (days === 0) return 'since today';
+  return days === 1 ? '1 day' : `${String(days)} days`;
+}
+
 /** The groups that hold something, Needs you first. */
 export function itemGroups(briefing: Briefing): { title: string; items: readonly BriefingItem[] }[] {
   return [
     { title: 'Needs you', items: briefing.needsYou },
     { title: 'FYI', items: briefing.fyi },
+    { title: 'Not checked', items: briefing.notChecked ?? [] },
     { title: 'All clear', items: briefing.allClear },
   ].filter((group) => group.items.length > 0);
 }
 
 /** The item a suggested action is about, when the briefing lists it. */
 export function actionItem(briefing: Briefing, action: BriefingAction): BriefingItem | undefined {
-  return [...briefing.needsYou, ...briefing.fyi, ...briefing.allClear].find((item) => item.key === action.key);
+  return itemGroups(briefing)
+    .flatMap((group) => group.items)
+    .find((item) => item.key === action.key);
 }
 
 /** What went wrong, each with its fix steps; `what` is left out where the summary on top already says it. */
