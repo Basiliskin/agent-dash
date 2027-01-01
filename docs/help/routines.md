@@ -54,13 +54,32 @@ If the board was off when a routine was due, it makes that briefing at its next 
 
 ## What a briefing shows
 
-- A summary in one line.
-- **Needs you**, then **FYI** and **All clear**: each item links to its pull request or issue.
+- A summary in one line, starting with what changed: "2 new, 1 resolved, 3 still waiting".
+- **Needs you**, then **FYI** and **All clear**: each item links to its pull request or issue, with a tag for what changed, explained below.
+- **Not checked**: items that were waiting and could not be looked at this time.
 - **What you could do**: suggestions, with numbered steps where they take more than one.
 - **What went wrong, and how to fix it**, when it is Partial or Failed.
 - **Not connected**: accounts you have not set up. A briefing without them can still be complete.
 
 **Partial** means something could not be read or had to be left out; the rest still shows. **Failed** means there is nothing to trust in it: no account could be read, or the run was stopped. The board does not try again by itself: follow the steps and press **Run now**, or wait for the next time.
+
+## New, Still open and Resolved
+
+Each briefing is compared with the routine's last one that did not fail:
+
+| Tag | What it means |
+| --- | --- |
+| **New** | It was not waiting last time |
+| **Still open (3 days)** | It was under Needs you or FYI before and still is. The days count from the briefing that first showed it |
+| **Resolved** | It was waiting, and is now all clear or no longer among what the routine watches. It shows as Resolved once |
+
+An item is matched by its pull request, issue or Jira key, so a new title or wording does not make it New. An item that was all clear last time and still is has no tag.
+
+- A routine's first briefing, and the first after you change its `instructions`, shows everything as New.
+- A trial briefing is compared in the same way, but no later briefing is compared with a trial.
+- A Failed briefing changes nothing: the next one is compared with the last that did not fail.
+- When GitHub or Jira could not be fully read, a waiting item missing from the briefing goes under **Not checked**, not Resolved. It keeps its days for when it can be looked at again.
+- When GitHub or Jira could not be read at all, or is not connected, all its waiting items go under **Not checked**, whatever the agent says of them.
 
 ## It only reads
 

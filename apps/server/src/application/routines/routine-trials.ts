@@ -50,7 +50,8 @@ export class RoutineTrials {
   }
 
   private async make(routine: Routine, id: BriefingId, startedAt: string): Promise<void> {
-    const briefing = await this.maker.make(routine, { briefingId: id, title: routine.title, startedAt });
+    const { title, instructions } = routine;
+    const briefing = await this.maker.make(routine, { briefingId: id, title, instructions, startedAt });
     this.records.store.save(trialMade(briefing, this.records.context()));
     if (this.trials.has(id)) this.trials.set(id, { id, briefing });
   }

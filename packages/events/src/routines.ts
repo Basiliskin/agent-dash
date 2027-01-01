@@ -10,6 +10,13 @@ export type BriefingSource = 'github' | 'jira';
 /** Failed: nothing could be read or the run broke. Partial: something is missing, and `problems` says what. */
 export type BriefingStatus = 'complete' | 'partial' | 'failed';
 
+/** What happened to an item since the routine's last briefing that did not fail. */
+export type BriefingChange =
+  | { kind: 'new' }
+  /** Calendar days since a briefing first told of it; 0 when that was earlier the same day. */
+  | { kind: 'still_open'; days: number }
+  | { kind: 'resolved' };
+
 /** One thing a briefing tells the user about. */
 export interface BriefingItem {
   /** What the item is, the same in every briefing: a Jira issue's key, or a pull request's or GitHub issue's URL. */
@@ -18,6 +25,10 @@ export interface BriefingItem {
   link: string;
   /** Why it is in its group, in a line. */
   note?: string;
+  /** When a briefing first told of it as waiting, or as all clear. */
+  since?: IsoTimestamp;
+  /** Its tag; absent for an item that was all clear last time too, and in briefings made before items were tagged. */
+  change?: BriefingChange;
 }
 
 /** Something the user could do, with numbered steps when it needs them. The board never does it. */
@@ -42,16 +53,20 @@ export interface Briefing {
   routine: string;
   /** The routine's title when it fired. */
   title: string;
+  /** The instructions it was made from; the next briefing compares with this one only while they are the same. */
+  instructions?: string;
   status: BriefingStatus;
   /** When the routine was due; absent for Run now. */
   dueAt?: IsoTimestamp;
   startedAt: IsoTimestamp;
   madeAt: IsoTimestamp;
-  /** The whole briefing in a line; for a failed one, what went wrong. */
+  /** The whole briefing in a line, after its counts of what changed; for a failed one, what went wrong. */
   summary: string;
   needsYou: BriefingItem[];
   fyi: BriefingItem[];
   allClear: BriefingItem[];
+  /** Items that were waiting and could not be looked at, as their source was not fully read; absent when none. */
+  notChecked?: BriefingItem[];
   actions: BriefingAction[];
   /** Sources that are not set up, so were not read. They do not make the briefing Partial. */
   notConnected: BriefingProblem[];

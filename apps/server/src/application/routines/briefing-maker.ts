@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { Briefing } from '@agent-board/events';
 import { buildBriefingPrompt } from '../../domain/briefing-prompt.js';
+import { lastSuccessful, waitingItems } from '../../domain/briefing-tracking.js';
 import { briefingOf, type BriefingSession } from '../../domain/briefing.js';
 import type { BriefingStart } from '../../domain/routine-runs.js';
 import type { Routine } from '../../domain/routines.js';
@@ -22,16 +23,19 @@ export class BriefingMaker {
 
   async make(routine: Routine, start: BriefingStart): Promise<Briefing> {
     const { sources, jira } = await this.sources.check();
+    const previous = lastSuccessful(this.records.store.briefings(), routine);
+    const waiting = previous === undefined ? [] : waitingItems(previous);
     const input = {
       briefingId: start.briefingId,
-      prompt: buildBriefingPrompt(routine, sources, new Date(start.startedAt)),
+      prompt: buildBriefingPrompt(routine, sources, new Date(start.startedAt), waiting),
       model: routine.model,
       costLimitUsd: routine.costLimitUsd,
       github: sources.connected.includes('github'),
       ...(jira === undefined ? {} : { jira }),
     };
     const session = sources.connected.length === 0 ? {} : { session: await this.session(input) };
-    return briefingOf(routine, start, { sources, ...session }, this.records.context().at);
+    const run = { sources, ...session, ...(previous === undefined ? {} : { previous }) };
+    return briefingOf(routine, start, run, this.records.context().at);
   }
 
   private session(input: BriefingAgentInput): Promise<BriefingSession> {

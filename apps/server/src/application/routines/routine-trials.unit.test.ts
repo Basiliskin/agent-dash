@@ -14,7 +14,7 @@ describe(RoutineTrials.name, () => {
     const view = new GetRoutineTrialHandler(trials);
     return {
       app,
-      begin: (fields: object = FIELDS) => handler.execute(new TryRoutineCommand('evening', { ...fields })),
+      begin: (fields: object = FIELDS, name = 'evening') => handler.execute(new TryRoutineCommand(name, { ...fields })),
       view: (id: string) => view.execute(new GetRoutineTrialQuery(id)),
     };
   };
@@ -33,6 +33,28 @@ describe(RoutineTrials.name, () => {
     ]);
     expect(app.store.briefings()).toEqual([]);
     expect(app.catalog.files.map((f) => f.name)).toEqual(['morning']);
+  });
+
+  it('is compared with the routine’s last briefing as a real one is, and never compared with itself', async () => {
+    const { app, begin, view } = start();
+    const tryIt = async (name: string, instructions: string) => {
+      const { id } = await begin({ ...FIELDS, instructions }, name);
+      await settle();
+      app.agent.finish();
+      await settle();
+      return (await view(id)).briefing;
+    };
+    await app.runner.runNow('morning');
+    await settle();
+    app.agent.finish();
+    await settle();
+
+    const same = await tryIt('morning', app.routine.instructions);
+    expect(same).toMatchObject({ summary: '1 still waiting. Fine', instructions: app.routine.instructions });
+    expect(app.agent.inputs[1]?.prompt).toContain('## Still waiting in the last briefing');
+    expect(await tryIt('morning', 'Other')).toMatchObject({ summary: '1 new. Fine' });
+    await tryIt('evening', 'Reviews');
+    expect(await tryIt('evening', 'Reviews')).toMatchObject({ summary: '1 new. Fine' });
   });
 
   it('says a trial is lost when it is unknown or could not be recorded, and holds only the newest', async () => {

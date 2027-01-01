@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { Briefing, BriefingSummaryView, RoutineView } from '@agent-board/events';
+import type { Briefing, BriefingItem, BriefingSummaryView, RoutineView } from '@agent-board/events';
 import {
   actionItem,
   briefingChips,
   briefingFacts,
+  changeTag,
   hasUnread,
   itemGroups,
   listedBriefings,
@@ -116,11 +117,26 @@ describe('briefingFacts', () => {
 
 describe('itemGroups', () => {
   it('puts Needs you first and leaves out empty groups', () => {
-    const groups = itemGroups(briefing({ allClear: [item('A-3')], needsYou: [item('A-1')] }));
+    const groups = itemGroups(
+      briefing({ allClear: [item('A-3')], notChecked: [item('A-2')], needsYou: [item('A-1')] }),
+    );
     expect(groups.map((g) => [g.title, g.items.length])).toEqual([
       ['Needs you', 1],
+      ['Not checked', 1],
       ['All clear', 1],
     ]);
+  });
+});
+
+describe('changeTag', () => {
+  it('says what happened to an item, and for how many days it has waited', () => {
+    const label = (change: BriefingItem['change']) => changeTag({ ...item('A-1'), ...(change && { change }) })?.label;
+    expect(label({ kind: 'new' })).toBe('New');
+    expect(label({ kind: 'still_open', days: 0 })).toBe('Still open (since today)');
+    expect(label({ kind: 'still_open', days: 1 })).toBe('Still open (1 day)');
+    expect(label({ kind: 'still_open', days: 3 })).toBe('Still open (3 days)');
+    expect(label({ kind: 'resolved' })).toBe('Resolved');
+    expect(label(undefined)).toBeUndefined();
   });
 });
 

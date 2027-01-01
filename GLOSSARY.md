@@ -334,7 +334,7 @@ A file in `routines/` the user keeps, with a cron time, instructions in their ow
 _Avoid_: Scheduled report, digest job, scheduled task
 
 **Briefing**:
-What a routine gives back each time it fires: a summary line, items grouped as Needs you, FYI and All clear, each tagged New, Still open or Resolved since the last successful briefing, and suggested actions with steps where they need them. It is Unread or Read, and Failed or Partial when a source could not be read.
+What a routine gives back each time it fires: a summary line, items grouped as Needs you, FYI and All clear, each tagged New, Still open or Resolved since the last successful briefing (or listed as Not checked when its source could not be fully read), and suggested actions with steps where they need them. It is Unread or Read, and Failed or Partial when a source could not be read.
 _Avoid_: Report (a general-work card's answer), digest, result
 
 **Routine writer**:

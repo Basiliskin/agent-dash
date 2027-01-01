@@ -9,6 +9,8 @@ import { dueRun } from './schedule-runs.js';
 export interface BriefingStart {
   readonly briefingId: BriefingId;
   readonly title: string;
+  /** The routine's instructions when it started; absent in one started before they were kept. */
+  readonly instructions?: string;
   readonly startedAt: IsoTimestamp;
   /** Absent for Run now. */
   readonly dueAt?: IsoTimestamp;
@@ -50,7 +52,8 @@ export function startBriefing(
   if (run?.making !== undefined) throw new DomainError(`${routine.name}'s previous briefing is still being made`);
   const due = dueAt === undefined ? {} : { dueAt };
   const briefingId = ctx.nextId();
-  const start = { briefingId, title: routine.title, startedAt: ctx.at, ...due };
+  const { title, instructions } = routine;
+  const start = { briefingId, title, instructions, startedAt: ctx.at, ...due };
   const actor = dueAt === undefined ? USER : SERVER;
   return {
     start,
