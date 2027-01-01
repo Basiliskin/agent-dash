@@ -1,46 +1,24 @@
 import { Injectable } from '@nestjs/common';
 import type { BriefingId, IsoTimestamp } from '@agent-board/events';
-import type { EventContext } from '../../domain/card.js';
 import { DomainError } from '../../domain/domain-error.js';
-import { buildBriefingPrompt } from '../../domain/briefing-prompt.js';
-import { lastSuccessful, waitingItems } from '../../domain/briefing-tracking.js';
-import { briefingOf, cutOffBriefing, type BriefingSession } from '../../domain/briefing.js';
+import { cutOffBriefing } from '../../domain/briefing.js';
 import {
   briefingMade,
   decideRoutine,
   skipBriefing,
   startBriefing,
   type BriefingStart,
-  type RoutineRun,
 } from '../../domain/routine-runs.js';
 import type { Routine } from '../../domain/routines.js';
-import { Clock, IdGenerator } from '../ports.js';
-import { BriefingAgent, RoutineCatalog, RoutineStore, type BriefingAgentInput } from './ports.js';
-import { RoutineSources } from './routine-sources.js';
+import { BriefingMaker } from './briefing-maker.js';
+import { RoutineCatalog } from './ports.js';
+import { RoutineRecords } from './routine-records.js';
 
 /** There is no routine file by that name. */
 export class RoutineNotFoundError extends Error {
   override readonly name = 'RoutineNotFoundError';
   constructor(routine: string) {
     super(`There is no routine named ${routine}`);
-  }
-}
-
-/** What routine changes are written with: their store, and the time and ids of their events. */
-@Injectable()
-export class RoutineRecords {
-  constructor(
-    readonly store: RoutineStore,
-    private readonly clock: Clock,
-    private readonly ids: IdGenerator,
-  ) {}
-
-  context(): EventContext {
-    return { at: this.clock.now(), nextId: () => this.ids.next() };
-  }
-
-  runOf(name: string): RoutineRun | undefined {
-    return this.store.runs().find((run) => run.routine === name);
   }
 }
 
@@ -57,8 +35,7 @@ export class RoutineRunner {
   constructor(
     private readonly catalog: RoutineCatalog,
     private readonly records: RoutineRecords,
-    private readonly sources: RoutineSources,
-    private readonly agent: BriefingAgent,
+    private readonly maker: BriefingMaker,
   ) {}
 
   /** Starts every briefing that is due. Resolves once they are started; never rejects. */
@@ -106,36 +83,10 @@ export class RoutineRunner {
   }
 
   private async make(routine: Routine, start: BriefingStart): Promise<void> {
-    const { sources, jira } = await this.sources.check();
-    const previous = lastSuccessful(this.records.store.briefings(), routine);
-    const waiting = previous === undefined ? [] : waitingItems(previous);
-    const input = {
-      briefingId: start.briefingId,
-      prompt: buildBriefingPrompt(routine, sources, new Date(start.startedAt), waiting),
-      model: routine.model,
-      costLimitUsd: routine.costLimitUsd,
-      github: sources.connected.includes('github'),
-      ...(jira === undefined ? {} : { jira }),
-    };
-    const session = sources.connected.length === 0 ? {} : { session: await this.session(input) };
-    const ctx = this.records.context();
-    const briefing = briefingOf(
-      routine,
-      start,
-      { sources, ...session, ...(previous === undefined ? {} : { previous }) },
-      ctx.at,
-    );
+    const briefing = await this.maker.make(routine, start);
     // Read again: a time may have been skipped while the briefing was made.
     const run = this.records.runOf(routine.name);
-    if (run !== undefined) this.records.store.save(briefingMade(run, briefing, ctx));
-  }
-
-  private session(input: BriefingAgentInput): Promise<BriefingSession> {
-    return this.agent.run(input).catch((error: unknown): BriefingSession => ({
-      kind: 'failed',
-      reason: 'error',
-      message: String(error),
-    }));
+    if (run !== undefined) this.records.store.save(briefingMade(run, briefing, this.records.context()));
   }
 
   /** Records a Failed briefing for each one that was being made when the server stopped. */

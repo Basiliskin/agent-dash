@@ -33,7 +33,12 @@ describe('routine queries', () => {
     app.catalog.files = [];
     await new ReadAllBriefingsHandler(app.records).execute();
     expect(await handler.execute()).toMatchObject([
-      { problem: 'There is no routines/morning.json now', monthSpendUsd: 0.2, briefings: [{ readAt: app.clock.at }] },
+      {
+        problem: 'There is no routines/morning.json now',
+        gone: true,
+        monthSpendUsd: 0.2,
+        briefings: [{ readAt: app.clock.at }],
+      },
     ]);
   });
 

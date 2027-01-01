@@ -8,8 +8,11 @@ import {
   decideRoutine,
   monthStart,
   readBriefings,
+  routineDeleted,
+  routineSaved,
   skipBriefing,
   startBriefing,
+  trialMade,
 } from './routine-runs.js';
 import { readRoutine } from './routines.js';
 
@@ -69,6 +72,39 @@ describe('the changes to a routine’s run', () => {
     const change = readBriefings([unread, { ...unread, id: 'b2', readAt: due }], context());
     expect(change.briefings).toEqual([{ ...unread, readAt: context().at }]);
     expect(change.events).toMatchObject([{ type: 'briefing.read', briefingId: 'b1', actor: USER }]);
+  });
+});
+
+describe('routineSaved', () => {
+  it('counts a new cron time from now, so one already past today does not fire', () => {
+    const early = readRoutine('morning', { cron: '0 8 * * *', title: 'Morning', instructions: 'Reviews' });
+    const now = at(16, 12);
+    const saved = { routine: early, was: routine.cron, created: false };
+    const change = routineSaved(saved, run, { ...context(), at: now.toISOString() });
+    expect(decideRoutine(early, run, now).kind).toBe('run');
+    expect(decideRoutine(early, change.run, now).kind).toBe('none');
+    expect(change.events).toMatchObject([{ type: 'routine.saved', cron: '0 8 * * *', created: false, actor: USER }]);
+  });
+
+  it('leaves a missed time to be made up when the cron time stays', () => {
+    expect(routineSaved({ routine, was: routine.cron, created: false }, run, context())).not.toHaveProperty('run');
+  });
+
+  it('counts a routine that never ran from now too', () => {
+    const change = routineSaved({ routine, was: undefined, created: true }, undefined, context());
+    expect(change.run).toEqual({ routine: 'morning', handledAt: context().at });
+  });
+});
+
+describe('routineDeleted and trialMade', () => {
+  it('change nothing but the log', () => {
+    expect(routineDeleted('morning', context())).toEqual({
+      events: [expect.objectContaining({ type: 'routine.deleted', routine: 'morning', actor: USER }) as unknown],
+    });
+    const briefing = cutOffBriefing('draft', start, due);
+    expect(trialMade(briefing, context())).toEqual({
+      events: [expect.objectContaining({ type: 'routine.trial_made', routine: 'draft', briefing }) as unknown],
+    });
   });
 });
 

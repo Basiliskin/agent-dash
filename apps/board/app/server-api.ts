@@ -29,7 +29,10 @@ import type {
   ProjectBranchesView,
   ProjectView,
   PullRequestView,
+  RoutineTrialView,
   RoutineView,
+  RoutineWriterMessage,
+  RoutineWriterReply,
   ScheduleView,
   ServiceView,
   WebhookView,
@@ -40,6 +43,7 @@ import type {
   WorkFileContentView,
   WorkFileView,
 } from '@agent-board/events';
+import type { RoutineBody } from '../lib/routine-form';
 import type { TriggerBody } from '../lib/trigger-form';
 import type { AttachmentBody } from '../lib/attachments';
 import type { NewCardInput } from '../lib/new-card';
@@ -133,6 +137,14 @@ interface ServerApi {
   routines(): Promise<RoutineView[]>;
   /** Run now: starts making a briefing, and answers at once. */
   runRoutine(name: string): Promise<RoutineView[]>;
+  /** The routine writer's next message, from the whole talk and the draft on the page. */
+  askRoutineWriter(messages: readonly RoutineWriterMessage[], draft?: RoutineBody): Promise<RoutineWriterReply>;
+  /** Starts a trial briefing from a draft, and answers at once; `trial` has the briefing once it is made. */
+  startTrial(body: RoutineBody): Promise<RoutineTrialView>;
+  trial(id: string): Promise<RoutineTrialView>;
+  /** Makes (no `name`; the body has it) or changes a routine's file. */
+  saveRoutine(name: string | undefined, body: RoutineBody): Promise<RoutineView[]>;
+  deleteRoutine(name: string): Promise<RoutineView[]>;
   /** Opens a briefing: marks it Read and answers with all of it. */
   openBriefing(id: string): Promise<Briefing>;
   /** Marks every briefing Read. */
@@ -281,6 +293,16 @@ export const serverApi: ServerApi = {
   webhooks: () => call('/webhooks'),
   routines: () => call('/routines'),
   runRoutine: (name) => call(`/routines/${encodeURIComponent(name)}/run`, { method: 'POST' }),
+  askRoutineWriter: (messages, draft) =>
+    call('/routines/writer', { method: 'POST', body: JSON.stringify({ messages, draft }) }),
+  startTrial: (body) => call('/routines/trials', { method: 'POST', body: JSON.stringify(body) }),
+  trial: (id) => call(`/routines/trials/${encodeURIComponent(id)}`),
+  saveRoutine: (name, body) =>
+    call(name === undefined ? '/routines' : `/routines/${encodeURIComponent(name)}`, {
+      method: name === undefined ? 'POST' : 'PUT',
+      body: JSON.stringify(body),
+    }),
+  deleteRoutine: (name) => call(`/routines/${encodeURIComponent(name)}`, { method: 'DELETE' }),
   openBriefing: (id) => call(`/briefings/${encodeURIComponent(id)}/read`, { method: 'POST' }),
   readAllBriefings: () => call('/briefings/read', { method: 'POST' }),
   lessons: () => call('/lessons'),

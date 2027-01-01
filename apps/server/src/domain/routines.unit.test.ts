@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_ROUTINE_COST_USD, DEFAULT_ROUTINE_MODEL, readRoutine } from './routines.js';
+import { DomainError } from './domain-error.js';
+import {
+  checkRoutine,
+  DEFAULT_ROUTINE_COST_USD,
+  DEFAULT_ROUTINE_MODEL,
+  readRoutine,
+  routineSettings,
+} from './routines.js';
 
 const FILE = { cron: '0 9 * * 1-5', title: ' Morning ', instructions: 'My reviews' };
 
@@ -25,9 +32,25 @@ describe('readRoutine', () => {
     [{ ...FILE, model: '--dangerously-skip-permissions' }, '"model" must be'],
     [{ ...FILE, model: 5 }, '"model" must be'],
     [{ ...FILE, costLimitUsd: 0 }, '"costLimitUsd" must be'],
+    [{ ...FILE, costLimitUsd: Infinity }, '"costLimitUsd" must be'],
     [{ ...FILE, costLimitUsd: '1' }, '"costLimitUsd" must be'],
     [{ ...FILE, tools: ['Bash'] }, '"tools" is not a routine\'s field'],
   ])('refuses %j', (fields, reason) => {
     expect(() => readRoutine('morning', fields)).toThrow(reason);
+  });
+});
+
+describe('checkRoutine', () => {
+  it('takes what the file’s reader takes, and refuses the rest, or a name no file could have, as a rule broken', () => {
+    const routine = checkRoutine('morning', FILE);
+    expect(routine).toEqual(readRoutine('morning', FILE));
+    expect(readRoutine('morning', { ...routineSettings(routine) })).toEqual(routine);
+    expect(() => checkRoutine('morning', { ...FILE, tools: [] })).toThrow(DomainError);
+    expect(() => checkRoutine('../morning', FILE)).toThrow('A name needs lowercase letters');
+  });
+
+  it('refuses a name too long for its file', () => {
+    expect(checkRoutine('a'.repeat(250), FILE).name).toHaveLength(250);
+    expect(() => checkRoutine('a'.repeat(251), FILE)).toThrow('A name can have at most 250 characters');
   });
 });

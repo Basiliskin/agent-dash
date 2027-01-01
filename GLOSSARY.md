@@ -341,6 +341,10 @@ _Avoid_: Report (a general-work card's answer), digest, result
 The agent behind New routine on the Routines page: it asks the user what to watch, drafts the routine, and shows a trial briefing before the routine is saved.
 _Avoid_: Routine wizard, routine builder
 
+**Trial briefing**:
+A briefing made from a routine's draft before it is saved, with the same read-only tools and cost limit as a real one. It is recorded as an event, and is never in a routine's list.
+_Avoid_: Preview, test run, dry run
+
 **Issue tracker**:
 A service outside the board where the user's issues live: GitHub Issues, Jira or Linear. A project follows at most one.
 _Avoid_: Integration, connector, provider

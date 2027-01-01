@@ -1,7 +1,8 @@
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import type { Briefing, BriefingId } from '@agent-board/events';
 import { readBriefings } from '../../domain/routine-runs.js';
-import { RoutineRecords, RoutineRunner } from './routine-runner.js';
+import { RoutineRecords } from './routine-records.js';
+import { RoutineRunner } from './routine-runner.js';
 
 /** No briefing has this id. */
 export class BriefingNotFoundError extends Error {

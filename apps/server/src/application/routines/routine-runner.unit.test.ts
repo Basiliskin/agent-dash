@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { settle } from '../fakes.test.js';
 import { ANSWER, fakeRoutines } from './routine-fakes.test.js';
-import { RoutineNotFoundError, RoutineRecords, RoutineRunner } from './routine-runner.js';
+import { RoutineRecords } from './routine-records.js';
+import { RoutineNotFoundError, RoutineRunner } from './routine-runner.js';
 
 const DAY_MS = 86_400_000;
 

@@ -3,6 +3,7 @@ import type { Briefing, BriefingId, BriefingMade, BriefingProblem, IsoTimestamp 
 import type { BriefingSession } from '../../domain/briefing.js';
 import type { RoutineChange, RoutineRun } from '../../domain/routine-runs.js';
 import type { Routine } from '../../domain/routines.js';
+import type { DraftAnswer } from '../sessions/ports.js';
 import type { ToolServer } from '../tool-server-ports.js';
 
 /** One file under `routines/`: the routine it holds, or why it cannot be used. */
@@ -12,6 +13,11 @@ export type RoutineFile =
 export abstract class RoutineCatalog {
   /** Every routine file, by name. */
   abstract list(): Promise<RoutineFile[]>;
+  /** Writes a new routine's file; answers false, writing nothing, when its name is taken. */
+  abstract create(routine: Routine): Promise<boolean>;
+  /** Writes the routine's file over the one there. */
+  abstract save(routine: Routine): Promise<void>;
+  abstract remove(name: string): Promise<void>;
 }
 
 /** Where routines stand, and every briefing they made. */
@@ -47,6 +53,11 @@ export interface BriefingAgentInput {
 export abstract class BriefingAgent {
   /** Runs the read-only session to its end. Never settles once the server is shutting down. */
   abstract run(input: BriefingAgentInput): Promise<BriefingSession>;
+}
+
+/** Runs one turn of the routine writer, with no tools. Rejects when the session fails. */
+export abstract class RoutineWriterSession {
+  abstract answer(prompt: string, model: string | undefined): Promise<DraftAnswer>;
 }
 
 /** What a source that is not set up, or is broken, says in the briefing. */

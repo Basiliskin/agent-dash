@@ -18,7 +18,7 @@
   font-size: 18px;
 }
 
-.routines-head button {
+.routines-head small + button {
   margin-left: auto;
 }
 
@@ -127,6 +127,79 @@
   margin-right: 6px;
   border-radius: 50%;
   background: var(--accent);
+}
+
+.routine-file {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0;
+  font-size: 13px;
+}
+
+/* New routine: the talk, the draft and its trial briefing */
+.routine-writer {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.routine-writer > :not(button) {
+  width: 100%;
+  margin: 0;
+}
+
+.routines-pane .routine-talk {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0;
+  list-style: none;
+}
+
+.routines-pane .routine-talk li {
+  margin: 0 48px 0 0;
+  padding: 10px 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  white-space: pre-wrap;
+}
+
+.routines-pane .routine-talk li.user {
+  margin: 0 0 0 48px;
+}
+
+.routine-talk small {
+  display: block;
+}
+
+.routine-say {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.routine-say textarea {
+  width: 100%;
+}
+
+.routine-draft {
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.routine-draft fieldset {
+  display: contents;
+}
+
+.routines-pane .routine-trial {
+  margin: 0;
+  padding: 14px;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
 }
 
 /* The opened briefing */

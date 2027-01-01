@@ -107,7 +107,55 @@ export interface BriefingRead extends RoutineEventBase<'briefing.read', 'user'> 
   briefingId: BriefingId;
 }
 
-export type RoutineEvent = RoutineStarted | RoutineSkipped | BriefingMade | BriefingRead;
+/** What a routine's file sets. */
+export interface RoutineSettings {
+  title: string;
+  /** Five-field cron time, in the server's time zone. */
+  cron: string;
+  instructions: string;
+  model: string;
+  costLimitUsd: number;
+}
+
+/** The user made (`created`) or changed the routine's file on the Routines page. */
+export interface RoutineSaved extends RoutineEventBase<'routine.saved', 'user'>, RoutineSettings {
+  created: boolean;
+}
+
+/** The user deleted the routine's file. Its briefings stay. */
+export type RoutineDeleted = RoutineEventBase<'routine.deleted', 'user'>;
+
+/** A trial briefing was made from a draft, whole and with its cost. It is kept here only, never in the routine's list. */
+export interface RoutineTrialMade extends RoutineEventBase<'routine.trial_made', 'server'> {
+  briefing: Briefing;
+}
+
+export type RoutineEvent =
+  RoutineStarted | RoutineSkipped | BriefingMade | BriefingRead | RoutineSaved | RoutineDeleted | RoutineTrialMade;
+
+/** A trial briefing asked for from a draft; `briefing` is there once it is made. */
+export interface RoutineTrialView {
+  id: BriefingId;
+  briefing?: Briefing;
+}
+
+/** One message between the user and the routine writer. */
+export interface RoutineWriterMessage {
+  from: 'user' | 'writer';
+  text: string;
+}
+
+/** A routine not saved yet: what its file would set, and its name. */
+export interface RoutineDraft extends RoutineSettings {
+  name: string;
+}
+
+/** The routine writer's next message, with the draft when it wrote or changed one. */
+export interface RoutineWriterReply {
+  text: string;
+  draft?: RoutineDraft;
+  costUsd: number;
+}
 
 /** A briefing in a routine's list. */
 export interface BriefingSummaryView extends Pick<
@@ -124,7 +172,9 @@ export interface RoutineView {
   /** Why the file cannot be used, or that it is gone; such a routine makes nothing. */
   problem?: string;
   /** What the file sets; absent when it cannot be read. */
-  settings?: { title: string; cron: string; instructions: string; model: string; costLimitUsd: number };
+  settings?: RoutineSettings;
+  /** Its file is gone; it stays listed for its briefings. */
+  gone?: true;
   nextRun?: IsoTimestamp;
   /** Since when a briefing is being made, if one is. */
   makingSince?: IsoTimestamp;

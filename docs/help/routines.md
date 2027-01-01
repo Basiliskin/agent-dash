@@ -9,7 +9,20 @@ A **routine** reads your work outside the board at set times, such as pull reque
 
 ## Make one
 
-Write a file `routines/<name>.json` in the board's repo by hand, such as `routines/morning.json`:
+On the **Routines** page, click **New routine**. The **routine writer**, an agent, helps you set it up:
+
+1. Say what to watch, how often, and what counts as needing you, such as "every weekday at 9, pull requests in acme/shop waiting on my review; one older than two days needs me". It asks for what is missing.
+2. It shows a draft under the talk. Change any field yourself, or tell the writer what to change.
+3. Click **Make a trial briefing** to see what the draft gives you now. It reads the same accounts with the same limits as a real one, and costs as much. If it is not what you want, change the draft and make another.
+4. Click **Save**, which waits until you have seen a trial. The routine then runs at its times.
+
+You can open a briefing meanwhile and come back with **Back to new routine**. The talk and the draft are kept only on the open page: leaving it, reloading it or clicking **Discard** loses them. A trial does not show in the routine's list of briefings.
+
+**Change** and **Delete** are on each routine. Its name is fixed once the file exists. A changed time counts from when you save it: a time already past today is not made up. Deleting a routine keeps its briefings.
+
+## The file
+
+Each routine is a file `routines/<name>.json` in the board's repo, so commit it like any other file. The name is lowercase letters, digits and dashes, at most 250 characters. You can also write the file by hand, such as `routines/morning.json`:
 
 ```json
 {
@@ -63,6 +76,7 @@ Each briefing is compared with the routine's last one that did not fail:
 An item is matched by its pull request, issue or Jira key, so a new title or wording does not make it New. An item that was all clear last time and still is has no tag.
 
 - A routine's first briefing, and the first after you change its `instructions`, shows everything as New.
+- A trial briefing is compared in the same way, but no later briefing is compared with a trial.
 - A Failed briefing changes nothing: the next one is compared with the last that did not fail.
 - When GitHub or Jira could not be fully read, a waiting item missing from the briefing goes under **Not checked**, not Resolved. It keeps its days for when it can be looked at again.
 - When GitHub or Jira could not be read at all, or is not connected, all its waiting items go under **Not checked**, whatever the agent says of them.
@@ -84,8 +98,10 @@ Jira issues can become cards with an ordinary API token even when Atlassian's MC
 
 ## What it costs
 
-Each briefing shows what its session cost, and uses your Claude plan like any other session. It stops at its `costLimitUsd`, after 60 turns or after 15 minutes, whichever comes first, and is then Failed.
+Each briefing, a trial too, shows what its session cost, and uses your Claude plan like any other session. It stops at its `costLimitUsd`, after 60 turns or after 15 minutes, whichever comes first, and is then Failed.
 
-Under each routine is what its briefings made this calendar month cost in all, Failed ones and those of **Run now** included. It starts again on the 1st, in this machine's time. A briefing that was cut off before its session told its cost shows none, and is not in the total.
+Under each routine is what its briefings made this calendar month cost in all, Failed ones and those of **Run now** included. It starts again on the 1st, in this machine's time. A briefing that was cut off before its session told its cost shows none, and is not in the total. Trials are not in the total either.
+
+Each message to the routine writer is one short session of its own, with no tools. Its cost is not shown, and is not in the total.
 
 To spend less, run it less often or ask for fewer repos and projects.

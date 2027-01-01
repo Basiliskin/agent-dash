@@ -66,10 +66,16 @@ export function briefingChips(status: BriefingStatus, needsYou: number): readonl
   return needsYou === 0 ? chips : [...chips, { label: `Needs you: ${String(needsYou)}`, tone: 'plan' }];
 }
 
-/** When a briefing was made, whether by Run now, and what it cost when its session said. */
-export function briefingFacts({ madeAt, dueAt, costUsd }: Pick<Briefing, 'madeAt' | 'dueAt' | 'costUsd'>): string {
-  const how = dueAt === undefined ? ['Run now'] : [];
-  return [formatRunTime(madeAt), ...how, ...(costUsd === undefined ? [] : [money(costUsd)])].join(' · ');
+/** When a briefing was made, `how` when it was not at its time (Run now, or a trial), and what it cost when its session said. */
+export function briefingFacts(
+  { madeAt, dueAt, costUsd }: Pick<Briefing, 'madeAt' | 'dueAt' | 'costUsd'>,
+  how = 'Run now',
+): string {
+  return [
+    formatRunTime(madeAt),
+    ...(dueAt === undefined ? [how] : []),
+    ...(costUsd === undefined ? [] : [money(costUsd)]),
+  ].join(' · ');
 }
 
 /** What a routine's briefings cost this month, in words. */
