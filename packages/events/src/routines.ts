@@ -128,6 +128,8 @@ export interface RoutineView {
   nextRun?: IsoTimestamp;
   /** Since when a briefing is being made, if one is. */
   makingSince?: IsoTimestamp;
+  /** What its briefings made this calendar month cost, in US dollars, in the server's time zone. */
+  monthSpendUsd: number;
   /** Newest first. */
   briefings: BriefingSummaryView[];
 }

@@ -39,7 +39,9 @@ async function morning(briefings: number): Promise<RoutineView> {
 
 describe(`${RoutinesController.name} and ${BriefingsController.name}`, () => {
   it('makes a due briefing at start, runs a routine now, and marks briefings Read', async () => {
-    const [made] = (await morning(1)).briefings;
+    const first = await morning(1);
+    expect(first.monthSpendUsd).toBe(0.21);
+    const [made] = first.briefings;
     expect(made).toMatchObject({ status: 'complete', needsYou: 1, costUsd: 0.21 });
     const briefing = (await call(`/briefings/${String(made?.id)}`)).body as Briefing;
     expect(briefing.needsYou[0]?.key).toBe('https://github.com/owner/repo/pull/7');

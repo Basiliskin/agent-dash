@@ -8,6 +8,7 @@ import {
   hasUnread,
   itemGroups,
   listedBriefings,
+  monthSpend,
   routineTimes,
   routinesBadge,
   wentWrong,
@@ -24,7 +25,11 @@ const row = (more: Partial<BriefingSummaryView> = {}): BriefingSummaryView => ({
   ...more,
 });
 
-const routine = (...briefings: BriefingSummaryView[]): RoutineView => ({ name: 'morning', briefings });
+const routine = (...briefings: BriefingSummaryView[]): RoutineView => ({
+  name: 'morning',
+  monthSpendUsd: 0,
+  briefings,
+});
 
 const item = (key: string) => ({ key, title: `Title of ${key}`, link: `https://acme.atlassian.net/browse/${key}` });
 
@@ -112,6 +117,13 @@ describe('briefingFacts', () => {
   it('says when it was made and its cost, and that Run now made it when it was not due', () => {
     expect(briefingFacts({ madeAt: AT, dueAt: AT, costUsd: 0.21 })).toBe('Fri 25 Dec, 09:00 · $0.21');
     expect(briefingFacts({ madeAt: AT })).toBe('Fri 25 Dec, 09:00 · Run now');
+  });
+});
+
+describe('monthSpend', () => {
+  it('says what the routine cost this month, or that it cost nothing', () => {
+    expect(monthSpend({ monthSpendUsd: 1.234 })).toBe('$1.23 spent this month');
+    expect(monthSpend({ monthSpendUsd: 0 })).toBe('Nothing spent this month');
   });
 });
 

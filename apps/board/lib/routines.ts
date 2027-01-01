@@ -72,6 +72,11 @@ export function briefingFacts({ madeAt, dueAt, costUsd }: Pick<Briefing, 'madeAt
   return [formatRunTime(madeAt), ...how, ...(costUsd === undefined ? [] : [money(costUsd)])].join(' · ');
 }
 
+/** What a routine's briefings cost this month, in words. */
+export function monthSpend({ monthSpendUsd }: Pick<RoutineView, 'monthSpendUsd'>): string {
+  return monthSpendUsd === 0 ? 'Nothing spent this month' : `${money(monthSpendUsd)} spent this month`;
+}
+
 /** What happened to an item since the last successful briefing; nothing for one with no tag. */
 export function changeTag({ change }: BriefingItem): Chip | undefined {
   switch (change?.kind) {

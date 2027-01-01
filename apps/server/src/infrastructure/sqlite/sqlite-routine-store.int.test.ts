@@ -28,6 +28,20 @@ describe(SqliteRoutineStore.name, () => {
     expect(store.briefing('b9')).toBeUndefined();
   });
 
+  it('gives a routine’s made briefings from a time on, from their events', () => {
+    const store = new SqliteRoutineStore(openDatabase(':memory:'));
+    const read = { type: 'briefing.read', routine: 'morning', actor: USER, briefingId: 'b1' } as const;
+    const made = [
+      { ...event('e1'), at: '2026-11-30T23:59:59.999Z' },
+      { ...event('e2'), at: '2026-12-01T00:00:00.000Z' },
+      { ...event('e3'), at: '2026-12-02T09:00:00.000Z', routine: 'evening' },
+      { ...event('e4'), at: '2026-12-03T09:00:00.000Z' },
+    ];
+    store.save({ events: [...made, { id: 'e5', at: '2026-12-03T10:00:00.000Z', ...read }] });
+    expect(store.madeSince('morning', '2026-12-01T00:00:00.000Z')).toEqual([made[1], made[3]]);
+    expect(store.madeSince('none', '2026-12-01T00:00:00.000Z')).toEqual([]);
+  });
+
   it('writes a briefing and its event together, or neither', () => {
     const db = openDatabase(':memory:');
     const store = new SqliteRoutineStore(db);

@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import type { Briefing, BriefingId } from '@agent-board/events';
+import type { Briefing, BriefingId, BriefingMade, IsoTimestamp } from '@agent-board/events';
 import { RoutineStore } from '../../application/routines/ports.js';
 import type { BriefingStart, RoutineChange, RoutineRun } from '../../domain/routine-runs.js';
 import { inTransaction } from './database.js';
@@ -30,6 +30,13 @@ export class SqliteRoutineStore extends RoutineStore {
   briefing(id: BriefingId): Briefing | undefined {
     const row = this.db.prepare('SELECT body, read_at FROM briefings WHERE id = ?').get(id);
     return row === undefined ? undefined : toBriefing(row);
+  }
+
+  madeSince(routine: string, since: IsoTimestamp): BriefingMade[] {
+    return this.db
+      .prepare(`SELECT body FROM domain_events WHERE card_id = ? AND type = 'briefing.made' AND at >= ? ORDER BY seq`)
+      .all(`routine:${routine}`, since)
+      .map((row) => JSON.parse(String(row['body'])) as BriefingMade);
   }
 
   save({ run, briefings = [], events }: RoutineChange): void {

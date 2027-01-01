@@ -1,4 +1,4 @@
-import type { Briefing, BriefingId, IsoTimestamp, RoutineEvent } from '@agent-board/events';
+import type { Briefing, BriefingId, BriefingMade, IsoTimestamp, RoutineEvent } from '@agent-board/events';
 import { SERVER, USER, type EventContext } from './card.js';
 import { parseCron } from './cron.js';
 import { DomainError } from './domain-error.js';
@@ -97,4 +97,15 @@ export function readBriefings(briefings: readonly Briefing[], ctx: EventContext)
       briefingId: id,
     })),
   };
+}
+
+/** When the calendar month of `now` began, in the server's time zone. */
+export function monthStart(now: IsoTimestamp): IsoTimestamp {
+  const date = new Date(now);
+  return new Date(date.getFullYear(), date.getMonth()).toISOString();
+}
+
+/** What the made briefings cost in all, Failed ones included; one that was cut off never told its cost. */
+export function briefingSpendUsd(made: readonly BriefingMade[]): number {
+  return made.reduce((sum, { briefing }) => sum + (briefing.costUsd ?? 0), 0);
 }

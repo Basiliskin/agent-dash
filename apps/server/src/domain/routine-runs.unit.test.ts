@@ -2,7 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { SERVER, USER } from './card.js';
 import { context } from './fixtures.test.js';
 import { cutOffBriefing } from './briefing.js';
-import { briefingMade, decideRoutine, readBriefings, skipBriefing, startBriefing } from './routine-runs.js';
+import {
+  briefingMade,
+  briefingSpendUsd,
+  decideRoutine,
+  monthStart,
+  readBriefings,
+  skipBriefing,
+  startBriefing,
+} from './routine-runs.js';
 import { readRoutine } from './routines.js';
 
 // Local times, so the tests read the same in every time zone. November 16, 2026 is a Monday.
@@ -61,5 +69,26 @@ describe('the changes to a routine’s run', () => {
     const change = readBriefings([unread, { ...unread, id: 'b2', readAt: due }], context());
     expect(change.briefings).toEqual([{ ...unread, readAt: context().at }]);
     expect(change.events).toMatchObject([{ type: 'briefing.read', briefingId: 'b1', actor: USER }]);
+  });
+});
+
+describe('monthStart', () => {
+  it('is the first midnight of the month, in local time', () => {
+    const november = new Date(2026, 10, 1).toISOString();
+    expect(monthStart(at(16, 9).toISOString())).toBe(november);
+    expect(monthStart(november)).toBe(november);
+    expect(monthStart(at(30, 23, 59).toISOString())).toBe(november);
+  });
+});
+
+describe('briefingSpendUsd', () => {
+  it('adds up what each made briefing cost, and counts one without a cost as nothing', () => {
+    const made = [0.25, undefined, 0.5].map((costUsd) => {
+      const briefing = cutOffBriefing('morning', start, due);
+      const event = { id: 'e', type: 'briefing.made', at: due, routine: 'morning', actor: SERVER } as const;
+      return { ...event, briefing: costUsd === undefined ? briefing : { ...briefing, costUsd } };
+    });
+    expect(briefingSpendUsd(made)).toBe(0.75);
+    expect(briefingSpendUsd([])).toBe(0);
   });
 });
