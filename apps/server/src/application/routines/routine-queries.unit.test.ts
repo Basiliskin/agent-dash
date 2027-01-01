@@ -25,16 +25,37 @@ describe('routine queries', () => {
     const times = { dueAt: app.clock.at, madeAt: app.clock.at };
     const nextRun = new Date(Date.parse(app.clock.at) + 86_400_000).toISOString();
     expect(await handler.execute()).toEqual([
-      { name: 'bad', problem: 'it is not JSON', briefings: [] },
-      { name: 'morning', settings, nextRun, briefings: [{ ...summary, ...times }] },
-      { name: 'never', settings: { ...settings, cron: '0 9 31 2 *' }, briefings: [] },
+      { name: 'bad', problem: 'it is not JSON', monthSpendUsd: 0, briefings: [] },
+      { name: 'morning', settings, nextRun, monthSpendUsd: 0.2, briefings: [{ ...summary, ...times }] },
+      { name: 'never', settings: { ...settings, cron: '0 9 31 2 *' }, monthSpendUsd: 0, briefings: [] },
     ]);
 
     app.catalog.files = [];
     await new ReadAllBriefingsHandler(app.records).execute();
     expect(await handler.execute()).toMatchObject([
-      { problem: 'There is no routines/morning.json now', gone: true, briefings: [{ readAt: app.clock.at }] },
+      {
+        problem: 'There is no routines/morning.json now',
+        gone: true,
+        monthSpendUsd: 0.2,
+        briefings: [{ readAt: app.clock.at }],
+      },
     ]);
+  });
+
+  it('adds up only what this month’s briefings cost', async () => {
+    const app = fakeRoutines();
+    const handler = new GetRoutinesHandler(app.catalog, app.records);
+    const makeAt = async (at: Date) => {
+      app.clock.at = at.toISOString();
+      await app.runner.runNow('morning');
+      await settle();
+      app.agent.finish();
+      await settle();
+      return (await handler.execute())[0]?.monthSpendUsd;
+    };
+    expect(await makeAt(new Date(2026, 10, 30, 23, 59))).toBe(0.2);
+    expect(await makeAt(new Date(2026, 11, 1))).toBe(0.2);
+    expect(await makeAt(new Date(2026, 11, 2))).toBe(0.4);
   });
 
   it('leaves out what a Failed briefing of Run now does not have', async () => {

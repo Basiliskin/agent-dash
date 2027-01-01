@@ -46,7 +46,7 @@ The board reads the folder once a minute. A file it cannot use, such as one with
 
 ## The Routines page
 
-Each routine shows when it runs in words, its next time, and its briefings, newest first. **Run now** makes a briefing without waiting. Opening a briefing marks it Read; **Mark all read** marks them all.
+Each routine shows when it runs in words, its next time, what it spent this month, and its briefings, newest first. **Run now** makes a briefing without waiting. Opening a briefing marks it Read; **Mark all read** marks them all.
 
 The number beside **Routines** in the sidebar counts the routines whose newest briefing is unread and either has something under Needs you or is Failed. An older unread one stops counting once a newer one exists. The Board's Needs you does not count briefings.
 
@@ -98,6 +98,10 @@ Jira issues can become cards with an ordinary API token even when Atlassian's MC
 
 ## What it costs
 
-Each briefing, a trial too, shows what its session cost, and uses your Claude plan like any other session. It stops at its `costLimitUsd`, after 60 turns or after 15 minutes, whichever comes first, and is then Failed. To spend less, run it less often or ask for fewer repos and projects.
+Each briefing, a trial too, shows what its session cost, and uses your Claude plan like any other session. It stops at its `costLimitUsd`, after 60 turns or after 15 minutes, whichever comes first, and is then Failed.
 
-Each message to the routine writer is one short session of its own, with no tools, and its cost is not shown.
+Under each routine is what its briefings made this calendar month cost in all, Failed ones and those of **Run now** included. It starts again on the 1st, in this machine's time. A briefing that was cut off before its session told its cost shows none, and is not in the total. Trials are not in the total either.
+
+Each message to the routine writer is one short session of its own, with no tools. Its cost is not shown, and is not in the total.
+
+To spend less, run it less often or ask for fewer repos and projects.

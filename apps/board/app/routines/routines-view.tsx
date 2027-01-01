@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactElement } from 'react';
 import type { Briefing, BriefingSummaryView, RoutineView } from '@agent-board/events';
-import { briefingFacts, hasUnread, listedBriefings, routineTimes } from '../../lib/routines';
+import { briefingFacts, hasUnread, listedBriefings, monthSpend, routineTimes } from '../../lib/routines';
 import { routineForm, type RoutineForm } from '../../lib/routine-form';
 import { formatRunTime } from '../../lib/schedules';
 import { ConfirmButton } from '../confirm-button';
@@ -223,6 +223,7 @@ function Routine({ routine, opened, action, onOpen, onChange }: RoutineProps): R
         </button>
       </div>
       <Times routine={routine} />
+      <p className="dim">{monthSpend(routine)}</p>
       {problem !== undefined && <p className="routine-problem">{problem}</p>}
       {makingSince !== undefined && (
         <p className="routine-making" role="status">

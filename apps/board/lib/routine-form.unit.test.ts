@@ -7,8 +7,8 @@ const FORM = draftForm({ name: 'morning', ...SETTINGS });
 describe('the routine form', () => {
   it('holds a draft or a file, and sends back what it held', () => {
     expect(FORM).toMatchObject({ name: 'morning', costLimit: '1.5' });
-    expect(routineForm({ name: 'morning', settings: SETTINGS, briefings: [] })).toEqual(FORM);
-    expect(routineForm({ name: 'morning', problem: 'x', briefings: [] })).toBeUndefined();
+    expect(routineForm({ name: 'morning', settings: SETTINGS, monthSpendUsd: 0, briefings: [] })).toEqual(FORM);
+    expect(routineForm({ name: 'morning', problem: 'x', monthSpendUsd: 0, briefings: [] })).toBeUndefined();
     expect(routineBody(FORM, true)).toEqual({ name: 'morning', ...SETTINGS });
     expect(routineBody(FORM, false)).toEqual(SETTINGS);
   });

@@ -4,7 +4,9 @@ import { context } from './fixtures.test.js';
 import { cutOffBriefing } from './briefing.js';
 import {
   briefingMade,
+  briefingSpendUsd,
   decideRoutine,
+  monthStart,
   readBriefings,
   routineDeleted,
   routineSaved,
@@ -103,5 +105,26 @@ describe('routineDeleted and trialMade', () => {
     expect(trialMade(briefing, context())).toEqual({
       events: [expect.objectContaining({ type: 'routine.trial_made', routine: 'draft', briefing }) as unknown],
     });
+  });
+});
+
+describe('monthStart', () => {
+  it('is the first midnight of the month, in local time', () => {
+    const november = new Date(2026, 10, 1).toISOString();
+    expect(monthStart(at(16, 9).toISOString())).toBe(november);
+    expect(monthStart(november)).toBe(november);
+    expect(monthStart(at(30, 23, 59).toISOString())).toBe(november);
+  });
+});
+
+describe('briefingSpendUsd', () => {
+  it('adds up what each made briefing cost, and counts one without a cost as nothing', () => {
+    const made = [0.25, undefined, 0.5].map((costUsd) => {
+      const briefing = cutOffBriefing('morning', start, due);
+      const event = { id: 'e', type: 'briefing.made', at: due, routine: 'morning', actor: SERVER } as const;
+      return { ...event, briefing: costUsd === undefined ? briefing : { ...briefing, costUsd } };
+    });
+    expect(briefingSpendUsd(made)).toBe(0.75);
+    expect(briefingSpendUsd([])).toBe(0);
   });
 });

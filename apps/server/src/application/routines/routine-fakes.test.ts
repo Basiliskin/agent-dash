@@ -1,5 +1,5 @@
 // In-memory fakes for the routines' ports. Not a test suite itself.
-import type { Briefing, RoutineEvent } from '@agent-board/events';
+import type { Briefing, BriefingMade, RoutineEvent } from '@agent-board/events';
 import type { BriefingSession } from '../../domain/briefing.js';
 import type { RoutineChange, RoutineRun } from '../../domain/routine-runs.js';
 import type { Routine } from '../../domain/routines.js';
@@ -53,6 +53,9 @@ class FakeRoutineStore extends RoutineStore {
   }
   briefing(id: string): Briefing | undefined {
     return this.made.get(id);
+  }
+  madeSince(routine: string, since: string): BriefingMade[] {
+    return this.events.filter((e) => e.type === 'briefing.made').filter((e) => e.routine === routine && e.at >= since);
   }
   save({ run, briefings = [], events }: RoutineChange): void {
     if (this.failNext) {

@@ -1,6 +1,7 @@
 import { QueryHandler, type IQueryHandler } from '@nestjs/cqrs';
 import type { Briefing, BriefingId, BriefingSummaryView, RoutineView } from '@agent-board/events';
 import { nextRun, parseCron } from '../../domain/cron.js';
+import { briefingSpendUsd, monthStart } from '../../domain/routine-runs.js';
 import { routineSettings, type Routine } from '../../domain/routines.js';
 import { BriefingNotFoundError } from './briefing-commands.js';
 import { RoutineCatalog, type RoutineFile } from './ports.js';
@@ -36,11 +37,14 @@ export class GetRoutinesHandler implements IQueryHandler<GetRoutinesQuery, Routi
   }
 
   private view(file: RoutineFile, briefings: readonly Briefing[]): RoutineView {
+    const { store } = this.records;
+    const since = monthStart(this.records.context().at);
     const makingSince = this.records.runOf(file.name)?.making?.startedAt;
     return {
       name: file.name,
       ...('routine' in file ? this.settings(file.routine) : { problem: file.problem }),
       ...(makingSince === undefined ? {} : { makingSince }),
+      monthSpendUsd: briefingSpendUsd(store.madeSince(file.name, since)),
       briefings: briefings.map(summaryOf),
     };
   }
